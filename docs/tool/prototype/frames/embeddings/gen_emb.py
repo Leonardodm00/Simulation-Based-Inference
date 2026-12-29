@@ -13,5 +13,6 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/emb'
 data = json.load(open(os.path.join(OUT, 'data', 'emb_data.json')))
 tours = json.load(open(HERE + 'embeddings.tours.json', encoding='utf8'))
 props = {"preset": {"editor": "enum", "options": ["overview", "map-test", "space", "neighbours", "witness"], "default": "overview"},
-         "example": {"editor": "enum", "options": ["well", "bulk", "support", "collapsed"], "default": "well"}}
+         "example": {"editor": "enum", "options": ["well", "bulk", "support", "collapsed"], "default": "well"},
+         "phase": {"editor": "enum", "options": ["auto", "settings", "results"], "default": "auto"}}   # the view it opens in (README (16) of the kit)
 print('written', kit_build.build('Embeddings', [HERE + 'emb_layout.js'], data, os.path.join(OUT, 'Embeddings.dc.html'), tours=tours, props=props))

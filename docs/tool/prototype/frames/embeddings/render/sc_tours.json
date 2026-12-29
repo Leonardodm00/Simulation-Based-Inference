@@ -1,150 +1,312 @@
 {
  "frame": "/home/claude/work/frames_d232/emb/Embeddings.dc.html",
  "sizes": [
-  "1440x900"
+  "1440x900",
+  "1100x760"
  ],
  "props": {
-  "layer": "standard"
+  "layer": "guided"
  },
  "steps": [
   {
    "name": "rest",
-   "wait": "idle"
+   "screenshot": true,
+   "audit": true
   },
   {
-   "name": "tour-read-0",
-   "eval": "window.__dc.inst.setState({tour:{id:'read',i:0}})"
-  },
-  {
-   "name": "measure-read-0",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"card-run\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:0'})})()",
-   "screenshot": true
+   "eval": "(function(){var c=window.__dc.inst;c.setState({page:'tours'});return 1})()",
+   "wait": 300
   },
   {
    "name": "tour-read-1",
-   "eval": "window.__dc.inst.setState({tour:{id:'read',i:1}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-read",
+   "wait": 900
   },
   {
    "name": "measure-read-1",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"run-go\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:1'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-switch\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:1'})})()"
   },
   {
    "name": "tour-read-2",
-   "eval": "window.__dc.inst.setState({tour:{id:'read',i:2}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-read-2",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-map\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:2'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"stage-foot-load\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:2'})})()"
+  },
+  {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
   },
   {
    "name": "tour-read-3",
-   "eval": "window.__dc.inst.setState({tour:{id:'read',i:3}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-read-3",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"dim-map-3\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:3'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-map\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:3'})})()"
   },
   {
    "name": "tour-read-4",
-   "eval": "window.__dc.inst.setState({tour:{id:'read',i:4}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-read-4",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"status-map\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:4'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"dim-map-3\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:4'})})()"
   },
   {
    "name": "tour-read-5",
-   "eval": "window.__dc.inst.setState({tour:{id:'read',i:5}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-read-5",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"info-test\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:5'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"status-map\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:5'})})()"
   },
   {
    "name": "tour-read-6",
-   "eval": "window.__dc.inst.setState({tour:{id:'read',i:6}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-read-6",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-example\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:6'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"change-settings-cmp\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:6'})})()"
   },
   {
-   "name": "tour-time-0",
-   "eval": "window.__dc.inst.setState({tour:{id:'time',i:0}})"
+   "name": "tour-read-7",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
-   "name": "measure-time-0",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-presets\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:0'})})()",
-   "screenshot": true
+   "name": "measure-read-7",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"stage-foot-cmp\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:7'})})()"
+  },
+  {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "name": "tour-read-8",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-read-8",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"info-test\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:8'})})()"
+  },
+  {
+   "name": "tour-read-9",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-read-9",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-witness\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:9'})})()"
+  },
+  {
+   "name": "tour-read-10",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-read-10",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-example\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'read:10'})})()"
+  },
+  {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "click": "tour:tour-end",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({page:'tours'});return 1})()",
+   "wait": 300
   },
   {
    "name": "tour-time-1",
-   "eval": "window.__dc.inst.setState({tour:{id:'time',i:1}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-time",
+   "wait": 900
   },
   {
    "name": "measure-time-1",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-example\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:1'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"view-example\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:1'})})()"
+  },
+  {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
   },
   {
    "name": "tour-time-2",
-   "eval": "window.__dc.inst.setState({tour:{id:'time',i:2}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-time-2",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-path\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:2'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"stage-foot-load\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:2'})})()"
+  },
+  {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
   },
   {
    "name": "tour-time-3",
-   "eval": "window.__dc.inst.setState({tour:{id:'time',i:3}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-time-3",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-map\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:3'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"stage-foot-cmp\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:3'})})()"
   },
   {
-   "name": "tour-shell-0",
-   "eval": "window.__dc.inst.setState({tour:{id:'shell',i:0}})"
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
   },
   {
-   "name": "measure-shell-0",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"subject-chooser\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:0'})})()",
-   "screenshot": true
+   "name": "tour-time-4",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-time-4",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-path\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:4'})})()"
+  },
+  {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "name": "tour-time-5",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-time-5",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-map\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:5'})})()"
+  },
+  {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "click": "tour:tour-end",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({page:'tours'});return 1})()",
+   "wait": 300
   },
   {
    "name": "tour-shell-1",
-   "eval": "window.__dc.inst.setState({tour:{id:'shell',i:1}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-start-shell",
+   "wait": 900
   },
   {
    "name": "measure-shell-1",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"params-test\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:1'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"subject-chooser\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:1'})})()"
   },
   {
    "name": "tour-shell-2",
-   "eval": "window.__dc.inst.setState({tour:{id:'shell',i:2}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-shell-2",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"rail-config\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:2'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"par-alpha\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:2'})})()"
   },
   {
    "name": "tour-shell-3",
-   "eval": "window.__dc.inst.setState({tour:{id:'shell',i:3}})"
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
   },
   {
    "name": "measure-shell-3",
-   "eval": "(function(){var t=document.querySelector('[data-tour=\"card-view\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:3'})})()",
-   "screenshot": true
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"set-top\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:3'})})()"
+  },
+  {
+   "name": "tour-shell-4",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-shell-4",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"params-test\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:4'})})()"
+  },
+  {
+   "name": "tour-shell-5",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-shell-5",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"rail-config\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:5'})})()"
+  },
+  {
+   "name": "tour-shell-6",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "measure-shell-6",
+   "eval": "(function(){var t=document.querySelector('[data-tour=\"card-view\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'shell:6'})})()"
+  },
+  {
+   "click": "tour:tour-end",
+   "wait": 300
   }
  ]
 }

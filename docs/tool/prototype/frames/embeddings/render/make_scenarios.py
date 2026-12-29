@@ -1,18 +1,23 @@
-"""Writes the Embeddings layout's render scenarios (the kit demo's form): sc_walk.json (the screens of the report at
-1440 x 900) and sc_<layer>.json (each layer at the three sizes: rest, running, ran, each popover kind, the rail's pages,
-the Run panel on both routes, a splitter dragged, the dimensions, the examples).
-Usage: python3 make_scenarios.py [frame]; then in the render tool's folder:
-flock /tmp/heavy.lock node render.js <this folder>/sc_<name>.json --out <out>/<name>"""
+"""Writes the Embeddings layout's render scenarios (the kit's form, shared/kit/demo/render/make_scenarios.py):
+sc_walk.json (the screens of the report, 1440 x 900) and sc_<layer>.json (every layer at the three sizes, in both views:
+Settings with nothing run, changed, with a problem, while a stage runs and after each stage; Results with nothing computed,
+on the space, on the witness and the other presets; the popovers, the rail's pages, the examples, the other recording);
+sc_colours.json (the four palettes, both views) and sc_tours.json (every tour, step by step).
+Usage: python3 make_scenarios.py [frame [folder]]; then, in the render tool's folder,
+flock /tmp/heavy.lock node render.js <folder>/sc_walk.json --out <out>/walk"""
 import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/emb/Embeddings.dc.html'
+TO = os.path.join(sys.argv[2], '') if len(sys.argv) > 2 else HERE
 I = 'window.__dc.inst'
-STEPS = ['load', 'test', 'witness', 'nullmap', 'nbrs']
-FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{%s}},function(){c._runGo()});return 1})()" % (I, ','.join('%s:true' % s for s in STEPS))
-THAW = "(function(){var c=%s;c._hostExtra=null;%sc.setState({running:null});return 1})()" % (I, ''.join("c._compute('%s','local');" % s for s in STEPS))
+SIZES = ['1440x900', '1280x800', '1100x760']
+# a stage frozen while it runs (the clock's timer does nothing), at its step k: the picture of a run that is under way
+FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('%%s');setTimeout(function(){var r=c._running(),k=%%d;r.steps.slice(0,k).forEach(function(id){c._compute(id,'local',c._runSubj)});c.setState({running:Object.assign({},r,{i:k,frac:0.6})});},60);return 1})()" % I
+THAW = "(function(){var c=%s;c._hostExtra=null;c._resLatest=c._ranLatest=null;c.setState({running:null,results:{},ranWith:{}});return 1})()" % I
+THAW2 = "(function(){var c=%s;c._hostExtra=null;c.setState({running:null});return 1})()" % I
 
 
 def S(name, **k):
@@ -21,64 +26,99 @@ def S(name, **k):
     return d
 
 
-def layer_steps(L, expert):
-    st = [S('rest'), S('rest-1d', click='tour:dim-map-1'), {'click': 'tour:dim-map-2'},
-          S('ran', click='tour:run-go', waitMax=20000),
-          S('pal-teal', eval="%s.setState({pal:'teal'})" % I), S('pal-rose', eval="%s.setState({pal:'rose'})" % I), S('pal-olive', eval="%s.setState({pal:'olive'})" % I), S('pal-forest', eval="%s.setState({pal:'forest'})" % I),
-          S('info', click='tour:info-map'), {'key': 'Escape'},
-          S('params', click='tour:params-test'), {'key': 'Escape'},
-          S('status', click='tour:status-test'), {'key': 'Escape'},
-          S('more', click='tour:more-map'), {'key': 'Escape'},
-          S('windows', click='tour:tool-map-near'), {'key': 'Escape'},
-          S('map-1d', click='tour:dim-map-1'), S('map-3d', click='tour:dim-map-3'), {'click': 'tour:dim-map-2'},
-          S('arrange', click='tour:rail-arrange'), S('config', click='tour:rail-config'), S('tours', click='tour:rail-tours'), {'click': 'tour:sheet-close'},
-          S('runpanel', click='tour:run-open'), {'key': 'Escape'},
-          {'click': 'tour:route-hpc'}, S('runpanel-hpc', click='tour:run-open'), {'key': 'Escape'}, {'click': 'tour:route-local'},
-          S('split', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I), {'eval': "%s.setState({dragKey:null})" % I},
-          S('settings', click='tour:settings-open'), {'key': 'Escape'},
-          {'click': 'tour:example-bulk'}, S('bulk', click='tour:run-go', waitMax=30000),
-          S('layouts-menu', click='tour:layouts-open'), {'key': 'Escape'},
-          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,runSel:{load:true},exOpen:'par:perplexity'});return 1})()" % I), {'key': 'Escape'}, {'eval': "%s.setState({explain:false,exOpen:null})" % I},
-          S('tsne', eval="(function(){var c=%s;c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()" % I),
-          S('culture02', set={'target': 'tour:subject-chooser', 'value': 'culture_02'}), S('culture02-running', eval=FREEZE, wait=600), {'eval': THAW}, S('culture02-ran', wait='idle'),
-          {'set': {'target': 'tour:subject-chooser', 'value': 'culture_01'}},
-          S('expanded', click='tour:expand-map'), {'click': 'tour:expand-map'},
-          # commit B of block 102: another recording from the list, the path by subregion
-          {'eval': "(function(){var c=%s;c.kitSetView('map','space','pca');c.kitSetView('map','by','rec');return 1})()" % I}, {'click': 'tour:more-map'}, S('other-list', click='tour:pick-more-map-other'), {'key': 'Escape'}, {'key': 'Escape'},
-          S('other', eval="%s.kitSetView('map','other','culture_02')" % I), S('other-tsne', eval="%s.kitSetView('map','space','tsne')" % I), {'eval': "(function(){var c=%s;c.kitSetView('map','space','pca');c.kitSetView('map','other','');return 1})()" % I},
-          S('path-s3', eval="%s.kitSetView('path','sub',2)" % I), S('path-all', eval="%s.kitSetView('path','sub','all')" % I), S('test-info', click='tour:info-test'), {'key': 'Escape'}, {'eval': "(function(){var c=%s;c.kitSetView('path','sub',0);c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()" % I}]
-    if L != 'guided':
-        st += [S('map-and-test', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Map and test'})[0].pick()" % I), S('support', eval="(function(){var c=%s;c.setState({ex:'support'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
-               S('select', eval="%s.kitSelect(['w1_21','w1_22','w1_23','w1_24','w1_25','w1_26','w1_27','w1_28'],'set')" % I),
-               S('space', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='The space'})[0].pick()" % I), S('collapsed', eval="(function(){var c=%s;c.setState({ex:'collapsed'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
-               S('neighbours', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Neighbours'})[0].pick()" % I), S('nbrs-on-map', eval="%s.kitSetView('map','nbrs',true)" % I)]
-    if expert:
-        st += [S('witness', eval="%s.renderVals().arrPresets.filter(function(p){return p.title==='Witness'})[0].pick()" % I), S('witness-bulk', eval="(function(){var c=%s;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()" % I, wait=12000, waitMax=30000),
-               S('witness-contrast', eval="(function(){var c=%s;c.kitSetView('witness','space','contrast');c.kitSetView('nullmap','space','contrast');return 1})()" % I),
-               S('witness-1d', click='tour:dim-witness-1'), S('nullmap-1d', click='tour:dim-nullmap-1')]
+def ev(js, **k):
+    return dict({'eval': "(function(){var c=%s;%s;return 1})()" % (I, js)}, **k)
+
+
+def view(phase, more=''):
+    return ev("c.kitSetPhase('%s',{%s})" % (phase, more), wait=500)
+
+
+def esc():
+    return {'key': 'Escape'}
+
+
+def pop(name, target):
+    """A popover opened, looked at, closed."""
+    return [S(name, click='tour:' + target, wait=300), esc()]
+
+
+def run(stage, name=None):
+    q = {'click': 'tour:run-' + stage, 'waitMax': 120000, 'wait': 1500}
+    return S(name, **q) if name else q
+
+
+def example(ex):
+    """Another example, both stages run again, back in Results."""
+    return [ev("c.setState({ex:'%s'})" % ex, wait=300), view('settings'), run('load'), run('cmp'), view('results')]
+
+
+def steps(layer):
+    high = layer in ('expert', 'author')
+    st = [S('set-rest'), S('set-open', click='tour:row-load', wait=500), S('set-changed', click='tour:plus-perplexity', wait=400)]
+    st += pop('set-info-par', 'i-par-perplexity') + pop('set-info-step', 'i-step-load') + pop('set-info-stage', 'i-stage-load') + pop('set-info-stage-cmp', 'i-stage-cmp')
+    st += [S('set-changed-list', click='tour:set-changed', wait=300), S('set-reset', click='tour:set-reset-all', wait=400), S('set-open-test', click='tour:row-test', wait=500),
+           S('set-advice', eval="(function(){var c=%s;c._setParam('n_null',100);c._setParam('alpha',0.01);return 1})()" % I, wait=400)] + pop('set-problems', 'badge-cmp')
+    st += [ev("c._setParam('n_null',400);c._setParam('alpha',0.05);c._bdSet({open:{}})", wait=300)] + pop('set-steps', 'stage-steps-cmp')
+    st += [{'click': 'tour:route-hpc', 'wait': 200}] + pop('set-job', 'write-load') + [{'click': 'tour:route-local', 'wait': 200},
+           S('set-running', eval=FREEZE % ('load', 0), wait=600), {'eval': THAW, 'wait': 300},
+           S('set-config', click='tour:rail-config', wait=300), S('set-arrange', click='tour:rail-arrange', wait=300), S('set-tours', click='tour:rail-tours', wait=300), {'click': 'tour:sheet-close', 'wait': 300}]
+    # Results with nothing computed
+    st += [view('results'), S('res-empty'), S('res-empty-space', click='tour:preset-space', wait=600), S('res-empty-witness', click='tour:preset-witness', wait=600), view('settings')]
+    # the first stage, looked at
+    st += [run('load', 'set-ran-load'), S('space', click='tour:open-results-load', wait=1200)]
+    st += pop('space-info-rank', 'info-rank') + pop('space-info-map', 'info-map') + pop('space-status', 'status-map') + pop('space-values', 'params-map') + pop('space-more', 'more-map') + pop('space-windows', 'tool-map-near')
+    st += [S('space-2d', click='tour:dim-map-2', wait=400), S('space-1d', click='tour:dim-map-1', wait=400), S('space-expanded', click='tour:expand-map', wait=600), {'click': 'tour:expand-map', 'wait': 400}]
+    # the second
+    st += [S('set-to-cmp', click='tour:bar-next', wait=500), S('set-running-cmp', eval=FREEZE % ('cmp', 2), wait=900), {'eval': THAW2, 'wait': 300}, run('cmp', 'set-ran-cmp'), S('witness', click='tour:open-results-cmp', wait=1200)]
+    st += pop('witness-info', 'info-witness') + pop('witness-status', 'status-witness') + pop('witness-values', 'params-witness') + pop('nullmap-info', 'info-nullmap') + pop('nullmap-status', 'status-nullmap')
+    st += [S('witness-1d', click='tour:dim-witness-1', wait=400), S('witness-contrast', eval="(function(){var c=%s;c.setState({dims:{}});c.kitSetView('witness','space','contrast');c.kitSetView('nullmap','space','contrast');return 1})()" % I, wait=600), ev("c.kitSetView('witness','space','pca');c.kitSetView('nullmap','space','pca')")]
+    st += [S('overview', click='tour:preset-overview', wait=1000)] + pop('test-info', 'info-test') + pop('test-status', 'status-test') + pop('test-values', 'params-test') + pop('path-more', 'more-path')
+    st += [S('path-all', eval="%s.kitSetView('path','sub','all')" % I, wait=500), ev("c.kitSetView('path','sub',0)"), S('select', eval="%s.kitSelect(['w1_3','w1_4','w1_5'],'set')" % I, wait=500), ev("c.kitSelect([],'set')"),
+           S('other', eval="%s.kitSetView('map','other','culture_02')" % I, wait=500), S('tsne-flag', eval="(function(){var c=%s;c.kitSetView('map','other','');c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()" % I, wait=600), ev("c.kitSetView('map','space','pca');c.kitSetView('map','by','rec')"),
+           S('map-and-test', click='tour:preset-map-test', wait=800)]
+    if layer != 'guided':
+        st += [S('neighbours', click='tour:preset-neighbours', wait=800), S('neighbours-on-map', eval="%s.kitSetView('map','nbrs',true)" % I, wait=500), ev("c.kitSetView('map','nbrs',false)")] + pop('neighbours-info', 'info-nbrs')
+    # a setting changed: the bar, the board
+    st += [{'click': 'tour:preset-overview', 'wait': 600}, S('changed', eval="(function(){var c=%s;c._setParam('alpha',0.1);return 1})()" % I, wait=600), S('changed-list', click='tour:bar-info', wait=300), esc(), S('set-out-of-date', click='tour:bar-change', wait=500), ev("c._setParam('alpha',0.05);c._bdSet({open:{}})"),
+           S('set-first-out-of-date', eval="(function(){var c=%s;c._setParam('perplexity',20);return 1})()" % I, wait=500), ev("c._setParam('perplexity',30)"), view('results')]
+    # the examples
+    st += example('bulk') + [S('bulk', wait=600), {'click': 'tour:preset-witness', 'wait': 600}, S('bulk-witness')] + example('support') + [{'click': 'tour:preset-overview', 'wait': 600}, S('support')] + example('collapsed') + [{'click': 'tour:preset-space', 'wait': 600}, S('collapsed')]
+    st += [ev("c.setState({ex:'well'})", wait=300), S('culture02', set={'target': 'tour:subject-chooser', 'value': 'culture_02'}, wait=800), S('culture02-settings', eval="%s.kitSetPhase('settings')" % I, wait=500), run('load'), run('cmp', 'culture02-ran'), S('culture02-witness', click='tour:open-results-cmp', wait=800), {'set': {'target': 'tour:subject-chooser', 'value': 'culture_01'}, 'wait': 500}]
+    st += [S('config', click='tour:rail-config', wait=300), S('arrange', click='tour:rail-arrange', wait=300), {'click': 'tour:sheet-close', 'wait': 300}] + pop('menu', 'settings-open') + pop('layouts', 'layouts-open')
     return st
 
 
+def write(name, sizes, props, st):
+    json.dump({'frame': FRAME, 'sizes': sizes, 'props': props, 'steps': st}, open(TO + 'sc_%s.json' % name, 'w', newline='\n'), indent=1)
+
+
+write('walk', SIZES[:1], {'layer': 'standard'}, steps('standard'))
 for L in ('guided', 'standard', 'expert', 'author'):
-    json.dump({'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': layer_steps(L, L in ('expert', 'author'))}, open(HERE + 'sc_%s.json' % L, 'w'), indent=1)
-json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'expert'}, 'steps': layer_steps('expert', True)}, open(HERE + 'sc_walk.json', 'w'), indent=1)
-print('written', HERE)
+    write(L, SIZES, {'layer': L}, steps(L))
+# the colours round: the Board and the Results of both stages in the four palettes (Standard)
+PAL = ('forest', 'teal', 'rose', 'olive')
 
-# the colours round: rest, a real run by click, then the four palettes (Standard, 1440 x 900)
-COLOURS = [S('rest'), S('ran', click='tour:run-go', waitMax=20000)] + \
-    [S('pal-' + q, eval="%s.setState({pal:'%s'})" % (I, q)) for q in ('forest', 'teal', 'rose', 'olive')]
-json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': COLOURS}, open(HERE + 'sc_colours.json', 'w'), indent=1)
 
-# wave 0 (the freeze): rest and a real run at Standard, and every tour step measured at 1440 x 900 (the kit's tour_measure.js)
-json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': [S('rest'), S('ran', click='tour:run-go', waitMax=20000)]},
-          open(HERE + 'sc_freeze.json', 'w'), indent=1)
+def pals(name):
+    return [S(name + '-' + q, eval="%s.setState({pal:'%s'})" % (I, q), wait=600) for q in PAL]
+
+
+write('colours', SIZES, {'layer': 'standard'}, [S('set-rest')] + pals('set-rest') + [run('load', 'set-ran-load')] + pals('set-ran-load') + [{'click': 'tour:open-results-load', 'wait': 800}] + pals('space')
+      + [view('settings'), run('cmp', 'set-ran-cmp')] + pals('set-ran-cmp') + [{'click': 'tour:open-results-cmp', 'wait': 800}] + pals('witness') + [{'click': 'tour:preset-overview', 'wait': 800}] + pals('overview'))
+# every tour walked from a fresh frame's state, each step measured (the kit's demo/render/tour_measure.js)
 T = json.load(open(os.path.join(HERE, '..', 'embeddings.tours.json')))
 MEAS = ("(function(){var t=document.querySelector('[data-tour=\"%s\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');"
         "var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}"
         "return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'%s'})})()")
-TS = [{'name': 'rest', 'wait': 'idle'}]
+TS = [S('rest')]
 for t in T['tours']:
-    for i, st in enumerate(t['steps']):
-        TS.append({'name': 'tour-%s-%d' % (t['id'], i), 'eval': "%s.setState({tour:{id:'%s',i:%d}})" % (I, t['id'], i)})
-        TS.append({'name': 'measure-%s-%d' % (t['id'], i), 'eval': MEAS % (st['target'], t['id'] + ':' + str(i)), 'screenshot': True})
-json.dump({'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': TS}, open(HERE + 'sc_tours.json', 'w'), indent=1)
+    TS += [ev("c.setState({page:'tours'})", wait=300)]
+    for i, q in enumerate(t['steps']):
+        TS.append(S('tour-%s-%d' % (t['id'], i + 1), click='tour:tour-start-' + t['id'] if i == 0 else 'tour:tour-next', wait=900))
+        TS.append({'name': 'measure-%s-%d' % (t['id'], i + 1), 'eval': MEAS % (q['target'], t['id'] + ':' + str(i + 1))})
+        if q.get('action'):
+            TS.append({'click': 'tour:tour-do', 'waitMax': 120000, 'wait': 1500})
+    TS.append({'click': 'tour:tour-end', 'wait': 300})
+write('tours', ['1440x900', '1100x760'], {'layer': 'guided'}, TS)
+print('written', TO)
