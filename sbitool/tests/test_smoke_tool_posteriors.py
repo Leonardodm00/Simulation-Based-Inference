@@ -47,10 +47,13 @@ Checks
                           `whitened` per group; the calls; a warm-up too short
     test_t89m_structure   `structure` and `cond` against blocks 84 and 85 called directly
     test_t89r_at_a_draw   (block E3) `cond` at its default: the first conditioning draw of `ccorr`,
-                          the grid over the draws, refused while the draws do not mix; the records
-                          written before: read with the limits 0 and 1, out of date
+                          the grid over the draws; draws that do not mix are said, not refused;
+                          the records written before: read with the limits 0 and 1, out of date
     test_t89s_real_node   (block E3) the real flows: a node of 8 windows, and the same node repeated
-                          8 times (64 windows), on the new grid against the prior's range
+                          8 times (64 windows), on the new grid against the prior's range. SKIP
+                          unless SBITOOL_REAL_NODES=1 (about 5 minutes)
+    test_t89u_narrow_node (block E3) the same claim where the truth is known and the draws mix: 45
+                          of 45 pairs unresolved over the prior's range, 0 over the draws'
     test_t89t_sentences   (block E3) no grid above the largest one is printed; numbers with %g; the
                           time of a call
     test_t89n_coarse      (ruling P15) sci/coarse's node code gives the same best vector and J_n on
@@ -101,7 +104,7 @@ A1, A2 = "b/A1", "b/A2"
 WELL = "node:well:" + A1
 SHORT = {PO.K_FLAGGED: False, PO.K_CANDIDATES: 5, PO.K_CHAINS: 6, PO.K_WARMUP: 25, PO.K_KEEP: 50,
          PO.K_GRID: 16, PO.K_N: 5, PO.K_BINS: 10,
-         PO.K_POINT: "best"}        # 6 x 50 draws are never usable: `cond` at a draw is refused
+         PO.K_POINT: "best"}        # not the default, a draw: T89r and T89u test that
 TIMES = ("elapsed_s", "seconds_per_call")       # the summary's timing
 _TMP, _CTX, _T45 = [], {}, []
 
@@ -892,10 +895,7 @@ def test_t89k_refusals():
         refused(run(WELL, "cond", p=dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 300})),
                 "Configuration")
         at299 = dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 299})
-        with usable():
-            PO.run(prj, WELL, "sample", SHORT)
         PO.run(prj, WELL, "cond", at299)
-        PO.run(prj, WELL, "sample", SHORT)          # the units are there: `mixed` False again
         r = PO.read(prj, WELL, "cond")
         u = PO.read(prj, WELL, "sample")["arrays"]["u"][299]
         assert np.array_equal(r["arrays"]["u_star"], u.astype(np.float64))
@@ -1037,19 +1037,26 @@ def test_t89r_at_a_draw():
         _node(prj, p=p)
         PO.run(prj, WELL, "sample", p)
         s = PO.read(prj, WELL, "sample")
-        # draws that do not mix: refused with the engine's reason, and the fix
-        exc = refused(lambda: PO.run(prj, WELL, "cond", p), "The draws cannot be used yet",
-                      s["summary"]["reasons"][0])
-        assert exc.key == PO.K_POINT and "at the best candidate" in exc.what, exc.what
-        assert PO.read(prj, WELL, "cond") is None
+        # draws that do not mix: `cond` runs, marked, with the engine's reasons, as `ccorr` does
+        why = s["summary"]["reasons"]
+        assert s["summary"]["mixed"] is False and len(why) >= 1
+        PO.run(prj, WELL, "cond", p)
+        PO.run(prj, WELL, "ccorr", p)
+        for step in ("cond", "ccorr"):
+            q = PO.read(prj, WELL, step)["summary"]
+            assert (q["draws_usable"], q["mixed"], q["reasons"]) == (False, False, why), (step, q)
 
-        def would_refuse(q):
-            return [v for v in PO.problems(prj, WELL, q) if v["severity"] == "refuse"
-                    and v["key"] == PO.K_POINT]
-        assert [v["line"] for v in would_refuse(p)] == [s["summary"]["reasons"][0]]
-        assert would_refuse(SHORT) == [], "at the best candidate no draw is needed"
-        assert would_refuse(dict(p, **{PO.K_KEEP: 100})) == [], "a longer sample is to be run first"
+        def advice(q):
+            return [v for v in PO.problems(prj, WELL, q) if v["name"] == PO.NAME_POINT]
+        v = advice(p)
+        assert len(v) == 1 and (v[0]["severity"], v[0]["key"], v[0]["line"]) == \
+            ("advise", PO.K_POINT, "; ".join(why)), v
+        assert "best candidate" in v[0]["what"] and "may not be typical" in v[0]["what"], v
+        assert not [q for q in PO.problems(prj, WELL, p) if q["severity"] == "refuse"]
+        assert advice(SHORT) == [], "at the best candidate no draw is needed"
         PO.run(prj, WELL, "cond", SHORT)
+        q = PO.read(prj, WELL, "cond")["summary"]
+        assert (q["draws_usable"], q["reasons"]) == (None, []), q
         # usable draws: the first of the conditioning draws of `ccorr`, on the grid over the draws
         with usable():
             PO.run(prj, WELL, "sample", p)
@@ -1063,6 +1070,8 @@ def test_t89r_at_a_draw():
         PO.run(prj, WELL, "cond", p)
         PO.run(prj, WELL, "ccorr", p)
         c, cc = PO.read(prj, WELL, "cond"), PO.read(prj, WELL, "ccorr")
+        assert c["summary"]["draws_usable"] is cc["summary"]["draws_usable"] is True
+        assert advice(p) == []
         j = int(CO.condition_indices(S, 5, s["params"][PO.K_SEED])[0])
         assert c["summary"]["draw"] == j == cc["arrays"]["condition"][0] and j != 0
         assert (c["params"][PO.K_POINT], c["params"][PO.K_DRAW]) == ("draw", None)
@@ -1112,8 +1121,12 @@ def test_t89r_at_a_draw():
 
 
 def test_t89s_real_node():
-    """Block E3 on the real flows: the node of the project's 8 windows, and the same node with every
-    window repeated 8 times (J -> 8 J: 64 windows, an extrapolation, not data)."""
+    """Block E3 on the real flows, about 5 minutes, only with SBITOOL_REAL_NODES=1: the node of the
+    project's 8 windows, and the same node with every window repeated 8 times (J -> 8 J: 64
+    windows, an extrapolation, not data). These short chains do not mix, and the last digits of the
+    flows differ from process to process: the counts are printed, only their order is asserted."""
+    if os.environ.get("SBITOOL_REAL_NODES", "").strip() != "1":
+        raise unittest.SkipTest("set SBITOOL_REAL_NODES=1 (about 5 minutes)")
     prj = clone("t89s")
     p = dict(SHORT, **{PO.K_POINT: "draw", PO.K_GRID: 50})
     spec, real = "node:batch:b", PS.NodeDensity
@@ -1122,7 +1135,7 @@ def test_t89s_real_node():
         def log_joint(self, U):
             return 8 * real.log_joint(self, U)
     for density, windows in ((real, 8), (Repeated, 64)):
-        with mock.patch.object(PS, "NodeDensity", density), usable():
+        with mock.patch.object(PS, "NodeDensity", density):
             for step in ("node", "sample", "cond"):
                 PO.run(prj, spec, step, p)
             n, s, c = (PO.read(prj, spec, k) for k in ("node", "sample", "cond"))
@@ -1133,14 +1146,57 @@ def test_t89s_real_node():
         was = int((~CO.resolved(before["narrow_two"])).sum())
         print("[T89s] %d windows, G = 50, at draw %d: %d of %d pairs unresolved over the draws' "
               "range, %d over the prior's; J there %.1f nats, at the best vector %.1f, median draw "
-              "%.1f" % (windows, q["draw"], q["n_unresolved"], q["n_pairs"], was, q["J_at_point"],
-                        n["summary"]["J_best"], np.median(J)))
+              "%.1f; the draws usable: %s" % (windows, q["draw"], q["n_unresolved"], q["n_pairs"],
+                                              was, q["J_at_point"], n["summary"]["J_best"],
+                                              np.median(J), q["draws_usable"]))
         assert q["n_pairs"] == 45 and abs(q["J_at_point"] - J[q["draw"]]) < TOL_J * windows
         assert bits(c["arrays"]["limits"], PS.limits(s["arrays"]["u"]))
-        if windows == 8:
-            assert q["n_unresolved"] == 0, q
-        else:       # 43 of 45 over the prior's range on 2026-12-23, at the density's maximum
-            assert q["n_unresolved"] < min(was, 43), (q, was)
+        assert q["draws_usable"] is s["summary"]["mixed"]
+        assert q["n_unresolved"] == 0 if windows == 8 else q["n_unresolved"] < was, (q, was)
+
+
+# ------------------------------------------------------------------ T89u
+class Narrow(Cheap):
+    """Cheap with fixed centres: J(u) = sum_i -|u - mu_i|^2 / (2 SD^2) over n_used windows. In the
+    box's interior its posterior is N(mean of mu_i, SD^2 / n_used I): every conditional's standard
+    deviation is SD / sqrt(n_used) exactly, 0.01 for the well's 4 windows."""
+    SD = 0.02
+
+    def __init__(self, models, Z, max_pairs=PS.MAX_PAIRS):
+        Cheap.__init__(self, models, Z, max_pairs)
+        self.mu = 0.5 + 0.1 * np.random.default_rng(5).uniform(-1, 1, size=self.mu.shape)
+
+
+def test_t89u_narrow_node():
+    """Block E3's claim where the truth is known and the draws mix: a node whose conditionals are
+    0.49 steps of the grid over the prior's range (G = 50, a step of 1 / 49) has none of its 45
+    pairs resolved there, and all of them on the grid over its own draws."""
+    prj = clone("t89u")
+    p = dict(SHORT, **{PO.K_POINT: "draw", PO.K_GRID: 50, PO.K_WARMUP: 100, PO.K_KEEP: 400})
+    sd = Narrow.SD / 2                                              # 4 windows
+    with cheap(), mock.patch.object(PS, "NodeDensity", Narrow):
+        for step in ("node", "sample", "cond", "ccorr"):
+            PO.run(prj, WELL, step, p)
+        n, s, c, cc = (PO.read(prj, WELL, k) for k in ("node", "sample", "cond", "ccorr"))
+        assert s["summary"]["mixed"] is True, s["summary"]["reasons"]
+        assert c["summary"]["draws_usable"] is cc["summary"]["draws_usable"] is True
+        lim, u = c["arrays"]["limits"], c["arrays"]["u_star"]
+        dens = Narrow(None, n["arrays"]["z"])
+        before = CO.distributions(dens, u, 50)
+    new, was = c["arrays"]["narrow_two"], before["narrow_two"]
+    print("[T89u] SD 0.01, G = 50: widths %.3f to %.3f steps over the prior's range, %.2f to %.2f "
+          "over the draws'" % (was.min(), was.max(), new.min(), new.max()))
+    assert int((~CO.resolved(was)).sum()) == 45 and int((~CO.resolved(new)).sum()) == 0
+    assert (c["summary"]["n_unresolved"], c["summary"]["n_pairs"]) == (0, 45)
+    assert cc["summary"]["unresolved_share"] == 0
+    # the counts have room: no width near NARROW_MIN = 0.6 steps
+    assert was.max() < 0.55 and new.min() > 3
+    # and the new grid's widths are the truth, in u: a grid that ends 2.5 SD from the centre on both
+    # sides cuts 5 % of the SD, one that ends at 2.8 SD (the range of 2400 draws goes beyond) 2 %
+    one = c["arrays"]["narrow_one"] * (lim[:, 1] - lim[:, 0]) / 49
+    assert np.abs(one / sd - 1).max() < 0.04, one / sd
+    mean = dens.mu.mean(axis=0)
+    assert np.abs(s["arrays"]["u"].mean(axis=0) - mean).max() < 5 * sd / math.sqrt(400)
 
 
 def test_t89t_sentences():

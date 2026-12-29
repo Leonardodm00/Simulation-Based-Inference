@@ -91,6 +91,7 @@ NOTE_HPC = "this is this computer's time, not the cluster's; one part takes seco
 NAME_RECORDING = "The recording cannot be used"
 NAME_NO_LOCAL = "The local calibration cannot run"
 NAME_UNUSABLE = "The draws cannot be used yet"
+NAME_POINT = "The conditioning point may not be typical"
 
 
 class PosteriorsRefused(Refusal):
@@ -815,7 +816,8 @@ class _CcorrUnits(_Units):
     def merge(self, ctx):
         """Rc, se (p, p) f8, n_resolved (p, p) i8, condition (N,) i8 into the sample's draws,
         r, narrow (N, n_pairs) f4: block 85's correlations_at, unresolved ones included; limits
-        (p, 2) f8: the grid, over the node's draws. `draws_sha256`: the digest of these draws."""
+        (p, 2) f8: the grid, over the node's draws. `draws_sha256`: the digest of these draws;
+        `draws_usable`: False when they do not mix, `reasons` then says why."""
         parts = [_Part(self.file(u)).load() for u in range(self.n)]
         r, narrow = (np.concatenate([q[k] for q in parts]) for k in ("r", "narrow"))
         s = self.sample["summary"]
@@ -825,7 +827,7 @@ class _CcorrUnits(_Units):
                           narrow_min=CO.NARROW_MIN, limits_from=FROM_DRAWS,
                           draws_sha256=self.sample["outputs"]["npz_sha256"],
                           **_grid_needed(narrow, r, self.cfg[K_GRID]),
-                          mixed=s["mixed"], reasons=s["reasons"])
+                          mixed=s["mixed"], draws_usable=s["mixed"], reasons=s["reasons"])
         return {"Rc": avg["R"], "se": avg["se"], "n_resolved": avg["n_resolved"],
                 "condition": self.index, "r": r, "narrow": narrow, "limits": self.limits}, \
             summary, ()
@@ -899,39 +901,32 @@ def _compute_structure(ctx, node):
                            mixed=s["mixed"], reasons=s["reasons"]), ()
 
 
-def _unusable(reason):
-    """The refusal of `cond` at a draw of draws that are not `mixed`; the fix is its key's other value,
-    "best" (a problem's `values` hold numbers only)."""
-    return PosteriorsRefused(NAME_UNUSABLE, reason, "The conditionals are taken at a draw of the "
-                             "node's posterior, and these chains do not give one yet: draw more "
-                             "per chain, or take the conditionals at the best candidate.",
-                             key=K_POINT)
-
-
 def _compute_cond(ctx):
     """conditionals.distributions of p(u | x_i, i in I_n) at u*: a draw of it, or the best vector.
 
     Point "draw": u* = u^(j), j = `inference.conditional.draw`, or, when that is None, the FIRST of
     the conditioning draws of `ccorr`, condition_indices(S, N, seed)[0] (it does not depend on N),
     so that what is shown is one of the conditions the averaged matrix holds; the grid spans the
-    node's draws (`_draws_limits`). Refused while the draws are not `mixed`.
+    node's draws (`_draws_limits`).
     Point "best": u* = u_n; the node's draws are not read, and the grid spans C_n's points by the
     same rule.
+    Given u*, the conditionals are evaluations of pi_n on the grid, exact up to it whatever the
+    draws: draws that do not mix are no reason to refuse. What depends on them is how typical u* is
+    of pi_n, and the grid's limits: `draws_usable` is then False (None at "best", which uses no
+    draws) and `reasons` says why, as in `ccorr`.
     limits (p, 2) f8 in the arrays; `limits_from` and `draws_sha256` (None at "best") say of what."""
     b = _bundle(ctx.project)
     na, ns = _need(ctx, "node")
     G, chosen = ctx.params[K_GRID], ctx.params[K_POINT] == "draw"
-    draw, more = None, {"mixed": None, "reasons": []}
+    draw, more = None, {"mixed": None, "draws_usable": None, "reasons": []}
     if chosen:
         rec = ctx.need(LAYOUT_ID, "sample")
         sa, ss = rec["arrays"], rec["summary"]
-        if not ss["mixed"]:
-            raise _unusable(ss["reasons"][0])
         draw = ctx.params[K_DRAW]
         if draw is None:
             draw = int(CO.condition_indices(ss["S"], 1, ctx.cfg[K_SEED])[0])
         u_star, lim = sa["u"][draw].astype(np.float64), _draws_limits(sa)
-        more = {"mixed": ss["mixed"], "reasons": ss["reasons"]}
+        more = {"mixed": ss["mixed"], "draws_usable": ss["mixed"], "reasons": ss["reasons"]}
     else:
         u_star, lim = na["best_u"], PS.limits(na["cand_u"])
     density = PS.NodeDensity(_models(b), na["z"])
@@ -1272,9 +1267,11 @@ def problems(project, subject, params=None):
                    "it on the cluster. Chains that agree would still not exclude a mode that none "
                    "of them started near.", K_KEEP,
                    values={"draws_per_chain": cfg[K_KEEP]})
-            if cfg[K_POINT] == "draw" and state(project, subject, "sample",
-                                                params)["state"] == "done":
-                out.append(_unusable(s["reasons"][0]).as_problem())     # `cond` would be refused
+            if cfg[K_POINT] == "draw":
+                advise(NAME_POINT, "; ".join(s["reasons"]), "The conditionals are exact at their "
+                       "point, but the point is one of draws that do not mix yet: it may not be "
+                       "typical of the node's posterior, and the grid spans these draws. The best "
+                       "candidate needs no draws and can be chosen instead.", K_POINT)
         if s["draw_beats_best"]:
             advise("A draw is better than the best vector", "%.1f nats above it"
                    % (s["J_max_draw"] - s["J_best"]), "The best vector is the best of the "
@@ -1312,9 +1309,17 @@ def _seconds_per_call(bundle, digest, z, cand_u, points):
     threads): one untimed call, then the least of TIMED_CALLS; above TIMED_WINDOWS windows on the
     first TIMED_WINDOWS, scaled by their number.
 
-    A call is timed by this process's own CPU time, so that what else the machine computes
-    meanwhile does not enter. That time adds up the threads of torch, all busy during a call; it
-    is divided by their number, which gives the elapsed seconds of a call on an idle machine."""
+    A call is timed by this process's own CPU time, so that the time it spends waiting for a
+    processor does not enter. That time adds up the threads of torch; divided by their number it is
+    the elapsed time of a call on an idle machine as long as all of them are busy. Measured on
+    2026-12-29, 2 threads, 8 windows, least of 9 calls: at 2500 points 446.4 ms elapsed, 892.8 ms
+    of CPU time (/ 2 = 446.4); at 500 points 88.2 and 176.1 (88.1); at 10 points 6.5 and 10.5
+    (5.3). So a call of few points, which leaves threads idle part of the time, is underestimated,
+    by a factor of at most the number of threads: expected (not measured) to matter more on a
+    machine with many. A loaded machine can still enter: torch's threads busy-wait for one another,
+    and that is CPU time (a run of 6-point calls beside other work took about 155 ms a call, elapsed
+    and CPU alike, against 6.5 idle for 10 points); the least of the calls is kept for that. What
+    other threads of this process compute meanwhile enters too."""
     import torch
     n, threads = z.shape[1], torch.get_num_threads()
     key = (digest, n, points, threads)
