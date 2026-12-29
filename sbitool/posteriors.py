@@ -355,7 +355,8 @@ def _compute_windows(ctx):
     numbers; n the windows kept, n_span those whole in the span before the removal; excluded = E_r;
     discarded, left_out: the centres of D_r and of L_r that are the centre of a subregion, and
     discarded_absent, left_out_absent those that are not; partition_of: the digest of E_r and the
-    bundle's extraction, equal for two records whose indices j mean the same subregions.
+    bundle's extraction (what the partition of r is formed with): two records of r with one digest
+    number the same subregions.
 
     t_b = min(`inference.span.end_s`, T_rec), T_rec the recording's duration [s] (None: T_rec):
     one span serves the whole project, so an end beyond a shorter recording is clipped, as

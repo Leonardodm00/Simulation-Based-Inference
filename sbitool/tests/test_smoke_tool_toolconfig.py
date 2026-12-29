@@ -269,7 +269,7 @@ def test_t81a_rows():
         assert T.keys(s), s
     assert T.keys() == [r["key"] for r in T.KEYS]
     counts = {s: len(T.keys(s)) for s in T.SECTIONS}
-    assert counts == {"processing": 25, "dynamics": 10, "diagnostics": 13, "inference": 17,
+    assert counts == {"processing": 25, "dynamics": 10, "diagnostics": 13, "inference": 18,
                       "embeddings": 10}, counts
     # the frame's burst defaults equal the detector's (bursts.DEFAULTS)
     d = T.defaults("processing")

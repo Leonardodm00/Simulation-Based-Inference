@@ -62,6 +62,7 @@ TOKEN = "t101"
 B64_FORMS = (10 ** 9, S.B64_MAX, 1000)      # nothing by reference; as shipped; nearly all by reference
 BROWSER_TIMEOUT_S = 1200
 _TMP, _DONE = [], {}
+LATER = {"left_out_here"}     # block E2 (2026-12-29): the row without a control yet; it comes with wave G
 
 
 def _tmpdir(tag):
@@ -217,7 +218,7 @@ def test_t101c_contract():
         # the engine sees the members' draws through the node's inputs; the page says it as a need (SPEC, block 101)
         assert (page[s.id]["name"], page[s.id]["needs"]) == (s.name, ["draws"] if s.id == "node" else needs), page[s.id]
     rows, listed = {q["key"]: q["id"] for q in T.params_for_kit("inference")}, {q["key"]: q["id"] for q in o["rows"]}
-    assert {k: v for k, v in rows.items() if v} == listed and len(listed) == 17, (rows, listed)
+    assert {k: v for k, v in rows.items() if v not in LATER} == listed and len(listed) == 17 and len(rows) == 18, (rows, listed)
     man, d = TP.ctx().b.manifest, o["data"]
     assert [(p["name"], p["range"]) for p in d["model"]["parameters"]] == list(zip(
         man["parameters"]["names"], man["parameters"]["bounds"])) and len(d["model"]["parameters"]) == P_
@@ -231,7 +232,7 @@ def test_t101c_contract():
     _evaluation(prj)
     o, _g = _node(prj, "values")
     assert o["data"]["localWhy"] is None and o["choice"] == WELL and o["answers"][0] == WELL and o["errors"] == []
-    print("[T101c] 11 steps, 17 rows, no error of the host")
+    print("[T101c] 11 steps, 17 rows of 18, no error of the host")
 
 
 # ------------------------------------------------------------------ T101d
