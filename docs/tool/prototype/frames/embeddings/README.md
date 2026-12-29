@@ -4,7 +4,7 @@ Where a recording's windows sit in the cloud of simulated embeddings the network
 can be trusted, and the test that turns "looks different" into a p-value (contract V15 with GD0 to GD11; what it shows is
 section 3 of `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md`). The layout is one object for the shared kit
 (`../shared/kit/`, its README is the interface): panels, parameters, run steps, presets, the time navigator's data. The
-shell, the panels' heads, the popovers, the Run card, the Configuration page, the n-dimensional view and the colours are
+shell, the panels' heads, the popovers, the Settings board, the Configuration page, the n-dimensional view and the colours are
 the kit's.
 
 The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator, encoder or recording).
@@ -14,9 +14,23 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 | `emb_data.py` | The seeded script (seed 20261201): the embeddings (d = 32; 800 held-out simulations; `culture_01`, 4 subregions x 10 windows, the open recording; `culture_02`, 4 x 6), for each recording with the simulations alone the projections (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)) and the other recording on the linear axes, the witness's own plane, the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. `--pipeline` compares that reference with the pipeline's own functions (relative 1e-9). Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
 | `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps; in marked blocks the illustrative computations, with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
-| `make_tours.py` | Writes `embeddings.tours.json` and `embeddings.md`. |
-| `emb_check.js` | The kit's check (`K.all`), then every number of the five steps in the four examples against the Python reference, V15's own rules, and the drawings without the illustrative data (C). |
-| `render/make_scenarios.py` | The render scenarios: `sc_walk.json` and `sc_<layer>.json`. |
+| `make_tours.py` | Writes `embeddings.tours.json`, its copy in `../tours/` and `embeddings.md`; with `--page` the application's tours instead (`sbitool/web/pages/src/embeddings/tours.json`). |
+| `emb_check.js` | The kit's check (`K.all`), then every number of the five steps in the four examples against the Python reference, V15's own rules, the drawings without the illustrative data (C), and the two views (D) with the kit's `views`, `host`, `pageNeeds` and `pageFaults`. |
+| `render/make_scenarios.py` | The render scenarios: `sc_walk.json`, `sc_<layer>.json`, `sc_colours.json`, `sc_tours.json`. |
+
+## Two views (SPEC, wave V, block V4; 2026-12-29)
+
+**Settings** is the kit's board, **Results** the panels (the kit's README (16) to (18)). Two stages:
+
+| Stage | Steps | "Open the results" leads to |
+|---|---|---|
+| `load`, Projections | `load` | `space` (Effective rank, Map in 3D) |
+| `cmp`, Against the simulations | `test`, `witness`, `nullmap`, `nbrs` | `witness` (Witness, Null-referenced map) |
+
+- `space`, `witness` and the panel Effective rank had a lowest layer; they are now in every layer, because a stage leads to them.
+- Each step has `icon`, `about` and `brief`, each parameter `short` (`BOARD` and `SHORT` in `emb_layout.js`).
+- No stage has a `guide`: nothing has to be done on the pictures before going on. No tool declares `sets`: nothing is discarded here.
+- The parameters, their keys and their defaults are unchanged.
 
 ## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 102, 2026-12-22)
 
@@ -81,7 +95,7 @@ python3 gen_emb.py                          # /home/claude/work/frames_d232/emb/
 flock /tmp/heavy.lock node --max-old-space-size=3000 emb_check.js   # ends with ALL PASS n of n checks
 python3 render/make_scenarios.py
 cd /home/claude/work/proto/render
-for L in walk guided standard expert author; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/embeddings/render/sc_$L.json --out <out>/$L; done
+for L in walk guided standard expert author colours tours; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/embeddings/render/sc_$L.json --out <out>/$L; done
 ```
 
 The generated files (the data, the reference, the frame) are not in the repository.
@@ -110,7 +124,7 @@ layout's analysis of the embeddings, not the model's gate, and are named to matc
   the null map wait for their steps: they have the witness's own plane (1D and 2D), on which a window has another place than on
   the map.
 - The path is one line for each subregion; the first at rest, "All" or another from the view options.
-- The card "Map" (between Run and View) shows the map's projection, colour and other recording: one value with the map's "more"
+- The card "Map" (between "Computed with" and View) shows the map's projection, colour and other recording: one value with the map's "more"
   (`kit.setView`, `S.views`).
 - The map's tool "list" opens "Windows and their nearest simulations" beside it: the recording's windows (hover lights the
   point, a click selects the window on the map, the path and the navigator), the chosen window's nearest simulations, and
