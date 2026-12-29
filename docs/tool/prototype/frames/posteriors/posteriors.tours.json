@@ -53,7 +53,7 @@
      }
     },
     {
-     "target": "bar-next",
+     "target": "change-settings-eval",
      "title": "Go on",
      "text": "When they are right, go on to the evaluation.",
      "open": {
