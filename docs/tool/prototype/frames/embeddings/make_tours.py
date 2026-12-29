@@ -1,5 +1,5 @@
 """Writes the Embeddings layout's tours (embeddings.tours.json, the format of shared/tour_rt.js), their copy in
-frames/tours/ and their written tutorial (embeddings.md) from one list, so that the page's steps match the tours' one to
+frames/tours/ and their written tutorial (embeddings.md, copied there too) from one list, so that the page's steps match the tours' one to
 one. With --page it writes the application's tours instead (sbitool/web/pages/src/embeddings/tours.json), which belong to
 the page's own block. Usage: python3 make_tours.py [--page]"""
 import json
@@ -49,7 +49,7 @@ TOURS = [
          S('view-example', 'Outside the support', 'Choose "Outside the support".', 'In this example a stretch of one subregion lies where no simulation goes.', 'A few windows beyond the simulated support: the recording passes as a whole, which is weak evidence.', action='support', expect='isSupport', **res('overview')),
          S('stage-foot-load', 'Run the projections', 'The first stage places the windows among the simulations.', 'The first stage places the windows among the simulations.', 'The path joins them on the same projections.', action='runLoad', expect='loaded', **SET),
          S('stage-foot-cmp', 'Run the comparison', 'Then the second.', 'Then the second: its test flags the windows.', 'The count of flagged windows is no verdict; the test says how many a calibrated check would flag.', action='runCmp', expect='compared', **SET),
-         S('panel-path', 'The path in time', 'The windows of one subregion joined in time; red ones are flagged.', 'The view options choose the subregion, or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.', 'The selection is the kit\'s: the map, the path and the strip share it.', **res('overview')),
+         S('panel-path', 'The path in time', 'The windows of one subregion joined in time; the flagged ones are marked. Choose S3 in the view options.', 'The flagged ones are marked. The view options choose the subregion (here S3), or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.', 'The selection is the kit\'s: the map, the path and the strip share it.', action='showFlagged', expect='flaggedShown', **res('overview')),
          S('panel-map', 'The same windows on the map', 'Selected windows are ringed on the map too.', 'Shift+drag a rectangle on the map to select; their times show on the strip.', 'Selection works in every dimension.', action='selectRun', expect='selected', **res('overview')),
      ]},
     {'id': 'shell', 'title': 'Settings and configuration', 'minutes': 3, 'about': 'the recording, the parameters and where they are written',
@@ -71,8 +71,10 @@ def page_tours():
     out = json.loads(json.dumps([dict(t, steps=[dict(s) for s in t['steps'] if s['target'] != 'view-example']) for t in TOURS]))
     for t in out:
         for s in t['steps']:
-            if s.get('action') == 'selectRun':
+            if s.get('action') in ('selectRun', 'showFlagged'):
                 del s['action'], s['expect']
+            for k in s['text']:
+                s['text'][k] = s['text'][k].replace('Choose S3 in', 'Choose the subregion in').replace(' (here S3)', '')
             if s['target'] == 'card-view':
                 s['text']['guided'] = 'Which panels, and the presets.'
         if t['id'] == 'read':
@@ -97,7 +99,8 @@ def main():
         L += ['## ' + t['title'], '', '*' + t['about'] + ' (' + str(t['minutes']) + ' minutes, ' + str(len(t['steps'])) + ' steps)*', '']
         L += ['%d. **%s.** %s' % (i + 1, s['title'], s['text']['standard']) for i, s in enumerate(t['steps'])]
         L += ['', '**In more detail.** ' + ' '.join(s['text']['expert'] for s in t['steps']), '']
-    open(HERE + 'embeddings.md', 'w', encoding='ascii').write('\n'.join(L))
+    for path in (HERE + 'embeddings.md', COPY.replace('.tours.json', '.md')):
+        open(path, 'w', encoding='ascii').write('\n'.join(L))
     print('written', len(TOURS), 'tours,', sum(len(t['steps']) for t in TOURS), 'steps')
 
 

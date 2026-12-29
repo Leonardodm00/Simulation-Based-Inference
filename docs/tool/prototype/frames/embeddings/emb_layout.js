@@ -188,8 +188,8 @@ function kitLayout(kit) {
     views: { stages: [
       { id: 'load', name: 'Projections', steps: ['load'], check: 'space', next: 'cmp',
         intro: 'Passes the recording\u2019s windows through the trained encoder and draws them among the simulations, in one, two or three dimensions.' },
-      { id: 'cmp', name: 'Against the simulations', steps: ['test', 'witness', 'nullmap', 'nbrs'], check: 'witness', next: null,
-        intro: 'Tests whether the windows look like the simulations the networks were trained on, and shows where they differ and which simulations are nearest.' }] },
+      { id: 'cmp', name: 'Comparison', steps: ['test', 'witness', 'nullmap', 'nbrs'], check: 'witness', next: null,
+        intro: 'Compares the recording with the simulations the networks were trained on: tests whether its windows look like them, and shows where they differ and which simulations are nearest.' }] },
     // one view value, two places: the map's projection and colour in its "more" and in this card (kit.setView, S.views)
     cards: [{ id: 'mapview', title: 'Map', explain: { plain: 'The projection the map is drawn on, what it colours its windows by, and another recording to draw beside this one: the same choices as in the map\u2019s own view options.', formal: 'Projection: PCA (the right singular vectors of the centred matrix P - P_{bar} of the simulated rows and this recording\u2019s), the contrast axes (a_{1} = Delta / |Delta| with Delta = mean(z^{sim}) - mean(z^{real}), then the leading directions of P - P_{bar} orthogonal to a_{1}) or t-SNE with three components; another recording is projected on these axes, (z - P_{bar}) A^{T} with A the axes as rows, which t-SNE does not have; colour: the recording of each window, or whether the discrepancy test flagged it (p_{j} < alpha).' }, rows: function () { return [{ more: 'map.space' }, { more: 'map.by' }, { more: 'map.other' }]; } }],
     // the recording's windows as a list beside the map (the map's tool "list"): hovering a row lights its point, a click
@@ -509,11 +509,14 @@ function kitLayout(kit) {
   SIMS.nbrs = function (P, ex, r) { var q = computeNbrs(P, ex, r); return { nn: q.nn, ref: q.ref, theta: q.nn.map(function (w) { return w.map(function (z) { return D.theta[z[0]]; }); }) }; };
   L.steps.forEach(function (s) { s.compute = function (P, data, R, ex, subj) { var v = SIMS[s.id](P, ex, ri(subj), R); v.sim = { ex: ex, med: v.med }; delete v.med;
     v.digest = JSON.stringify([s.id, ex, subj].concat(s.params.map(function (q) { return P[q]; }), s.needs.map(function (q) { return R[q].digest; }))); return v; }; });
+  // the first subregion with a flagged window
+  function flaggedSub(S) { var E = loaded(S), j = (flagsOf(S) || []).indexOf(true); return E && j >= 0 ? E.win[j].c : null; }
   // the example switch and its tours
   L.example = { name: 'Example', default: 'well', options: [{ id: 'well', label: 'Well specified' }, { id: 'bulk', label: 'Displaced in bulk' }, { id: 'support', label: 'Outside the support' }, { id: 'collapsed', label: 'Collapsed embedding' }] };
   Object.assign(L.tourDo, { bulk: function (k, c) { c.setState({ ex: 'bulk' }); }, support: function (k, c) { c.setState({ ex: 'support' }); }, collapsed: function (k, c) { c.setState({ ex: 'collapsed' }); },
+    showFlagged: function (k) { k.setView('path', 'sub', flaggedSub(k.state())); },
     selectRun: function (k) { var ids = []; for (var j = 20; j < 28; j++) ids.push(wid(M.recs[0].name, j)); k.select(ids, 'set'); } });
-  Object.assign(L.tourOk, { isBulk: function (S) { return S.example === 'bulk'; }, isSupport: function (S) { return S.example === 'support'; }, isCollapsed: function (S) { return S.example === 'collapsed'; } });
+  Object.assign(L.tourOk, { isBulk: function (S) { return S.example === 'bulk'; }, isSupport: function (S) { return S.example === 'support'; }, flaggedShown: function (S) { var c = flaggedSub(S), v = (S.views.path || {}).sub; return c !== null && (v === c || v === 'all'); }, isCollapsed: function (S) { return S.example === 'collapsed'; } });
   // @end
   return L;
 }

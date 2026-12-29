@@ -14,7 +14,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 | `emb_data.py` | The seeded script (seed 20261201): the embeddings (d = 32; 800 held-out simulations; `culture_01`, 4 subregions x 10 windows, the open recording; `culture_02`, 4 x 6), for each recording with the simulations alone the projections (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)) and the other recording on the linear axes, the witness's own plane, the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. `--pipeline` compares that reference with the pipeline's own functions (relative 1e-9). Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
 | `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps; in marked blocks the illustrative computations, with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
-| `make_tours.py` | Writes `embeddings.tours.json`, its copy in `../tours/` and `embeddings.md`; with `--page` the application's tours instead (`sbitool/web/pages/src/embeddings/tours.json`). |
+| `make_tours.py` | Writes `embeddings.tours.json`, `embeddings.md` and their copies in `../tours/`; with `--page` the application's tours instead (`sbitool/web/pages/src/embeddings/tours.json`). |
 | `emb_check.js` | The kit's check (`K.all`), then every number of the five steps in the four examples against the Python reference, V15's own rules, the drawings without the illustrative data (C), and the two views (D) with the kit's `views`, `host`, `pageNeeds` and `pageFaults`. |
 | `render/make_scenarios.py` | The render scenarios: `sc_walk.json`, `sc_<layer>.json`, `sc_colours.json`, `sc_tours.json`. |
 
@@ -25,7 +25,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 | Stage | Steps | "Open the results" leads to |
 |---|---|---|
 | `load`, Projections | `load` | `space` (Effective rank, Map in 3D) |
-| `cmp`, Against the simulations | `test`, `witness`, `nullmap`, `nbrs` | `witness` (Witness, Null-referenced map) |
+| `cmp`, Comparison | `test`, `witness`, `nullmap`, `nbrs` | `witness` (Witness, Null-referenced map) |
 
 - `space`, `witness` and the panel Effective rank had a lowest layer; they are now in every layer, because a stage leads to them.
 - Each step has `icon`, `about` and `brief`, each parameter `short` (`BOARD` and `SHORT` in `emb_layout.js`).

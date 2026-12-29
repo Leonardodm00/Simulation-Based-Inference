@@ -126,9 +126,10 @@ console.log('numbers compared with the Python reference: ' + numbers);
       if (s.expect) { const held = Lay.tourOk[s.expect](c._S()); need(!held, 'tours: ' + t.id + ' step ' + (i + 1) + ' waits: ' + s.expect + ' does not hold before its action'); }
       if (s.action) { Lay.tourDo[s.action](c._kitApi(), c); c._flush(); } const R = F.render(c, 'tour ' + t.id + ' ' + i);
       need(R.rendered.has(s.target), 'tours: ' + t.id + ' step ' + (i + 1) + ' target rendered: ' + s.target);
+      if (s.action === 'showFlagged') { const v = c._viewSpec('path'); need(v.paths.length === 1 && s.text.guided.indexOf('Choose ' + v.paths[0].name + ' in') > 0 && v.pts.some(q => /, flagged$/.test(q.name)), 'tours: the subregion the step names is shown, with a flagged window'); }
       if (s.expect) need(Lay.tourOk[s.expect](c._S()), 'tours: ' + t.id + ' step ' + (i + 1) + ' holds after its action'); }); });
   const md = fs.readFileSync(__dirname + '/embeddings.md', 'utf8').split('\n').filter(l => /^\d+\. \*\*/.test(l)).length; need(md === n, 'tours: the written page has the tours\' ' + n + ' steps');
-  need(fs.readFileSync(__dirname + '/../tours/embeddings.tours.json', 'utf8') === fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8'), 'tours: the copy in frames/tours is this layout\'s');
+  need(fs.readFileSync(__dirname + '/../tours/embeddings.tours.json', 'utf8') === fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8'), 'tours: the copy in frames/tours is this layout\'s'); need(fs.readFileSync(__dirname + '/../tours/embeddings.md', 'utf8') === fs.readFileSync(__dirname + '/embeddings.md', 'utf8'), 'tours: and the copy of the tutorial');
   const acts = [].concat(...T.tours.map(t => t.steps)); ['action', 'expect'].forEach(k => { const L0 = F.mk({})._L(), def = Object.keys(k === 'action' ? L0.tourDo : L0.tourOk); need(def.every(d => acts.some(s => s[k] === d) || d === 'collapsed' || d === 'isCollapsed'), 'tours: no ' + k + ' that no step uses'); }); }
 // D7: the words of the two views, in the layout, its tours and its tutorial
 { const said = ['emb_layout.js', 'embeddings.tours.json', 'embeddings.md', 'make_tours.py'].map(f => [f, fs.readFileSync(__dirname + '/' + f, 'utf8').match(/\b[Ss]tale\b|\bHPC\b|\bRun card\b|\bRun panel\b/g) || []]).filter(q => q[1].length); need(!said.length, 'D7: no old word: ' + JSON.stringify(said)); }
@@ -210,7 +211,7 @@ need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure A
   console.log('(C) values taken away, panels looked at: ' + n + ', of them unchanged: ' + kept); }
 // (D) the two views (SPEC, wave V, block V4)
 async function two() { const end = x => { x._flush(); return x; }, X = F.mk({ phase: null, layer: 'guided' }); let R = F.render(X, 'V4: opened'); const LY = X._L(), V = LY.views;
-  need(V && V.stages.map(g => [g.id, g.name, g.steps.join(), g.check, g.next].join(':')).join('|') === 'load:Projections:load:space:cmp|cmp:Against the simulations:test,witness,nullmap,nbrs:witness:', 'V4: the two stages, their steps, the presets they lead to');
+  need(V && V.stages.map(g => [g.id, g.name, g.steps.join(), g.check, g.next].join(':')).join('|') === 'load:Projections:load:space:cmp|cmp:Comparison:test,witness,nullmap,nbrs:witness:', 'V4: the two stages, their steps, the presets they lead to');
   need(X._phase() === 'settings' && R.rendered.has('settings-view'), 'V4: with nothing computed it opens in Settings');
   // the presets a stage leads to: in every layer, each of their panels too
   V.stages.forEach(g => { const pr = LY.presets.find(p => p.id === g.check); need(pr && !pr.min && Object.values(pr.slots).every(id => !(LY.panels.find(p => p.id === id).min)), 'V4: the preset ' + g.check + ' and its panels are there in every layer'); });
@@ -224,7 +225,7 @@ async function two() { const end = x => { x._flush(); return x; }, X = F.mk({ ph
   { const tools = [].concat(...LY.panels.map(p => p.tools || []), ...(LY.popovers || []).map(p => [].concat(...p.blocks.filter(b => b.kind === 'actions').map(b => b.buttons))), (LY.probe && LY.probe.actions) || []); need(tools.length === 2 && tools.every(t => !('sets' in t)), 'V4: no tool of the pictures sets a parameter'); }
   // the first stage alone, and its results
   end((X._runStage('load'), X)); need(Object.keys(X._results()).join() === 'load' && X._phase() === 'settings', 'V4: the projections run alone, and the view stays'); X.renderVals().setStages[0].open(); R = F.render(X, 'V4: the space');
-  need(X._phase() === 'results' && X._curPreset() === 'space' && X._viewSpec('map') && X._status('rank').kind === 'ok' && R.v.barGo === 'Go to Against the simulations' && !(X._moreRows('map').find(r => r.name === 'Projection').opts.find(o => o.label === 't-SNE').dis), 'V4: the space, with t-SNE, in Guided; then the way to the comparison');
+  need(X._phase() === 'results' && X._curPreset() === 'space' && X._viewSpec('map') && X._status('rank').kind === 'ok' && R.v.barGo === 'Go to Comparison' && !(X._moreRows('map').find(r => r.name === 'Projection').opts.find(o => o.label === 't-SNE').dis), 'V4: the space, with t-SNE, in Guided; then the way to the comparison');
   X._applyPreset('witness'); need(['witness', 'nullmap'].every(id => X._viewSpec(id) === null && /^Not computed yet/.test(X._none(id).reason)), 'V4: the witness and the null map say in their place that they are not computed');
   // the second, on the first one's value
   R.v.barGoTo(); const kept = X._results().load; end((X._runStage('cmp'), X)); need(X._results().load === kept && ['test', 'witness', 'nullmap', 'nbrs'].every(s => s in X._results()), 'V4: the comparison runs its four steps and does not run the first again'); X.renderVals().setStages[1].open(); F.render(X, 'V4: the witness');

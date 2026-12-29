@@ -34,7 +34,7 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 1. **Outside the support.** In this example a stretch of one subregion lies where no simulation goes.
 2. **Run the projections.** The first stage places the windows among the simulations.
 3. **Run the comparison.** Then the second: its test flags the windows.
-4. **The path in time.** The view options choose the subregion, or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.
+4. **The path in time.** The flagged ones are marked. The view options choose the subregion (here S3), or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.
 5. **The same windows on the map.** Shift+drag a rectangle on the map to select; their times show on the strip.
 
 **In more detail.** A few windows beyond the simulated support: the recording passes as a whole, which is weak evidence. The path joins them on the same projections. The count of flagged windows is no verdict; the test says how many a calibrated check would flag. The selection is the kit's: the map, the path and the strip share it. Selection works in every dimension.

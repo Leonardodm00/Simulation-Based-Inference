@@ -210,6 +210,11 @@
    "eval": "(function(){var t=document.querySelector('[data-tour=\"panel-path\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');var se=document.scrollingElement||document.documentElement;function R(e){if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height];}return JSON.stringify({target:R(t),ring:R(r),coach:R(c),scrollLeft:se.scrollLeft,step:'time:4'})})()"
   },
   {
+   "click": "tour:tour-do",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
    "name": "tour-time-5",
    "screenshot": true,
    "audit": true,

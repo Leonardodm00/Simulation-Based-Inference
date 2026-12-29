@@ -209,11 +209,13 @@
      "target": "panel-path",
      "title": "The path in time",
      "text": {
-      "guided": "The windows of one subregion joined in time; red ones are flagged.",
-      "standard": "The view options choose the subregion, or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.",
+      "guided": "The windows of one subregion joined in time; the flagged ones are marked. Choose S3 in the view options.",
+      "standard": "The flagged ones are marked. The view options choose the subregion (here S3), or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.",
       "expert": "The selection is the kit's: the map, the path and the strip share it.",
       "author": "The selection is the kit's: the map, the path and the strip share it."
      },
+     "action": "showFlagged",
+     "expect": "flaggedShown",
      "open": {
       "phase": "results",
       "preset": "overview"
