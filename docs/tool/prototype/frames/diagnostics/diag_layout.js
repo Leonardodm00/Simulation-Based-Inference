@@ -561,6 +561,8 @@ function kitLayout(kit) {
   // the overview's cells: rows of at least 56 px, as many columns as that needs (at least those that fit at 78 px)
   function embOf(S) { return S.results.embedding; }
   function gridGeo(w, n, h) { var Lm = 52, Bm = 36, Tm = 6, rowsMax = Math.max(1, Math.floor((h - Tm - Bm) / 56)), cols = Math.max(Math.ceil(n / rowsMax), Math.min(12, Math.floor((w - Lm - 8) / 78))), rows = Math.ceil(n / cols); return { Lm: Lm, Bm: Bm, Tm: Tm, cols: cols, rows: rows }; }
+  // a name in the width of its cell: cut with an ellipsis where it would run into the next one (hovering gives it whole)
+  function fitName(ctx, t, w) { if (ctx.measureText(t).width <= w) return t; while (t.length > 1 && ctx.measureText(t + '\u2026').width > w) t = t.slice(0, -1); return t + '\u2026'; }
   // the SBC overview: one small plot per parameter, the axes once (on the lower left plot), the band and the reference
   function gridPlot(ctx, r, S, Dr, R) {
     var n = R.per.length, Gg = gridGeo(r.w, n, r.h), Lm = Gg.Lm, Tm = Gg.Tm, Bm = Gg.Bm, cols = Gg.cols, rows = Gg.rows;
@@ -575,7 +577,7 @@ function kitLayout(kit) {
       line(ctx, [[p.x, sy(0)], [p.x + p.w, sy(0)]], S.C.line, 1);
       clip(ctx, p); line(ctx, q.steps.map(function (s) { return [sx(s[0]), sy(s[1])]; }), q.out ? DR.flagged(S) : S.C.accent, q.out ? 1.6 : 1.2); ctx.restore();
       if (k === sel) { ctx.save(); ctx.strokeStyle = S.C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(p.x - 2.5, p.y - 2.5, p.w + 5, p.h + 5); ctx.restore(); }
-      ctx.save(); ctx.font = Dr.font(S, 10, q.out || k === sel); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; var lw = ctx.measureText(S.pname(k)).width; ctx.fillStyle = S.C.surface; ctx.globalAlpha = 0.85; ctx.fillRect(p.x + 1, p.y + 1, lw + 4, 13); ctx.globalAlpha = 1; ctx.fillStyle = q.out ? DR.flagged(S) : S.C.ink; ctx.fillText(S.pname(k), p.x + 3, p.y + 2); ctx.restore();   // the name stays readable over its curve
+      ctx.save(); ctx.font = Dr.font(S, 10, q.out || k === sel); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; var nm = fitName(ctx, S.pname(k), cw - 6), lw = ctx.measureText(nm).width; ctx.fillStyle = S.C.surface; ctx.globalAlpha = 0.85; ctx.fillRect(p.x + 1, p.y + 1, lw + 4, 13); ctx.globalAlpha = 1; ctx.fillStyle = q.out ? DR.flagged(S) : S.C.ink; ctx.fillText(nm, p.x + 3, p.y + 2); ctx.restore();   // the name stays readable over its curve
       hits.push({ x0: p.x - 3, y0: p.y - 3, x1: p.x + p.w + 3, y1: p.y + p.h + 3, id: 'par:' + k, text: S.pname(k) + ': largest gap ' + f(q.D, 3) + (q.out ? ', outside the band (' + (q.shape || UNDEF) + ')' : ', inside the band') + '; click to select' });
     });
     return hits;
