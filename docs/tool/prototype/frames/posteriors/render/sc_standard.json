@@ -297,14 +297,14 @@
    "wait": 9000
   },
   {
-   "name": "overview",
+   "name": "evaluation",
    "screenshot": true,
    "audit": true,
    "click": "tour:open-results-eval",
    "wait": 2500
   },
   {
-   "name": "overview-info-misspec",
+   "name": "evaluation-info-misspec",
    "screenshot": true,
    "audit": true,
    "click": "tour:info-misspec"
@@ -313,46 +313,16 @@
    "key": "Escape"
   },
   {
-   "name": "overview-info-window1",
+   "name": "evaluation-info-local",
    "screenshot": true,
    "audit": true,
-   "click": "tour:info-window1"
+   "click": "tour:info-local"
   },
   {
    "key": "Escape"
   },
   {
-   "name": "overview-more-window1",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:more-window1"
-  },
-  {
-   "key": "Escape"
-  },
-  {
-   "name": "overview-info-marginals",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:info-marginals"
-  },
-  {
-   "key": "Escape"
-  },
-  {
-   "key": "Escape"
-  },
-  {
-   "name": "overview-more-marginals",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:more-marginals"
-  },
-  {
-   "key": "Escape"
-  },
-  {
-   "name": "overview-info-windows",
+   "name": "evaluation-info-windows",
    "screenshot": true,
    "audit": true,
    "click": "tour:info-windows"
@@ -361,10 +331,28 @@
    "key": "Escape"
   },
   {
-   "name": "overview-more-windows",
+   "name": "evaluation-more-windows",
    "screenshot": true,
    "audit": true,
    "click": "tour:more-windows"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "evaluation-info-window1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-window1"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "evaluation-more-window1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-window1"
   },
   {
    "key": "Escape"
@@ -394,6 +382,33 @@
    "audit": true,
    "click": "tour:preset-verdict",
    "wait": 1500
+  },
+  {
+   "name": "overview-info-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-marginals"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "overview-values-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-marginals"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "overview-more-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-marginals"
+  },
+  {
+   "key": "Escape"
   },
   {
    "name": "window-selected",
@@ -776,7 +791,7 @@
    "wait": 9000
   },
   {
-   "name": "mis-overview",
+   "name": "mis-evaluation",
    "screenshot": true,
    "audit": true,
    "click": "tour:open-results-eval",

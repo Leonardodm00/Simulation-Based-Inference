@@ -71,10 +71,10 @@ def scenario(li):
            E('regions-selected', "c._P('strip').click('r3',c._kitApi(),{})", wait=700), S('regions-left-out', click='tour:tool-subs-leave-out', wait=700), S('regions-bar', click='tour:bar-info'), esc(), S('board-left-out', click='tour:bar-change', wait=700), S('board-left-out-row', **view('settings', "param:'left_out_here'")),
            S('board-win-again', **stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), E('regions-time', "c.kitSetTime(5.12,20.48)", wait=700), S('regions-span', click='tour:tool-strip-span', wait=700),
            ev("c._setParam('span_a',0);c._setParam('span_b',30);c._setParam('left_out_here',[]);c.kitSetTime(0,30);c.kitSelect([],'set')"), dict(view('settings')), dict(stage('win'))]
-    st += [S('board-running', eval=FREEZE % ('eval', 1), wait=700), {'eval': THAW, 'wait': 300}, S('board-eval', **stage('eval')), S('overview', click='tour:open-results-eval', wait=2500)]
-    for p in ('misspec', 'window1', 'marginals', 'windows'):
-        st += [q for q in panel('overview', p) if not (p == 'marginals' and 'values' in q.get('name', ''))]
-    st += [dict(view('settings')), S('board-node', **stage('node')), S('structure', click='tour:open-results-node', wait=2500), S('overview-full', click='tour:preset-verdict', wait=1500),
+    st += [S('board-running', eval=FREEZE % ('eval', 1), wait=700), {'eval': THAW, 'wait': 300}, S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2500)]
+    for p in ('misspec', 'local', 'windows', 'window1'):
+        st += panel('evaluation', p)
+    st += [dict(view('settings')), S('board-node', **stage('node')), S('structure', click='tour:open-results-node', wait=2500), S('overview-full', click='tour:preset-verdict', wait=1500)] + panel('overview', 'marginals') + [
            E('window-selected', "c.kitSelect(['w1-7'],'set')"), S('window-detail', click='tour:tool-windows-detail'), esc(), E('marginals-selected', "c.kitSelect(['g_AMPA','tau_m','rate_bg'],'set')"), E('marginals-scrolled', "c._scrollBy('marginals',400);c.setState({})"), ev("c.kitSelect([],'set')")]
     for ps, panels, least in PRESETS:
         if li < least:
@@ -92,7 +92,7 @@ def scenario(li):
     st += [S('regions-full', click='tour:preset-regions', wait=1500), S('regions-expand', click='tour:expand-strip', wait=800), {'click': 'tour:expand-strip', 'wait': 500},
            S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), S('tours', click='tour:rail-tours'), {'click': 'tour:sheet-close', 'wait': 300},
            S('menu', click='tour:settings-open'), esc(), S('layouts', click='tour:layouts-open'), esc(), S('recordings', click='tour:subject-chooser'), esc(),
-           {'click': 'tour:preset-verdict', 'wait': 1000}, S('mis', click='tour:example-mis', wait=800), S('board-mis', click='tour:bar-change', wait=700), dict(stage('win')), dict(stage('eval')), S('mis-overview', click='tour:open-results-eval', wait=2000), S('mis-flag', click='tour:status-misspec'), esc()]
+           {'click': 'tour:preset-verdict', 'wait': 1000}, S('mis', click='tour:example-mis', wait=800), S('board-mis', click='tour:bar-change', wait=700), dict(stage('win')), dict(stage('eval')), S('mis-evaluation', click='tour:open-results-eval', wait=2000), S('mis-flag', click='tour:status-misspec'), esc()]
     return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': LAYERS[li]}, 'steps': st}
 
 
@@ -101,7 +101,7 @@ ALL = [dict(stage('win')), dict(stage('eval')), dict(stage('node'))]
 
 def light_scenario():
     out = [ev("c.setState({pal:'forest'})", wait=1000), S('board-rest'), S('board-win', **stage('win')), S('regions', click='tour:open-results-win', wait=2500), E('regions-selected', "c._P('strip').click('r3',c._kitApi(),{})", wait=700), S('regions-left-out', click='tour:tool-subs-leave-out', wait=700), S('board-left-out', click='tour:bar-change', wait=700),
-           dict(stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), dict(view('settings')), S('board-eval', **stage('eval')), S('overview', click='tour:open-results-eval', wait=2500), dict(view('settings')), S('board-node', **stage('node'))]
+           dict(stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), dict(view('settings')), S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2500), dict(view('settings')), S('board-node', **stage('node'))]
     out += [S('structure', click='tour:open-results-node', wait=2000), S('conditional', click='tour:preset-conditional', wait=1500), S('predictive', click='tour:preset-predictive', wait=1500), S('verdict', click='tour:preset-verdict', wait=1500)]
     return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': 'standard'}, 'steps': out}
 

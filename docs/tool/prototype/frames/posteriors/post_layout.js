@@ -373,7 +373,7 @@ function kitLayout(kit) {
     views: { stages: [
       { id: 'win', name: 'Regions and windows', steps: ['windows'], check: 'regions', next: 'eval', guide: 'Check the regions and windows, then go on.',
         intro: 'Cuts the recording into windows and keeps those given to the networks. Leaving a subregion out gives the windows that stay other draws of the same posteriors.' },
-      { id: 'eval', name: 'Evaluation', steps: ['gate', 'draws', 'summaries', 'local'], check: 'verdict', next: 'node', guide: 'Read the check before any posterior.',
+      { id: 'eval', name: 'Evaluation', steps: ['gate', 'draws', 'summaries', 'local'], check: 'evaluation', next: 'node', guide: 'Read the check before any posterior.',
         intro: 'Checks that the windows look like the simulations, then draws the posterior of each window and summarises it.' },
       { id: 'node', name: 'Node', steps: ['node', 'sample', 'structure', 'cond', 'ccorr'], check: 'structure', next: 'ppc',
         intro: 'Takes a group of windows as recordings of one parameter set and draws their joint posterior, its structure and its conditionals. The group is chosen on the card Node in Results.' },
@@ -387,6 +387,7 @@ function kitLayout(kit) {
     presets: [
       { id: 'verdict', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'window1', s3: 'marginals', s4: 'windows' } },
       { id: 'regions', title: 'Regions and windows', arrangement: 'side-main', slots: { s1: 'subs', s2: 'strip' } },
+      { id: 'evaluation', title: 'Evaluation', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'local', s3: 'windows', s4: 'window1' }, sizes: { g0: [0.56, 0.44] } },
       { id: 'structure', title: 'Structure', arrangement: 'side-two', slots: { s1: 'corr', s2: 'pairs', s3: 'sloppy' }, sizes: { g1: [0.6, 0.4] } },
       { id: 'conditional', title: 'Conditionals', min: 1, arrangement: 'side-main', slots: { s1: 'ccorr', s2: 'cond' } },
       { id: 'predictive', title: 'Predictive check', arrangement: 'main-strip', slots: { s1: 'ppc', s2: 'windows' } },
@@ -752,7 +753,7 @@ function kitLayout(kit) {
           estimator: 'per-bin quantiles and empirical tail probabilities of the simulated windows; bursts counted with a threshold of 0.1 and hysteresis at half of it', code: 'not built yet (block 92)', keys: 'the step "Posterior predictive check": band, pband, recF, postF, p',
           sources: [{ tag: 'kb', text: 'Deistler et al., practical guide, sec. 3.4, Fig. 7b, 10f (posterior predictive checks).' }, { tag: 'own', text: 'The simulated windows are illustrative (the frame\u2019s script); the features follow the names of the Processing layout\u2019s statistics; the burst detection here is the frame\u2019s own.' }] } },
       // -------------------------------------------------------------- local calibration
-      { id: 'local', title: 'Local calibration', shape: 'free', step: 'local', min: 2, selects: true,
+      { id: 'local', title: 'Local calibration', shape: 'free', step: 'local', selects: true,
         count: function (S) { return selWin(S) === null ? null : '1 window in evidence'; },
         status: function (S) { var m = markOf(S); if (m) return m; var Q = S.results.local; if (!Q) return null; var n = Q.w.length, nin = insideOf(Q);
           return nin < n ? { kind: 'flag', reason: (n - nin) + ' of ' + n + ' windows leave the band at some level (experimental).' } : { kind: 'ok', reason: 'All ' + n + ' windows stay within the band at every level (experimental).' }; },

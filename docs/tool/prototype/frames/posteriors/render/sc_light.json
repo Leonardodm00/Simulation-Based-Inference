@@ -79,7 +79,7 @@
    "wait": 9000
   },
   {
-   "name": "overview",
+   "name": "evaluation",
    "screenshot": true,
    "audit": true,
    "click": "tour:open-results-eval",

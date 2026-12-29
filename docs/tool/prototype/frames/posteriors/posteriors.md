@@ -11,8 +11,8 @@ posteriors over the 23 parameters of a placeholder model (simulator-style names,
 window's of known form, so that the node's product and its conditionals have closed forms; 5 networks; 5 subregions,
 one of them discarded in Processing; 44 windows of a 30-s recording; a well-specified and a misspecified example.
 
-Layers: Guided shows the regions, the check, the windows, the marginals and the structure; Standard adds the
-conditional distributions and correlations; Expert adds the networks and the local calibration; Author adds the
+Layers: Guided shows the regions, the check, the local calibration, the windows, the marginals and the structure; Standard adds the
+conditional distributions and correlations; Expert adds the networks; Author adds the
 result keys in every information panel.
 
 ## From the windows to the node

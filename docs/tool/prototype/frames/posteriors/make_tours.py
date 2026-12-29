@@ -27,7 +27,7 @@ def st(target, title, text, action=None, expect=None, open_=None):
 
 
 SET, REG = {'phase': 'settings'}, {'phase': 'results', 'preset': 'regions'}
-OVER = {'phase': 'results', 'preset': 'verdict'}
+OVER, EVAL = {'phase': 'results', 'preset': 'verdict'}, {'phase': 'results', 'preset': 'evaluation'}
 
 
 def res(preset, layer='standard'):
@@ -44,8 +44,8 @@ TOURS = [
          st('panel-strip', 'Check the windows', 'The bands are the windows that will be used, between the two limits of the span.', open_=REG),
          st('change-settings-eval', 'Go on', 'When they are right, go on to the evaluation.', open_=REG),
          st('stage-foot-eval', 'Evaluate', 'It checks the windows, then draws the posterior of each.', 'runEval', 'eval', SET),
-         st('panel-misspec', 'The check comes first', 'The bars are the statistic of simulated windows, the dots under them this recording\'s windows. Read it before any posterior.', open_=OVER),
-         st('panel-windows', 'The windows along the recording', 'Each window\'s median and interval for one parameter. Click a window to see it alone.', 'selectWin', 'selWin', OVER),
+         st('panel-misspec', 'The check comes first', 'The bars are the statistic of simulated windows, the dots under them this recording\'s windows. Read it before any posterior.', open_=EVAL),
+         st('panel-windows', 'The windows along the recording', 'Each window\'s median and interval for one parameter. Click a window to see it alone.', 'selectWin', 'selWin', EVAL),
          st('stage-foot-node', 'The node', 'A node is a group of windows taken as recordings of one parameter set. It starts as the whole well.', 'runNode', 'node', SET),
          st('panel-corr', 'Its structure', 'Which parameters move together in the posterior of the node.', open_=res('structure', 'guided')),
          st('card-node', 'Another node', 'Choose a window, a region, a well, or a level of your own. Each keeps its own results.', open_=OVER)]},
@@ -61,7 +61,7 @@ TOURS = [
          st('view-example', 'A misspecified example', 'Switch the example: a stretch of the recording is unlike the simulations. The results are out of date until you run again.', 'mis', 'mis', OVER),
          st('stage-foot-win', 'Run again', 'Cut the windows of this example.', 'runWin', 'ranMisWin', SET),
          st('stage-foot-eval', 'Evaluate again', 'Then check and draw them.', 'runEval', 'ranMis', SET),
-         st('status-misspec', 'The flag', 'The check is flagged: its icon opens the reason. Every posterior panel carries the same mark.', 'flagStatus', None, OVER),
+         st('status-misspec', 'The flag', 'The check is flagged: its icon opens the reason. Every posterior panel carries the same mark.', 'flagStatus', None, EVAL),
          st('view-example', 'Back to the well-specified example', 'Switch back.', 'well', 'well', OVER)]},
     {'id': 'run', 'title': 'The settings and the cluster', 'minutes': 3, 'about': 'change a setting, ask how long a step takes, prepare the job for the cluster',
      'steps': [
@@ -111,8 +111,8 @@ def main():
          'posteriors over the 23 parameters of a placeholder model (simulator-style names, with units and prior ranges), each',
          'window\'s of known form, so that the node\'s product and its conditionals have closed forms; 5 networks; 5 subregions,',
          'one of them discarded in Processing; 44 windows of a 30-s recording; a well-specified and a misspecified example.', '',
-         'Layers: Guided shows the regions, the check, the windows, the marginals and the structure; Standard adds the',
-         'conditional distributions and correlations; Expert adds the networks and the local calibration; Author adds the',
+         'Layers: Guided shows the regions, the check, the local calibration, the windows, the marginals and the structure; Standard adds the',
+         'conditional distributions and correlations; Expert adds the networks; Author adds the',
          'result keys in every information panel.', '']
     for t in TOURS:
         L += ['## ' + t['title'], '', t['about'][0].upper() + t['about'][1:] + '.', '']

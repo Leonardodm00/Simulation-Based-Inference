@@ -77,7 +77,7 @@
      "text": "The bars are the statistic of simulated windows, the dots under them this recording's windows. Read it before any posterior.",
      "open": {
       "phase": "results",
-      "preset": "verdict"
+      "preset": "evaluation"
      }
     },
     {
@@ -86,7 +86,7 @@
      "text": "Each window's median and interval for one parameter. Click a window to see it alone.",
      "open": {
       "phase": "results",
-      "preset": "verdict"
+      "preset": "evaluation"
      },
      "action": "selectWin",
      "expect": "selWin"
@@ -221,7 +221,7 @@
      "text": "The check is flagged: its icon opens the reason. Every posterior panel carries the same mark.",
      "open": {
       "phase": "results",
-      "preset": "verdict"
+      "preset": "evaluation"
      },
      "action": "flagStatus"
     },

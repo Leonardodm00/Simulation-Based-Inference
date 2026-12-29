@@ -27,6 +27,6 @@ def page_data(sim):
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/post'
 data = page_data(json.load(open(os.path.join(OUT, 'data', 'post_data.json'))))
 tours = json.load(open(HERE + 'posteriors.tours.json', encoding='utf8'))
-props = {"preset": {"editor": "enum", "options": ["verdict", "regions", "structure", "conditional", "predictive", "ensemble"], "default": "verdict"},
+props = {"preset": {"editor": "enum", "options": ["verdict", "regions", "evaluation", "structure", "conditional", "predictive", "ensemble"], "default": "verdict"},
          "example": {"editor": "enum", "options": ["well", "mis"], "default": "well"}}
 print('written', kit_build.build('Posteriors', [HERE + 'post_layout.js', HERE + 'post_core.js'], data, os.path.join(OUT, 'Posteriors.dc.html'), tours=tours, props=props))

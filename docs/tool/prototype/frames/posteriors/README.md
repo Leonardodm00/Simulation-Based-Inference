@@ -66,13 +66,15 @@ The ids of the problems the engine has too are `"<name>:<configuration key>"`, s
 | Stage | Steps | "Open the results" leads to |
 |---|---|---|
 | `win`: Regions and windows | windows | `regions` (new) |
-| `eval`: Evaluation | gate, draws, summaries, local | `verdict` |
+| `eval`: Evaluation | gate, draws, summaries, local | `evaluation` (new) |
 | `node`: Node | node, sample, structure, cond, ccorr | `structure` |
 | `ppc`: Predictive check | ppc (a job for the cluster; held, so "Not available yet") | `predictive` |
 
 - **`regions`**: the panels `subs` (the probe: subregions in their colours, outlines by state: fed, left out, discarded in Processing, excluded)
   and `strip` (per subregion its IFR, the windows fed as bands, the span's two limits). Both read the record `windows` (`subregions`, `nSpan`,
   `excluded`) and `kit.data.probe`, which the application's adapter has to give (wave G). A click selects a subregion.
+- **`evaluation`**: the check, the local calibration, the windows along the recording, one window: only what the stage fills; Overview, whose
+  Marginals waits for the node, is for later. `local` is therefore in every layer.
 - **Tools that set a setting**: "Leave out the selected" and "Put back the selected" (`left_out_here`), "Use the time shown as the span" (`span_a`,
   `span_b`; before, a button on a card, which Results no longer allows). Discarded subregions and excluded electrodes are Processing's: read only.
 - **A new parameter** `left_out_here` (`inference.left_out_subregions_by_recording`), centre electrodes, empty by default.
