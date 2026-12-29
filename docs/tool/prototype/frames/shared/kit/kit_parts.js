@@ -12,7 +12,7 @@
 var KIT_N = (typeof KIT_NAMES !== 'undefined' && KIT_NAMES) || {};
 // the eight states (U9): one name (shared/names.json "states") and one mark each; the colour is a palette variable
 var KIT_STATES = (function () {
-  var N = KIT_N.states || {}, D = { notrun: 'Not run', waiting: 'Waiting', running: 'Running', done: 'Done', stale: 'Stale', failed: 'Failed', blocked: 'Blocked', flagged: 'Flagged' };
+  var N = KIT_N.states || {}, D = { notrun: 'Not run', waiting: 'Waiting', running: 'Running', done: 'Done', stale: 'Out of date', failed: 'Failed', blocked: 'Blocked', flagged: 'Flagged' };
   var I = { notrun: 'M8 2.6a5.4 5.4 0 1 0 .01 0z', waiting: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M8 8h.01',
     running: 'M8 2.6v1.8 M8 11.6v1.8 M2.6 8h1.8 M11.6 8h1.8 M4.2 4.2l1.3 1.3 M10.5 10.5l1.3 1.3 M4.2 11.8l1.3-1.3 M10.5 5.5l1.3-1.3',
     done: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M5.4 8.2l1.8 1.8 3.5-3.7', stale: 'M12.9 6.4A5.2 5.2 0 1 0 13.2 9.4 M13.2 3.2v3.3H9.9',

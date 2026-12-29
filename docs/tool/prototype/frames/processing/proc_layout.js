@@ -645,7 +645,7 @@ function kitLayout(kit) {
     views: { stages: [
       { id: 'pre', name: 'Preprocessing', steps: ['filt', 'ref', 'det', 'win'], check: 'check', next: 'an',
         intro: 'Cleans the voltage, finds the spikes of each electrode, and forms the subregions and the windows the model reads.',
-        guide: 'Check each electrode\u2019s rate and each subregion\u2019s activity. Exclude what should not enter the analysis, then run the analysis.' },
+        guide: 'Check the electrodes and the subregions.' },
       { id: 'an', name: 'Analysis', steps: ['rates', 'bursts', 'stats', 'hist'], check: 'activity', next: null,
         intro: 'Describes the activity of the electrodes that were kept: their rates and bursts, one by one and over the whole well.' }] },
     presets: [

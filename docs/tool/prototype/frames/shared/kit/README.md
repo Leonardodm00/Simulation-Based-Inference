@@ -170,7 +170,7 @@ function kitLayout(kit) {
 - Parameters: one row = name (with a dot when it differs from the default), the current value with its unit, a
   slider and a typed field (or chips, or a switch), the default and the key. Typed values commit on Enter or blur,
   clamped to the range. Locked while running.
-- Run card: route, Run (runs the checklist here; on the HPC it opens the job), "n of m steps" (opens the Run panel),
+- Run card: route, Run (runs the checklist here; on the cluster it opens the job), "n of m steps" (opens the Run panel),
   the progress, the problems' count. Run panel: route with one line each on what differs, Problems (when any), the
   checklist, the parameters grouped by step, then Run or the job with Copy, its file and Load results.
 - Checklist: by default every step not done and up to date is checked; a needed step is checked and locked with
@@ -293,13 +293,13 @@ All additions are optional fields; nothing earlier changed meaning except the to
 | U7 | ONE formatter, `kit.fmt` (= `kitDraw().fmtx`): `num(v, dec)` (true minus), `span(a, b, unit)` ("0.00 - 30.00 s" with an en dash), `range`, `pct(x, dec=1)`, `level(x)` ("95 %"), `alpha(x)` ("0.05"), `unit(u)` (micro sign), `axis(q, unit)` (lowercase "quantity, unit"). Tick labels use the true minus; axis titles render `_{}` and `^{}` (`D.rich`); the navigator's strip ends with "time, s"; the status bar's span and the navigator's fields have two decimals; a held variance has one decimal. | write numbers through `kit.fmt` |
 | U8 | Popover titles: the panel's title, then the kind as a muted word. A `bool` reads "On" / "Off" in its whole row. A `choice` whose options are all numbers FAILS the check: declare it `int` / `float` with `range` and `options`. | re-declare numeric choices |
 | U8 (fixed) | A `choice` with fewer than two options, or any parameter with `fixed: '<why>'`, is drawn as plain text: name, value, key, the muted word "fixed" with the reason on hover; no chips, no field, no default line; it never makes a step stale. | nothing |
-| U9 | The eight states, one name and one mark each (`kit.states`): Not run, Waiting, Running, Done, Stale, Failed, Blocked, Flagged; a panel's status kinds map onto them (ok -> Done, flag -> Flagged, needs -> Blocked, computing -> Running). The stepper's "refused" is now "blocked" (`kt-st-blocked`; `refused` still accepted). Problems: "Problems n" with "a cannot be written - b advice". `D.flagged(S)`: the flag colour for a flagged item. | draw flagged items in `D.flagged(S)`, no glyph |
+| U9 | The eight states, one name and one mark each (`kit.states`): Not run, Waiting, Running, Done, Out of date, Failed, Blocked, Flagged; a panel's status kinds map onto them (ok -> Done, flag -> Flagged, needs -> Blocked, computing -> Running). The stepper's "refused" is now "blocked" (`kt-st-blocked`; `refused` still accepted). Problems: "Problems n" with "a cannot be written - b advice". `D.flagged(S)`: the flag colour for a flagged item. | draw flagged items in `D.flagged(S)`, no glyph |
 | U10 | `S.C.role`: `chosen`, `recording` (per recording id, fixed by the project's order), `simulations`, `bursts`, `subregion` (the nine; `S.C.subregion(k)`, k from 1), `window`, `flagged`, `selection`, `hover`; `S.C.recording(id)`. Measured in `kit_colors.json` (`roleMeasures`). | use the roles |
 | U12 | Icons `focus`, `neighbours`; `list` means "choose the items shown". | |
 | U13 | With Explanations on, a small "i" beside every parameter row and card heading whose `explain` id (default: its own id) the shared explanations hold; it opens the explanation in place at the current layer. The layers' table: `KIT_LAYER_TABLE` (Guided: the plain parts; Standard: definitions and estimators; Expert: every panel, keys and code; Author: what writes the project). The navigator is full where `time.play` is set, compact elsewhere, whatever `panel.nav` says (the check warns). The first preset must be "Overview". | name your presets; set `explain` ids where they differ |
 | K | Every expanded panel's companions are laid out; `_layout()` always has `companions` (an empty list outside the expanded view). | nothing |
 | Tours (U13) | A tour step may carry `open: {page, rp, pop, zoom}` (the state that shows its target). The highlight is computed from the target's rectangle after layout and scroll and recomputed on every update, resize and scroll; a target outside the view is scrolled into view inside its scroller, never the document sideways; a target that cannot be found draws no frame (the Author layer says which); the coach card stands right, left, below or above its target, never over it. Checked in node (every step's target on the page) and in the render (`demo/render/sc_tours.json` + `tour_measure.js`: at 1440 x 900, 1100 x 760 and 1750 x 1245 the highlight contains its target within 4 px, scrollLeft 0, the card clear of the target). | give `open` to a step whose target lies in a page, a popover or the Run panel |
-| GD6 (HPC) | On "This computer" an HPC-only step is shown disabled with its reason and takes no part in a run; on "The HPC" it is chosen and its needs follow; Load results marks every loaded step done. | nothing |
+| GD6 (HPC) | On "This computer" an HPC-only step is shown disabled with its reason and takes no part in a run; on "The cluster" it is chosen and its needs follow; Load results marks every loaded step done. | nothing |
 
 ## Added 2026-12-02 (7): the Posteriors fixes, and step 2b (the parts outside a layout, names.json, the display scale, long keys)
 
@@ -364,7 +364,7 @@ var set = { layer: 'standard', explain: false, motion: true, palette: 'forest' }
 kitTopbar(root, { name: 'Front page', model: 'cortical_9el_v2', layouts: '', settings: { value: set, onChange: function (k, v) { set[k] = v; kitApplySettings(root, set); }, page: { title: 'Front page', items: [{ id: 'logo', label: 'Play the opening logo again' }] } } });
 var card = kitCard(document, 'Parameters'), lvl = kitField(document, { label: 'Band level', value: 0.95, range: [0.5, 0.999], display: { factor: 100, unit: '%' }, onCommit: save });
 card.kitBody.appendChild(kitRow(document, 'Band level', [kitChip(document, '95 %', { on: true, onClick: function () { lvl.kitSet(0.95); } }), lvl])); grid.appendChild(card);
-card.kitBody.appendChild(kitRow(document, 'Where', [kitSeg(document, [{ v: 'local', label: 'This computer' }, { v: 'hpc', label: 'The HPC' }], 'local', setRoute)]));
+card.kitBody.appendChild(kitRow(document, 'Where', [kitSeg(document, [{ v: 'local', label: 'This computer' }, { v: 'hpc', label: 'The cluster' }], 'local', setRoute)]));
 head.appendChild(kitInfoButton(document, { title: 'Discrepancy test', parts: [{ head: 'What it is', paras: ['T = |s_{obs} - s_{sim}|^{2}'] }] }));
 head.appendChild(kitStatusIcon(document, 'flagged', { reason: 'the test did not pass' }));
 kitStepper(runEl, { steps: [{ id: 'a', name: 'Summaries', state: 'done', duration: 1.6 }, { id: 'b', name: 'Embedding', state: 'running', elapsed: 0.8 }], total: 2.4 });
@@ -589,7 +589,7 @@ a step without `run` behaves exactly as before (a frame that declares none is un
 | reject | with an Error or `{name, line, what}`: the step is Failed (stepper and the panels it fills, reason shown), the run stops, later steps never start; Run again clears the failure. |
 | progress | `ctx.progress(frac, note)` sets the running step's fraction, note and elapsed time. |
 | cancel | while an asynchronous step runs the Run card shows **Cancel**: the host is told through `onCancel`, nothing of that step is recorded, steps already done stay done; an answer arriving after Cancel is ignored. |
-| a parameter changed during a step | the step records the values it started with, so it is Stale after; a later step of the same run starts with the new value. |
+| a parameter changed during a step | the step records the values it started with, so it is out of date after; a later step of the same run starts with the new value. |
 | a second Run during a run | REFUSED (Run disabled, "A run is in progress: cancel it to start another"): a queued run would start from parameters the user may still be changing, and its first steps would only redo what the running ones are about to deliver; refusing keeps one run, one set of records. |
 | refusal before start | unchanged: a Problem of severity `refuse` disables Run. |
 | HPC route | unchanged: Run writes the job; Load results as before. |
@@ -635,7 +635,7 @@ leaves that part as it is in a frame.
 | H2 | `setParam(id, v) -> promise`, `reset(ids) -> promise` | told of every change (slider, chip, typed value, `kit.setParam`, a Problem's fix), after the kit's own check of kind and range. The value shows at once. A rejection `{name, line, what, id}` puts back the last value the host accepted and shows `line` in the row (`kt-perr`); `id` says which row of a Reset, else each of them. Only the last change of a parameter speaks |
 | H3 | `state(step, subject) -> {state: 'done', 'stale' or 'not_run', reasons: [text]} or null` | `_done`, `_stale`, the stepper, the checklist and the panels' status use it; `reasons` are the status' words when no parameter of the page explains it. A parameter that differs from `ran[...].params` is stale at once, whatever the answer; a parameter the record does not hold is left to the answer. `done` or `stale` without a result in the page: the panel shows Computing until the host puts it in. `null`: the kit's own rule |
 | H4 | `openEnd(row) -> text`; a row's `range` with `null` at an end (or `range: null`); a row's `none_at` | an open end: no slider, the typed field with the note beside it ("no upper limit" without a host), nothing clamped to it or refused against it. `none_at`: that value is accepted wherever the range lies, reads "none" (or its option's label), and `null` reads as it. A row with `default: null` takes `null`: an empty field, the note as its value |
-| H5 | `writeJob(steps) -> promise {text, folder, id}`, `loadResults(steps) -> promise` | "The HPC": Run and "Load results", with the busy chip, no Cancel. The Run panel shows the text, the folder and "Copy this folder to the cluster", and says so when the steps or parameters changed since. `loadResults` resolves with what `kitPatch` takes and an optional `line` (what was kept), or with `null` (no folder chosen: nothing changes). A rejection is the failure of (11), on the step `e.step` or the first one, and in the Run panel |
+| H5 | `writeJob(steps) -> promise {text, folder, id}`, `loadResults(steps) -> promise` | "The cluster": Run and "Load results", with the busy chip, no Cancel. The Run panel shows the text, the folder and "Copy this folder to the cluster", and says so when the steps or parameters changed since. `loadResults` resolves with what `kitPatch` takes and an optional `line` (what was kept), or with `null` (no folder chosen: nothing changes). A rejection is the failure of (11), on the step `e.step` or the first one, and in the Run panel |
 | H6 | `kitFigure(panelId, {w: 960, h: 600, scale: 2, surface}) -> canvas` | the panel's own drawing (`_paint`, the page's) in the view it is shown in, opaque on `surface` (the palette's), without selection, hover or playback, and under it its legend with the field's colour bar. `canvas.kitPicture` `{x, y, w, h}` and `canvas.kitLegend` say where they are (CSS px). A panel that scrolls is drawn whole, so taller than `h`. `null` when the step has no result; a drawing that fails throws |
 | H7 | `changed(key, value)` | the keys and forms of H1 except `params`, `results`, `ran`: `layer`, `explain`, `motion`, `pal`, `route`, `subj` at once; `time` and `view` 250 ms after their last change, and when the page is left. What `initial` or `kitPatch` set is not told back |
 | H8 | `kitPatch({results, ran, params, layer, explain, motion, pal, route, subj, time, view, fail, jobEnded})` | the host puts in what it read; only what is named changes; `kitPatch({})` draws again (after `state` or the problems changed) |
@@ -730,7 +730,7 @@ views: { stages: [{ id: 'pre', name: 'Preprocessing', steps: ['filt', 'ref', 'de
 | `intro` | what the stage computes, in one or two plain sentences: behind the info button of the stage's name |
 | `check` | the preset "Open the results" leads to; it is offered in every layer |
 | `next` | the stage that follows, or `null` |
-| `guide` (optional, not in SPEC 106.1's table) | the line over that preset while the next stage has no result; without it "Look at these results, then run <next>." |
+| `guide` (optional) | one short sentence (ten words at most) over that preset while the next stage has no result, beside the button "Go to <next>"; without it "Look at these results." |
 
 **The phase.** `kit.state().phase` is `'settings'` or `'results'` (`null` for a layout with one view). `kit.setPhase(p, {stage, param,
 preset})` switches; in Settings it scrolls to the stage or the parameter and puts the focus there. At opening: Results when a step has a
@@ -746,18 +746,19 @@ and told to the host in `view` (H7); a `phase` inside `view` is not used at open
 - Cancel is there for every run, simulated ones too.
 - With a host: `writeJob`, `loadResults`, `cancelLine`, `stored`, `step.line` and the group's note (K-g) stand in the stage.
 
-**Results.** The Run card and the Run panel are not there: "Computed with" has a line per stage. The sliders button lists the values the picture
-was computed with (`S.ran`), each with "Change in Settings". A panel whose `step` has no result says so in its place, with "Go to Settings"
-(a panel with `feeds` still draws its data). Results older than the settings: a bar names what changed, with "Put the settings back".
+**Results.** The Run card and the Run panel are not there: "Computed with" has a line per stage (state icon, name, time; the rest in its tooltip), which leads to
+its settings. The sliders button lists the values the picture was computed with (`S.ran`), each with "Change in Settings". A panel whose `step` has no result says
+so in its place, with "Go to Settings" (a panel with `feeds` still draws its data). Results older than the settings: a bar with a count, "Change settings" and
+"Put the settings back"; what changed, and a tool's `then`, stand behind its info button (`bar-info`, `bar-list`). [corrected 2026-12-29: before, written out on the bar]
 
 **A tool that changes a setting** declares it: `sets: 'paramId'` (or a list) on a panel's tool, on a button of a popover's `actions` block or on
 the probe's `actions`. On a panel it is drawn as a button with its words in a row under the picture, not as an icon in the head; the row is
 left out where the panel is lower than 230 px (expanded, or in a taller place, it is there). Such a tool may have `title`, `dis(S)`, `then` (a text or a function of S: what the next run does with the change, the
-bar's second line) or `proposed: true` (shown, marked, never enabled). `kit.setParam` from any other callback is REFUSED in Results and recorded
+bar's list) or `proposed: true` (shown, marked, never enabled). `kit.setParam` from any other callback is REFUSED in Results and recorded
 as a callback error.
 
-**Words.** A layout with two views says "Out of date" where the others say "Stale", and "A job for the cluster" for "The HPC" (SPEC 106.1's
-words); the button of the menu with layer and palette shows its icon alone there, since "Settings" is the view.
+**Words.** Every layout, with one view or two, says "Out of date", "The cluster" (the choice) and "A job for the cluster" (a run's place) [corrected 2026-12-29, D7: before,
+one-view layouts said "Stale" and "The HPC"]. In a layout with two views the button of the menu with layer and palette shows its icon alone, since "Settings" is the view.
 
 **The probe** (`kit.probe().draw(ctx, r, S, {values: {v: {electrode: number or null}, name, unit, dec}})`, any layout): each cell in its value's colour with
 the colour bar beside the probe; without `values`, as before.
@@ -800,3 +801,18 @@ the first step of the next stage. At rest there are names, values, units and but
 `i-step-<step>`, `par-<parameter>`, `i-par-<parameter>`, `minus-`, `plus-` and `par-default-<parameter>`, `opt-<parameter>-<n>`, `stage-foot-<stage>`, `run-`, `write-`,
 `load-`, `cancel-` and `open-results-<stage>` (the main button's id follows what it does: a tour that must find it in any state targets `stage-foot-<stage>`),
 `stage-steps-<stage>`, `badge-<stage>`, `job-open-<stage>`, `lock-<stage>`; in the popover `set-pop`, `set-reset-all`, `step-<step>`, `also-<step>-<parameter>`.
+
+## Added 2026-12-29 (18): the board for one to four stages (D-337, SPEC block 107)
+
+`views.stages` has one to four stages. One: a lane in the middle. Two and three: side by side. Four: two rows of two; the path leaves the second stage's
+button downwards, runs back to the left and enters the first step of the third. Under 900 px of the view's width the stages stand one under the other.
+
+- A lock stands between two stages until the earlier one, and all before it, are computed; a stage is dim until then. Computed: every step that can run where the
+  stage runs is done; a stage none of whose steps is available is passed over.
+- **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
+  others here.
+- In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
+- An open step takes only the height that leaves its stage's button in the view; beyond it its settings scroll inside. Where fewer than four of them would show, the button
+  itself stays at the foot of the view, over the rows (Chrome 133 and later also cover them behind it).
+
+The demo: `KitDemoStages1`, `3` and `4.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.

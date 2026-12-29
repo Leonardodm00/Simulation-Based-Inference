@@ -1,0 +1,86 @@
+{
+ "frame": "KitDemoStages3",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760",
+  "900x800"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700
+  },
+  {
+   "name": "open",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,g=V[Math.min(1,V.length-1)],s=g.steps.filter(function(x){return c._bdOwn(x).length})[0];c._bdOpen(s,c._bdOwn(s)[0]);return 1})()"
+  },
+  {
+   "eval": "(function(){window.__dc.inst._bdSet({open:{},par:null});return 1})()"
+  },
+  {
+   "name": "computed-1",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst;c._vw().stages.slice(0,1).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s))c._compute(s,'local',c._runSubj)})});c.setState({});return 1})()"
+  },
+  {
+   "name": "computed-2",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst;c._vw().stages.slice(0,2).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s))c._compute(s,'local',c._runSubj)})});c.setState({});return 1})()"
+  },
+  {
+   "name": "computed-3",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst;c._vw().stages.slice(0,3).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s))c._compute(s,'local',c._runSubj)})});c.setState({});return 1})()"
+  },
+  {
+   "name": "computed-4",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst;c._vw().stages.slice(0,4).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s))c._compute(s,'local',c._runSubj)})});c.setState({});return 1})()"
+  },
+  {
+   "name": "out-of-date",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,g=V[Math.min(1,V.length-1)],q=c._par(g.steps.map(function(x){return c._bdOwn(x)[0]}).filter(Boolean)[0]);c._setParam(q.id,q.options.filter(function(o){return !c._eq(o.v,q.default)})[0].v);return 1})()"
+  },
+  {
+   "name": "results",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){window.__dc.inst.kitSetPhase('results');return 1})()"
+  },
+  {
+   "name": "changed",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){document.querySelector('[data-tour=\"bar-info\"]').click();return 1})()"
+  },
+  {
+   "name": "light",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({barPop:null,pal:'teal'});c.kitSetPhase('settings');return 1})()"
+  }
+ ]
+}
