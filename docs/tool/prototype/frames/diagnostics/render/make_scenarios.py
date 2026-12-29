@@ -84,7 +84,7 @@ def steps(layer):
     st += [fill('set-filled'), ev("c._bdSet({open:{}})", wait=400), S('set-ran-data'), view('results'), S('data-results'), view('settings')]
     # the NPE's settings
     st += [press('set-open-coverage', 'row-coverage'), press('set-changed', 'minus-draws', 400)] + pop('set-info-par', 'i-par-cov_level')
-    st += [S('set-changed-list', click='tour:set-changed', wait=300), press('set-reset', 'set-reset-all', 400), press('set-open-sbc', 'row-sbc')]
+    st += [S('set-changed-list', click='tour:set-changed', wait=300), press('set-reset', 'set-reset-all', 400), press('set-open-sbc', 'row-sbc')] + [press('set-open-' + q, 'row-' + q) for q in ('tarp', 'contraction', 'local')] + [ev("c.kitSetPhase('settings',{param:'sbc_bins'})", wait=500)]
     st += [S('set-refused', eval=js("c._setParam('split','calibration');c._setParam('sbc_bins',30)"), wait=400)] + pop('set-problems', 'badge-npe') + [ev("c._setParam('split','test');c._setParam('sbc_bins',10);c._bdSet({open:{}})", wait=300)]
     st += pop('set-steps', 'stage-steps-npe') + [{'click': 'tour:route-hpc', 'wait': 200}] + pop('set-job', 'write-npe') + [{'click': 'tour:route-local', 'wait': 200}, ev("c.setState({jobStage:null,simJob:null})")]
     # the encoder alone, then the NPE

@@ -61,8 +61,7 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 - No panel shows the held-out set, so its stage has no `check`: once it is filled its button says "Done" and the NPE's run is the main one.
 - Each step has `icon`, `about` and `brief`, each parameter `short` (`BOARD` and `SHORT` in `diag_layout.js`). No tool declares `sets`:
   nothing is discarded on a picture here. The parameters, their keys and their defaults are unchanged.
-- The kit's `views` and `stepCard` see the layout as it is; `all`, `host`, `pageNeeds` and `pageFaults` see it without its first step, which no
-  run can start (`KITS` in `diag_check.js`); sections (B) and (V) check that step.
+- The kit's suites see the layout as it is: they fill the first step by its card's first button.
 
 ## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 100, 2026-12-22)
 

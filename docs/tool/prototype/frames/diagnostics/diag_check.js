@@ -23,13 +23,9 @@ const RAWF = process.argv[3] || '/home/claude/work/frames_d232/diag/diag_raw.jso
 const F = K.load(FRAME);
 // the held-out set is there when the page has opened (diag_layout.js, L.opened: in a browser a microtask puts it in)
 const mk0 = F.mk;
-// `all`, `host`, `pageNeeds` and `pageFaults` of the kit press Run on a page where nothing is done and expect the first step to run: no run
-// can start this layout's first one (K-c), so they see the layout without it, and without the tours' steps on it. `views` and `stepCard`
-// see the layout as it is. Section (B) holds that step, section (V) the step in the two views and every step of the tours
-const KITS = { of(C) { return class extends C { _L() { const L = super._L(); if (L.steps[0].id === 'heldout') { L.steps.shift(); L.steps.forEach(s => { s.needs = s.needs.filter(n => n !== 'heldout'); }); L.stepGroups.shift(); L.views.stages.shift(); L.opened = function () {}; } return L; } }; },
-  comp: F.Component, compile: F.compile, code: F.code, on() { F.code = this.code.replace(/var KIT_TOURS = (.*?);\n/, (m, j) => { const T = JSON.parse(j); T.tours.forEach(t => { t.steps = t.steps.filter(q => !/^(stage-foot-data|row-heldout)$/.test(q.target)); }); return 'var KIT_TOURS = ' + JSON.stringify(T) + ';\n'; }); F.Component = this.of(this.comp); F.compile = o => this.of(this.compile(o)); F.mk = mk0; }, off() { F.code = this.code; F.Component = this.comp; F.compile = this.compile; } };
-KITS.on(); K.all(F);
-KITS.off(); const mkFilled = F.mk = function (props) { const c = mk0(props); c._L().opened(); return c; };
+// the kit's own suites see the layout as it is: they fill its first step, which no run can start, by its card's first button
+K.all(F);
+const mkFilled = F.mk = function (props) { const c = mk0(props); c._L().opened(); return c; };
 const need = F.need;
 let SEC = ''; const sec = s => { SEC = s; };
 function f64(b) { const B = Buffer.from(b, 'base64'); return new Float64Array(B.buffer, B.byteOffset, B.length / 8); }
@@ -351,7 +347,7 @@ async function two() { const pause = ms => new Promise(z => setTimeout(z, ms)), 
   need(/^\d\d:\d\d$/.test(X.renderVals().withStages.concat([{}])[0].time), 'V2: "Computed with" has the time of the held-out set');
   // the encoder without the NPE (a lock opens by what a stage needs)
   G()[2].main(); await end(X); need(V[2].steps.every(s => X._done(s)) && V[1].steps.every(s => !X._has(s)) && G()[2].mainName === 'Open the results' && !dim(1), 'V2: the encoder\'s checks run without the NPE\'s'); G()[2].open(); F.render(X, 'V2: the encoder'); need(X._curPreset() === 'encoder' && ['spectrum', 'embedding'].every(id => X._status(id).kind === 'ok'), 'V2: the encoder\'s results, in Guided'); X.kitSetPhase('settings');
-  G()[1].main(); await end(X); need(V[1].steps.every(s => X._done(s)), 'V2: the NPE\'s seven steps'); G()[1].open(); F.render(X, 'V2: the NPE'); need(X._curPreset() === 'calibration' && ['coverage', 'tarp', 'sbcgrid', 'sbc'].every(id => X._status(id).kind === 'ok'), 'V2: the four panels of the calibration, in Guided');
+  G()[1].main(); await end(X); need(V[1].steps.every(s => X._done(s)), 'V2: the NPE\'s seven steps'); need(main() === 'open-results-npe', 'V2: computed after the encoder, whose results were looked at: the NPE\'s results are the next thing to do: ' + main()); G()[1].open(); F.render(X, 'V2: the NPE'); need(X._curPreset() === 'calibration' && ['coverage', 'tarp', 'sbcgrid', 'sbc'].every(id => X._status(id).kind === 'ok'), 'V2: the four panels of the calibration, in Guided');
   // a setting of one stage leaves the other; computed from simulations, everything after it is out of date
   X.kitSetPhase('settings'); X._setParam('var_frac', 0.8); need(X._stale('spectrum') && !X._stale('embedding') && V[1].steps.every(s => !X._stale(s)), 'V2: the encoder\'s setting leaves the NPE done'); X._setParam('var_frac', 0.9); X._setParam('draws', 50); need(X._stale('coverage') && X._stale('info') && !X._stale('spectrum') && !X._stale('heldout'), 'V2: the draws concern both, as the chain says'); X._setParam('draws', 100);
   { const c = [].concat(...G()[0].steps[0].card.map(y => y.btns)).find(b => /^Compute/.test(b.label)), bank = KD.simulations[0].v; c.run(); F.render(X, 'V2: filled again'); need(G()[0].mainName === 'Cancel' && G()[0].say === 'sampling the model' && X._has('heldout'), 'V2: computing it from simulations, the earlier set stands until it ends'); for (let k = 0; k < 300 && X._running(); k++) await pause(20); F.render(X, 'V2: from simulations'); need(LY.steps[0].brief()[0].t === bank && X._done('heldout') && LY.steps.slice(1).every(s => X._stale(s.id)) && main() === 'run-npe' && G()[1].mainName === 'Run again', 'V2: from simulations: the step names them and every check is out of date'); }
@@ -365,6 +361,6 @@ async function two() { const pause = ms => new Promise(z => setTimeout(z, ms)), 
     const md = fs.readFileSync(__dirname + '/diagnostics.md', 'utf8').split('\n').filter(l => /^\d+\. \*\*/.test(l)).length; need(md === n, 'tours: the written page has the tours\' ' + n + ' steps');
     ['diagnostics.tours.json', 'diagnostics.md'].forEach(f => need(fs.readFileSync(__dirname + '/../tours/' + f, 'utf8') === fs.readFileSync(__dirname + '/' + f, 'utf8'), 'tours: the copy in frames/tours is this layout\'s: ' + f));
     const st = [].concat(...T.tours.map(t => t.steps)), L0 = F.mk({})._L(); need(Object.keys(L0.tourDo).every(d => st.some(s => s.action === d)) && Object.keys(L0.tourOk).every(d => st.some(s => s.expect === d)), 'tours: no action or expectation that no step uses'); }
-  // the kit's own: the step a card fills and the two views on the layout as it is; the rest without that step (as K.all above)
-  const n1 = await K.stepCard(F); const n2 = await K.views(F), n0 = F.n; KITS.on(); await K.host(F); K.pageNeeds(F); await K.pageFaults(F); KITS.off(); console.log('stepCard ' + n1 + ', views ' + n2 + ', host, pageNeeds and pageFaults ' + (F.n - n0) + ' checks'); }
+  // the kit's own: on the layout as it is
+  const n1 = await K.stepCard(F); const n2 = await K.views(F), n0 = F.n; await K.host(F); K.pageNeeds(F); await K.pageFaults(F); console.log('stepCard ' + n1 + ', views ' + n2 + ', host, pageNeeds and pageFaults ' + (F.n - n0) + ' checks'); }
 two().then(() => process.exit(K.report(F)), e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

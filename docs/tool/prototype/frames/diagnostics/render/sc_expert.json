@@ -175,6 +175,31 @@
    "wait": 600
   },
   {
+   "name": "set-open-tarp",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-tarp",
+   "wait": 600
+  },
+  {
+   "name": "set-open-contraction",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-contraction",
+   "wait": 600
+  },
+  {
+   "name": "set-open-local",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-local",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{param:'sbc_bins'});return 1})()",
+   "wait": 500
+  },
+  {
    "name": "set-refused",
    "screenshot": true,
    "audit": true,
