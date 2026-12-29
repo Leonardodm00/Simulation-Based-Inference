@@ -91,6 +91,10 @@ PROWS = ('<sc-for list="{{ %s }}" as="pr" hint-placeholder-count="2"><div class=
          '<sc-if value="{{ pr.hasErr }}" hint-placeholder-val="{{ false }}"><p class="kt-perr" id="{{ pr.errId }}" role="alert">{{ pr.err }}</p></sc-if>'
          '<div class="kt-pr3"><sc-if value="{{ pr.notFixed }}" hint-placeholder-val="{{ true }}"><span>default {{ pr.defText }}</span></sc-if><sc-if value="{{ pr.isFixed }}" hint-placeholder-val="{{ false }}"><span class="kt-fixed" title="{{ pr.fixedWhy }}">fixed</span></sc-if><span class="kt-pk" title="{{ pr.key }}">{{ pr.key }}</span></div></div></sc-for>')
 
+# the rows of a layout's card: in the menu and in the open step it fills (`step.card`, README (18))
+CROWS = '<sc-for list="{{ %s }}" as="cw" hint-placeholder-count="2"><div class="kt-crow" data-tour="{{ cw.tour }}"><sc-if value="{{ cw.hasName }}" hint-placeholder-val="{{ true }}"><span class="kt-cl">{{ cw.name }}</span></sc-if><sc-if value="{{ cw.isPick }}" hint-placeholder-val="{{ false }}">@PICK(cw.pk)@</sc-if><sc-if value="{{ cw.isBtns }}" hint-placeholder-val="{{ false }}"><div class="kt-row"><sc-for list="{{ cw.btns }}" as="cb" hint-placeholder-count="1"><button type="button" class="{{ cb.cls }}" data-tour="{{ cb.tour }}" disabled="{{ cb.dis }}" title="{{ cb.title }}" onClick="{{ cb.run }}">{{ cb.label }}</button></sc-for></div></sc-if><sc-if value="{{ cw.isChoice }}" hint-placeholder-val="{{ true }}"><div class="kt-row"><sc-for list="{{ cw.opts }}" as="co" hint-placeholder-count="2"><button type="button" class="kt-chip" aria-pressed="{{ co.on }}" disabled="{{ co.dis }}" title="{{ co.title }}" onClick="{{ co.pick }}">{{ co.label }}</button></sc-for></div></sc-if><sc-if value="{{ cw.isText }}" hint-placeholder-val="{{ false }}"><span class="kt-mono">{{ cw.text }}</span></sc-if></div></sc-for>'
+
+
 def pick(v):
     """The markup of one choice from a long list (_pickVals in kit_core.js; README (14), K-a). v: the hole of its values."""
     box = ('role="combobox" aria-expanded="true" aria-controls="{{ @V@.listId }}" aria-activedescendant="{{ @V@.active }}" aria-label="{{ @V@.name }}" data-tour="{{ @V@.inTour }}" onKeyDown="{{ @V@.key }}"')
@@ -110,6 +114,7 @@ def markup():
     import re
     m = re.sub(r'@PROWS\(([\w.]+)\)@', lambda g: PROWS % g.group(1), m)
     m = re.sub(r'@ICO\(([\w.]+)\)@', lambda g: ICON20 % ('{{ %s }}' % g.group(1)), m)
+    m = re.sub(r'@CROWS\(([\w.]+)\)@', lambda g: CROWS % g.group(1), m)
     m = re.sub(r'@PICK\(([\w.]+)\)@', lambda g: pick(g.group(1)), m)
     m = re.sub(r'@SEG\(([\w.]+),(\w+)\)@', lambda g: seg(g.group(1), g.group(2)), m)
     assert '@' not in m.replace('&#183;', ''), m[m.index('@') - 80:m.index('@') + 80]

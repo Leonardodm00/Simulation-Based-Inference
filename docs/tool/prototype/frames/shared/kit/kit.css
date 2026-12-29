@@ -376,7 +376,7 @@ button.kt-stico{cursor:pointer}
 .kt-bdtn svg{display:block}
 .kt-bdtn .sh{transform-origin:5.4px 7.2px;transition:transform .22s var(--e) .05s}
 .kt-bdtn.past span{color:var(--accent)}
-.kt-bdtn.past .sh{transform:translate(0,-1.4px) rotate(-22deg)}
+.kt-bdtn.free .sh{transform:translate(0,-1.4px) rotate(-22deg)}
 .kt-bdla.dim{opacity:.45}
 .kt-bdla.dim:hover,.kt-bdla.dim:focus-within,.kt-bdla.dim.opn{opacity:.85}
 .kt-bdtn{transition:opacity .25s}
@@ -458,6 +458,11 @@ button.kt-stico{cursor:pointer}
 .kt-bde{flex-basis:100%;margin:0 0 8px!important;padding:0 34px 0 0;border:none;background:none;font-size:12px!important;line-height:1.4;text-align:right;color:var(--muted)}
 .kt-bde.hard{color:var(--flag)!important}
 button.kt-bde:hover{text-decoration:underline;text-underline-offset:3px}
+/* the card that fills a step */
+.kt-bdcd{padding-bottom:4px}
+.kt-bdcd .kt-crow{display:flex;align-items:center;gap:4px 12px;min-height:34px;margin:0;font-size:12.5px}
+.kt-bdcd .kt-crow>.kt-cl{flex:0 0 118px;margin:0;font-size:13px;color:var(--ink)}
+.kt-bdcd .kt-pick{position:relative;flex:1;min-width:0}
 /* the stage's button, where its line ends */
 .kt-bdft{display:flex;align-items:center;gap:8px;height:40px;margin-top:20px}
 .kt-bdgo{position:relative;overflow:hidden;flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 20px;border:1px solid var(--line);border-radius:10px;background:var(--ground);color:var(--ink)!important;font-size:13px!important;white-space:nowrap;transition:background .2s,color .2s,border-color .2s,transform .12s}
@@ -490,7 +495,7 @@ button.kt-bde:hover{text-decoration:underline;text-underline-offset:3px}
 .kt-bdcn svg{display:block}
 .kt-bdcn .sh{transform-origin:5.4px 7.2px;transition:transform .22s var(--e) .05s}
 .kt-bdla.past .kt-bdcn span{color:var(--accent)}
-.kt-bdla.past .kt-bdcn .sh{transform:translate(0,-1.4px) rotate(-22deg)}
+.kt-bdla.free .kt-bdcn .sh{transform:translate(0,-1.4px) rotate(-22deg)}
 /* the two controls of the page */
 .kt-bdw{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--surface)}
 .kt-bdwb{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 12px 0 9px;border:none;border-radius:7px;background:none;color:var(--muted)!important;font-size:12px!important;white-space:nowrap;transition:background .18s,color .18s}

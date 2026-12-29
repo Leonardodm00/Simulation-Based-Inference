@@ -60,6 +60,14 @@ def _quiet(*_a, **_k):
     return None
 
 
+def _torch_threads():
+    """The number of torch threads of the CALLING thread: a limit set in one
+    thread (threadpoolctl's, OpenMP's) does not hold in another, so it is read
+    by the thread that samples. Read only; nothing here sets it."""
+    import torch
+    return int(torch.get_num_threads())
+
+
 def _reporter(operation, stages, callback):
     """Block 71's record through a progress.Reporter, given to `callback`;
     progress.null() when callback is None (block 49's amendment 2)."""
@@ -478,6 +486,7 @@ class Session:
         try:
             res = INF.run(self._bundle, x, ids=wids, n_post=n_post, seed=seed,
                           log=_quiet if log is None else log)
+            threads = _torch_threads()
             files = None if out_dir is None else [str(p) for p in INF.write(res, out_dir)]
         except _refusals() as exc:
             raise SessionError(_one_line(exc)) from exc
@@ -488,7 +497,8 @@ class Session:
         out = self._summary(res, t0, t1, files)
         # block 76: the inference is kept (replacing the one before) only when it succeeded
         self._kept = {"arrays": res["arrays"], "json": res["json"], "span": [t0, t1],
-                      "excluded": self.excluded, "dropped": self.dropped, "views": None}
+                      "excluded": self.excluded, "dropped": self.dropped, "views": None,
+                      "threads": threads}
         rep.finish()
         return out
 
@@ -647,8 +657,8 @@ class Session:
 
     def reproduce(self, out_dir="OUT"):
         """The command line of `python3 -m sbitool infer` that repeats the
-        inference kept (SPEC block 76): {"argv": [...], "line":
-        shlex.join(argv), "covers": [...], "not_expressed": [...]}. The
+        inference kept (SPEC block 76): {"argv": [...], "line": str,
+        "covers": [...], "not_expressed": [...], "threads": int | None}. The
         command (infer.main) takes the bundle, the recording with its
         adapter and options (each --option KEY=<JSON of the value>), --n-post,
         --seed and --out; it always cuts the whole recording with no
@@ -657,11 +667,14 @@ class Session:
         whole recording [0, duration_s], the excluded electrodes and the
         discarded subregions when there are any, and an option whose value has
         no JSON form; nothing else.
-        The command's arrays equal the kept ones bit for bit only on the same
-        machine and libraries with the same number of torch threads as this
-        process (OMP_NUM_THREADS sets the command's; neither the line nor
-        not_expressed says it): with another number the last float32 digits
-        can differ (infer.run).
+        threads is the number of torch threads the kept inference ran with,
+        read in the thread that sampled; `line`, for a POSIX shell, is
+        "OMP_NUM_THREADS=<threads> " and shlex.join(argv), and argv is the
+        command without the variable: whoever runs argv sets it. The line as
+        given writes the kept arrays bit for bit on the same machine and
+        libraries; with another number the last float32 digits can differ
+        (infer.run). For an inference kept without the number, threads is None
+        and the line is shlex.join(argv) alone.
         SessionError when no inference is kept."""
         import json
         k = self._need_kept()
@@ -691,5 +704,9 @@ class Session:
         if k["dropped"]:
             not_expressed.append("discarded subregions, by centre %s (the command discards none)"
                                  % (k["dropped"],))
-        return {"argv": argv, "line": shlex.join(argv), "covers": covers,
-                "not_expressed": not_expressed}
+        threads, line = k.get("threads"), shlex.join(argv)
+        if threads is not None:
+            line = "OMP_NUM_THREADS=%d %s" % (threads, line)
+            covers.append("torch threads")
+        return {"argv": argv, "line": line, "covers": covers, "not_expressed": not_expressed,
+                "threads": threads}
