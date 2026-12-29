@@ -35,6 +35,8 @@ for L in guided standard expert author; do flock /tmp/heavy.lock node render.js 
 - Leaving electrodes out: "Leave out the selected" and "Whole probe" under Activity and Loadings and in the probe picker, beside "Use for
   the computation"; each declares `sets: 'electrodes'`. The parameter lists the electrodes that are IN, so leaving some out writes the
   others that were in; at least two stay. Nothing is computed until the rates run again. The other nine parameters are set in Settings only.
+- An empty `dynamics.electrodes` reads "every active electrode" (`empty`). Activity has the time navigator only where no other panel shown
+  has it (`nav: 'alone'`: the preset `rates`); the card Playback stands only beside its panel (`cards[].panel`).
 - No parameter, key or default changed.
 
 ## Drawing apart from data (SPEC, blocks 98 to 102, section 0: C1, C2, C6)
