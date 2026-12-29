@@ -20,6 +20,7 @@ Checks
                            running, done, busy, cancel and the run queued behind it, failures,
                            logs/runs.jsonl; a finished job forgotten
     test_t93f_meanwhile    what is answered and what is refused during a run
+    test_te1_exclusions     block E1: the lists of one recording set, shown, sent and reset
     test_t93g_set_value    another section's span beyond the recording; a refused value
     test_t93h_dynamics     dyn_engine's two steps as jobs on written Processing records
     test_t93i_ptrain       a ptrain recording over a real socket: prepare, filt, ref, det,
@@ -1465,7 +1466,65 @@ def test_t93o_context_without_sample():
         assert got == want, (man, got)
 
 
-CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith("test_t93")]
+def test_te1_exclusions():
+    """block E1 over the server: `set_value` with a subject writes that recording's list only;
+    the kit's rows and values; `reset`; the list a page sends with a run."""
+    H, D, other = T.EXCLUDED_HERE, T.DROPPED_HERE, "b/r2"
+    prj = _project("te1", names=("r1", "r2"))
+    c = _open(prj)
+    got = c.call("config", "set_value", key=H, value=[5, 2], subject=SUBJ)
+    assert got[H] == [2, 5] and got[D] == [], got
+    got = c.call("config", "set_value", key=H, value=[7], subject=other)
+    assert got[H] == [7] and T.stored(prj) == {H: {SUBJ: [2, 5], other: [7]}}, T.stored(prj)
+    c.call("config", "set_value", key=D, value=[4], subject=other)
+    path = os.path.join(prj.folder, "config", "sbitool.json")
+    with open(path) as f:
+        data = json.load(f)["processing"]
+    assert data == {"excluded_electrodes_by_recording": {SUBJ: [2, 5], other: [7]},
+                    "excluded_subregions_by_recording": {other: [4]}}, data
+    before = _snapshot(prj.folder)
+    for bad in ({SUBJ: [1]}, "3", [-1], [1.5], 3):
+        _problem(c.call("config", "set_value", 400, key=H, value=bad, subject=SUBJ), key=H)
+    _problem(c.call("config", "set_value", 400, key=H, value=[1], subject="no recording"), key=H)
+    _problem(c.call("config", "set_value", 400, key=H, value=[1]), key=H)     # whose list?
+    assert _snapshot(prj.folder) == before
+    rows = {r["id"]: r for r in c.call("config", "params", section="processing", subject=SUBJ)}
+    assert [(rows[i]["key"], rows[i]["kind"], rows[i]["default"]) for i in
+            ("excluded_here", "dropped_here")] == [(H, "ids", []), (D, "ids", [])], rows
+    for subject, want in ((SUBJ, ([2, 5], [])), (other, ([7], [4]))):
+        v = c.call("config", "values", section="processing", subject=subject)
+        assert (v[H], v[D]) == want, (subject, v)
+    v = c.call("config", "values", section="processing")
+    assert (v[H], v[D]) == ({SUBJ: [2, 5], other: [7]}, {other: [4]})
+    # what a page sends with a run: its own list, or the stored mapping; the engine gets the mapping
+    eng, seen = SP.engines(prj)["processing"], []
+
+    def run(subject, step, params=None, **_k):
+        seen.append(params)
+        return {}
+    with mock.patch.object(eng._engine, "run", run), \
+            mock.patch.object(eng._engine, "problems", lambda s, params=None: [params]):
+        for sent, want in (([9], {SUBJ: [9], other: [7]}), ([], {other: [7]}),
+                           ({SUBJ: [1]}, {SUBJ: [1]})):
+            eng.run(SUBJ, "win", params={H: sent, "processing.windows.window_bins": 64})
+            assert seen[-1] == {H: want, "processing.windows.window_bins": 64}, seen[-1]
+            assert eng.problems(SUBJ, params={H: sent}) == [{H: want}]
+    assert [p["key"] for p in eng.problems(SUBJ, params={H: [-1]})] == [H]
+    from sbitool import jobs
+    with mock.patch.object(jobs, "write", lambda *a, params=None, **k: params):
+        j = SP.engines(prj)["jobs"]
+        assert j.write("processing", [SUBJ], ["win"], params={H: [9]}) == {
+            H: {SUBJ: [9], other: [7]}}
+    # reset: this recording's list alone, and the key itself when nothing is left
+    assert c.call("config", "reset", key=H, subject=SUBJ)[H] == []
+    assert T.stored(prj) == {H: {other: [7]}, D: {other: [4]}}
+    assert c.call("config", "reset", key=H, subject=other)[H] == [] and T.stored(prj) == {
+        D: {other: [4]}}
+    print("[TE1] two recordings' lists set, shown and reset one by one; 7 refusals, the file as it "
+          "was; a page's list becomes the mapping for the run and the job")
+
+
+CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith(("test_t93", "test_te1"))]
 
 
 def main():

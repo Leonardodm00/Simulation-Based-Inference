@@ -226,6 +226,23 @@ def _without_path(record):
     return record and {k: v for k, v in record.items() if k != "path"}
 
 
+def _is_by_recording(key):
+    return key in toolconfig.keys() and toolconfig.row(key)["kind"] == toolconfig.BY_RECORDING
+
+
+def _whole(project, params, subject):
+    """`params` as the engines take them (block E1): a page shows and sends, for a
+    by_recording key, the LIST of its own recording `subject`; here it becomes the
+    mapping of every recording, the others' lists as the project's file holds them. A
+    value that is a mapping already, and every other key, is left as it is. A list
+    without a recording stays one: the configuration refuses it by name."""
+    if not isinstance(params, dict) or not isinstance(subject, str):
+        return params
+    return {k: toolconfig.with_subject(project, k, v, subject)
+            if isinstance(v, (list, tuple)) and _is_by_recording(k) else v
+            for k, v in params.items()}
+
+
 def _problems(fn, *args, **kw):
     """The list of problems `fn` returns, or that of the Refusal it raises."""
     try:
@@ -372,9 +389,12 @@ class ConfigEngine(_Adapter):
         stored value that does not fit THIS recording or model is shown as it
         is, beside the range `params` gives, and its engine's `problems` and
         run judge it. Holding it here would make the whole section unreadable,
-        so that the value could not even be corrected."""
+        so that the value could not even be corrected.
+
+        Of a by_recording key (block E1) a `subject` gets its own list, as
+        `params` describes it; without one, the mapping of every recording."""
         cfg = stepping.config(self._project, None, self._contexts(section, subject, node), ())
-        return {k: cfg[k] for k in toolconfig.keys(section)}
+        return {k: toolconfig.of_subject(k, cfg[k], subject) for k in toolconfig.keys(section)}
 
     def params(self, section, subject=None, node=None):
         return toolconfig.params_for_kit(section, self._contexts(section, subject, node))
@@ -395,13 +415,23 @@ class ConfigEngine(_Adapter):
         return None if v is None else {c: v}
 
     def set_value(self, key, value, subject=None, node=None):
-        """toolconfig.set_value, then `values` of the key's section."""
+        """toolconfig.set_value, then `values` of the key's section. For a
+        by_recording key (block E1) and a `subject`, `value` is that recording's list
+        and no other recording's is touched; without a subject, the whole mapping."""
+        if subject is not None and _is_by_recording(key):
+            value = toolconfig.with_subject(self._project, key, value, subject)
         toolconfig.set_value(self._project, key, value, self._own_context(key, subject, node))
         return self.values(toolconfig.row(key)["section"], subject, node)
 
     def reset(self, key, subject=None, node=None):
         """toolconfig.reset (the key follows its default again), then `values`
-        of its section."""
+        of its section. For a by_recording key and a `subject`: that recording's
+        list is emptied, the others stay."""
+        if subject is not None and _is_by_recording(key):
+            left = toolconfig.with_subject(self._project, key, [], subject)
+            if left:
+                toolconfig.set_value(self._project, key, left)
+                return self.values(toolconfig.row(key)["section"], subject, node)
         toolconfig.reset(self._project, key, self._own_context(key, subject, node))
         return self.values(toolconfig.row(key)["section"], subject, node)
 
@@ -435,9 +465,11 @@ class _LayoutEngine(_Adapter):
                                    self.record_subject(subject), step)
 
     def problems(self, subject=None, params=None):
-        return _problems(self._module().problems, self._project, subject, params=params)
+        return _problems(lambda: self._module().problems(
+            self._project, subject, params=_whole(self._project, params, subject)))
 
     def run(self, subject, step, params=None, progress=None, cancel=None):
+        params = _whole(self._project, params, subject)
         return _without_path(self._module().run(self._project, subject, step, params=params,
                                                 progress=progress, cancel=cancel, route="local"))
 
@@ -455,9 +487,11 @@ class ProcessingEngine(_LayoutEngine):
         return self._engine.states(subject)
 
     def problems(self, subject=None, params=None):
-        return _problems(self._engine.problems, subject, params=params)
+        return _problems(lambda: self._engine.problems(
+            subject, params=_whole(self._project, params, subject)))
 
     def run(self, subject, step, params=None, progress=None, cancel=None):
+        params = _whole(self._project, params, subject)
         return _without_path(self._engine.run(subject, step, params=params, progress=progress,
                                               cancel=cancel, route="local"))
 
@@ -651,10 +685,14 @@ class JobsEngine(_Later):
         return folder_listing("" if folder is None else folder)["path"]
 
     def write(self, layout, subjects, steps, params=None, heldout=None, n_parts=None):
+        # a page's list of its own recording (`_whole`) can be told only for one recording
+        if isinstance(subjects, (list, tuple)) and len(subjects) == 1:
+            params = _whole(self._project, params, subjects[0])
         return self.load_module().write(self._project, layout, subjects, steps, params=params,
                                         heldout=heldout, n_parts=n_parts)
 
     def expected(self, layout, subject, steps, params=None, progress=None):
+        params = _whole(self._project, params, subject)
         return self.load_module().expected(self._project, layout, subject, steps, params)
 
     def progress(self, folder):
