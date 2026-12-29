@@ -812,6 +812,7 @@ button downwards, runs back to the left and enters the first step of the third. 
 - **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
   others here.
 - In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
-- The button of a stage with an open step stays at the foot of the view when the stage is taller than it (Chrome 133 and later also cover the rows behind it).
+- An open step takes only the height that leaves its stage's button in the view; beyond it its settings scroll inside. Where fewer than four of them would show, the button
+  itself stays at the foot of the view, over the rows (Chrome 133 and later also cover them behind it).
 
 The demo: `KitDemoStages1`, `3` and `4.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.

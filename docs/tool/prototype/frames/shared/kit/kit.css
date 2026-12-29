@@ -425,6 +425,7 @@ button.kt-stico{cursor:pointer}
 .kt-bdo{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .22s var(--e),visibility 0s .22s}
 .kt-bdst.open .kt-bdo{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .22s var(--e)}
 .kt-bdo>div{min-height:0;overflow:hidden;padding:0 12px 0 68px}
+.kt-bdo.tall>div{scroll-padding:8px 0 22px;mask-image:linear-gradient(#000 calc(100% - 20px),transparent);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .kt-bdo>div::after{content:"";display:block;height:14px}
 .kt-bdpar{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:36px;font-size:13px;outline:none}
 .kt-bdq{position:relative;flex:1 1 auto;display:inline-flex;align-items:center;gap:4px;min-height:26px}

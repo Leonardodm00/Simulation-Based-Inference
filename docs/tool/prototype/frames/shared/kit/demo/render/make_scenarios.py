@@ -88,3 +88,12 @@ for t in T['tours']:
         steps.append({'name': 'tour-%s-%d' % (t['id'], i), 'eval': "%s.setState({tour:{id:'%s',i:%d}})" % (I, t['id'], i)})
         steps.append({'name': 'measure-%s-%d' % (t['id'], i), 'eval': MEAS % (st['target'], t['id'] + ':' + str(i)), 'screenshot': True})
 json.dump({'frame': FRAME, 'sizes': ['1440x900', '1100x760', '1750x1245'], 'steps': steps}, open(HERE + 'sc_tours.json', 'w'), indent=1)
+# (2026-12-29, README (18)) the board with one, three and four stages: the same steps for each frame (--frame .../KitDemoStages<n>.dc.html)
+INST = 'window.__dc.inst'
+DONE = "(function(){var c=%s;c._vw().stages.slice(0,%%s).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s))c._compute(s,'local',c._runSubj)})});c.setState({});return 1})()" % INST
+OPEN = "(function(){var c=%s,V=c._vw().stages,g=V[Math.min(1,V.length-1)],s=g.steps.filter(function(x){return c._bdOwn(x).length})[0];c._bdOpen(s,c._bdOwn(s)[0]);return 1})()" % INST
+OLD = "(function(){var c=%s,V=c._vw().stages,g=V[Math.min(1,V.length-1)],q=c._par(g.steps.map(function(x){return c._bdOwn(x)[0]}).filter(Boolean)[0]);c._setParam(q.id,q.options.filter(function(o){return !c._eq(o.v,q.default)})[0].v);return 1})()" % INST
+def P(name, js=None):
+    return dict({'name': name, 'screenshot': True, 'audit': True, 'wait': 700}, **({'eval': js} if js else {}))
+st = [P('rest'), P('open', OPEN), {'eval': "(function(){%s._bdSet({open:{},par:null});return 1})()" % INST}] + [P('computed-%d' % k, DONE % k) for k in (1, 2, 3, 4)] + [P('out-of-date', OLD), P('results', "(function(){%s.kitSetPhase('results');return 1})()" % INST), P('changed', "(function(){document.querySelector('[data-tour=\"bar-info\"]').click();return 1})()"), P('light', "(function(){var c=%s;c.setState({barPop:null,pal:'teal'});c.kitSetPhase('settings');return 1})()" % INST)]
+json.dump({'frame': 'KitDemoStages3', 'sizes': ['1440x900', '1280x800', '1100x760', '900x800'], 'props': {'layer': 'standard'}, 'steps': st}, open(HERE + 'sc_stages.json', 'w'), indent=1)
