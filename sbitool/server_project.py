@@ -234,14 +234,26 @@ def _is_by_recording(key):
     return key in toolconfig.keys() and toolconfig.row(key)["kind"] == toolconfig.BY_RECORDING
 
 
+def _is_node(subject):
+    return isinstance(subject, str) and subject.startswith(nodes.PREFIX)
+
+
 def _whole(project, params, subject):
     """`params` as the engines take them (block E1): a page shows and sends, for a
     by_recording key, the LIST of its own recording `subject`; here it becomes the
     mapping of every recording, the others' lists as the project's file holds them. A
     value that is a mapping already, and every other key, is left as it is. A list
-    without a recording stays one: the configuration refuses it by name."""
+    without a recording stays one: the configuration refuses it by name.
+
+    For a node (block E2) the list is left out and the file's mapping is what the engine
+    reads: the list is that of the recording the page shows, which a node's description
+    need not name ("node:batch:<label>", "node:<id>"), and `set_value` has already written
+    it there under that recording."""
     if not isinstance(params, dict) or not isinstance(subject, str):
         return params
+    if _is_node(subject):
+        return {k: v for k, v in params.items()
+                if not (isinstance(v, (list, tuple)) and _is_by_recording(k))}
     return {k: toolconfig.with_subject(project, k, v, subject)
             if isinstance(v, (list, tuple)) and _is_by_recording(k) else v
             for k, v in params.items()}
@@ -545,7 +557,7 @@ class PosteriorsEngine(_LayoutEngine):
     MODULE = "posteriors"
 
     def record_subject(self, subject):
-        if isinstance(subject, str) and subject.startswith(nodes.PREFIX):
+        if _is_node(subject):
             return nodes.PREFIX + nodes.resolve(self._project, subject)["id"]
         return subject
 
@@ -553,19 +565,23 @@ class PosteriorsEngine(_LayoutEngine):
         return self._module().steps()
 
     def states(self, subject=None, params=None):
-        return self._module().states(self._project, subject, params)
+        return self._module().states(self._project, subject,
+                                     _whole(self._project, params, subject))
 
     def expected_cost(self, subject, step, params=None, progress=None):
-        return self._module().expected_cost(self._project, subject, step, params)
+        return self._module().expected_cost(self._project, subject, step,
+                                            _whole(self._project, params, subject))
 
     def parts(self, subject, step, params=None):
-        return self._module().parts(self._project, subject, step, params)
+        return self._module().parts(self._project, subject, step,
+                                    _whole(self._project, params, subject))
 
     def needs_on_disk(self, step):
         return self._module().needs_on_disk(step)
 
     def job_plan(self, subject, step, params=None, n_parts=None):
-        return self._module().job_plan(self._project, subject, step, params, n_parts)
+        return self._module().job_plan(self._project, subject, step,
+                                       _whole(self._project, params, subject), n_parts)
 
 
 class EmbeddingsEngine(_LayoutEngine):
@@ -689,9 +705,12 @@ class JobsEngine(_Later):
         return folder_listing("" if folder is None else folder)["path"]
 
     def write(self, layout, subjects, steps, params=None, heldout=None, n_parts=None):
-        # a page's list of its own recording (`_whole`) can be told only for one recording
-        if isinstance(subjects, (list, tuple)) and len(subjects) == 1:
-            params = _whole(self._project, params, subjects[0])
+        # a page's list of its own recording (`_whole`) can be told only for one recording, its
+        # nodes beside it or not
+        if isinstance(subjects, (list, tuple)):
+            own = [s for s in subjects if not _is_node(s)] or list(subjects[:1])
+            if len(own) == 1:
+                params = _whole(self._project, params, own[0])
         return self.load_module().write(self._project, layout, subjects, steps, params=params,
                                         heldout=heldout, n_parts=n_parts)
 

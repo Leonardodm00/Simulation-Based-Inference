@@ -1551,6 +1551,32 @@ def test_te2_left_out():
     with mock.patch.object(eng._module(), "run", run):
         eng.run(SUBJ, "windows", params={L: [9]})
     assert seen == [{L: {SUBJ: [9], other: [7]}}], seen
+    # every other call of a page that sends its values; of a node, the file's mapping is read
+    # (the page's list is that of the recording it shows, which the file holds already)
+    sent, whole = {L: [9], "inference.seed": 7}, {L: {SUBJ: [9], other: [7]}, "inference.seed": 7}
+    of_node = {"inference.seed": 7}
+    named = ("node:well:" + SUBJ, "node:region:%s:1" % SUBJ, "node:batch:b",
+             "node:0123456789abcdef")
+    for fn, call in (("run", lambda s: eng.run(s, "node", params=sent)),
+                     ("problems", lambda s: eng.problems(s, params=sent)),
+                     ("states", lambda s: eng.states(s, params=sent)),
+                     ("expected_cost", lambda s: eng.expected_cost(s, "cond", params=sent)),
+                     ("parts", lambda s: eng.parts(s, "ccorr", params=sent)),
+                     ("job_plan", lambda s: eng.job_plan(s, "ccorr", params=sent))):
+        for s in (SUBJ,) + named:
+            got = []
+            with mock.patch.object(eng._module(), fn, lambda *a, **k: got.append(
+                    k["params"] if "params" in k else next(x for x in a if isinstance(x, dict)))
+                    or {}):
+                call(s)
+            assert got == [whole if s == SUBJ else of_node], (fn, s, got)
+    from sbitool import jobs
+    j = SP.engines(prj)["jobs"]
+    with mock.patch.object(jobs, "write", lambda *a, params=None, **k: params):
+        for subjects, want in (([SUBJ], whole), ([SUBJ, named[0]], whole),
+                               ([named[2], SUBJ], whole), ([named[2]], of_node),
+                               (list(named), of_node), ([SUBJ, other], sent)):
+            assert j.write("posteriors", subjects, ["node"], params=sent) == want, subjects
     assert c.call("config", "reset", key=L, subject=SUBJ)[L] == []
     assert T.stored(prj) == {L: {other: [7]}}
 
