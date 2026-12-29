@@ -15877,6 +15877,47 @@ Not this block: the Posteriors FRAME and page (they follow the engine in waves V
 
 Files: `sbitool/posteriors.py`, `sbitool/conditionals.py`, `sbitool/poststruct.py` (only `limits` and what item 2 needs), `sbitool/toolconfig.py` (the three rows of `inference.conditional.*`), their tests.
 
+#### Block E1: exclusions per recording, of electrodes and of whole subregions (D1 of D-337; sci/tool)
+
+Notation. A recording r is named by its subject key `<label>/<name>` (the server's `subject`). Its electrodes have ids e; `windows.subregions(r, extraction, exclude)` partitions the valid electrodes into C = `processing.extraction.n_subsets` subregions, each with a centre electrode c and its members; a window is one time slice of one subregion.
+
+What is built `[read on 2026-12-29: sbitool/toolconfig.py, windows.py, processing.py, embeddings.py, session.py, posteriors.py]`: ONE list for the whole project, `processing.excluded_electrodes` (kind `ids`). Each engine keeps the ids the recording holds and passes them to `windows.subregions(exclude=...)`, where an excluded electrode is left out of the valid electrodes the partition draws from; the partition still returns exactly C subregions. A subregion cannot be discarded. The pipeline (`hpc/pipeline/`) does not read the key `[grep, 2026-12-29]`.
+
+What changes:
+
+1. **Two configuration keys of a new kind `by_recording`** (a mapping from a subject key to a list; an absent subject means the empty list; the default is the empty mapping): `processing.excluded_electrodes_by_recording` (electrode ids) and `processing.excluded_subregions_by_recording` (CENTRE electrode ids). `processing.excluded_electrodes` stays and means 'excluded in every recording of the project'.
+2. **For a recording r**: E_r = (the project's list, kept to the ids r holds) united with r's own list; D_r = r's list of centres. `windows.subregions(recording, extraction, exclude=E_r, drop=D_r)`: the partition is formed exactly as today with E_r left out (C subregions), and then every subregion whose centre is in D_r is REMOVED from the result: it forms no windows and no other subregion is formed in its place (the user's rule). A centre of D_r that is not a centre of the partition (the partition changed since it was listed) is not an error: it is returned as `drop_absent`, and each engine's `problems` gives it as advice ('A discarded subregion no longer exists', with the fix 'Remove it from the list'). If every subregion is dropped: a refusal ('No subregion is left').
+3. **Every engine that forms a recording's windows uses E_r and D_r of THAT recording**: Processing (`_prepared`, `_win` and what follows them), Embeddings (`_windows`), the session (`Session.set_excluded`, with a new `set_dropped`), Neuronal dynamics through whatever it reads. A step's digest holds E_r and D_r of its own recording only, so that a change for one recording does not put another out of date (today a change of the one list does).
+4. **The server**: `ConfigEngine.set_value` takes a `subject` for a `by_recording` key and writes that subject's list only; `params_for_kit` gives the kit the current subject's list under the short names `excluded_here` and `dropped_here`; the project's file keeps the two mappings under the keys of item 1. A project written before this block loads unchanged (both mappings empty) and computes the same numbers (test: bit equality of Processing's records for the tests' recording with empty mappings).
+5. NOT in this block: `sbitool/posteriors.py` (block E3 is editing it; Posteriors goes on passing the project's list to the session until block E2 wires E_r, D_r and the selection of item D2 there); the frames and the pages.
+6. Tests: the partition with `drop` equals the partition without it minus the dropped subregions, member for member; the windows of the remaining subregions are bit-equal; `drop_absent`; the refusal; per-recording digests (changing recording A's lists leaves recording B's steps 'done'); the server's `set_value` with a subject; old projects.
+
+Files: `sbitool/toolconfig.py` (the kind and the two rows), `sbitool/windows.py`, `sbitool/processing.py`, `sbitool/embeddings.py`, `sbitool/session.py`, `sbitool/dyn_engine.py` only if it forms windows itself, `sbitool/server_project.py` (`set_value`, `params_for_kit`), `sbitool/project.py` only if the project file's reader needs the kind, their tests.
+
+#### Block E5: the pipeline from the tool: search, training and evaluation started on this computer or handed to the cluster, and their model brought back (D-335, D-336; sci/tool)
+
+What is built `[read on 2026-12-29]`: `sbitool/run.py` `run(config, out_dir, local=False, cores=None, spool=None, until='chain', skip=(), follow=False, poll_s, timeout_s, with_pipeline, passthrough, log) -> report` runs the stages 'smoke', 'dry', 'chain' through the pipeline's own entry point `hpc/pipeline/run_pipeline.sh` (block 55); with `local=True` the chain runs through `sbitool/runner_local.py` (PBS's four commands over local processes, block 56). The pipeline keeps its own state (`hpc/pipeline/state.py`, a lock in the work root, `pipeline.search_lines`). `sbitool/export.py` writes a model bundle from a finished run; `sbitool/builder.py` reads, validates and writes the search block of the pipeline's file. The tool's server has no engine for any of this.
+
+What is added: a module `sbitool/pipeline_run.py` and the server's engine `pipeline` over a project.
+
+| function | returns | meaning |
+|---|---|---|
+| `describe(project)` | `{config, work_root, stages: [{name, state, jobs_done, jobs_total, detail}], search: {trials_done, trials_total, best} or None, running: {route, pid, started_utc, out_dir} or None, model: {found, path, exported_utc}, last_report}` | read from the project's files, the pipeline's state and lock, and the last `report.json`; it never starts anything; `stages[].state` is one of 'not run', 'running', 'done', 'failed', in the pipeline's own stages' order |
+| `estimate(project)` | `{trials, epochs, simulations, cores, seconds or None, why_none}` | counts read from the configuration; `seconds` only when an earlier run of this project recorded the time of a trial or of an epoch on this computer, else None with the reason |
+| `problems(project, route)` | the engine's Problems | no pipeline file; the search block refused by `builder.validate_search`; a run already holds the lock; paths the configuration names that do not exist; for `route='local'`, the ADVICE 'The cluster is the recommended place for the search and the training' (D-336) with the estimate, never a refusal |
+| `start(project, route='local', until='chain', cores=None)` | a job of the server | `route='local'`: `run.run(..., local=True, cores=cores or os.cpu_count() - 1 (at least 1), follow=True)` in a DETACHED process that survives the server and the browser; its progress is `describe(project)`; a second start while one runs is refused |
+| `stop(project)` | `{stopped}` | the pipeline's own stop request, then the local runner's `qdel` for what is still queued; never a kill of a process the tool did not start |
+| `job_folder(project, dest)` | `[paths]` | `route='cluster'`: a folder holding the configuration and ONE text file with the commands to run there (the pipeline's entry point with `--dry-run`, then without), ASCII, LF; the tool connects to nothing |
+| `load(project, folder)` | `{model, records, problems}` | a finished run's folder (the local `out_dir`, or the folder the user copied back from the cluster): checked complete against the pipeline's state, the model bundle exported with `sbitool.export` when it is not there, registered as the project's model, and the run's training and search records placed where Network diagnostics reads them |
+
+Rules: the tool trains with the pipeline's code only (one implementation); `hpc/**` is READ ONLY for this block: if the pipeline does not record what `describe` needs (the search's trials, the best value, an epoch count), the block does not add it there and reports what is missing, for the pipeline chat. Every text file the block writes for the cluster passes the byte checks of the `hpc-python-compat` skill (ASCII, LF).
+
+The server: engine `pipeline`, methods `describe`, `estimate`, `problems`, `start`, `stop`, `job_folder`, `load`; `start` is a long method whose progress record is built from `describe`.
+
+Tests: `describe` on a project never run, on the tests' real bundle's run folder (`REC_FIXTURE`, built by `docs/tool/briefs/build_fixture.py`: a whole pipeline run with a fake scheduler) and on a run stopped half way; `start` local on the tests' synthetic project with `until='dry'` (seconds) in the default suite and `until='chain'` behind an environment switch (minutes), its detached process found again by a new engine object; `stop`; a second `start` refused; `job_folder`'s bytes; `load` from the fixture's run folder gives a project whose model passes `bundle-check` and whose Network diagnostics training step finds its records.
+
+Files: `sbitool/pipeline_run.py` (new), `sbitool/server.py` and `sbitool/server_project.py` (the engine's registration only), `sbitool/tests/test_smoke_tool_pipeline_run.py` (new).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
