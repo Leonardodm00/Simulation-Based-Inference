@@ -30,7 +30,7 @@ Check the regions and the windows, evaluate them, then ask for the posterior of 
 9. **The windows along the recording.** Each window's median and interval for one parameter. Click a window to see it alone.
 10. **The node.** A node is a group of windows taken as recordings of one parameter set. It starts as the whole well.
 11. **Its structure.** Which parameters move together in the posterior of the node.
-12. **Another node.** Choose a window, a region, a well, or a level of your own. Each keeps its own results.
+12. **Another node.** This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.
 
 ## Leave a subregion out
 

@@ -4,7 +4,8 @@ popovers, a stage while it runs, the job, after each stage; Results with nothing
 the presets of the layer with each panel's information, values and options, the misspecified example, the rail's pages;
 sc_light.json, the main screens in one light palette; sc_node.json, the node: its card, its levels, its panels for a region, a
 window and a batch, the node whose draws do not mix, the conditionals at a chosen draw and at the best candidate, a gate
-without a band; sc_tours.json, every tour walked.
+without a band; sc_tours.json, every tour walked; sc_stages_<layer>.json and sc_stages_light.json, the short round: the Board and the
+Results stage by stage.
 Usage: python3 ../make_tours.py; python3 make_scenarios.py [frame]; then, in the render tool's folder,
 for L in guided standard expert author light node tours; do flock /tmp/heavy.lock node render.js <this folder>/sc_$L.json --out <out>/$L; done"""
 import json
@@ -120,6 +121,25 @@ def node_scenario():
     return {'frame': FRAME, 'sizes': ['1440x900', '1100x760'], 'props': {'layer': 'expert'}, 'steps': st}
 
 
+def stages_scenario(layer, pal=None):
+    """The Board with nothing run, each step of the node open, after each stage; the Results of each stage; the node that does not mix."""
+    st = [ev("c.setState({pal:'%s'})" % pal, wait=1000)] if pal else []
+    st += [S('board-rest'), S('board-open-windows', click='tour:row-windows', wait=500), ev("c._bdSet({open:{}})")]
+    for q in ('node', 'sample', 'structure', 'cond', 'ccorr'):
+        st.append(S('board-open-' + q, click='tour:row-' + q, wait=700))
+        if q == 'structure':
+            st.append(esc())
+    st += [ev("c._bdSet({open:{},pop:null});c._setParam('n_post',50)"), S('board-changed-list', click='tour:set-changed'), esc(), ev("c._setParam('n_post',100)"), S('board-steps-node', click='tour:stage-steps-node'), esc(),
+           S('board-win', **stage('win')), S('regions', click='tour:open-results-win', wait=2000), E('regions-selected', "c._P('strip').click('r3',c._kitApi(),{})", wait=500), S('regions-left-out', click='tour:tool-subs-leave-out', wait=500),
+           S('board-left-out', **view('settings', "param:'left_out_here'")), dict(stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), ev("c._setParam('left_out_here',[]);c.kitSelect([],'set');c.kitSetPhase('settings');c._bdSet({open:{}})"), dict(stage('win')),
+           S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2000), dict(view('settings')), S('board-node', **stage('node')), S('structure', click='tour:open-results-node', wait=2000),
+           dict(view('settings')), S('board-done-open-cond', click='tour:row-cond', wait=700), S('board-done-open-node', click='tour:row-node', wait=700),
+           E('board-region', "c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3')", wait=700), S('board-unmixed', **stage('node')), S('unmixed-structure', click='tour:open-results-node', wait=2000)]
+    if layer != 'guided':
+        st += [S('unmixed', click='tour:preset-conditional', wait=1500), S('unmixed-info', click='tour:info-cond'), esc()]
+    return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': layer}, 'steps': st}
+
+
 def tours_scenario():
     st = []
     for t in json.load(open(os.path.join(HERE, '..', 'posteriors.tours.json')))['tours']:
@@ -132,7 +152,7 @@ def tours_scenario():
     return {'frame': FRAME, 'sizes': ['1440x900', '1100x760'], 'props': {'layer': 'guided'}, 'steps': st}
 
 
-OUT = [(L, scenario(li)) for li, L in enumerate(LAYERS)] + [('light', light_scenario()), ('node', node_scenario()), ('tours', tours_scenario())]
+OUT = [(L, scenario(li)) for li, L in enumerate(LAYERS)] + [('light', light_scenario()), ('node', node_scenario()), ('tours', tours_scenario())] + [('stages_' + L, stages_scenario(L)) for L in LAYERS] + [('stages_light', stages_scenario('standard', 'forest'))]
 for name, sc in OUT:
     with open(HERE + 'sc_%s.json' % name, 'w') as fh:
         json.dump(sc, fh, indent=1)

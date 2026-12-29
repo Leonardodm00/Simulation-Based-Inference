@@ -78,6 +78,8 @@ The ids of the problems the engine has too are `"<name>:<configuration key>"`, s
 - **Tools that set a setting**: "Leave out the selected" and "Put back the selected" (`left_out_here`), "Use the time shown as the span" (`span_a`,
   `span_b`; before, a button on a card, which Results no longer allows). Discarded subregions and excluded electrodes are Processing's: read only.
 - **A new parameter** `left_out_here` (`inference.left_out_subregions_by_recording`), centre electrodes, empty by default.
+- **The node is chosen in its step** (`shows: 'node'`: the card's rows in the open step; the step's row names it). Each node keeps its own results, so
+  another node swaps them; nothing goes out of date.
 - **Presets and panels without a first layer**: `structure`, `predictive` and their panels are in Guided too, because a stage leads to them.
 - **From block E3**: the conditionals' point defaults to a draw, `cond_draw` to none (-1: the first conditioning draw); the grid spans the node's
   draws (at the best candidate, the candidates); `usable: false` puts "draws do not mix" in the legend of the conditionals and of their

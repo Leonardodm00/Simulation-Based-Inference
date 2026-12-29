@@ -311,7 +311,7 @@ function kitLayout(kit) {
   function usedText(S) { var N = S.results.node; return N && full(N.nUsed) && full(N.nWindows) && full(N.nFlagged) ? N.nUsed + (N.nWindows === 1 ? ' window' : ' windows of ' + N.nWindows) + (N.nUsed < N.nWindows ? ', ' + N.nFlagged + ' flagged left out' : N.nFlagged ? ', ' + N.nFlagged + ' flagged among them' : '') : 'not counted yet'; }
   // ---------------------------------------------------------------- the regions: a subregion's state, and the tools that change what is fed
   // `sets` names the setting a tool changes (the kit's README (16)); D_r and E_r are Processing's settings: shown here, never changed
-  var STATES = { fed: { name: 'fed', color: 'ok' }, left_out: { name: 'left out', color: 'accent3' }, discarded: { name: 'discarded in Processing', color: 'muted' }, excluded: { name: 'excluded in Processing', color: 'flag' } };
+  var STATES = { fed: { name: 'fed', color: 'ok' }, left_out: { name: 'left out', color: 'accent3', dim: true }, discarded: { name: 'discarded in Processing', color: 'muted', dim: true }, excluded: { name: 'excluded in Processing', color: 'flag' } };
   function subs(S) { var W = S.results && S.results.windows; return (W && full(W.subregions) && W.subregions) || []; }
   function inState(S, v) { return subs(S).filter(function (q) { return q.state === v; }); }
   function subName(q) { return 'S' + (q.index + 1); }
@@ -362,7 +362,7 @@ function kitLayout(kit) {
       { id: 'draws', name: 'Posterior draws', short: 'Draws', group: 'eval', needs: ['windows'], params: ['n_post', 'seed'], route: 'both', ms: 2000 },
       { id: 'summaries', name: 'Summaries', short: 'Summaries', group: 'eval', needs: ['draws'], params: ['bins'], route: 'both', ms: 800 },
       { id: 'local', name: 'Local calibration', short: 'Local calibration', group: 'eval', needs: ['draws'], params: [], route: 'both', unavailable: function () { return kit.data.localWhy || null; }, ms: 900 },
-      { id: 'node', name: 'Node', short: 'Node', group: 'node', needs: ['draws'], params: ['node_exclude_flagged', 'node_candidates'], route: 'both', line: costLine('node'), ms: 900 },
+      { id: 'node', name: 'Node', short: 'Node', group: 'node', needs: ['draws'], params: ['node_exclude_flagged', 'node_candidates'], route: 'both', shows: 'node', line: costLine('node'), ms: 900 },
       { id: 'sample', name: 'Draws of the node', short: 'Draws of the node', group: 'node', needs: ['node'], params: ['node_chains', 'node_warmup', 'node_draws', 'node_whiten', 'seed'], route: 'both', line: costLine('sample'), ms: 2400 },
       { id: 'structure', name: 'Structure of the node\'s posterior', short: 'Structure', group: 'node', needs: ['sample'], params: ['bins'], route: 'both', ms: 800 },
       { id: 'cond', name: 'Conditional distributions', short: 'Conditionals', group: 'node', needs: ['node', 'sample'], params: ['cond_point', 'cond_draw', 'cond_grid'], route: 'both', line: costLine('cond'), ms: 1400 },
@@ -371,12 +371,12 @@ function kitLayout(kit) {
     stepGroups: [{ id: 'win', name: 'Regions and windows', note: 'of this recording', links: [] }, { id: 'eval', name: 'Evaluation', note: 'of this recording', links: [] }, { id: 'node', name: 'Node', note: function () { return 'of ' + nodeTitle(); }, links: [] }, { id: 'ppc', name: 'Predictive check', links: [] }],
     // the two views (SPEC, wave V, block V3): Settings is the kit's Board over these stages
     views: { stages: [
-      { id: 'win', name: 'Regions and windows', steps: ['windows'], check: 'regions', next: 'eval', guide: 'Check the regions and windows, then go on.',
+      { id: 'win', name: 'Regions and windows', steps: ['windows'], run: 'Form the windows', check: 'regions', next: 'eval', guide: 'Check the regions and windows, then go on.',
         intro: 'Cuts the recording into windows and keeps those given to the networks. Leaving a subregion out gives the windows that stay other draws of the same posteriors.' },
       { id: 'eval', name: 'Evaluation', steps: ['gate', 'draws', 'summaries', 'local'], check: 'evaluation', next: 'node', guide: 'Read the check before any posterior.',
         intro: 'Checks that the windows look like the simulations, then draws the posterior of each window and summarises it.' },
       { id: 'node', name: 'Node', steps: ['node', 'sample', 'structure', 'cond', 'ccorr'], check: 'structure', next: 'ppc',
-        intro: 'Takes a group of windows as recordings of one parameter set and draws their joint posterior, its structure and its conditionals. The group is chosen on the card Node in Results.' },
+        intro: 'Takes a group of windows as recordings of one parameter set and draws their joint posterior, its structure and its conditionals. The group is chosen in its first step.' },
       { id: 'ppc', name: 'Predictive check', steps: ['ppc'], check: 'predictive', next: null,
         intro: 'Simulates recordings from the posterior and compares them with this one. It is not available yet.' }] },
     popovers: [pickPop('pairs', 'Parameters of the pairs'), pickPop('cond', 'Parameters of the conditionals'),
@@ -803,7 +803,7 @@ function kitLayout(kit) {
   function nothing() { return []; }
   var BRIEF = { gate: nothing, local: nothing, structure: function (Pv) { return [{ t: Pv.bins + ' bins', ids: ['bins'] }]; }, windows: function (Pv) { var out = Pv.left_out_here || []; return [{ t: num(Pv.span_b) ? FMT.span(Pv.span_a, Pv.span_b, 's') : 'from ' + FMT.num(Pv.span_a, 2) + ' s', ids: ['span_a', 'span_b'] }].concat(out.length ? [{ t: out.length + ' left out', ids: ['left_out_here'] }] : []); },
     draws: function (Pv) { return [{ t: Pv.n_post + ' per window', ids: ['n_post'] }]; }, summaries: function (Pv) { return [{ t: Pv.bins + ' bins', ids: ['bins'] }]; },
-    node: function (Pv) { return [{ t: Pv.node_exclude_flagged ? 'without flagged' : 'with flagged', ids: ['node_exclude_flagged'] }]; }, sample: function (Pv) { return [{ t: Pv.node_chains + ' \u00d7 ' + Pv.node_draws + ' draws', ids: ['node_chains', 'node_draws'] }]; },
+    node: function (Pv) { var q = nodeOf(); return (q ? [{ t: q.name, ids: [] }] : []).concat([{ t: Pv.node_exclude_flagged ? 'without flagged' : 'with flagged', ids: ['node_exclude_flagged'] }]); }, sample: function (Pv) { return [{ t: Pv.node_chains + ' \u00d7 ' + Pv.node_draws + ' draws', ids: ['node_chains', 'node_draws'] }]; },
     cond: function (Pv) { return [{ t: Pv.cond_point === 'best' ? 'at the best candidate' : Pv.cond_draw === null || Pv.cond_draw < 0 ? 'at a draw' : 'at draw ' + Pv.cond_draw, ids: ['cond_point', 'cond_draw'] }]; }, ccorr: function (Pv) { return [{ t: Pv.cond_n + ' draws', ids: ['cond_n'] }]; }, ppc: function (Pv) { return [{ t: Pv.ppc_n + ' windows', ids: ['ppc_n'] }]; } };
   L.steps.forEach(function (q) { q.icon = STEP_ICON[q.id]; q.about = STEP_ABOUT[q.id]; if (BRIEF[q.id]) q.brief = BRIEF[q.id]; });
   L.params.forEach(function (q) { q.short = SHORT[q.id]; });
