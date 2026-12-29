@@ -25,9 +25,10 @@ const F = K.load(FRAME);
 const mk0 = F.mk;
 // the kit's own suites expect a page where nothing is done and Run can do every step, and take a parameter's other value to be one a run
 // accepts: they see the layout without its first step, which no run can start (K-c), and without the refusal of the calibration split
-// (the first parameter's only other value). Section (B) holds that step and that refusal, section (V) the step in the two views
+// (the first parameter's only other value). 107c: DETOURS, remove both for `views` when that kit is merged. The tours' steps on that
+// first step are left out with it. Section (B) holds that step and that refusal, section (V) the step in the two views and every step of the tours
 const KITS = { of(C) { return class extends C { _L() { const L = super._L(); if (L.steps[0].id === 'heldout') { L.steps.shift(); L.steps.forEach(s => { s.needs = s.needs.filter(n => n !== 'heldout'); }); L.stepGroups.shift(); L.views.stages.shift(); L.opened = function () {}; const was = L.problems; L.problems = (S, found) => was(S, found).filter(q => q.cause !== 'split'); } return L; } }; },
-  comp: F.Component, compile: F.compile, on() { F.Component = this.of(this.comp); F.compile = o => this.of(this.compile(o)); F.mk = mk0; }, off() { F.Component = this.comp; F.compile = this.compile; } };
+  comp: F.Component, compile: F.compile, code: F.code, on() { F.code = this.code.replace(/var KIT_TOURS = (.*?);\n/, (m, j) => { const T = JSON.parse(j); T.tours.forEach(t => { t.steps = t.steps.filter(q => !/^(stage-foot-data|row-heldout)$/.test(q.target)); }); return 'var KIT_TOURS = ' + JSON.stringify(T) + ';\n'; }); F.Component = this.of(this.comp); F.compile = o => this.of(this.compile(o)); F.mk = mk0; }, off() { F.code = this.code; F.Component = this.comp; F.compile = this.compile; } };
 KITS.on(); K.all(F);
 KITS.off(); const mkFilled = F.mk = function (props) { const c = mk0(props); c._L().opened(); return c; };
 const need = F.need;
@@ -345,6 +346,7 @@ async function two() { const pause = ms => new Promise(z => setTimeout(z, ms)), 
   await pause(450); G()[0].main(); await pause(30); F.render(X, 'V2: cancelled'); need(!X._running() && !X._has('heldout') && main() === 'act-data', 'V2: Cancel leaves it empty, and its button is back');
   G()[0].main(); for (let k = 0; k < 300 && !X._has('heldout'); k++) await pause(20); R = F.render(X, 'V2: filled');
   need(X._phase() === 'settings' && X._done('heldout') && G()[0].mainName === 'Open the results' && !dim(1) && !dim(2) && G()[1].mainTour === 'run-npe' && G()[2].mainTour === 'run-enc' && G()[1].mainDis === 'false' && G()[2].mainDis === 'false', 'V2: filled: the NPE and the encoder can both run'); need(LY.steps[0].brief().map(b => b.t).join() === 'evaluation,400 networks' && [].concat(...G()[0].steps[0].card.map(y => y.btns)).map(b => b.label + b.dis).join() === 'Load the evaluationfalse,Compute from simulationsfalse', 'V2: the step says what it holds; both ways stay open in it');
+  // 107c: interim, until a stage may have no `check`
   G()[0].open(); R = F.render(X, 'V2: the held-out set, looked at'); need(X._curPreset() === 'overview' && R.v.barText === 'Nothing to see yet: run the checks.' && R.v.barGo === 'Go to NPE', 'V2: its results: the guide leads on'); R.v.barGoTo(); need(main() === 'run-npe', 'V2: then the NPE\'s run is the next thing to do');
   // the encoder without the NPE (a lock opens by what a stage needs)
   G()[2].main(); await end(X); need(V[2].steps.every(s => X._done(s)) && V[1].steps.every(s => !X._has(s)) && G()[2].mainName === 'Open the results' && !dim(1), 'V2: the encoder\'s checks run without the NPE\'s'); G()[2].open(); F.render(X, 'V2: the encoder'); need(X._curPreset() === 'encoder' && ['spectrum', 'embedding'].every(id => X._status(id).kind === 'ok'), 'V2: the encoder\'s results, in Guided'); X.kitSetPhase('settings');

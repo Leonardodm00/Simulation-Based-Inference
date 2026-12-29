@@ -149,6 +149,7 @@ function kitLayout(kit) {
     stepGroups: [{ id: 'data', name: 'Data', links: [] }, { id: 'npe', name: 'NPE', links: [] }, { id: 'encoder', name: 'Encoder', links: [] }],
     // the two views (SPEC, wave V, block V2; the kit's README (16) to (18)): Settings is the kit's board, Results holds the panels.
     // The encoder's stage needs the held-out set only: its lock does not wait for the NPE's
+    // 107c (interim, remove when that kit is merged): the stage `data` has nothing to look at and will have no `check` and no `guide`
     views: { stages: [
       { id: 'data', name: 'Held-out set', steps: ['heldout'], check: 'overview', next: 'npe', guide: 'Nothing to see yet: run the checks.',
         intro: 'The simulations every check is computed on, kept out of the training. Load the evaluation of the model, or sample the model on simulations of the project.' },

@@ -58,7 +58,8 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 - The frame opens with nothing computed [corrected 2026-12-29: before, it opened as on a project whose evaluation is loaded].
 - `calibration`, `encoder` and the panels TARP coverage and SBC, one parameter had a lowest layer; they are now in every layer, because a
   stage leads to them.
-- No panel shows the held-out set, so `overview` is empty after the first stage: its guide line says so and leads on.
+- No panel shows the held-out set, so `overview` is empty after the first stage: its guide line says so and leads on. Interim: with the kit's block 107c the stage has no
+  `check`, and the main button goes to the next stage's run.
 - Each step has `icon`, `about` and `brief`, each parameter `short` (`BOARD` and `SHORT` in `diag_layout.js`). No tool declares `sets`:
   nothing is discarded on a picture here. The parameters, their keys and their defaults are unchanged.
 - The kit's suites `all`, `views`, `host`, `pageNeeds` and `pageFaults` see the layout without its first stage and without the refusal of the
