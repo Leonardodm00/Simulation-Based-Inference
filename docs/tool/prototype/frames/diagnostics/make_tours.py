@@ -63,7 +63,7 @@ TOURS = [
             'A setting changed afterwards makes the steps that use it out of date.',
             'Nothing is recomputed silently.'), 'runNpe', 'ranNpe', SET),
         step('panel-coverage', 'Expected coverage', T(
-            'For each credibility level, the share of simulations whose true values lie inside the credible region. A good posterior follows the diagonal, inside the grey band.',
+            'For each credibility level, the share of simulations whose true values lie inside the credible region. A good posterior follows the diagonal, inside the band.',
             'Below the diagonal the regions are too narrow or shifted; above, too broad.',
             'The band is the DKW band of the chosen level.',
             'npe_diagnostics.expected_coverage.'), open=res('calibration')),

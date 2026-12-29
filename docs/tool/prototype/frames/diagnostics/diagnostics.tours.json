@@ -68,7 +68,7 @@
      "target": "panel-coverage",
      "title": "Expected coverage",
      "text": {
-      "guided": "For each credibility level, the share of simulations whose true values lie inside the credible region. A good posterior follows the diagonal, inside the grey band.",
+      "guided": "For each credibility level, the share of simulations whose true values lie inside the credible region. A good posterior follows the diagonal, inside the band.",
       "standard": "Below the diagonal the regions are too narrow or shifted; above, too broad.",
       "expert": "The band is the DKW band of the chosen level.",
       "author": "npe_diagnostics.expected_coverage."
