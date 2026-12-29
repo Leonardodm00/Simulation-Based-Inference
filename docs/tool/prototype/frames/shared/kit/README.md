@@ -746,7 +746,7 @@ and told to the host in `view` (H7); a `phase` inside `view` is not used at open
 - Cancel is there for every run, simulated ones too.
 - With a host: `writeJob`, `loadResults`, `cancelLine`, `stored`, `step.line` and the group's note (K-g) stand in the stage.
 
-**Results.** The Run card and the Run panel are not there: "Computed with" has a line per stage (state icon, name, time; the rest in its tooltip), which leads to
+**Results.** The Run card and the Run panel are not there: "Computed with" has a line per stage (state icon, name, time; the rest in its tooltip; a stage that waits for another has the hollow "not run" mark), which leads to
 its settings. The sliders button lists the values the picture was computed with (`S.ran`), each with "Change in Settings". A panel whose `step` has no result says
 so in its place, with "Go to Settings" (a panel with `feeds` still draws its data). Results older than the settings: a bar with a count, "Change settings" and
 "Put the settings back"; what changed, and a tool's `then`, stand behind its info button (`bar-info`, `bar-list`). [corrected 2026-12-29: before, written out on the bar]
@@ -780,12 +780,15 @@ the first step of the next stage. At rest there are names, values, units and but
 
 - **The line and the circles are the state.** A step's circle is hollow (not run), has the kit's spinner around it (running), is filled with a check
   (done), or carries the refresh mark (out of date) or the warning mark (failed, or a problem that prevents the run caused by one of its
-  settings). The line is filled down to the first step that is not done; under a running step it follows the step's progress. The lock between
-  two stages opens when the next one can run.
-- **One main button**, filled with the accent: the next thing to do (`_bdNextDo`). The first stage that is out of date: "Run again"; else the first stage
-  not run; else "Open the results" of the last stage computed. For the cluster: "Write the job", then "Load results". A failed step makes its stage's
-  "Run again" the main one. None while a stage runs (its button is Cancel, with the progress along its lower edge) or while a problem prevents the run
-  (the button then opens the Problems). The button of a stage is one element, so the focus stays on it; a press within 400 ms of the start does not cancel.
+  settings). The line is filled down to the first step that is not done; under a running step it follows the step's progress. The lock before
+  a stage opens when that stage can run (18).
+- **One main button**, filled with the accent: the next thing to do (`_bdNextDo`) [corrected 2026-12-29, block 107b]. In this order: the first stage that is out of
+  date, "Run again"; a stage with a failed step, or whose job is written ("Load results"); "Open the results" of the stage computed last, until its results were
+  looked at; then "Run" (for the cluster "Write the job") of the first stage not computed that can run; with everything computed, "Open the results" of the last
+  stage. None while a stage runs (its button is Cancel, with the progress along its lower edge) or while a problem prevents the run (the button then opens the
+  Problems). The button of a stage is one element, so the focus stays on it; a press within 400 ms of the start does not cancel.
+  Looked at: "Open the results" was pressed, or Results stood on that stage's `check` preset, since the stage was computed. It is kept with the view's state (`opened`:
+  in "My arrangement" and in what the host is told, never in the configuration) and forgotten when a step of the stage is computed again.
 - **A step opens in place**, one per stage; a step with nothing to set opens its info. A number has minus and plus (to the next suggested value, else by
   `step`), a choice is a segmented control. The suggested values show under the setting that has the focus. A press moves nothing until the pointer is up.
 - **The popover** (`bd.pop`): a parameter (its explanation, plain, and formal from Standard; default; range; key from Expert), a step (`about`, state, its fixed
@@ -807,12 +810,20 @@ the first step of the next stage. At rest there are names, values, units and but
 `views.stages` has one to four stages. One: a lane in the middle. Two and three: side by side. Four: two rows of two; the path leaves the second stage's
 button downwards, runs back to the left and enters the first step of the third. Under 900 px of the view's width the stages stand one under the other.
 
-- A lock stands between two stages until the earlier one, and all before it, are computed; a stage is dim until then. Computed: every step that can run where the
-  stage runs is done; a stage none of whose steps is available is passed over.
+- **A stage can run when every step that its own steps need, through the whole chain of `needs`, and that lies outside it is done** [corrected 2026-12-29, block 107b: before, when every
+  stage before it was computed]. Until then it is dim and the lock before it is closed. The path is drawn in the stages' order all the same: where a stage does not need the one before
+  it, its lock is open on a line not yet filled. A stage none of whose steps is available is passed over by the main button.
 - **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
   others here.
 - In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
 - An open step takes only the height that leaves its stage's button in the view; beyond it its settings scroll inside. Where fewer than four of them would show, the button
   itself stays at the foot of the view, over the rows (Chrome 133 and later also cover them behind it).
 
-The demo: `KitDemoStages1`, `3` and `4.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.
+**A step that a card fills: `step.card`** (optional; the id of one of the layout's `cards`). For a step that no run fills (`unavailable`), such as Network diagnostics' held-out set: the
+card's rows stand in the open step, and while the step has no result and nothing else in its stage can run, the stage's button is the card's first button that can be pressed. The card
+stays in the menu of Results as before. `kit_check.stepCard(F)` checks it.
+
+**An empty list that means something: `params[].empty`** (optional; a short text, for `kind: 'ids'`). Where `[]` means "all", as in Neuronal dynamics' electrodes: the kit prints that text for the
+empty list instead of "none" or "0 electrodes", and a change gives the old and the new value ("every active electrode", then "114 electrodes") instead of "114 added".
+
+The demo: `KitDemoStages1`, `3` (its third stage needs the first only), `4` and `KitDemoStagesCard.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.
