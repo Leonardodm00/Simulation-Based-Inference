@@ -8,6 +8,11 @@ engine's own function (`run`, `run_part`, `merge`, `load_evaluation`,
 estimate or estimator is defined here. The job folder is block 91's other
 module, sbitool/jobs.py.
 
+What samples or embeds with torch gives this computer's record bit for bit only
+on the same kind of machine, with the same libraries and the same number of
+torch threads (--threads, $NCPUS, else OMP_NUM_THREADS): otherwise the last
+float32 digits can differ (sbitool.infer.run; D-325).
+
     steps run <layout> --project DIR [--subject S] --steps a,b [--params FILE]
               [--route hpc|local] [--again] [--threads N]
               [--evaluation DIR | --simulations LABEL [--rows-per-network N|all]]

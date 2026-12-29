@@ -657,6 +657,11 @@ class Session:
         whole recording [0, duration_s], the excluded electrodes and the
         discarded subregions when there are any, and an option whose value has
         no JSON form; nothing else.
+        The command's arrays equal the kept ones bit for bit only on the same
+        machine and libraries with the same number of torch threads as this
+        process (OMP_NUM_THREADS sets the command's; neither the line nor
+        not_expressed says it): with another number the last float32 digits
+        can differ (infer.run).
         SessionError when no inference is kept."""
         import json
         k = self._need_kept()
