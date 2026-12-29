@@ -22,6 +22,13 @@ Notation
     cfg       a FLAT dict {key: value}, key dotted, its first part the section
               (`processing.extraction.w_size_s`); the values in their stored
               (canonical) form, see `normalise`.
+    by_recording  a kind (block E1; D-337, D1): one list of electrode ids per
+              recording, {subject: ids}, subject = "<label>/<name>". A subject
+              that is not in it has the empty list; an empty list is not
+              stored. `of_subject` gives one recording's list, `exclusions`
+              what a recording leaves out, the one place where that is
+              decided. The kit is given such a row as an `ids` parameter: the
+              list of the page's own recording.
     row       one dict of KEYS (fields: ROW_FIELDS).
     [lo, hi]  a row's `range`, inclusive; `step` the typed field's increment;
               with `step_only`, v is valid iff (v - lo) / step is within
@@ -51,13 +58,6 @@ Notation
               under a context never makes the file unreadable without it. Such
               a key is SET outside its static range only with the context
               (set_value).
-
-A key of kind `by_recording` (block E1; D-337, D1) holds one list of
-electrode ids per recording: {subject: ids}, `subject` = "<label>/<name>". A
-subject that is not in it has the empty list; an empty list is not stored.
-`of_subject` gives one recording's list, `exclusions` what a recording leaves
-out, the one place where that is decided. The kit is given such a row as an
-`ids` parameter: the list of the page's own recording.
 
 Stored form of three special values (own decisions, reported to the
 orchestrator):
