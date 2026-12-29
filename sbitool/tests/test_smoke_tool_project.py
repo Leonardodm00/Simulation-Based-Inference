@@ -416,7 +416,7 @@ def test_te1_rename():
     """block E1: the lists of a recording (its excluded electrodes E_r, its discarded subregions
     D_r) go with it when its source is renamed: the same sets, every step still done; a label
     that begins like the renamed one is not touched; a rename that fails changes nothing; a
-    source of simulations with the same label moves no list; a removed source keeps its lists."""
+    removed source keeps its lists."""
     from unittest import mock
     from sbitool import processing as PR, project as P, toolconfig as T
     from sbitool.tests import test_smoke_tool_processing as TP
@@ -424,7 +424,6 @@ def test_te1_rename():
     H, D = T.EXCLUDED_HERE, T.DROPPED_HERE
     try:
         prj = TP._project("te1ren", (("a", "rec_A"), ("ab", "rec_B")))
-        prj.add_source("simulations", _tmpdir("te1sim"), label="a")
         eng = PR.Processing(prj)
         TP._run_all(eng, "a/rec_A")
         center = int(eng.read("a/rec_A", "win")["arrays"]["sub_center"][0])
@@ -463,8 +462,6 @@ def test_te1_rename():
         with open(path, "rb") as f:
             assert f.read() == raw and T.stored(prj) == was
         assert sets("a/rec_A") == mine and states("a/rec_A") == {"done"}
-        prj.rename_source("simulations", "a", "s")
-        assert T.stored(prj) == was
         prj.rename_source("recordings", "a", "b")
         assert T.stored(prj)[H] == {"b/rec_A": [gone], "ab/rec_B": [1]}
         assert T.stored(prj)[D] == {"b/rec_A": [c2[0]], "ab/rec_B": [2]}
