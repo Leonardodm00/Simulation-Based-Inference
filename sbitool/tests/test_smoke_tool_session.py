@@ -34,6 +34,7 @@ Run
 Pure ASCII, LF only.
 """
 
+import functools
 import json
 import os
 import shutil
@@ -623,6 +624,16 @@ def _poll_job(cl, h, jid, limit_s=600.0):
         time.sleep(0.1)
 
 
+def _at_evaluation_threads(fn):
+    """Block 45's test's at_evaluation_threads, imported when the check runs. The number set is
+    also the one torch gives to threads started later, as the server's worker."""
+    @functools.wraps(fn)
+    def check():
+        _t45().at_evaluation_threads(fn)()
+    return check
+
+
+@_at_evaluation_threads
 def test_t49f_progress():
     """T49f: block 49's amendment 2 (block 75, F1): windows and infer report
     block 71's record (operation, stages, order); their values do not depend
@@ -869,6 +880,7 @@ def test_t76b_model():
           % (len(tr["members"]), sorted(sw["running"]), md["check"][0][:100]))
 
 
+@_at_evaluation_threads
 def test_t76c_reproduce():
     """T76c: reproduce()'s argv, run as a subprocess into a temporary folder
     when nothing is not_expressed, writes the session's posterior; with a
@@ -894,9 +906,12 @@ def test_t76c_reproduce():
     assert argv[argv.index("--out") + 1] == out
     opts = [argv[i + 1] for i, a in enumerate(argv) if a == "--option"]
     assert sorted(opts) == sorted("%s=%s" % (k, json.dumps(v)) for k, v in _options().items())
-    # run it (the interpreter of this test for "python3": the same environment)
+    # run it (the interpreter of this test for "python3": the same environment, and this process's
+    # number of torch threads, without which the last bits can differ: reproduce's docstring)
+    import torch
+    env = dict(os.environ, OMP_NUM_THREADS=str(torch.get_num_threads()))
     p = subprocess.run([sys.executable] + argv[1:], cwd=_REPO, capture_output=True, text=True,
-                       timeout=600)
+                       env=env, timeout=600)
     assert p.returncode == 0, (p.returncode, p.stdout[-2000:], p.stderr[-2000:])
     assert "INFER OK" in p.stdout, p.stdout
     with np.load(os.path.join(out, "posterior.npz")) as z:

@@ -101,11 +101,13 @@ DEPARTURES = {
     "inference.seed":
         {"row": False, "fields": (), "decision": "D-280 Q17: default the bundle's"},
     "inference.conditional.draw":
-        {"row": False, "fields": ("range",),
-         "decision": "D-305: range [0, S - 1], S the draws of the node's posterior"},
+        {"row": False, "fields": ("range", "default"),
+         "decision": "D-305: range [0, S - 1], S the draws of the node's posterior; D-337 (D3): "
+                     "default the first conditioning draw, stored None (the frame: 0)"},
     "inference.conditional.point":
         {"row": False, "fields": ("default", "options"),
-         "decision": "D-305: the node's best vector or a draw (the frame: median or draw)"},
+         "decision": "D-305: the node's best vector or a draw (the frame: median or draw); "
+                     "D-337 (D3): default a draw"},
     "inference.conditional.n_draws":
         {"row": False, "fields": ("default", "range"),
          "decision": "D-305: 500, [2, 2000] (the frame: 20, [5, 60])"},
@@ -693,7 +695,7 @@ def test_t81i_node_rows():
             ("node_draws", "int", 400, [50, 20000], 25, True, None, "draws"),
         "inference.node.whiten": ("node_whiten", "bool", False, None, None, False, None, ""),
         "inference.conditional.point":
-            ("cond_point", "choice", "best", None, None, False, ["best", "draw"], ""),
+            ("cond_point", "choice", "draw", None, None, False, ["best", "draw"], ""),
         "inference.conditional.n_draws":
             ("cond_n", "int", 500, [2, 2000], 1, False, None, "draws"),
         "inference.conditional.grid":
@@ -713,6 +715,14 @@ def test_t81i_node_rows():
     _ok(_with("inference.node.draws_per_chain", 225))
     _refused_with(_with("inference.conditional.point", "median"), "inference.conditional.point",
                   word="not one of best, draw")
+    # block E3 (D-337): the chosen draw's default is "the first conditioning draw", stored None
+    k = "inference.conditional.draw"
+    q = T.row(k)
+    assert (q["default"], q["none_at"], q["context"], q["range"]) == (-1, -1, "draws", None), q
+    assert T.defaults("inference")[k] is None and T.normalise(k, -1) is None
+    assert T.normalise(k, 0) == 0, "draw 0 is a draw, not the default"
+    _ok(T.defaults(), {"draws": 2000})
+    _refused_with(_with(k, -2), k, {"draws": 2000}, word="outside 0 to 1999")
     # stored in the file and read back; a refused value leaves the file as it was
     try:
         P = FakeProject(_tmpdir("t81i"))
@@ -853,7 +863,7 @@ def _kit_row_problems(q, section):
                     out.append("no upper end and no context")
                 hi = float("inf")
             dv = q["default"]
-            if not (lo <= dv <= hi):
+            if not (lo <= dv <= hi) and dv != q["none_at"]:     # the kit takes it outside (H4)
                 out.append("default %r outside %r" % (dv, q["range"]))
             if q["stepOnly"]:
                 k = (dv - lo) / q["step"]
@@ -917,7 +927,7 @@ def test_t81f_kit_rows():
     # block 96, S2: the value that means "none" is told, and normalises to the file's null
     told = {q["key"]: q["none_at"] for sec in T.SECTIONS for q in T.params_for_kit(sec, CTX)
             if q["none_at"] is not None}
-    assert told == {"processing.extraction.mfr_max_hz": 0}, told
+    assert told == {"processing.extraction.mfr_max_hz": 0, "inference.conditional.draw": -1}, told
     assert all(T.normalise(k, v) is None for k, v in told.items())
 
 

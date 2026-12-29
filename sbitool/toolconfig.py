@@ -14,7 +14,8 @@ are copied from the frozen layouts (docs/tool/prototype/frames/<layout>/
 (sbitool/tests/test_smoke_tool_toolconfig.py, T81g), whose DEPARTURES lists
 the rows and fields that differ from the frames on purpose, each with its
 decision (D-307: the ranges of dynamics.span.* and inference.span.*; D-305:
-the rows inference.node.*, and three of inference.conditional.*, block 84a).
+the rows inference.node.*, and three of inference.conditional.*, block 84a;
+D-337: the defaults of inference.conditional.point and .draw, block E3).
 The names, chip labels and explanations of the parameters stay in the
 layouts; this module holds none and computes nothing.
 
@@ -59,10 +60,13 @@ Notation
               a key is SET outside its static range only with the context
               (set_value).
 
-Stored form of three special values (own decisions, reported to the
+Stored form of the special values (own decisions, reported to the
 orchestrator):
     none_at   `processing.extraction.mfr_max_hz`: the kit value 0 is stored
               None ("no upper threshold", schema.EXTRACTION_OPTIONAL_KEYS).
+              `inference.conditional.draw`: the kit value -1 is stored None
+              ("the first of the conditioning draws", found by the engine from
+              the node's draws and the seed; block E3).
     None for `inference.span.end_s` (NONE_MEANS_CONTEXT): "the recording's
               end"; its default without a T_rec context, resolved to T_rec
               by `defaults(context=...)`. No default is ever written.
@@ -276,9 +280,12 @@ KEYS = (
     # off until the user decides the default (D-309)
     _r("inference.node.whiten", "node_whiten", "bool", False),
     _r("inference.summaries.bins", "bins", "int", 25, [10, 60], 1),
-    # point, n_draws and grid: not the frame's values (D-305)
-    _r("inference.conditional.point", "cond_point", "choice", "best", options=["best", "draw"]),
-    _r("inference.conditional.draw", "cond_draw", "int", 0, None, 1, context="draws"),
+    # point, draw, n_draws and grid: not the frame's values (D-305; point and draw: D-337, D3)
+    _r("inference.conditional.point", "cond_point", "choice", "draw", options=["best", "draw"]),
+    # -1, stored None: the first of the conditioning draws of the averaged matrix, whose index
+    # depends on the number of draws and the seed (conditionals.condition_indices)
+    _r("inference.conditional.draw", "cond_draw", "int", -1, None, 1, none_at=-1,
+       context="draws"),
     _r("inference.conditional.n_draws", "cond_n", "int", 500, [2, 2000], 1, unit="draws"),
     _r("inference.conditional.grid", "cond_grid", "int", 50, [16, 200], 1,
        unit="points per axis"),

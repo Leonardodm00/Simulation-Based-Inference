@@ -5,6 +5,10 @@ A job is ONE folder of the project, <project>/jobs/<job id>/, that the user
 copies to the cluster, submits there (`bash submit.sh`), copies back and loads
 (`load`). The tool never connects to the cluster.
 
+A task runs with its stage's `ncpus` threads: a record that torch computed there
+equals this computer's bit for bit only at the same number of torch threads, on
+the same kind of machine and with the same libraries (sbitool.infer.run; D-325).
+
     plan.json      the stages, their tasks and calls (JOB_SCHEMA)
     project/       the project as the cluster sees it: project.json with the
                    cluster's paths, config/, the records the job's steps read and
