@@ -730,6 +730,7 @@ views: { stages: [{ id: 'pre', name: 'Preprocessing', steps: ['filt', 'ref', 'de
 | `intro` | what the stage computes, in one or two plain sentences: behind the info button of the stage's name |
 | `check` (optional) | the preset "Open the results" leads to; it is offered in every layer. Without it the stage has nothing to look at (block 107c): once computed its button reads "Done" and is off, the main button is the next stage's, and no guide line is tied to it |
 | `next` | the stage that follows, or `null` |
+| `run` (optional) | the words of the stage's Run button, 28 characters at most, for a stage whose name is not a verb's object: `run: 'Form the windows'` (21) |
 | `guide` (optional) | one short sentence (ten words at most) over that preset while the next stage has no result, beside the button "Go to <next>"; without it "Look at these results." |
 
 **The phase.** `kit.state().phase` is `'settings'` or `'results'` (`null` for a layout with one view). `kit.setPhase(p, {stage, param,
@@ -867,3 +868,18 @@ tools (`more-<panel>-tools`); the buttons every panel has stay. The full title i
 
 **Checks and a step a card fills.** `kit_check`'s `all`, `host`, `pageNeeds` and `pageFaults` take each page with such a step filled, by the card's first button that can be pressed, run through at once; Run neither
 ticks nor unticks it. A layout need not cut the step for them.
+
+## Added 2026-12-29 (21): one word for none, faint electrodes, a card shown in a step, a stage's own Run words (block 107c, items 22 to 25)
+
+All optional; a layout that declares none of them is as before, but for the first point.
+
+- **`none_at`** (H4): the value reads as its option's label wherever the kit prints it (the board's row, its field and its suggested values, "Computed with", "Changed", the bar's list), else "none"; an option whose
+  label is only the number reads "none" too. Before, the board said "none" in any case.
+- **`probe.kinds.<kind>.dim`**: `true` (0.28), or an opacity between 0 and 1. The dot and the value of an electrode of that kind are drawn that faint; its outline keeps its colour.
+- **`step.shows: '<card id>'`**: the open step holds the card's rows above its own settings, and the step runs by Run as any other (`step.card` is for a step that no run fills; a step has one of the two). What is chosen there
+  is a setting of the step: the values of the card's rows that have `set` and `options` are kept with the result (`ran.<step>.shown`), one that differs puts the step and what needs it out of date, the bar
+  lists it ("Node: A to B") and "Put the settings back" sets it back. Without a `brief` the step's row names the choices. During a run the rows are read only. A result that comes without `shown` (a host's
+  file, or a layout that keeps a result for each choice) is not judged by it. The card has no default, so it does not count in "n changed"; it stays in the right column of Results, as a `step.card` card does.
+- **`stages[].run`**: the words of the stage's Run button, and of its accessible name; "Run <name> first." and "run <name> in Settings" say them too. "Run again", "Write the job", "Open the results" and "Done" are unchanged.
+
+`kit_check.views` asserts each where a layout has it, and that up to seven steps stand above the button at 1100 x 760 without the box of (20); `probe` asserts `dim`. The demo: `KitDemoStages3.dc.html` (`run`, `shows`), `KitDemo.dc.html` (`dim`).
