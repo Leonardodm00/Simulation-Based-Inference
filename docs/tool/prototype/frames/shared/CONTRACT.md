@@ -1708,7 +1708,8 @@ sources must change. The model builder and the front page take every rule that d
   and its suggested `options` (never as `choice`) and is shown as chips plus the typed field (D-243.2); a
   `bool` reads "On" / "Off" everywhere in its row [layout]. Popover titles: the panel's title, then the kind
   as a muted word ("parameters", "view", the state's name).
-- U9. States, one name and one mark each, in every frame: Not run, Waiting, Running, Done, Stale, Failed,
+- U9. States, one name and one mark each, in every frame: Not run, Waiting, Running, Done, Out of date
+  (until 2026-12-29: "Stale"; D7 of D-337), Failed,
   Blocked (cannot start: names what it waits for), Flagged (ran, and a check of the result did not pass). The
   front page's "done", "not started", "Passed", "needs attention" become Done, Not run, Done, Flagged. The
   icon set is the kit's, exported. A flagged ITEM inside a picture (a window, a parameter, a curve) is drawn
@@ -1721,10 +1722,16 @@ sources must change. The model builder and the front page take every rule that d
   k always the k-th of the nine (named "S1" to "S9"), whichever subset is shown; windows have no hue of their
   own (a muted band); flagged, selection and hover as the kit draws them.
 - U11. One name per thing, added to `shared/names.json` and used by every frame [layout]: "This computer" /
-  "The HPC"; "Example" for illustrative data; "Panels", "Presets", "View"; a content card is named for what
+  "The cluster" where one of the two is chosen, "A job for the cluster" where a run or its state is named (until
+  2026-12-29: "The HPC"; D7 of D-337); in a sentence "on the cluster"; "Example" for illustrative data; "Panels", "Presets", "View"; a content card is named for what
   it holds, never "Visualization"; a run has "steps", never "stages"; the builder's page is "Model builder";
   two steps of two layouts never share a name unless they compute the same thing (Neuronal dynamics'
   "Firing rates" becomes "Smoothed rates").
+- U11b (2026-12-29; D-330, D-333, D-337). A layout with `views` has two views, Settings and Results. SETTINGS is the kit's board:
+  one to four stages, each a lane of steps on one line with one button at its end; one main button for the page, the next thing to
+  do. It shows names, values, units and buttons; what explains stands behind an info button. RESULTS is for looking: no sentence at
+  rest but the guide line of a stage's check preset (one short sentence). The layout gives `views.stages` and, per step,
+  `icon`, `about` and `brief`; the rest is the kit's (kit/README.md (16) to (18)). [layout]
 - U12. One meaning per icon. `list`: choose the items shown. The kit adds `focus` (the item in focus) and
   `neighbours` (the nearest items); the probe tool's icon and label come from `kit_probe.js` ("Choose
   electrodes") [layout].
