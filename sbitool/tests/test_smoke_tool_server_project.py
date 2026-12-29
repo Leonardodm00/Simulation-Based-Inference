@@ -524,7 +524,10 @@ def test_t93c_access():
                  "read_plan": "folder", "load": "folder", "read_cluster": "",
                  "save_cluster": "data", "cluster_from_pipeline": "config_path"},
         "builder": {"architecture": "", "validate_search": "ranges", "space": "shape=None",
-                    "read_search": "", "save_search": "block", "write_pipeline": "base_path"}}
+                    "read_search": "", "save_search": "block", "write_pipeline": "base_path"},
+        "pipeline": {"describe": "", "estimate": "", "problems": "route='local'",
+                     "start": "route='local' until='evaluation' cores=None", "stop": "",
+                     "job_folder": "dest", "load": "folder model=None"}}
     for layout in R.LAYOUTS:
         args[layout] = dict({"steps": "", "states": "subject=None", "read": "subject step",
                              "problems": "subject=None params=None",

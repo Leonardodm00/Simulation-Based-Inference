@@ -10,7 +10,7 @@ SBITOOL_REAL_CHAIN=1.
 
 Checks
     test_te5a_never_run    describe, estimate, problems, stop without a configuration, with one,
-                           with one the pipeline refuses; the shipped linddup.json (its counts by
+                           with one the pipeline refuses; without the evaluation's; the shipped linddup.json (its counts by
                            hand, its paths, the advice); nothing is written
     test_te5b_finished     describe and estimate on the fixture's finished run, against its files;
                            no time from another computer, configuration or an unfinished trial
@@ -20,12 +20,17 @@ Checks
                            engine; a second start refused, two at once too; stop: the sequencer
                            ends, what waits is deleted; a start stopped at once
     test_te5f_not_ours     a sequencer the tool did not start: asked, never killed; one elsewhere
+    test_te5k_evaluation   the evaluation's stage in each state (never run, done, failed, half way,
+                           running through the runner), the Problem of its missing or wrong
+                           configuration, which prevents it alone; no marker leaves this computer
     test_te5g_job_folder   the bytes, the commands (each accepted by the pipeline), the refusals
     test_te5h_load         the fixture's run evaluated and loaded: bundle-check, the training step
                            of Network diagnostics; the same model again; a folder with its model
                            file; what is refused leaves the project as it was
     test_te5i_server       the seven methods through the server, `start` as a job
-    test_te5j_chain        (SBITOOL_REAL_CHAIN=1) the whole chain
+    test_te5j_chain        (SBITOOL_REAL_CHAIN=1) the chain alone, stopped once half way; then,
+                           on a second project, everything to the evaluation's end, loaded with
+                           no step in between
 
 Run
     REC_FIXTURE=<a kept fixture> PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 \\
@@ -72,7 +77,8 @@ from sbitool import server_project as SP  # noqa: E402
 LINDDUP = os.path.join(_REPO, "hpc", "pipeline", "projects", "linddup", "linddup.json")
 SWITCH = "SBITOOL_REAL_CHAIN"
 CHAIN_WAIT_S = 3600.0
-DESCRIBE_KEYS = {"config", "work_root", "stages", "search", "running", "model", "last_report"}
+DESCRIBE_KEYS = {"config", "work_root", "stages", "search", "running", "model", "last_report",
+                 "models"}
 _TMP, _RUNS = [], []
 
 
@@ -119,6 +125,15 @@ def _new(tag, config=None):
         shutil.copyfile(config, prj.path_for("config", "pipeline.json"))
     elif config is not None:
         _write(prj.path_for("config", "pipeline.json"), config)
+    return prj
+
+
+def _with_eval(prj, out_root, **over):
+    """The evaluation's configuration written into the project's config/ (the fixture's reduced
+    values, a synthetic project read as recorded)."""
+    d = rec_fixture.rec_eval_dict(out_root, **dict(dict(as_recorded=True,
+                                                        sim_draw_rows_per_donor=None), **over))
+    _write(prj.path_for("config", "synth_rec_eval.json"), d)
     return prj
 
 
@@ -183,7 +198,7 @@ def test_te5a_never_run():
     before = _files(prj.folder)
     d = X.describe(prj)
     assert d == {"config": None, "work_root": None, "stages": [], "search": None,
-                 "running": None, "last_report": None,
+                 "running": None, "last_report": None, "models": [],
                  "model": {"found": False, "path": None, "exported_utc": None}}, d
     e = X.estimate(prj)
     assert e["trials"] is None and e["seconds"] is None and "no pipeline file" in e["why_none"]
@@ -201,9 +216,19 @@ def test_te5a_never_run():
     assert set(d) == DESCRIBE_KEYS and d["search"] is None and d["running"] is None
     assert [s["name"] for s in d["stages"]] == [
         "sim_bank", "real_bank_R0", "real_bank_R3", "search_S-A1", "best_fit_S-A1",
-        "search_S-A2-R0", "best_fit_S-A2-R0", "best_fit_alt_S-A2-R0"], d["stages"]
+        "search_S-A2-R0", "best_fit_S-A2-R0", "best_fit_alt_S-A2-R0", "evaluation"], d["stages"]
     assert all((s["state"], s["jobs_done"], s["jobs_total"]) == ("not run", 0, 0)
                for s in d["stages"])
+    # without the evaluation's configuration: named, with where it is looked for
+    for route in X.ROUTES:
+        p = X.problems(prj, route)[0]
+        assert (p["name"], p["severity"], p["key"]) == (
+            "The evaluation has no configuration", "refuse", X.EVAL_KEY), p
+        assert prj.path_for("config", "synth_rec_eval.json") in p["what"], p
+    assert os.path.isfile(os.path.join(_REPO, X.EVAL_EXAMPLE))
+    assert _refused(X.start, prj).key == X.EVAL_KEY and X._out_dirs(prj) == []
+    _with_eval(prj, os.path.join(root, "eval"))
+    before = _files(prj.folder)
     probs = X.problems(prj)
     assert [(p["name"], p["severity"]) for p in probs] == [(X.ADVICE, "advise")], probs
     assert probs[0]["values"] == {"trials": 6, "epochs": 24, "seconds": None,
@@ -235,6 +260,10 @@ def test_te5a_never_run():
     # best fits of 10 members of 40 epochs
     e = X.estimate(prj)
     assert (e["trials"], e["epochs"], e["simulations"]) == (750, 750 * 20 + 3 * 10 * 40, None), e
+    s["paths"]["sbix_dir"] = _tmpdir("sbix")        # once its bank is planned, the plan's count
+    _write(os.path.join(s["paths"]["sbix_dir"], "export_windows", "linddup", "bank_plan.json"),
+           {"n_rows": 442473})
+    assert X.estimate(_new("te5a", s))["simulations"] == 442473
     if not os.path.exists("/davinci-1"):
         keys = {p["key"] for p in X.problems(prj) if p["name"] == "Paths"}
         assert {"paths.sbix_dir", "paths.work_root", "sim.sim_main", "real.cohort_map"} <= keys
@@ -248,8 +277,10 @@ def test_te5b_finished():
     paths = _json(F["cfg"])["paths"]
     d = X.describe(prj)
     state = _json(os.path.join(paths["work_root"], "state.json"))
-    assert {s["state"] for s in d["stages"]} == {"done"} and len(d["stages"]) == 8
-    for s in d["stages"]:
+    assert [s["state"] for s in d["stages"]] == ["done"] * 8 + ["not run"], d["stages"]
+    assert d["models"] == [{"name": n, "evaluated": False, "bundle": None}
+                           for n in ("S-A1:A1", "S-A2-R0:A2", "S-A2-R0:A1")], d["models"]
+    for s in d["stages"][:-1]:
         n = len(state["stages"][s["name"]]["jobs"])
         assert (s["jobs_done"], s["jobs_total"]) == (n, n), s
     nll = []
@@ -322,7 +353,7 @@ def test_te5c_half_way():
                             "started_utc": "2026-01-01T00:00:00Z"}, d["running"]
     rec = X.progress_record(d)
     assert tuple(rec) == PG.RECORD_KEYS and rec["stage"] == "search_S-A1"
-    assert (rec["stage_index"], rec["n_stages"], rec["done"], rec["total"]) == (4, 8, 5, 6), rec
+    assert (rec["stage_index"], rec["n_stages"], rec["done"], rec["total"]) == (4, 9, 5, 6), rec
     print("[TE5c] a failed stage, a search half way with and without its sequencer")
 
 
@@ -349,7 +380,7 @@ def test_te5d_dry():
     # the pipeline's own refusal comes back from start: the configuration changed under a state
     prj, _s = _copied_run("te5d", lambda s: s.update(config_sha256="0" * 64))
     _RUNS.append(prj)
-    exc = _refused(X.start, prj, until="chain", cores=1)
+    exc = _refused(X.start, prj, until="chain", cores=1)    # its evaluation is not asked for
     assert exc.line.startswith("REFUSE: the configuration changed"), exc
     assert os.path.isfile(exc.what.split(": ")[-1])
     for kw, key in ((dict(until="smoke"), "until"), (dict(cores=0), "cores"),
@@ -360,7 +391,7 @@ def test_te5d_dry():
 
 
 _STARTER = ("import json, sys\nfrom sbitool import project, pipeline_run\n"
-            "print(json.dumps(pipeline_run.start(project.open(sys.argv[1]), cores=1)))\n")
+            "print(json.dumps(pipeline_run.start(project.open(sys.argv[1]), 'local', 'chain', 1)))\n")
 
 
 def test_te5e_detached():
@@ -379,7 +410,7 @@ def test_te5e_detached():
     seq = int(X._read_text(os.path.join(run["out_dir"], "sequencer.pid")))
     assert _pid_alive(seq) and os.getsid(seq) == seq
     assert os.getsid(run["pid"]) == run["pid"], "it shares its starter's terminal and signals"
-    exc = _refused(X.start, prj)
+    exc = _refused(X.start, prj, until="chain")
     assert exc.name == "A run is in progress" and len(X._out_dirs(prj)) == 1, exc
     # past the problems too: the lock itself refuses
     assert _refused(X._take, prj).name == "A run is in progress"
@@ -401,7 +432,7 @@ def test_te5e_detached():
 
     def go():
         try:
-            out.append(X._launch(prj, X.config_path(prj), 1, "chain", 1))
+            out.append(X._launch(prj, X.config_path(prj), None, "chain", 1))
         except X.PipelineRefused as exc:
             out.append(exc.name)
     threads = [threading.Thread(target=go) for _ in range(2)]
@@ -422,7 +453,7 @@ def test_te5f_not_ours():
         lock = os.path.join(work, "pipeline.lock")
         with open(lock, "w") as fh:
             fh.write("pid:%d %s 2026-01-01T00:00:00Z\n" % (other.pid, socket.gethostname()))
-        assert _refused(X.start, prj).name == "A run is in progress"
+        assert _refused(X.start, prj, until="chain").name == "A run is in progress"
         with mock.patch.object(X, "STOP_WAIT_S", 1.0):
             assert X.stop(prj) == {"stopped": False}
         assert other.poll() is None, "a process the tool did not start was killed"
@@ -435,7 +466,8 @@ def test_te5f_not_ours():
         assert "not on this computer" in _refused(X.stop, prj).line
         assert not os.path.exists(os.path.join(work, "STOP_REQUEST"))
         assert not os.path.exists(os.path.join(work, "driver"))
-        assert [p["severity"] for p in X.problems(prj, "cluster")] == ["advise"]
+        assert [(p["severity"], p["key"]) for p in X.problems(prj, "cluster")] == [
+            ("advise", None), ("refuse", X.EVAL_KEY)]
         # its state not written for longer than the pipeline's own limit: it is gone
         old = time.time() - X.HEARTBEAT_S - 5
         os.utime(os.path.join(work, "state.json"), (old, old))
@@ -526,20 +558,34 @@ def test_te5h_load():
     shutil.copyfile(F["cfg"], os.path.join(folder, "synth.json"))
     exc = _refused(X.load, prj, folder)
     assert exc.line == "the run has not been evaluated" and X.EVALUATION in exc.what, exc
-    _evaluated(folder, F["cfg"], ["S-A1:A1"])
+    _evaluated(folder, F["cfg"], ["S-A1:A1", "S-A2-R0:A2"])
     before, seen = _files(folder), []
+    exc = _refused(X.load, prj, folder, model="S-A2-R0:A1")     # there, not evaluated
+    assert exc.key == "model" and exc.what == "The run has: S-A1:A1, S-A2-R0:A2.", exc
+    assert X.describe(prj)["model"]["path"] is None
     got = X.load(prj, folder, progress=seen.append)
     assert _files(folder) == before and seen[-1]["stage"] == "records", "the folder is only read"
     assert got["model"]["exported"] and got["model"]["path"] == os.path.join(
         prj.folder, "exports", "synth_S-A1_A1.sbibundle"), got["model"]
     _check_loaded(prj, got, "S-A1:A1", 3)
     assert {p["severity"] for p in got["problems"]} == {"report"} and len(got["problems"]) == 2
-    assert "2 more models" in got["problems"][0]["line"], got["problems"]
+    assert "1 more model: S-A2-R0:A2" in got["problems"][0]["line"], got["problems"]
+    assert got["others"] == ["S-A2-R0:A2"]
     # the same run again: the same file, not a second one
     sha = X._sha256(got["model"]["path"])
     assert X.load(prj, folder)["model"]["path"] == got["model"]["path"]
     assert os.listdir(os.path.join(prj.folder, "exports")) == ["synth_S-A1_A1.sbibundle"]
     assert X._sha256(got["model"]["path"]) == sha
+    # the other one, by its name; describe says which file is whose
+    two = X.load(prj, folder, model="S-A2-R0:A2")
+    _check_loaded(prj, two, "S-A2-R0:A2", 3)
+    assert two["others"] == ["S-A1:A1"] and two["model"]["path"] != got["model"]["path"]
+    shutil.copyfile(os.path.join(folder, "synth_rec_eval.json"),
+                    prj.path_for("config", "synth_rec_eval.json"))
+    assert X.describe(prj)["models"] == [
+        {"name": "S-A1:A1", "evaluated": True, "bundle": got["model"]["path"]},
+        {"name": "S-A2-R0:A2", "evaluated": True, "bundle": two["model"]["path"]},
+        {"name": "S-A2-R0:A1", "evaluated": False, "bundle": None}], X.describe(prj)["models"]
     # the cluster's folder copied back: configuration, state and model file, no other path there
     back = _tmpdir("te5h_back")
     cfg = _json(F["cfg"])
@@ -554,6 +600,12 @@ def test_te5h_load():
     got2 = X.load(prj2, back)
     assert got2["model"]["path"] == model and got2["model"]["exported"] is False
     _check_loaded(prj2, got2, "S-A1:A1", 3)
+    second = shutil.copy(two["model"]["path"], os.path.join(back, "a_first_by_name.sbibundle"))
+    assert X.load(prj2, back, model="S-A2-R0:A2")["model"]["path"] == second
+    assert "The run has: S-A1:A1, S-A2-R0:A2." == _refused(X.load, prj2, back, model="x").what
+    got2 = X.load(prj2, back)           # the configuration's order, not the files'
+    assert got2["model"]["path"] == model and got2["others"] == ["S-A2-R0:A2"], got2
+    os.remove(second)
     # refused, the project's model as it was
     with open(os.path.join(back, "synth.json"), "a") as fh:
         fh.write("\n")
@@ -592,7 +644,7 @@ def test_te5i_server():
                                           "job_folder", "load"}
     assert set(S.LONG["pipeline"]) == {"start", "load"}
     assert set(call("describe")) == DESCRIBE_KEYS and call("estimate")["trials"] == 3
-    assert call("problems", route="local")[0]["severity"] == "advise"
+    assert [p["severity"] for p in call("problems", route="local")] == ["refuse", "advise"]
     assert call("stop") == {"stopped": False}
     assert len(call("job_folder", dest=os.path.join(root, "out"))) == 2
     call("start", 400)
@@ -609,42 +661,145 @@ def test_te5i_server():
     print("[TE5i] seven methods through the server; start and load are jobs")
 
 
-def test_te5j_chain():
-    if os.environ.get(SWITCH) != "1":
-        raise unittest.SkipTest("minutes: set %s=1" % SWITCH)
-    root = _tmpdir("te5j_root")
-    prj = _new("te5j", _tiny(root))
+def _exited(prj, code):
+    """The id of a job of the project's own spool that ended with `code`."""
+    env = X._runner_environment(prj, 1)
+    script = os.path.join(_tmpdir("job"), "job.sh")
+    with open(script, "w") as fh:
+        fh.write("exit %d\n" % code)
+    r = subprocess.run(["qsub", "-j", "oe", "-o", script + ".log", script], env=env,
+                       stdout=subprocess.PIPE, encoding="utf-8", check=True)
+    _wait(lambda: not _live_jobs(prj), 30, "a job of one line")
+    return r.stdout.strip()
+
+
+def test_te5k_evaluation():
+    F = rec_fixture.fixture()
+    prj = _new("te5k", F["cfg"])
+    out = os.path.join(_tmpdir("te5k_eval"), "out")
+
+    def row():
+        d = X.describe(prj)
+        assert d["stages"][-1]["name"] == "evaluation"
+        return d["stages"][-1]
+    assert row()["detail"] == "The evaluation has no configuration."
+    # a configuration that would fail after the training is refused before it, and it alone
+    for over, word in ((dict(n_post=41), "n_post must be a multiple of the 2 members"),
+                       (dict(as_recorded=False), "as_recorded must be true"),
+                       (dict(level=2), "level must be"), (dict(out_root="/no-such/x"), "out_root")):
+        bad = dict(over)
+        _with_eval(prj, bad.pop("out_root", out), **bad)
+        probs = [p for p in X.problems(prj) if p["severity"] == "refuse"]
+        assert probs and all(p["key"] == X.EVAL_KEY for p in probs), probs
+        assert word in probs[0]["line"], (over, probs)
+    _with_eval(prj, out)
+    assert X.problems(prj)[0]["severity"] == "advise"
+    assert (row()["state"], row()["jobs_total"], row()["detail"]) == ("not run", 0, "")
+    # a sampling that failed, by its job's own exit status; one deleted before it started
+    ledger = os.path.join(out, "jobs", "ledger.json")
+    log = os.path.join(out, "jobs", "logs", "sample_S-A1_A1.log")
+    os.makedirs(os.path.dirname(log))
+    with open(log, "w") as fh:
+        fh.write("EVAL JOB: x\nREFUSE: the oracle differs\n")
+    _write(ledger, {"sample:S-A1:A1": {"job_id": _exited(prj, 3), "log": log}})
+    r = row()
+    assert (r["state"], r["jobs_done"], r["jobs_total"]) == ("failed", 1, 1), r
+    assert "sample:S-A1:A1" in r["detail"] and "the oracle differs" in r["detail"], r
+    _write(ledger, {"sample:S-A1:A1": {"job_id": "999.local", "log": log}})
+    r = row()
+    assert r["state"] == "not run" and "0 of 3 models sampled" in r["detail"], r
+    # the real evaluation: the fixture's chain is done, so the detached run goes straight to it
+    # (a copy of its state, for the chain's own part to write in)
+    root = _tmpdir("te5k_root")
+    fix = _json(F["cfg"])
+    shutil.copytree(fix["paths"]["work_root"], os.path.join(root, "work_root"))
+    fix["paths"]["work_root"] = os.path.join(root, "work_root")
+    prj = _with_eval(_new("te5k", fix), out + "2")
     _RUNS.append(prj)
-    t0 = time.time()
-    cores = os.cpu_count()
-    X.start(prj, cores=cores)
-    _wait(lambda: (X.describe(prj)["search"] or {}).get("trials_done"), CHAIN_WAIT_S, "no trial")
-    assert X.stop(prj) == {"stopped": True}
-    mid = X.describe(prj)
-    assert mid["running"] is None and 1 <= mid["search"]["trials_done"] <= 3, mid
-    t1 = time.time()
-    run = X.start(prj, cores=cores)             # goes on from there
+    state = _json(os.path.join(root, "work_root", "state.json"))
+    state["config_sha256"] = X._sha256(X.config_path(prj))
+    _write(os.path.join(root, "work_root", "state.json"), state)
+    seen = []
+    with mock.patch.dict(os.environ, {"ROADMAP_DISABLE": "0"}):
+        run = X.start(prj, cores=1, progress=seen.append)
+    assert row()["state"] == "running", row()
+    _wait(lambda: row()["jobs_total"] == 4, 60, "3 samplings and the report submitted")
+    assert _refused(X.start, prj).name == "A run is in progress"
+    qsub = [v["qsub"] for v in _json(os.path.join(out + "2", "jobs", "ledger.json")).values()]
+    assert all("ROADMAP_DISABLE=1" in ",".join(q) for q in qsub), "a marker would be pushed"
+    # stopped: what waits is deleted, the sampling that runs ends, nothing is lost
+    assert X.stop(prj) == {"stopped": True} and X._held_file(prj) is None
+    assert X._scheduler(prj, "qselect", "-s", "QHW").split() == []
+    _wait(lambda: not _live_jobs(prj), 120, "the sampling that ran")
+    r = row()
+    assert r["state"] == "not run" and "A new start goes on" in r["detail"], r
+    run = X.start(prj, cores=2)
+    _wait_end(prj, 300)
+    d = X.describe(prj)
+    assert d["stages"][-1]["state"] == "done", d["stages"][-1]
+    assert [(s["name"], s["result"]) for s in d["last_report"]["stages"]] == [
+        ("smoke", "SKIPPED"), ("dry", "PASS"), ("chain", "PASS"), ("evaluation", "PASS")]
+    assert d["last_report"]["result"] == "PASS" and all(m["evaluated"] for m in d["models"])
+    got = X.load(prj, run["out_dir"], model="S-A2-R0:A1")       # with no step in between
+    _check_loaded(prj, got, "S-A2-R0:A1", 3)
+    assert got["others"] == ["S-A1:A1", "S-A2-R0:A2"]
+    print("[TE5k] the evaluation: not run, refused, failed, running, stopped, done in %.0f s"
+          % d["last_report"]["stages"][-1]["seconds"])
+
+
+def _followed(prj, seconds):
+    """The names of the stages seen running until the run ended."""
     seen = set()
 
     def ended():
         d = X.describe(prj)
         seen.update(s["name"] for s in d["stages"] if s["state"] == "running")
         return d["running"] is None
-    _wait(ended, CHAIN_WAIT_S, "the chain has not ended")
-    dt = time.time() - t0
+    _wait(ended, seconds, "the run has not ended")
+    return seen
+
+
+def test_te5j_chain():
+    if os.environ.get(SWITCH) != "1":
+        raise unittest.SkipTest("minutes: set %s=1" % SWITCH)
+    cores = os.cpu_count()
+    # (a) the chain alone, stopped once half way; no evaluation's configuration
+    prj = _new("te5j", _tiny(_tmpdir("te5j_root")))
+    _RUNS.append(prj)
+    t0 = time.time()
+    X.start(prj, until="chain", cores=cores)
+    _wait(lambda: (X.describe(prj)["search"] or {}).get("trials_done"), CHAIN_WAIT_S, "no trial")
+    assert X.stop(prj) == {"stopped": True}
+    mid = X.describe(prj)
+    assert mid["running"] is None and 1 <= mid["search"]["trials_done"] <= 3, mid
+    run = X.start(prj, until="chain", cores=cores)             # goes on from there
+    assert "best_fit_S-A1" in _followed(prj, CHAIN_WAIT_S)
+    ta = time.time() - t0
     d = X.describe(prj)
+    assert [s["name"] for s in d["last_report"]["stages"]] == ["smoke", "dry", "chain"]
     assert d["last_report"]["result"] == "PASS", d["last_report"]
-    assert {s["state"] for s in d["stages"]} == {"done"} and d["search"]["trials_done"] == 3, d
-    assert "best_fit_S-A1" in seen, seen
+    assert [s["state"] for s in d["stages"]] == ["done"] * (len(d["stages"]) - 1) + ["not run"]
+    assert d["search"]["trials_done"] == 3 and not os.path.exists(
+        os.path.join(run["out_dir"], X.EVAL_LOG)), "the evaluation ran unasked"
     est = X.estimate(prj)
     assert est["seconds"] and est["why_none"] is None, est
-    # the run's own folder, once evaluated
     assert "evaluated" in _refused(X.load, prj, run["out_dir"]).line
-    _evaluated(run["out_dir"], X.config_path(prj), ["S-A1:A1"])
+    # (b) everything, one start, then load
+    root = _tmpdir("te5j_root")
+    prj = _with_eval(_new("te5j", _tiny(root)), os.path.join(root, "evaluation"))
+    _RUNS.append(prj)
+    t0 = time.time()
+    run = X.start(prj, cores=cores)
+    seen = _followed(prj, CHAIN_WAIT_S)
+    tb = time.time() - t0
+    assert {"search_S-A1", "evaluation"} <= seen, seen
+    d = X.describe(prj)
+    assert {s["state"] for s in d["stages"]} == {"done"}, d["stages"]
     _check_loaded(prj, X.load(prj, run["out_dir"]), "S-A1:A1", 3)
-    print("[TE5j] the real chain in %.0f s (stopped after %.0f s, then gone on with) on %d "
-          "cores; estimate for the next %.0f s on %d" % (dt, t1 - t0, cores, est["seconds"],
-                                                         est["cores"]))
+    assert X.describe(prj)["models"][0]["bundle"] == X.describe(prj)["model"]["path"]
+    print("[TE5j] the chain, stopped and gone on with: %.0f s; one start to the evaluation's end: "
+          "%.0f s (evaluation %.0f s), loaded at once; %d cores"
+          % (ta, tb, d["last_report"]["stages"][-1]["seconds"], cores))
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items()) if re.match(r"test_te5[a-z]_", n)]

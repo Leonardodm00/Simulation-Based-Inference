@@ -726,7 +726,7 @@ class PipelineEngine(_Later):
     def problems(self, route="local"):
         return _problems(self.load_module().problems, self._project, route)
 
-    def start(self, route="local", until="chain", cores=None, progress=None):
+    def start(self, route="local", until="evaluation", cores=None, progress=None):
         return self.load_module().start(self._project, route=route, until=until, cores=cores,
                                         progress=progress)
 
@@ -736,8 +736,8 @@ class PipelineEngine(_Later):
     def job_folder(self, dest):
         return self.load_module().job_folder(self._project, dest)
 
-    def load(self, folder, progress=None):
-        return self.load_module().load(self._project, folder, progress=progress)
+    def load(self, folder, model=None, progress=None):
+        return self.load_module().load(self._project, folder, model=model, progress=progress)
 
 
 ADAPTERS = {"project": ProjectEngine, "config": ConfigEngine, "processing": ProcessingEngine,

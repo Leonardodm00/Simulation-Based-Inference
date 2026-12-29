@@ -9,10 +9,14 @@ nothing of its own. It never connects to a cluster.
 
 Files, all in the project's folder
     config/pipeline.json            the pipeline's configuration (block 95)
-    logs/pipeline/<UTC stamp>/      one per start, the run's `out_dir`: block
-                                    55's report.json and stage logs, and
-                                    pipeline.json, the configuration as it
-                                    was at that start (`load` finds it there)
+    logs/pipeline/<UTC stamp>/      one per start, the run's `out_dir`: the
+                                    copies of the configuration and of the
+                                    evaluation's that this run uses (a change
+                                    of the project's file is for the next
+                                    start; `load` finds them there), block
+                                    55's report.json and stage logs, and the
+                                    evaluation's, added to both when the
+                                    chain has passed
     logs/pipeline/local_scheduler/  the local runner's spool, ONE for the
                                     project: the pipeline's state names its
                                     jobs by number, and a spool that began
@@ -23,12 +27,21 @@ Files, all in the project's folder
 The pipeline itself writes where its configuration says (paths.*).
 
 How a detached run is found again. `start` opens running.json, takes an
-exclusive flock on it and starts `python3 -m sbitool run ... --local --follow`
-in its own session with that open file: the lock belongs to the open file, so
+exclusive flock on it and starts this module's `_run` (block 55's run, then
+the evaluation) in its own session with that open file: the lock belongs to the open file, so
 it lasts exactly as long as that process, whatever becomes of the server, and
 a process number used again is never taken for it. Beside it the pipeline's
 own lock (<work_root>/pipeline.lock) says whether a sequencer ticks, also one
 that the tool did not start.
+
+The evaluation. The pipeline's chain ends at the best fits; its evaluation has
+an entry point of its own (submit_rec_eval.sh, block 38), which submits one
+sampling per model and a report, and a configuration of its own,
+<dataset>_rec_eval.json. The tool cannot write that file: "there are no
+defaults in the code" (its values are decisions on each data set, as the
+tolerance oracle_tol, and nothing the project holds gives them), so without it
+only the evaluation is refused. Its jobs would mark the project's roadmap on
+GitHub (specs/roadmap/hpc_status.sh): switched off here.
 
 The pipeline's state is read in a process of its own (`_inspect`): its modules
 have names (config, state, stages) that others in the server use too.
@@ -62,7 +75,7 @@ from sbitool import run as RUN
 from sbitool.problems import Refusal, problem
 
 ROUTES = ("local", "cluster")
-UNTIL = ("dry", "chain")            # the package's own smoke suites are not a user's run
+UNTIL = ("dry", "chain", "evaluation")     # the package's own smoke suites are not a user's run
 NOT_RUN, RUNNING, DONE, FAILED = "not run", "running", "done", "failed"
 
 CONFIG_FILE = ("config", "pipeline.json")
@@ -71,14 +84,18 @@ SPOOL, RUNNING_FILE, CONFIG_COPY = "local_scheduler", "running.json", "pipeline.
 COMMANDS_FILE = "COMMANDS.txt"
 EVAL_SUFFIX = "_rec_eval.json"      # the pipeline's name: <dataset>_rec_eval.json
 STATE_FILE, WORK_ROOT = "state.json", "work_root"
+EVAL_STAGE, EVAL_LOG = "evaluation", "4_evaluation.log"     # after block 55's three stages
+EVAL_KEY = "evaluation"             # the key of a problem that prevents the evaluation only
 
 PIPELINE_DIR = os.path.join(_sources.REPO, "hpc", "pipeline")
 ENTRY = "hpc/pipeline/run_pipeline.sh"
 EVALUATION = "hpc/pipeline/evaluation/submit_rec_eval.sh"
+EVAL_EXAMPLE = "hpc/pipeline/projects/linddup/linddup_rec_eval.json"
 
 START_WAIT_S = 120.0                # `start` waits at most this for the sequencer to tick
 STOP_WAIT_S = 30.0                  # `stop` waits at most this for it to end
 POLL_S = 0.25
+EVAL_POLL_S = 2.0                   # the detached process looks at the evaluation's jobs
 LOCK_TRIES = 8                      # a reader holds running.json's lock for an instant
 HEARTBEAT_S = 600.0                 # the pipeline's own limit (PIPELINE_HEARTBEAT_QUIET_S)
 # the folders the pipeline makes itself; every other path of its schema must be there
@@ -210,7 +227,94 @@ def _counts(C, cfg, graph, views):
             "stage_cores": d["resources"]["max_cores"] - d["driver"]["ncpus"]}
 
 
-def _inspect_here(path, state_dir=None):
+def _models_of(cfg, ecfg):
+    """[{"name", "stem", "evaluated", "why", "sample_sha256",
+    "best_fit_sha256"}] of the run's complete best fits, in the
+    configuration's order; "evaluated" as block 41's export asks it: a current
+    sample, and metrics made from it with these values. ecfg None: no
+    evaluation's configuration."""
+    import types
+    import ev_plan
+    import ev_rec_plan
+    import ev_rec_submit
+    from config import is_synthetic
+    try:
+        view = ev_rec_plan.load_view(cfg.path, ecfg or types.SimpleNamespace(
+            as_recorded=is_synthetic(cfg.data), path=""))
+    except ev_plan.RefuseError:
+        return []
+    index = {} if ecfg is None else \
+        _read_json(os.path.join(ecfg.sub("metrics"), "METRICS.json")) or {}
+    made = index.get("report_inputs") or {}
+    out = []
+    for e in view.ensembles:
+        m = {"name": e.name, "stem": e.stem, "evaluated": False, "sample_sha256": None,
+             "why": "no evaluation's configuration",
+             "best_fit_sha256": _sha256(os.path.join(e.folder, "BEST_FIT_COMPLETE.json"))}
+        out.append(m)
+        if ecfg is None:
+            continue
+        state, m["why"] = ev_rec_submit.sample_state(e, ecfg)
+        if state != "done":
+            m["why"] = "its sample is %s: %s" % (state, m["why"])
+            continue
+        m["sample_sha256"] = _sha256(ev_rec_plan.sample_json(ecfg, e.stem))
+        m["evaluated"] = (e.name in (index.get("ensembles") or {})
+                          and (made.get("samples") or {}).get(e.stem) == m["sample_sha256"]
+                          and made.get("params") == ecfg.report_params())
+        m["why"] = "" if m["evaluated"] else "its metrics are not there or not current"
+    return out
+
+
+def _evaluation_of(cfg, eval_path, synthetic):
+    """({"problems", "out_root", "units"}, the models): the evaluation as its
+    launcher sees it (block 38: ev_rec_submit), nothing submitted. units:
+    [{"unit", "state" (done, absent, stale), "why", "job_id", "log"}]."""
+    sys.path.insert(0, os.path.join(PIPELINE_DIR, "evaluation"))
+    import ev_plan
+    import ev_rec_config
+    import ev_rec_plan
+    import ev_rec_submit as SUB
+    if eval_path is None:
+        return None, _models_of(cfg, None)
+    try:
+        ecfg = ev_rec_config.load(eval_path)
+    except (ev_rec_config.RecEvalConfigError, OSError) as exc:
+        return {"problems": [str(exc)], "out_root": None, "units": []}, _models_of(cfg, None)
+    out = {"problems": [], "out_root": ecfg.out_root, "units": []}
+    M = len(cfg.data["best_fit"]["member_seeds"])
+    if ecfg.as_recorded != synthetic:       # ev_rec_plan.load_view's rule, before the run
+        out["problems"].append("as_recorded must be %s for this data set"
+                               % json.dumps(synthetic))
+    if ecfg.n_post % M:                     # ev_rec_sample's rule, before the run
+        out["problems"].append("n_post must be a multiple of the %d members of a best fit, not %d"
+                               % (M, ecfg.n_post))
+    if out["problems"]:
+        return out, _models_of(cfg, None)
+    try:
+        view = ev_rec_plan.load_view(cfg.path, ecfg)
+    except ev_plan.RefuseError:
+        return out, []
+    ledger = SUB.read_ledger(ecfg)
+    rows = [("sample:" + e.name,) + SUB.sample_state(e, ecfg) for e in view.ensembles]
+    rows.append(("report",) + SUB.report_state(view, ecfg))
+    if "validate" in SUB.default_what(view, ecfg):
+        rows.append(("validate",) + SUB.validate_state(ecfg)[:2])
+    for unit, state, why in rows:
+        job = ledger.get(unit) or {}
+        out["units"].append({"unit": unit, "state": state, "why": why,
+                             "job_id": job.get("job_id"), "log": job.get("log")})
+    return out, _models_of(cfg, ecfg)
+
+
+def _planned_windows(cfg, S):
+    """The simulated windows of a recorded data set's bank, from its plan
+    (stage bank_plan); None before it."""
+    n = (_read_json(S.artefact_of("bank_plan", cfg)[1]) or {}).get("n_rows")
+    return n if isinstance(n, int) else None
+
+
+def _inspect_here(path, state_dir=None, eval_path=None):
     """The whole reading of a configuration and of its run's state, as JSON
     data. {"problems": [...]} alone when the pipeline refuses the file."""
     sys.path.insert(0, PIPELINE_DIR)
@@ -235,6 +339,8 @@ def _inspect_here(path, state_dir=None):
     graph = S.topological_order(S.default_graph(cfg))
     views = runs.search_views(cfg)
     out["counts"] = _counts(C, cfg, graph, views)
+    if not C.is_synthetic(d):
+        out["counts"]["simulations"] = _planned_windows(cfg, S)
     state = None
     try:
         state = State.load(state_dir)
@@ -257,20 +363,52 @@ def _inspect_here(path, state_dir=None):
                      for j in st.get("jobs", [])]})
     out["searches"] = [{"name": n, "stage": "search" if n is None else "search_" + n,
                         "trials": _ledger(v)} for n, v in views]
+    out["evaluation"], out["models"] = _evaluation_of(cfg, eval_path, C.is_synthetic(d))
     return out
 
 
 # ------------------------------------------------------------------ reading a run
-def _inspect(path, state_dir=None):
+def _inspect(path, state_dir=None, eval_path=None):
     """`_inspect_here` in a process of its own."""
     argv = [sys.executable, "-B", "-m", "sbitool.pipeline_run", "_inspect", path]
-    proc = subprocess.run(argv + ([state_dir] if state_dir else []), cwd=_sources.REPO,
+    proc = subprocess.run(argv + [state_dir or "", eval_path or ""], cwd=_sources.REPO,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, encoding="utf-8")
     if proc.returncode != 0:
         lines = proc.stderr.strip().splitlines() or ["no message"]
         raise PipelineRefused(NAME, "The pipeline's state cannot be read", lines[-1])
     return json.loads(proc.stdout)
+
+
+def _evaluation_file(project, dataset):
+    """The evaluation's configuration <dataset>_rec_eval.json: in the
+    project's config/, else beside the file the pipeline file was written
+    from; None when there is none."""
+    path = next((p for p in _evaluation_places(project, dataset) if os.path.isfile(p)), None)
+    return path
+
+
+def _evaluation_places(project, dataset):
+    from sbitool import builder
+    folders = [os.path.dirname(project.path_for(*CONFIG_FILE))]
+    try:
+        saved = builder.read_search(project)
+    except Refusal:
+        saved = None
+    if saved is not None and saved["pipeline"]:
+        folders.append(os.path.dirname(saved["pipeline"]["base"]))
+    return [os.path.join(d, dataset + EVAL_SUFFIX) for d in folders]
+
+
+def _read(project):
+    """(the project's configuration, `_inspect` of it with the evaluation's),
+    or (None, None) without one."""
+    cfg = config_path(project)
+    if cfg is None:
+        return None, None
+    tag = (_read_json(cfg) or {}).get("dataset")
+    return cfg, _inspect(cfg, None, _evaluation_file(project, tag) if isinstance(tag, str)
+                         and re.fullmatch(r"[A-Za-z0-9_.-]+", tag) else None)
 
 
 def _held_file(project):
@@ -364,6 +502,45 @@ def _stage_state(row, ticking, live):
     return NOT_RUN, row["note"]
 
 
+def _job_ended(project, job_id):
+    """The Exit_status the local runner recorded for a job that has ended;
+    None for one deleted before it started or not in this project's spool."""
+    m = re.search(r"Exit_status = (-?\d+)", _scheduler(project, "qstat", "-x", "-f", job_id))
+    return int(m.group(1)) if m else None
+
+
+def _evaluation_stage(project, info, run, chain_done):
+    """describe's row of the evaluation, the last stage."""
+    ev = info["evaluation"]
+    units = ev["units"] if ev else []
+    row = {"name": EVAL_STAGE, "state": NOT_RUN, "jobs_done": 0,
+           "jobs_total": sum(1 for u in units if u["job_id"]), "detail": ""}
+    if ev is None or ev["problems"]:
+        row["detail"] = "The evaluation has no configuration." if ev is None else \
+            "Its configuration is refused: %s" % ev["problems"][0]
+        return row
+    left = [u for u in units if u["state"] != "done"]
+    live = set(_scheduler(project, "qselect").split()) if row["jobs_total"] else set()
+    row["jobs_done"] = sum(1 for u in units if u["job_id"] and u["job_id"] not in live)
+    n = sum(1 for u in units if u["unit"].startswith("sample:"))
+    done = sum(1 for u in units if u["unit"].startswith("sample:") and u["state"] == "done")
+    text = "%d of %d model%s sampled." % (done, n, "" if n == 1 else "s") if n else ""
+    here = run is not None and run["out_dir"] is not None and os.path.isfile(
+        os.path.join(run["out_dir"], EVAL_LOG))
+    if here or any(u["job_id"] in live for u in units):
+        row.update(state=RUNNING, detail=text)
+    elif chain_done and n and not left:
+        row.update(state=DONE, detail=text)
+    else:
+        bad = next((u for u in left if u["job_id"] and _job_ended(project, u["job_id"])), None)
+        if bad is not None:
+            said = _said(_read_text(bad["log"]))
+            row.update(state=FAILED, detail="%s: %s" % (bad["unit"], said or bad["why"]))
+        elif row["jobs_total"] and left:
+            row["detail"] = (text + " A new start goes on from here.").strip()
+    return row
+
+
 def _search_of(info):
     """({trials_done, trials_total, best} or None, {stage: its sentence}).
     A trial is done when it has its record, whatever its status; best: the
@@ -385,24 +562,49 @@ def _search_of(info):
              "best": min(values) if values else None} if started else None), texts
 
 
+def _manifest(path):
+    """The manifest of a model file, {} when it cannot be read; the file is
+    not checked here (`load` does)."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            man = json.loads(zf.read("manifest.json").decode("utf-8"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return {}
+    return man if isinstance(man, dict) else {}
+
+
 def _model(project):
-    """{found, path, exported_utc} of the project's model file; the date from
-    its manifest (the file is not checked here: `load` and block 80 do)."""
+    """{found, path, exported_utc} of the project's model file."""
     m = project.describe(list_sources=False)["model"]
-    made = None
-    if m["found"]:
-        try:
-            with zipfile.ZipFile(m["path"]) as zf:
-                made = json.loads(zf.read("manifest.json").decode("utf-8")).get("created")
-        except (OSError, KeyError, ValueError, zipfile.BadZipFile):
-            made = None
-    return {"found": m["found"], "path": m["path"], "exported_utc": made}
+    return {"found": m["found"], "path": m["path"],
+            "exported_utc": _manifest(m["path"]).get("created") if m["found"] else None}
+
+
+def _provenance(m):
+    """What tells a model file of the model `m` (of _models_of) from another's."""
+    return {"ensemble": m["name"], "sample_json_sha256": m["sample_sha256"],
+            "best_fit_complete_sha256": m["best_fit_sha256"]}
+
+
+def _models(project, info, own):
+    """describe's `models`: the run's complete best fits, whether each is
+    evaluated, and its model file, exported here or the project's own."""
+    if not info["models"]:
+        return []
+    root = project.path_for("exports")
+    files = glob.glob(os.path.join(glob.escape(root), "*.sbibundle"))
+    made = [(p, _manifest(p).get("provenance") or {})
+            for p in ([own["path"]] if own["found"] else []) + sorted(files)]
+    return [{"name": m["name"], "evaluated": m["evaluated"], "bundle": next(
+        (p for p, q in made if m["evaluated"]
+         and all(q.get(k) == v for k, v in _provenance(m).items())), None)}
+            for m in info["models"]]
 
 
 def _described(project, info, cfg):
     run = _running(project, info)
     out = {"config": cfg, "work_root": (info or {}).get("work_root"), "stages": [],
-           "search": None, "running": run, "model": _model(project),
+           "search": None, "running": run, "model": _model(project), "models": [],
            "last_report": _last_report(project)}
     if not info or info["problems"]:
         return out
@@ -418,6 +620,9 @@ def _described(project, info, cfg):
             "jobs_done": sum(1 for j in row["jobs"] if j["finished"]),
             "jobs_total": len(row["jobs"]),
             "detail": " ".join(t for t in (texts.get(row["name"]), detail) if t)})
+    out["stages"].append(_evaluation_stage(
+        project, info, run, all(s["state"] == DONE for s in out["stages"])))
+    out["models"] = _models(project, info, out["model"])
     return out
 
 
@@ -426,14 +631,16 @@ def describe(project):
 
     {"config": path or None, "work_root", "stages": [{"name", "state" (NOT_RUN,
     RUNNING, DONE, FAILED), "jobs_done", "jobs_total" (the jobs submitted so
-    far), "detail"}] in the pipeline's order, "search": {"trials_done",
+    far), "detail"}] in the pipeline's order, the evaluation last, "search": {"trials_done",
     "trials_total", "best"} over every search or None before the first,
     "running": {"route", "pid", "started_utc", "out_dir"} or None, "model":
-    {"found", "path", "exported_utc"}, "last_report": block 55's report of the
+    {"found", "path", "exported_utc"}, "models": [{"name", "evaluated",
+    "bundle": its model file or None}] of the run's complete best fits in the
+    configuration's order, "last_report": block 55's report of the
     last start, or None}. `stages` is [] without a configuration, and with one
     that the pipeline refuses (`problems` says why)."""
-    cfg = config_path(project)
-    return _described(project, None if cfg is None else _inspect(cfg), cfg)
+    cfg, info = _read(project)
+    return _described(project, info, cfg)
 
 
 def progress_record(desc, started_utc=None):
@@ -470,7 +677,7 @@ def _seconds(info, cores):
     trials takes ceil(n / a) t and a best fit of M members ceil(M / a) t_m;
     the searches and the best fits are added, as if one followed the other.
     Without a finished member, t_m is t times the ratio of the passes over
-    the training rows. The banks' stages are not in it."""
+    the training rows. The banks and the evaluation are not in it."""
     c, st = info["counts"], info["state"]
     if st is None:
         return None, "No earlier run of this project recorded the time of a trial."
@@ -511,12 +718,11 @@ def estimate(project):
     {"trials": of every search, "epochs": of every trial and every member of
     every best fit, at most (a training may stop early), "simulations": the
     simulated windows (a recorded data set's configuration does not say: the
-    count of its bank once a search has read it, else None), "cores": what
+    count of its bank's plan, or of the bank a search has read, else None), "cores": what
     `start` uses, "seconds": of the search and the training or None,
     "why_none": the reason, or None}."""
     cores = default_cores()
-    cfg = config_path(project)
-    info = None if cfg is None else _inspect(cfg)
+    _cfg, info = _read(project)
     if info is None or info["problems"]:
         return {"trials": None, "epochs": None, "simulations": None, "cores": cores,
                 "seconds": None, "why_none": "The project has no pipeline file."
@@ -532,6 +738,34 @@ def _check_route(route):
                               key="route")
 
 
+def _can_make(path):
+    """Whether the first folder above `path` that exists can be written to
+    and is not the root."""
+    up = os.path.dirname(path)
+    while not os.path.exists(up):
+        up = os.path.dirname(up)
+    return up != os.path.dirname(up) and os.access(up, os.W_OK)
+
+
+def _evaluation_problems(project, info, route):
+    """What prevents the evaluation, and it alone (key EVAL_KEY)."""
+    ev, name = info["evaluation"], info["dataset"] + EVAL_SUFFIX
+    if ev is None:
+        return [problem(
+            "The evaluation has no configuration", "%s is not there" % name,
+            "The run can go up to the training; its model file needs the evaluation. Looked for: "
+            "%s. The file holds the evaluation's draws, seeds, gate, tolerance, folder and jobs; "
+            "its keys are explained in %s." % (
+                "; ".join(_evaluation_places(project, info["dataset"])), EVAL_EXAMPLE),
+            key=EVAL_KEY)]
+    lines = list(ev["problems"])
+    if route == "local" and ev["out_root"] and not os.path.exists(ev["out_root"]) \
+            and not _can_make(ev["out_root"]):
+        lines.append("out_root: %s cannot be made on this computer" % ev["out_root"])
+    return [problem("The evaluation's configuration", line, "The run can go up to the training. "
+                    "Correct %s to evaluate it." % name, key=EVAL_KEY) for line in lines]
+
+
 def _path_problems(info):
     """The paths of the configuration that are not on this computer. A folder
     the pipeline makes itself needs an existing folder above it, other than
@@ -541,10 +775,7 @@ def _path_problems(info):
         if os.path.exists(path):
             continue
         if key in OUTPUT_PATHS:
-            up = os.path.dirname(path)
-            while not os.path.exists(up):
-                up = os.path.dirname(up)
-            if up != os.path.dirname(up) and os.access(up, os.W_OK):
+            if _can_make(path):
                 continue
             what = "The pipeline cannot make this folder here."
         else:
@@ -606,6 +837,7 @@ def _problems(project, route, cfg, info):
         return out
     if info["state_problem"]:
         out.append(problem(NAME, "The pipeline's state cannot be read", info["state_problem"]))
+    out += _evaluation_problems(project, info, route)
     if route == "cluster":
         return out
     out += _path_problems(info)
@@ -620,14 +852,17 @@ def _problems(project, route, cfg, info):
 
 def problems(project, route="local"):
     """The engine's problems for a run by `route` ("local" or "cluster"). The
-    paths are looked for on this computer, so only for "local"."""
+    paths are looked for on this computer, so only for "local". A refusal with
+    the key EVAL_KEY prevents the evaluation alone: `start` until "chain" and
+    `job_folder` go on."""
     _check_route(route)
-    cfg = config_path(project)
-    return _problems(project, route, cfg, None if cfg is None else _inspect(cfg))
+    return _problems(project, route, *_read(project))
 
 
-def _refuse_first(probs, ignore=()):
-    bad = [p for p in probs if p["severity"] == "refuse" and p["name"] not in ignore]
+def _refuse_first(probs, evaluation):
+    """Raises the first refusal; those of the evaluation only when it is asked for."""
+    bad = [p for p in probs if p["severity"] == "refuse"
+           and (evaluation or p["key"] != EVAL_KEY)]
     if bad:
         p = bad[0]
         raise PipelineRefused(p["name"], p["line"], p["what"], key=p["key"], problems=probs)
@@ -675,15 +910,17 @@ def _new_out_dir(project):
     raise PipelineRefused(NAME, "%s exists already" % path, "Start again in a second.")
 
 
-def _launch(project, cfg, poll_seconds, until, cores):
-    """The detached process (block 55's command); returns running.json's
-    content. The process keeps the lock's open file; its children do not."""
+def _launch(project, cfg, ecfg, until, cores):
+    """The detached process (`_run_here`); returns running.json's content.
+    The process keeps the lock's open file; its children do not. ecfg: the
+    evaluation's configuration, or None."""
     with _take(project) as fh:
         out_dir = _new_out_dir(project)
         shutil.copyfile(cfg, os.path.join(out_dir, CONFIG_COPY))
-        argv = [sys.executable, "-m", "sbitool", "run", cfg, "--out", out_dir, "--local",
-                "--cores", str(cores), "--spool", _runs_dir(project, SPOOL), "--skip", "smoke",
-                "--until", until, "--follow", "--", "--poll-seconds", str(poll_seconds)]
+        if ecfg is not None:
+            shutil.copyfile(ecfg, os.path.join(out_dir, os.path.basename(ecfg)))
+        argv = [sys.executable, "-m", "sbitool.pipeline_run", "_run", project.folder, out_dir,
+                until, str(cores)]
         with open(os.path.join(out_dir, "run.log"), "wb") as log:
             proc = subprocess.Popen(argv, cwd=_sources.REPO, env=_environment(),
                                     stdin=subprocess.DEVNULL, stdout=log,
@@ -697,26 +934,96 @@ def _launch(project, cfg, poll_seconds, until, cores):
     return rec
 
 
+def _run_here(folder, out_dir, until, cores):
+    """The detached process itself: block 55's run (the dry run, the chain)
+    followed to its end, then, when it passed, the evaluation. Its exit code."""
+    from sbitool import project as project_mod
+    project = project_mod.open(folder)
+    cfg = os.path.join(out_dir, CONFIG_COPY)
+    data = _read_json(cfg)
+    rep = RUN.run(cfg, out_dir, local=True, cores=cores, spool=_runs_dir(project, SPOOL),
+                  until="dry" if until == "dry" else "chain", skip=("smoke",), follow=True,
+                  passthrough=("--poll-seconds", str(data["driver"]["poll_seconds"])))
+    if until == "evaluation" and rep["result"] == "PASS":
+        ecfg = os.path.join(out_dir, data["dataset"] + EVAL_SUFFIX)
+        rep = _evaluate(project, out_dir, cfg, ecfg, cores, rep)
+    return 0 if rep["result"] == "PASS" else 1
+
+
+def _runner_environment(project, cores):
+    """_environment with the local runner's four commands (installed) first on PATH."""
+    spool = _runs_dir(project, SPOOL)
+    runner_local.install(os.path.join(spool, "bin"))
+    env = _environment()
+    path = env["PATH"]
+    env.update(runner_local.environment(os.path.join(spool, "bin"), spool, cores))
+    env["PATH"] = os.path.join(spool, "bin") + os.pathsep + path
+    return env
+
+
+def _evaluate(project, out_dir, cfg, ecfg, cores, rep):
+    """The pipeline's evaluation through the local runner: its launcher, then
+    the end of the jobs it submitted. Block 55's report with one more entry."""
+    log_path, t0 = os.path.join(out_dir, EVAL_LOG), time.monotonic()
+    entry = {"name": EVAL_STAGE, "result": None, "seconds": 0.0, "log": log_path, "detail": ""}
+    rep = dict(rep, stages=rep["stages"] + [entry], result=None)
+    path = os.path.join(out_dir, RUN.REPORT_FILE)
+
+    def save():
+        results._write_atomic(path, (json.dumps(rep, indent=1) + "\n").encode("ascii"))
+    argv = ["bash", os.path.join(_sources.REPO, EVALUATION), "--config", cfg,
+            "--eval-config", ecfg]
+    # no job of this computer marks the project's roadmap on GitHub
+    env = dict(_runner_environment(project, cores), ROADMAP_DISABLE="1")
+    with open(log_path, "wb") as log:
+        save()
+        code = subprocess.call(argv, env=env, stdin=subprocess.DEVNULL, stdout=log,
+                               stderr=subprocess.STDOUT)
+    if code == 0:
+        def ended():
+            ids = {u["job_id"] for u in _inspect(cfg, None, ecfg)["evaluation"]["units"]}
+            return not ids & set(_scheduler(project, "qselect").split())
+        while not ended():
+            time.sleep(EVAL_POLL_S)
+        units = _inspect(cfg, None, ecfg)["evaluation"]["units"]
+        left = [u for u in units if u["state"] != "done"]
+        entry["detail"] = "%s: %s" % (left[0]["unit"], _said(_read_text(left[0]["log"] or ""))
+                                      or left[0]["why"]) if left else \
+            "%d model(s) sampled, the report written" % sum(
+                u["unit"].startswith("sample:") for u in units)
+    else:
+        left, entry["detail"] = [code], _said(_read_text(log_path)) or "exit status %d" % code
+    entry["result"] = rep["result"] = "FAIL" if left else "PASS"
+    entry["seconds"] = round(time.monotonic() - t0, 3)
+    save()
+    return rep
+
+
+def _said(text):
+    """The first line in which the pipeline says why it stopped, or ""."""
+    said = RUN.refuse_lines(text) or [ln for ln in text.splitlines()
+                                      if re.search(r"\b(STOP|ABORT|REFUSE|FAILED|[A-Z]\w*Error):",
+                                                   ln)]
+    return re.sub(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ", "", said[0].strip()) if said else ""
+
+
 def _failure(out_dir):
     """(line, what) of the stage that failed in the run's report, or None."""
     rep = _read_json(os.path.join(out_dir, RUN.REPORT_FILE)) or {}
     bad = next((s for s in rep.get("stages", ()) if s["result"] == "FAIL"), None)
     if bad is None:
         return None
-    text = _read_text(bad["log"])
-    said = RUN.refuse_lines(text) or [ln for ln in text.splitlines()
-                                      if re.search(r"\b(STOP|ABORT):", ln)]
-    line = re.sub(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ", "", said[0].strip()) if said else \
-        bad["detail"]
-    return line, "The pipeline did not start. Its messages: %s" % bad["log"]
+    return _said(_read_text(bad["log"])) or bad["detail"], "The pipeline did not start. Its messages: %s" % bad["log"]
 
 
-def start(project, route="local", until="chain", cores=None, progress=None):
+def start(project, route="local", until="evaluation", cores=None, progress=None):
     """Starts the pipeline on this computer in a process that survives this
     one, and returns `describe`'s `running` for it.
 
-    until  "chain" (the dry run, then the whole pipeline) or "dry" (the dry
-           run alone: what would run and what is refused; it trains nothing)
+    until  "evaluation" (the dry run, the whole pipeline, then the evaluation
+           that a model file needs), "chain" (the same without the
+           evaluation) or "dry" (the dry run alone: what would run and what
+           is refused; it trains nothing)
     cores  the most the jobs hold at once; None: default_cores()
 
     The answer comes when the sequencer ticks (or the run has already ended),
@@ -731,26 +1038,26 @@ def start(project, route="local", until="chain", cores=None, progress=None):
                               "commands.", key="route")
     if until not in UNTIL:
         raise PipelineRefused(NAME, "Until: %s is not one of %s" % (until, ", ".join(UNTIL)),
-                              "Run the dry run alone, or the whole pipeline.", key="until")
+                              "Run the dry run alone, the pipeline, or the evaluation too.", key="until")
     cores = default_cores() if cores is None else cores
     if isinstance(cores, bool) or not isinstance(cores, int) or cores < 1:
         raise PipelineRefused(NAME, "Cores: %r is not a whole number of at least 1" % (cores,),
                               "Give the number of cores the run may use.", key="cores")
-    cfg = config_path(project)
-    info = None if cfg is None else _inspect(cfg)
-    _refuse_first(_problems(project, route, cfg, info))
-    rec = _launch(project, cfg, info["poll_seconds"], until, cores)
+    cfg, info = _read(project)
+    _refuse_first(_problems(project, route, cfg, info), until == "evaluation")
+    rec = _launch(project, cfg, _evaluation_file(project, info["dataset"]), until, cores)
     t_end = time.monotonic() + START_WAIT_S
     while time.monotonic() < t_end:
         ended = _held_file(project) is None
         bad = _failure(rec["out_dir"])
         if bad is not None:
             raise PipelineRefused("The pipeline", bad[0], bad[1])
-        now = _inspect(cfg)
+        now = _read(project)[1]
         if progress is not None:
             progress(progress_record(_described(project, now, cfg), rec["started_utc"]))
         lock = now.get("lock")
-        if ended or (until == "chain" and lock is not None and lock["alive"]):
+        if ended or (until != "dry" and lock is not None and lock["alive"]) or \
+                os.path.isfile(os.path.join(rec["out_dir"], EVAL_LOG)):
             break
         time.sleep(POLL_S)
     return {k: rec[k] for k in ("route", "pid", "started_utc", "out_dir")}
@@ -767,15 +1074,17 @@ def _until(test, wait_s):
         time.sleep(POLL_S)
 
 
-def _end_before_the_chain(project, own):
-    """Ends the tool's own detached process while it has not started a
-    sequencer (its dry run runs in its process group). The number is that of
-    a process that holds running.json's lock, so it is the tool's."""
+def _end_own(project, own):
+    """Ends the tool's own detached process while no sequencer ticks: before
+    the chain (its dry run runs in its process group) or during the
+    evaluation (its launcher does). The number is that of a process that
+    holds running.json's lock, so it is the tool's."""
     if own.get("pid") and _held_file(project) is not None:
         try:
             os.killpg(own["pid"], signal.SIGTERM)
         except ProcessLookupError:
             pass
+    _until(lambda: _held_file(project) is None, STOP_WAIT_S)
 
 
 def _delete_queued(project):
@@ -795,7 +1104,8 @@ def _delete_queued(project):
 
 def stop(project):
     """Stops the project's run on this computer: the pipeline's own stop
-    request, then the runner's qdel of what still waits. {"stopped": True}
+    request (during the evaluation, which has no sequencer, the end of the
+    tool's own process), then the runner's qdel of what still waits. {"stopped": True}
     when the sequencer has ended (a job that already runs goes on to its end,
     and `describe` says so); False when nothing ran, or when it had not ended
     after STOP_WAIT_S: the request stands and it ends at its next tick, but
@@ -810,21 +1120,20 @@ def stop(project):
         return lock if lock is not None and lock["alive"] else None
     own, lock = _held_file(project), ticking()
     if lock is None and own is not None:
-        pid_file = os.path.join(own.get("out_dir") or "", RUN.PID_FILE)
-        if not os.path.isfile(pid_file):
-            _end_before_the_chain(project, own)
-            _until(lambda: _held_file(project) is None, STOP_WAIT_S)
-        if os.path.isfile(pid_file):        # started, and not yet at its lock
+        def file(name):
+            return os.path.isfile(os.path.join(own.get("out_dir") or "", name))
+        early = not file(RUN.PID_FILE)
+        if early:
+            _end_own(project, own)
+        if file(RUN.PID_FILE) and not file(EVAL_LOG):   # a sequencer not yet at its lock
             lock = _until(ticking, POLL_S * 20)
+        if lock is None and not early:                  # the chain has ended
+            _end_own(project, own)
     if lock is not None:
         if not lock["here"]:
             raise PipelineRefused(NAME, "The run is not on this computer (%s)" % lock["host"],
                                   "Stop it there: run_pipeline.sh with --stop.")
-        spool = _runs_dir(project, SPOOL)
-        runner_local.install(os.path.join(spool, "bin"))
-        env = _environment()
-        env["PATH"] = os.path.join(spool, "bin") + os.pathsep + env["PATH"]
-        env[runner_local.SPOOL_VAR] = spool
+        env = _runner_environment(project, None)
         got = subprocess.run(["bash", os.path.join(_sources.REPO, ENTRY), "--config", cfg,
                               "--stop"], env=env, stdin=subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
@@ -838,25 +1147,6 @@ def stop(project):
 
 
 # ------------------------------------------------------------------ the cluster's folder
-def _evaluation_file(project, dataset):
-    """The evaluation's configuration <dataset>_rec_eval.json: in the
-    project's config/, else beside the file the pipeline file was written
-    from; None when there is none."""
-    from sbitool import builder
-    folders = [os.path.dirname(project.path_for(*CONFIG_FILE))]
-    try:
-        saved = builder.read_search(project)
-    except Refusal:
-        saved = None
-    if saved is not None and saved["pipeline"]:
-        folders.append(os.path.dirname(saved["pipeline"]["base"]))
-    for d in folders:
-        path = os.path.join(d, dataset + EVAL_SUFFIX)
-        if os.path.isfile(path):
-            return path
-    return None
-
-
 def _commands(info, with_eval):
     """The text of COMMANDS.txt."""
     tag = info["dataset"]
@@ -881,13 +1171,14 @@ def _commands(info, with_eval):
         "",
         "# 3. When the pipeline's log ends with PIPELINE DONE: the evaluation."]
     if not with_eval:
-        lines.append("# It needs its configuration, %s%s: put it in this folder first." % (
-            tag, EVAL_SUFFIX))
+        lines += ["# It needs its configuration, %s%s: put it in this folder first." % (
+            tag, EVAL_SUFFIX), "# Its keys are explained in %s." % EVAL_EXAMPLE]
     lines += [
         "bash %s %s %s" % (EVALUATION, cfg, ecfg),
         "",
         "# 4. When the evaluation's jobs have ended: the model file. Replace SEARCH:ARM by the",
-        "# name after sample: in the evaluation's messages.",
+        "# name after sample: in the evaluation's messages. For a second model, run the command",
+        "# again with its name and another file name.",
         "conda activate %s" % shlex.quote(info["envs"]["train"]),
         "python3 -m sbitool export %s %s --ensemble SEARCH:ARM --out \"$FOLDER/%s.sbibundle\"" % (
             cfg, ecfg, tag),
@@ -924,9 +1215,8 @@ def job_folder(project, dest):
         no("%s is not empty" % dest, "Give a new folder: nothing is written over.")
     if not os.path.isdir(os.path.dirname(dest)):
         no("%s does not exist" % os.path.dirname(dest), "Choose a folder that exists.")
-    cfg = config_path(project)
-    info = None if cfg is None else _inspect(cfg)
-    _refuse_first(_problems(project, "cluster", cfg, info))
+    cfg, info = _read(project)
+    _refuse_first(_problems(project, "cluster", cfg, info), False)
     ev = _evaluation_file(project, info["dataset"])
     files = {}
     for name, src in ((info["dataset"] + ".json", cfg), (info["dataset"] + EVAL_SUFFIX, ev)):
@@ -955,7 +1245,7 @@ def _sha256(path):
 
 
 def _finished_run(folder):
-    """(configuration, its reading) of the finished run in `folder`. The
+    """(configuration, state's folder, its reading) of the finished run in `folder`. The
     state: state.json in the folder or in its work_root/, else in the work
     root that a configuration of the folder names; the configuration: the
     file of the folder with the sha256 the state records. Refused when either
@@ -985,7 +1275,7 @@ def _finished_run(folder):
     left = [s["name"] for s in info["stages"] if s["status"] not in ("done", "skipped")]
     if left:
         no("the run is not finished", "Still to do: %s." % ", ".join(left))
-    return pair[0], info
+    return pair[0], pair[1], info
 
 
 def _free_name(project, stem, provenance):
@@ -1006,72 +1296,90 @@ def _free_name(project, stem, provenance):
         k += 1
 
 
-def _export(project, folder, cfg, info, log):
-    """(the bundle's path, [the other ensembles of the run]) of the first
-    ensemble, in the configuration's order, that `sbitool.export` accepts."""
+def _choose(names, model):
+    """The one of `names` (evaluated, in the configuration's order) that is
+    asked for: `model`, or the first when it is None."""
+    if model is None:
+        return names[0]
+    if model not in names:
+        raise PipelineRefused("The model", "%s is not an evaluated model of this run" % (model,),
+                              "The run has: %s." % ", ".join(names), key="model")
+    return model
+
+
+def _export(project, folder, cfg, state_dir, info, model):
+    """(the model file's path, the names of the run's evaluated models): the
+    model exported from the run's files, or found in exports/ already."""
     from sbitool import export, schema
     P = export._pipeline()
-    refusals = (export.ExportRefused, export.B.BundleError, P.ev_plan.RefuseError,
-                P.ev_rec_config.RecEvalConfigError, P.C.ConfigError, OSError)
 
     def no(line, what):
         raise PipelineRefused("The model file", line, what, key="folder")
-    evals, extraction = [], None
     beside = _evaluation_file(project, info["dataset"])
-    for f in _json_files(folder) + ([beside] if beside else []):
-        if schema.validate_extraction(_read_json(f)) == []:
-            extraction = f
-            continue
+    files = _json_files(folder) + ([beside] if beside else [])
+    extraction = next((f for f in files if schema.validate_extraction(_read_json(f)) == []), None)
+    why = ""
+    for f in files:
         try:
-            evals.append((P.ev_rec_config.load(f), f))
-        except refusals:
+            P.ev_rec_config.load(f)
+        except (P.ev_rec_config.RecEvalConfigError, OSError):
             continue
-    why = []
-    for ecfg, f in evals:
+        models = _inspect(cfg, state_dir, f)["models"]
+        done = {m["name"]: m for m in models if m["evaluated"]}
+        if done:
+            break
+        why = why or "; ".join("%s: %s" % (m["name"], m["why"]) for m in models)
+    else:
+        no("the run has not been evaluated", "%sThe model file needs the evaluation's results "
+           "and its configuration, %s%s, in this folder. Run %s, then load the folder again."
+           % (why + ". " if why else "", info["dataset"], EVAL_SUFFIX, EVALUATION))
+    m = done[_choose(list(done), model)]
+    out, same = _free_name(project, "%s_%s" % (info["dataset"], m["stem"]), _provenance(m))
+    if not same:
         try:
-            names = [e.name for e in P.ev_rec_plan.load_view(cfg, ecfg).ensembles]
-        except refusals as exc:
-            why.append(str(exc))
-            continue
-        for name in names:
-            try:
-                e = P.ev_rec_plan.find(P.ev_rec_plan.load_view(cfg, ecfg), name)
-                sample = P.ev_rec_plan.sample_json(ecfg, e.stem)
-                if not os.path.isfile(sample):
-                    why.append("%s has not been evaluated (%s is not there)" % (name, sample))
-                    continue
-                out, same = _free_name(project, "%s_%s" % (info["dataset"], e.stem), {
-                    "sample_json_sha256": _sha256(sample),
-                    "best_fit_complete_sha256": _sha256(
-                        os.path.join(e.folder, "BEST_FIT_COMPLETE.json"))})
-                if not same:
-                    export.run(cfg, f, name, out, extraction=extraction, log=log)
-                return out, [n for n in names if n != name]
-            except refusals as exc:
-                why.append(str(exc))
-    if not evals or not why:
-        no("the run has not been evaluated", "The model file needs the evaluation's results and "
-           "its configuration, %s%s, in this folder. Run %s, then load the folder again."
-           % (info["dataset"], EVAL_SUFFIX, EVALUATION))
-    no("the model file cannot be made from this run", why[0])
+            export.run(cfg, f, m["name"], out, extraction=extraction, log=lambda t: None)
+        except (export.ExportRefused, export.B.BundleError, P.ev_plan.RefuseError,
+                P.ev_rec_config.RecEvalConfigError, P.C.ConfigError, OSError) as exc:
+            raise PipelineRefused("The model file", "the model file cannot be made from this run",
+                                  str(exc), key="folder") from exc
+    return out, list(done)
 
 
-def load(project, folder, progress=None):
+def _in_folder(paths, info, model):
+    """(the path, the models' names) among the model files of a folder, in
+    the order of the configuration's searches."""
+    order = [q["name"] or "best" for q in info["searches"]]
+    named = {}
+    for path in paths:
+        name = str((_manifest(path).get("provenance") or {}).get("ensemble"))
+        if name in named:
+            raise PipelineRefused("The model file", "two model files of %s in the folder" % name,
+                                  "Leave one of them.", key="folder")
+        named[name] = path
+    names = sorted(named, key=lambda n: (
+        order.index(n.split(":")[0]) if n.split(":")[0] in order else len(order), n))
+    return named[_choose(names, model)], names
+
+
+def load(project, folder, model=None, progress=None):
     """Brings a finished run back: its model becomes the project's.
 
     folder  a run's folder: a local run's `out_dir`, or the cluster's folder
             copied back. It is only read, and must stay when the model file is
             in it: the project names that file where it is.
+    model   the name of one of the run's evaluated models (`describe`'s
+            `models`); None: the first in the configuration's order
 
     The run must be complete by the pipeline's own state. The model file is
-    the folder's one .sbibundle, else it is exported into exports/ from the
+    the folder's .sbibundle, else it is exported into exports/ from the
     run's files, which must then be on this computer, evaluated. Network
     diagnostics reads the training and the search from the model file itself
     (diagnostics.training), so registering it places them.
 
     {"model": {"path", "name", "ensemble", "exported"}, "records":
     {"training": {"members", "epochs": [per member]} or None, "search":
-    {"trials", "chosen"} or None}, "problems": what the user should know,
+    {"trials", "chosen"} or None}, "others": the names of the run's other
+    evaluated models, "problems": what the user should know,
     none of it a refusal}. Refused, nothing registered: anything else."""
     from sbitool import bundle
     folder = os.path.expanduser(folder) if isinstance(folder, str) else ""
@@ -1080,19 +1388,13 @@ def load(project, folder, progress=None):
                               "Give the whole path of the run's folder.", key="folder")
     rep = PG.Reporter("pipeline:load", ("run", "model", "records"), callback=progress)
     rep.start("run", total=1)
-    cfg, info = _finished_run(folder)
+    cfg, state_dir, info = _finished_run(folder)
     rep.update(advance=1)
     rep.start("model", total=1)
     found = [os.path.join(folder, n) for n in sorted(os.listdir(folder))
              if n.endswith(bundle.EXTENSION)]
-    if len(found) > 1:
-        raise PipelineRefused("The model file", "%d model files in %s" % (len(found), folder),
-                              "Leave the one to load in the folder.", key="folder")
-    others = []
-    if found:
-        path = found[0]
-    else:
-        path, others = _export(project, folder, cfg, info, lambda t: None)
+    path, names = _in_folder(found, info, model) if found else \
+        _export(project, folder, cfg, state_dir, info, model)
     try:
         b = bundle.read(path)
     except (bundle.BundleError, OSError) as exc:
@@ -1113,11 +1415,12 @@ def load(project, folder, progress=None):
 
     def note(line, what):
         notes.append(problem("The model file", line, what, severity="report"))
+    others = [n for n in names if n != man["provenance"]["ensemble"]]
     if others:
         note("The run has %d more model%s: %s" % (len(others), "" if len(others) == 1 else "s",
                                                  ", ".join(others)),
-             "%s was loaded. For another, export it with `python3 -m sbitool export` and choose "
-             "its file on the front page." % man["provenance"]["ensemble"])
+             "%s was loaded. To use another, load the folder again with its name."
+             % man["provenance"]["ensemble"])
     for key, what in (("training", "the training curves"), ("search", "the search's trials")):
         if records[key] is None:
             note("It does not hold %s" % what, "Network diagnostics cannot show them.")
@@ -1129,19 +1432,29 @@ def load(project, folder, progress=None):
     rep.finish()
     return {"model": {"path": path, "name": man["name"],
                       "ensemble": man["provenance"]["ensemble"], "exported": not found},
-            "records": records, "problems": notes}
+            "records": records, "others": others, "problems": notes}
 
 
-# ------------------------------------------------------------------ the reading's process
+# ------------------------------------------------------------------ the module's processes
 def main(argv=None):
-    """`python3 -m sbitool.pipeline_run _inspect <configuration> [<state folder>]`:
-    the module's own reading process; not a command for the user."""
+    """The module's own processes, not commands for the user:
+    `python3 -m sbitool.pipeline_run _inspect <configuration> <state folder or ""> <evaluation's
+    configuration or "">` and `... _run <project> <out_dir> <until> <cores>`."""
     ap = argparse.ArgumentParser(prog="python3 -m sbitool.pipeline_run")
-    ap.add_argument("command", choices=("_inspect",))
-    ap.add_argument("config")
-    ap.add_argument("state_dir", nargs="?")
+    sub = ap.add_subparsers(dest="command", required=True)
+    q = sub.add_parser("_inspect")
+    for name in ("config", "state_dir", "eval_path"):
+        q.add_argument(name)
+    q = sub.add_parser("_run")
+    for name in ("folder", "out_dir"):
+        q.add_argument(name)
+    q.add_argument("until", choices=UNTIL)
+    q.add_argument("cores", type=int)
     args = ap.parse_args(argv)
-    json.dump(_inspect_here(args.config, args.state_dir), sys.stdout, allow_nan=False)
+    if args.command == "_run":
+        return _run_here(args.folder, args.out_dir, args.until, args.cores)
+    json.dump(_inspect_here(args.config, args.state_dir or None, args.eval_path or None),
+              sys.stdout, allow_nan=False)
     return 0
 
 
