@@ -1,7 +1,9 @@
-# The machinery behind the tool: plan (v0, NOT approved)
+# The machinery behind the tool: plan (v1, approved 2026-12-29, D-337)
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | Status, no change of the plan `[gate: SPEC, 'Block E1: as built', 'Block E5: as built']`: blocks E1 (exclusions per recording) and E5 (the pipeline from the tool) are merged into sci/tool (2059a35, 5e98746). Block E2 is specified (SPEC) and starts after E3 is merged. Block E3 is at its follow-up, with one ruling (D-338: conditionals at a draw run with advice when the node's draws do not mix) and one finding put to the user: on the tests' bundle the sampler of a node of 4 or more windows does not pass the mixing rule. Block E4 (the predictive check) stays held: it takes the node's draws, which that finding puts in question. Block 107 (the Board for one to four stages) and the study of four suites that fail on the base (`wip/threads-fix`) are running. |
+| 2026-12-29 | v1. APPROVED by the user with the proposals D1 to D7 of part D (D-337); D6 (the real project) is still his to name. Change to block V0 by the orchestrator: block 106 is not merged into sci/tool; the frames of wave V live on the integration branch `wave-v` until wave G has rebuilt the pages (SPEC, 'Wave V goes on'). Block E6 is dissolved into the blocks whose files its items touch (E3, 107, V1 to V4, G1, G5). |
 | 2026-12-28 | v0. Written by the orchestrator on the user's request (D-334), with the scope of D-335 and the decision D-336 (search and training can be started on this computer; the cluster is recommended). Revises `docs/tool/APPLICATION_PLAN_STEP2.md` (approved in D-280) for the two-view design (D-327 to D-333). No implementer starts on it before the user approves it (directive 6) and settles part D (directive 3). |
 
 Reader: the orchestrator of a later session, and the implementers' briefs. Facts tagged `[read]` were read in the repository on 2026-12-28 (sci/tool d29f873); `[gate]` were verified at a gate recorded in `specs/SPEC.md`; everything else is the plan.

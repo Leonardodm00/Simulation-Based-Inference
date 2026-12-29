@@ -72,7 +72,9 @@ class Context(object):
     project, subject  as given to `run`
     step, step_name   the step's id and its name
     cfg               the whole configuration in force (flat, a dict)
-    params            {key: value} of the step's own keys, as recorded
+    params            {key: value} of the step's own keys, as recorded: for a
+                      by_recording key the LIST of `subject`, not the mapping of
+                      every recording, which `cfg` holds (step_params)
     progress          None or a callable given block 71's record: pass it as
                       progress.Reporter(..., callback=ctx.progress)
     cancel            None or a callable returning bool
@@ -171,9 +173,13 @@ def config(project, params=None, context=None, keys=None):
     return cfg
 
 
-def step_params(step, cfg):
-    """{key: value} of step.keys (copies): what the record keeps."""
-    return {k: copy.deepcopy(cfg[k]) for k in step.keys}
+def step_params(step, cfg, subject=None):
+    """{key: value} of step.keys (copies): what the record keeps. For a key of
+    kind by_recording (block E1) and a subject, that recording's own list ([]
+    when the mapping has none for it), so that a record says what ITS recording
+    was computed with and another recording's list does not make it stale;
+    without a subject, the mapping."""
+    return {k: copy.deepcopy(toolconfig.of_subject(k, cfg[k], subject)) for k in step.keys}
 
 
 def own_upstream(layout, project, subject, cfg):
@@ -184,7 +190,7 @@ def own_upstream(layout, project, subject, cfg):
     up = dict(layout.upstream(project, subject, cfg)) if layout.upstream is not None else {}
     inputs = layout.inputs(project, subject)
     for s in layout.steps:
-        up[(layout.layout, s.id)] = {"params_now": step_params(s, cfg),
+        up[(layout.layout, s.id)] = {"params_now": step_params(s, cfg, subject),
                                      "inputs_now": dict(inputs),
                                      "needs": tuple(tuple(n) for n in s.needs)}
     for k, e in up.items():
@@ -259,8 +265,8 @@ def run(layout, project, subject, step, params=None, progress=None, cancel=None,
             continue
         raise StepRefused(s.name, "%s: %s" % (_need_title(layout, need), why),
                           "Run that step first.")
-    ctx = Context(project, subject, s.id, s.name, cfg, step_params(s, cfg), progress, cancel,
-                  results.record_dir(project, layout.layout, subject))
+    ctx = Context(project, subject, s.id, s.name, cfg, step_params(s, cfg, subject), progress,
+                  cancel, results.record_dir(project, layout.layout, subject))
     started_utc, t0 = _now_utc(), time.monotonic()
     try:
         ctx.check()

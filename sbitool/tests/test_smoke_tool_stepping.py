@@ -459,6 +459,36 @@ def test_states():
     assert _states(lay, prj) == {"a": "done", "b": "stale"}
 
 
+def test_te1_by_recording():
+    """block E1: of a by_recording key a step's params are its own recording's list; another
+    recording's list is no cause; one added, changed or removed is; every other key as before."""
+    prj, _ = _setup("te1")
+    K, other, seen = T.EXCLUDED_HERE, "batch1/well_B2", []
+
+    def compute(ctx):
+        seen.append((ctx.params, ctx.cfg[K]))
+        return {}, {}, ()
+    lay = S.Layout("processing", "Processing", (S.Step("a", "First", (), (KA, K)),), _inputs,
+                   {"a": compute}, None)
+    step, cfg = lay.steps[0], dict(T.defaults(), **{K: {SUBJ: [4]}})
+    assert S.step_params(step, cfg) == {KA: 5.0, K: {SUBJ: [4]}}
+    assert S.step_params(step, cfg, other) == {KA: 5.0, K: []}
+    mine = S.step_params(step, cfg, SUBJ)
+    mine[K].append(5)
+    assert cfg[K] == {SUBJ: [4]}, "step_params gave the configuration's own list"
+    S.run(lay, prj, SUBJ, "a")
+    assert R.read_record(prj, "processing", SUBJ, "a")["params"] == {KA: 5.0, K: []}
+    for value, want in (({other: [1]}, "done"), ({SUBJ: [4], other: [1]}, "stale")):
+        T.set_value(prj, K, value)
+        assert _states(lay, prj) == {"a": want}, value
+    S.run(lay, prj, SUBJ, "a")
+    assert seen[-1] == ({KA: 5.0, K: [4]}, {SUBJ: [4], other: [1]}), seen[-1]
+    for value, want in (({SUBJ: [4]}, "done"), ({SUBJ: [4, 5]}, "stale"), ({}, "stale")):
+        T.set_value(prj, K, value)
+        assert _states(lay, prj) == {"a": want}, value
+    assert S.states(lay, prj, SUBJ)["a"]["reasons"] == ["%s: ran with [4], now []" % K]
+
+
 def test_route():
     prj, _ = _setup("route")
     assert S.run(_layout(), prj, SUBJ, "a", route="hpc")["route"] == "hpc"
@@ -539,7 +569,7 @@ def test_other_layout():
 CHECKS = [(f.__name__, f) for f in
           (test_order, test_unknown_step, test_needs, test_cancel, test_digests_before,
            test_params, test_context_keys, test_params_first,
-           test_states, test_route, test_raises, test_other_layout)]
+           test_states, test_te1_by_recording, test_route, test_raises, test_other_layout)]
 
 
 def main():

@@ -587,8 +587,50 @@ def test_t90h_infer():
         if out:
             assert not np.array_equal(first, got["z"]), "the exclusion changed nothing"
         first = got["z"]
+    _own_exclusions(prj, b, rec, ext, base, T45)
     print("[T90h] z %s equal to infer.run's bit for bit, twice; the gate sets %s"
           % (first.shape, sizes))
+
+
+def _own_exclusions(prj, b, rec, ext, base, T45):
+    """block E1 on T90h's recording "b/rec": its own list and its discarded subregions in the
+    file; the windows left are the others' bit for bit; another recording's lists leave `load`
+    done; an absent centre is advice; every subregion discarded is refused."""
+    from sbitool import infer, toolconfig as TC
+    subj, other = "b/rec", "b/other"
+    for k, v in base.items():
+        TC.set_value(prj, k, v)
+    e = T45.BASE + 1
+    subs = WIN.subregions(rec, ext, exclude=[e])
+    TC.set_value(prj, E.K_EXCLUDED_HERE, {subj: [e], other: [777]})
+    centers = [int(s.center) for s in subs]
+    gone, none = centers[0], next(m for m in rec.spikes if m not in centers and m != e)
+    TC.set_value(prj, E.K_DROPPED, {subj: [gone, none]})
+    s = E.run(prj, subj, "load")["summary"]
+    x, fs = WIN.traces(rec, subs, ext)
+    win, ids = WIN.cut(x, b.manifest["W"], fs)
+    keep = ids["subregion"] != 0
+    z = infer.run(b, win[keep], log=lambda *a: None)["arrays"]["z"]
+    got = E.read(prj, subj, "load")
+    assert got["arrays"]["z"].tobytes() == z.tobytes()
+    assert np.array_equal(got["arrays"]["subregion"], ids["subregion"][keep] - 1)
+    assert (s["excluded"], s["dropped"], s["drop_absent"]) == ([e], [gone], [none]), s
+    assert (s["n"], s["R"]) == ((T45.NSUB - 1) * T45.N_PER, T45.NSUB - 1)
+    assert (got["params"][E.K_EXCLUDED_HERE], got["params"][E.K_DROPPED]) == \
+        ([e], sorted([gone, none])), got["params"]
+
+    def told():
+        return [p for p in E.problems(prj, subj) if p["key"] == E.K_DROPPED]
+    assert E.states(prj, subj)["load"]["state"] == "done"
+    assert [(p["severity"], p["name"]) for p in told()] == [
+        ("advise", "A discarded subregion no longer exists")] and str(none) in told()[0]["line"]
+    for k in (E.K_EXCLUDED_HERE, E.K_DROPPED):          # another recording's: still done
+        TC.set_value(prj, k, dict(TC.read(prj)[k], **{other: [3, 4]}))
+        assert E.states(prj, subj)["load"]["state"] == "done", k
+    refused(lambda: E.run(prj, subj, "load", {E.K_DROPPED: {subj: centers}}),
+            "No subregion is left")
+    TC.set_value(prj, E.K_DROPPED, {subj: [gone]})
+    assert E.states(prj, subj)["load"]["state"] == "stale" and told() == []
 
 
 # ------------------------------------------------------------------ T90i
