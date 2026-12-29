@@ -83,7 +83,6 @@ The ids of the problems the engine has too are `"<name>:<configuration key>"`, s
 - **In the illustrative data**: the probe, the partition with one subregion discarded and three electrodes excluded, a subregion to leave out as the
   example (S3), and the node `region S4`, whose last chain is displaced; its reasons are what `poststruct.mixing` says of those draws at the default
   settings. A window's draws depend on its row among the windows fed, as in the engine: leaving S3 out gives S4 other draws.
-- `post_check.js` holds two detours marked 107c, to be removed when that block of the kit is merged.
 
 ## The frame follows its engine (commit B of block 101): the visible changes
 

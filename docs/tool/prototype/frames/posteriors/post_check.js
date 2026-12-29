@@ -298,11 +298,6 @@ async function views() {
       need(!said.some(t => /[.!?]$/.test(t) && t.split(/\s+/).length > 3) && c._legendOf(p.id).every(q => q.name.split(/\s+/).length <= 7), 'D-330: ' + p.id + ' holds no sentence: ' + said.filter(t => /[.!?]$/.test(t)) + c._legendOf(p.id).map(q => q.name).filter(q => q.split(/\s+/).length > 7)); }); }
   // the held stage: its place on the Board, its reason, no way to run it
   { const c = F.mk({ phase: 'settings' }); F.render(c); run(c); F.render(c, 'V3: the held stage'); const g = c.renderVals().setStages[3]; need(/^Not available yet/.test(g.state) && g.mainDis === 'true' && c._bdNextDo().stage === 'node', 'V3: the predictive check is held, with its reason, and no button starts it: ' + g.state + ' / ' + g.mainDis); }
-  // the kit's own checks, by two detours accepted by the orchestrator until the kit's block 107c is merged; then REMOVE both.
-  const mk0 = F.mk, own = F.compile, comp = F.Component, freed = h => { const code = F.code.replace('unavailable: NOT_YET, ', ''); need(code !== F.code, 'V3: the held step is found'); return h ? new Function('DCLogic', 'KIT_HOST', code + '\nreturn Component;')(Object.getPrototypeOf(comp), h) : new Function('DCLogic', code + '\nreturn Component;')(Object.getPrototypeOf(comp)); };
-  // DETOUR 1 (107c): `views` asks a job of every stage that runs only on the cluster, which a held stage cannot write: it is given the
-  // frame with the predictive check available (`unavailable` taken off); the held stage has its own assertions above
-  F.compile = freed; F.Component = freed(null); const n0 = F.n, nv = await K.views(F); F.compile = own; F.Component = comp;
-  // DETOUR 2 (107c): `host` opens the values of the first setting on a panel without looking whether it is placed: it starts from `regions`
-  F.mk = p => mk0(Object.assign({ preset: 'regions' }, p || {})); await K.host(F); F.mk = mk0; K.pageNeeds(F); await K.pageFaults(F); console.log('views ' + nv + ', host, pageNeeds and pageFaults ' + (F.n - n0 - nv) + ' checks'); }
+  // the kit's own
+  const n0 = F.n, nv = await K.views(F); await K.host(F); K.pageNeeds(F); await K.pageFaults(F); console.log('views ' + nv + ', host, pageNeeds and pageFaults ' + (F.n - n0 - nv) + ' checks'); }
 views().catch(e => need(false, 'the two views: ' + (e && e.stack))).then(() => process.exit(K.report(F)));
