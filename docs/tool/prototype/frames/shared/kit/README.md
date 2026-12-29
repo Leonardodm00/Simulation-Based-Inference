@@ -817,12 +817,12 @@ button downwards, runs back to the left and enters the first step of the third. 
 - **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
   others here.
 - In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
-- An open step takes only the height that leaves its stage's button in the view; beyond it its settings scroll inside. Where fewer than four of them would show, the button
-  itself stays at the foot of the view, over the rows (Chrome 133 and later also cover them behind it).
+- An open step takes only the height that leaves its stage's button in the view; beyond it its settings scroll inside [corrected 2026-12-29, item 17: how the other rows give it room is in (20);
+  before, the button stood over the rows]. Its settings are never fewer than fit in 110 px, or the rows scroll.
 
 **A step that a card fills: `step.card`** (optional; the id of one of the layout's `cards`). For a step that no run fills (`unavailable`), such as Network diagnostics' held-out set: the
 card's rows stand in the open step, and while the step has no result and nothing else in its stage can run, the stage's button is the card's first button that can be pressed. The card
-stays in the menu of Results as before. `kit_check.stepCard(F)` checks it.
+stays in the menu of Results as before. `kit_check.stepCard(F)` checks it; `all`, `host`, `pageNeeds` and `pageFaults` fill such a step first (20).
 
 **An empty list that means something: `params[].empty`** (optional; a short text, for `kind: 'ids'`). Where `[]` means "all", as in Neuronal dynamics' electrodes: the kit prints that text for the
 empty list instead of "none" or "0 electrodes", and a change gives the old and the new value ("every active electrode", then "114 electrodes") instead of "114 added".
@@ -842,3 +842,28 @@ Both optional; without them nothing changes. The demo: `KitDemoViews.dc.html` (`
 **`kit_check.views` on any first stage** (block 107c). It follows the first stage that has a setting and a step to run; what stands before that stage is put there first (a step a card fills, by the card's first
 button). For results that are out of date it takes the first setting whose other value the layout accepts. A part that a layout cannot have is left out, and a printed line says which ("views: left out, ...").
 `host` expands a panel that is not placed before it opens its values.
+
+## Added 2026-12-29 (20): a stage of many steps, narrow heads, the way through the stages (block 107c, items 17 to 21)
+
+Nothing here is declared by a layout.
+
+**No row under a stage's button.** The kit shares the height between a stage's rows before they are drawn (`_bdFit`), so that the button stands under them and in the view:
+
+1. Where the rows fit as they are, or the open step keeps 158 px for its settings, nothing changes: rows of 64 px.
+2. Else the other rows come closer (56, then 48 px), then stand on one line each (36 px): the circle and the name, and the values after it where the lane is wider than 440 px. The open step gets what they
+   give and scrolls inside beyond it. So seven steps fit at 1100 x 760.
+3. Only where the open step would still have less than 110 px (a window under about 700 px, or more steps) do the rows scroll, in a box of their own above the button with a soft edge at both ends.
+
+With no step open the rows come closer only as far as the height asks for. The lines between the circles and from stage to stage follow the rows' heights. Opening a step brings its stage into the view.
+The demo: the stage 'NPE' of `KitDemoStagesCard.dc.html` has seven steps. `kit_check.views` adds up the heights with every step open; `demo/render/board_fit.js` measures the same in a browser
+(`sc_fit.json` is its scenario): the button in the view with nothing over it, every row and setting reached, no overlap, the page not scrolled.
+
+**A panel's title keeps its first word.** Where a head has no room for it beside the controls, the dimension control goes into "more" (a row "Dimensions", `more-<panel>-dims`), then the panel's own
+tools (`more-<panel>-tools`); the buttons every panel has stay. The full title is in the tooltip and the accessible label as before. A tour step whose target is `dim-<panel>-<n>` rings "more" then.
+
+**The focus.** Settings opened on a setting puts the focus on its field or its choice; a row without either (a list of ids) gives it to its info button, never to the button that resets or clears it.
+
+**The main button when stages were computed out of their order.** The rule of (17) also holds once everything is computed: the stage computed last, until its results were looked at, wherever it stands; then the last stage.
+
+**Checks and a step a card fills.** `kit_check`'s `all`, `host`, `pageNeeds` and `pageFaults` take each page with such a step filled, by the card's first button that can be pressed, run through at once; Run neither
+ticks nor unticks it. A layout need not cut the step for them.
