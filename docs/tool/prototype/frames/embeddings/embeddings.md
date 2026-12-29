@@ -12,36 +12,42 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 
 ## Reading the map and the test
 
-*run the steps, read the map and the test, see a failing example (4 minutes, 7 steps)*
+*run the two stages, read the map and the test, see a failing example (4 minutes, 10 steps)*
 
-1. **The Run card.** The route, Run, the progress and the problems; the checklist opens from the steps' count.
-2. **Run.** Run computes every checked step on this computer, with the parameters as they stand.
+1. **Two views.** Settings holds every parameter and the runs; Results only shows. Nothing switches by itself.
+2. **Run the projections.** It encodes the windows and projects them with the simulations, on this computer.
 3. **The map.** The real windows on the density of the held-out simulations, projected on the chosen axes.
 4. **One, two or three dimensions.** In 3D the simulated density lies on the floor and the windows above it.
 5. **How much the picture keeps.** Its popover gives the variance held in 1, 2 and 3 dimensions, or the trustworthiness for t-SNE.
-6. **What the test says.** This result, what it is, how to read it and its sources.
-7. **A failing example.** The example switch shows each picture when the model does not fit; the panels turn stale until the run is repeated.
+6. **On to the comparison.** Each line of "Computed with" leads to the settings of its stage.
+7. **Run the comparison.** Four steps: the discrepancy test, the witness, the null-referenced map and the nearest simulations.
+8. **What the test says.** This result, what it is, how to read it and its sources.
+9. **Where they differ.** The witness on a plane of its own; beside it, the same field against what simulations alone produce.
+10. **A failing example.** The example switch shows each picture when the model does not fit; the results are out of date until both stages run again.
 
-**In more detail.** Five steps: embeddings and projections, discrepancy test, witness, null-referenced map, nearest simulations. Each step keeps the values it ran with; a later change makes it stale, never recomputes it silently. PCA, the contrast axes or t-SNE, in one, two or three dimensions. Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects. A collapsed embedding flags it. Expert adds the estimator, the code and the keys. The recording as a whole lies away from the simulations: the test calls it discrepant.
+**In more detail.** The view is kept with your arrangement, never in the configuration. PCA, the contrast axes and t-SNE, with the variance or the trustworthiness each one keeps. Its options hold the projection, the colour and another recording to draw beside this one. Drag orbits, Alt+drag pans, the wheel zooms, Shift+drag selects. A collapsed embedding flags it. Its icon and time say when the stage ran and whether it is out of date. Each step keeps the values it ran with; a later change makes it out of date, never recomputes it silently. Expert adds the estimator, the code and the keys. Read no plane alone whose status is flagged. The recording as a whole lies away from the simulations: the test calls it discrepant.
 
 ## Windows in time
 
-*the path, the time navigator and the selection (3 minutes, 4 steps)*
+*the path, the time navigator and the selection (3 minutes, 5 steps)*
 
-1. **The overview.** Presets lay the panels out for a question.
-2. **Outside the support.** A stretch of one subregion lies where no simulation goes. The panel says how many windows are flagged and how many a calibrated check would flag; the count is no verdict.
-3. **The path in time.** The view options choose the subregion, or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.
-4. **The same windows on the map.** Shift+drag a rectangle on the map to select; their times show on the strip.
+1. **Outside the support.** In this example a stretch of one subregion lies where no simulation goes.
+2. **Run the projections.** The first stage places the windows among the simulations.
+3. **Run the comparison.** Then the second: its test flags the windows.
+4. **The path in time.** The view options choose the subregion, or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.
+5. **The same windows on the map.** Shift+drag a rectangle on the map to select; their times show on the strip.
 
-**In more detail.** Overview is the first preset of every layout. A few windows beyond the simulated support: the recording passes as a whole, which is weak evidence. The selection is the kit's: the map, the path and the strip share it. Selection works in every dimension.
+**In more detail.** A few windows beyond the simulated support: the recording passes as a whole, which is weak evidence. The path joins them on the same projections. The count of flagged windows is no verdict; the test says how many a calibrated check would flag. The selection is the kit's: the map, the path and the strip share it. Selection works in every dimension.
 
-## Information, parameters, configuration
+## Settings and configuration
 
-*the panels' buttons, the parameters and where they are written (3 minutes, 4 steps)*
+*the recording, the parameters and where they are written (3 minutes, 6 steps)*
 
 1. **The recording.** Each recording keeps its own results and its own time window; switching back finds them unchanged.
-2. **Parameters.** Each row: the value, its default and the configuration key it is written to.
-3. **Configuration.** The embeddings section of the configuration file, read-only, with Copy.
-4. **View.** Presets lay the panels out for a question; Witness is offered from Expert up.
+2. **One setting.** A step opens on its settings; the i of each gives its default and its range.
+3. **What differs.** The count lists the changes and resets them.
+4. **Computed with.** Each value leads back to its setting.
+5. **Configuration.** The embeddings section of the configuration file, read-only, with Copy.
+6. **View.** Presets lay the panels out for a question.
 
-**In more detail.** The map can draw another recording on the axes of this one, on PCA and Contrast. A change marks the panel stale until the next run. The names of the parameters are placeholders until the model's own are read. Sizes and cameras belong to the arrangement, not the configuration.
+**In more detail.** The map can draw another recording on the axes of this one, on PCA and Contrast. And the configuration key it is written to. A changed setting makes the steps that use it out of date. A value changed since stands beside the one that was used. The view, the sizes and the cameras are not in it. Sizes and cameras belong to the arrangement, not the configuration.

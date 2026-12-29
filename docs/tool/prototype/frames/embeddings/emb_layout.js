@@ -159,6 +159,8 @@ function kitLayout(kit) {
     rankdoc: { tag: 'docs', text: 'hpc/gate_data.py effective_rank and the witness guide, sec. 8 (a collapsed embedding makes a pass weak evidence).' },
     own: { tag: 'own', text: 'Own reasoning (the note lists this panel without a source).' } };
   var PLANE = 'The field and the windows are drawn on a plane of their own, fitted on half of the simulations it uses and this recording: a window\u2019s place here differs from its place on the map, and the plane can be the map\u2019s mirror image.';
+  // the steps have run, on the example shown (the application has no example: `ex` is null there)
+  function fresh(S, ids) { return ids.every(function (id) { var w = S.ran[id]; return id in S.results && !(w && w.ex && w.ex !== S.example); }); }
   // ---------------------------------------------------------------- the layout
   var L = {
     id: 'embeddings', name: 'Embeddings', section: 'embeddings', configPath: 'project/sbitool.json',
@@ -182,6 +184,12 @@ function kitLayout(kit) {
       { id: 'witness', name: 'Witness', short: 'Witness', needs: ['load'], params: ['factors', 'n_ref', 'grid'], route: 'both', ms: 1800 },
       { id: 'nullmap', name: 'Null-referenced map', short: 'Null map', needs: ['witness'], params: ['B', 'level'], route: 'both', ms: 1800 },
       { id: 'nbrs', name: 'Nearest simulations', short: 'Neighbours', needs: ['load'], params: ['k_nn'], route: 'both', ms: 900 }],
+    // the two views (SPEC, wave V, block V4; the kit's README (16) to (18)): Settings is the kit's board, Results holds the panels
+    views: { stages: [
+      { id: 'load', name: 'Projections', steps: ['load'], check: 'space', next: 'cmp',
+        intro: 'Passes the recording\u2019s windows through the trained encoder and draws them among the simulations, in one, two or three dimensions.' },
+      { id: 'cmp', name: 'Against the simulations', steps: ['test', 'witness', 'nullmap', 'nbrs'], check: 'witness', next: null,
+        intro: 'Tests whether the windows look like the simulations the networks were trained on, and shows where they differ and which simulations are nearest.' }] },
     // one view value, two places: the map's projection and colour in its "more" and in this card (kit.setView, S.views)
     cards: [{ id: 'mapview', title: 'Map', explain: { plain: 'The projection the map is drawn on, what it colours its windows by, and another recording to draw beside this one: the same choices as in the map\u2019s own view options.', formal: 'Projection: PCA (the right singular vectors of the centred matrix P - P_{bar} of the simulated rows and this recording\u2019s), the contrast axes (a_{1} = Delta / |Delta| with Delta = mean(z^{sim}) - mean(z^{real}), then the leading directions of P - P_{bar} orthogonal to a_{1}) or t-SNE with three components; another recording is projected on these axes, (z - P_{bar}) A^{T} with A the axes as rows, which t-SNE does not have; colour: the recording of each window, or whether the discrepancy test flagged it (p_{j} < alpha).' }, rows: function () { return [{ more: 'map.space' }, { more: 'map.by' }, { more: 'map.other' }]; } }],
     // the recording's windows as a list beside the map (the map's tool "list"): hovering a row lights its point, a click
@@ -196,9 +204,9 @@ function kitLayout(kit) {
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side-two', slots: { s1: 'test', s2: 'map', s3: 'path' } },
       { id: 'map-test', title: 'Map and test', arrangement: 'side-main', slots: { s1: 'test', s2: 'map' } },
-      { id: 'space', title: 'The space', min: 1, arrangement: 'side-main', slots: { s1: 'rank', s2: 'map' }, dims: { map: 3 } },
+      { id: 'space', title: 'The space', arrangement: 'side-main', slots: { s1: 'rank', s2: 'map' }, dims: { map: 3 } },
       { id: 'neighbours', title: 'Neighbours', min: 1, arrangement: 'side-main', slots: { s1: 'nbrs', s2: 'map' } },
-      { id: 'witness', title: 'Witness', min: 2, arrangement: 'two-columns', slots: { s1: 'witness', s2: 'nullmap' } }],
+      { id: 'witness', title: 'Witness', arrangement: 'two-columns', slots: { s1: 'witness', s2: 'nullmap' } }],
     time: { T: function (S0) { return lasts(S0); }, unit: 's', def: function (S0) { return [0, lasts(S0)]; }, get minLen() { return kit.data.windowS; }, play: true,
       // the largest distance over the subregions at each time
       activity: function (S) { var E = loaded(S), T = S.results.test, out = []; if (!E) return null; E.win.forEach(function (w, j) { var v = T && T.t ? T.t[j] : 1; out[w.k] = out[w.k] === undefined ? v : Math.max(out[w.k], v); }); return out; },
@@ -260,7 +268,7 @@ function kitLayout(kit) {
           read: ['Good: the black line (the recording) inside the grey null, p well above the level, and a share of flagged windows near what a calibrated check would flag.', 'A pass is weak evidence: the verdict reads the typical window, and a displacement smaller than the spread between windows can pass.', 'Displaced in bulk: the line beyond the null\u2019s ' + '95 % mark, p below the level, most ticks red.', 'Many windows flagged although the recording passes: some stretches may lie where no simulation goes; the Path in time shows where they are. The count alone is no verdict.', 'Collapsed embedding: a pass is weak evidence, because the test sees only the directions the encoder kept.', 'What it cannot tell: in which direction the recording differs (the witness does), nor whether the posterior is wrong; a failed test says the simulator does not produce windows like these.'],
           sources: [SRC.test, SRC.gate, SRC.guide], estimator: 'biased squared MMD with a sum of Gaussian kernels; a null of single simulated windows from a pool disjoint from the reference; medians over the windows; the second form draws one window of each subregion and compares it with as many simulated windows (500 null draws, 20 choices, the median p).', get code() { return 'sbitool/embeddings.py discrepancy, group_test, verdict (hpc/npe_misspec.py mmd2_multiscale, bandwidth_grid, _pvalue; hpc/pipeline/evaluation/ev_gate.py member_statistic; ev_rec_metrics.py gate_size)'; }, keys: 'test: t, p, flag, t_null, T, crit, p_one, p_group, k_flag, size_lo, size_hi, n_reference_used, n_null_used' } },
       // ------------------------------------------------------------ the effective rank
-      { id: 'rank', title: 'Effective rank', shape: 'free', step: 'load', min: 1,
+      { id: 'rank', title: 'Effective rank', shape: 'free', step: 'load',
         legend: function (S) { return [{ name: f(S.results.load.nSim, 0) + ' simulations', color: SIM(S), form: 'line' }].concat(hasRank(S) ? [{ name: nameOf(S.subject) + ', ' + f(S.results.load.n, 0) + ' windows', color: S.C.role.chosen, form: 'line' }] : [], [{ name: 'isotropic', color: S.C.muted, form: 'line' }]); },
         status: function (S) { var E = S.results.load; return low(E.rankSim) ? { kind: 'flag', reason: 'Flagged: collapsed; the simulations\u2019 embedding uses about ' + f(E.rankSim, 1) + ' of ' + E.d + ' directions.' } : { kind: 'ok', reason: 'Not collapsed: about ' + f(E.rankSim, 1) + ' of ' + E.d + ' directions.' }; },
         draw: function (ctx, r, S, Dd) { var E = S.results.load, p = Dd.plot(r), n = E.d, A = Dd.axes(ctx, p, { x: { lo: 1, hi: n, name: 'number of directions', unit: '' }, y: { lo: 0, hi: 1, name: 'cumulative share of variance', unit: '' } }, S), hits = [];
@@ -326,12 +334,25 @@ function kitLayout(kit) {
           read: ['Good: no region crosses the lines at \u00b11: nothing beyond what the simulator\u2019s own sampling produces on this plane.', 'Real-dense beyond the threshold: a region the recording occupies and simulations seldom reach. Read it with the Discrepancy test: marked cells alone are no verdict, because the plane is fitted on the recording too.', 'Simulation-dense beyond the threshold: simulations crowd where the recording is absent; with tens of windows this can be sampling.', 'What it cannot tell: anything off this plane; the threshold controls the error over the whole plane, not per cell.'],
           sources: [SRC.guide, SRC.gate], estimator: 'witness_null_map with the open recording as one group: B null draws of one simulated window each, 8 window picks, the maximum statistic over the grid for the family-wise thresholds.', code: 'hpc/npe_misspec.py witness_null_map', keys: 'nullmap: <space>_rel, <space>_x, <space>_y, t_neg, t_pos, n_neg, n_pos; witness: <space>_real' } }],
     tourDo: {
-      runAll: function (k, c) { c._runGo(); },
-      dim3: function (k, c) { c.setState({ dims: Object.assign({}, (c.state || {}).dims, { map: 3 }) }); },
-      mapTest: function (k, c) { c.renderVals().arrPresets.filter(function (p) { return p.title === 'Map and test'; })[0].pick(); },
-      overview: function (k, c) { c.renderVals().arrPresets.filter(function (p) { return p.title === 'Overview'; })[0].pick(); } },
-    tourOk: { ran: function (S) { return 'load' in S.results && 'test' in S.results; }, selected: function (S) { return Object.keys(S.sel).length > 0; } }
+      runLoad: function (k, c) { c._runStage('load'); }, runCmp: function (k, c) { c._runStage('cmp'); } },
+    tourOk: { loaded: function (S) { return fresh(S, ['load']); }, compared: function (S) { return fresh(S, ['test', 'witness', 'nullmap', 'nbrs']); }, selected: function (S) { return Object.keys(S.sel).length > 0; } }
   };
+  // ---------------------------------------------------------------- Settings: what the kit's board reads of a step and a parameter
+  // (README (17)): an icon (a line path on 20 x 20), one sentence, the values in few words, a short name
+  var BOARD = {
+    load: { icon: 'M3.5 3v13.5H17 M7.6 11.6a1.1 1.1 0 1 0 .01 0z M10.4 7.6a1.1 1.1 0 1 0 .01 0z M13.4 9.6a1.1 1.1 0 1 0 .01 0z M14.6 4.4a1.1 1.1 0 1 0 .01 0z', about: 'Encodes the windows and places them among the simulations.',
+      brief: function (P) { return [{ t: 'perplexity ' + P.perplexity, ids: ['perplexity'] }, { t: 'k ' + P.trust_k, ids: ['trust_k'] }]; } },
+    test: { icon: 'M2.5 15.5c3.6 0 3.4-10.5 6-10.5s2.4 10.5 6 10.5h3 M14 4v11.5', about: 'Tests whether each window is as near the reference simulations as a new simulation is.',
+      brief: function (P) { return [{ t: 'level ' + P.alpha, ids: ['alpha'] }, { t: P.n_null + ' null', ids: ['n_null'] }, { t: P.n_ref + ' reference', ids: ['n_ref'] }]; } },
+    witness: { icon: 'M7.4 5a5 5 0 1 0 .01 0z M12.6 5a5 5 0 1 0 .01 0z', about: 'Shows where simulations crowd and the recording does not, and the reverse.',
+      brief: function (P) { return [{ t: P.grid + ' \u00d7 ' + P.grid + ' cells', ids: ['grid'] }]; } },
+    nullmap: { icon: 'M3 3h14v14H3z M10 5.8a4.2 4.2 0 1 0 .01 0z M10 8.5a1.5 1.5 0 1 0 .01 0z', about: 'Measures the witness against what simulations alone produce.',
+      brief: function (P) { return [{ t: P.B + ' draws', ids: ['B'] }, { t: FM.level(P.level), ids: ['level'] }]; } },
+    nbrs: { icon: 'M10 8.2a1.8 1.8 0 1 0 .01 0z M8.7 8.8L5.8 6 M11.4 8.8l3-3.2 M10.3 11.8l.9 3 M4.8 3.9a1.1 1.1 0 1 0 .01 0z M15.4 3.5a1.1 1.1 0 1 0 .01 0z M11.6 14.9a1.1 1.1 0 1 0 .01 0z', about: 'Finds the simulations closest to each window.',
+      brief: function (P) { return [{ t: P.k_nn + ' a window', ids: ['k_nn'] }]; } } };
+  var SHORT = { perplexity: 'Perplexity', trust_k: 'Trust neighbours', factors: 'Bandwidths', n_ref: 'Reference', n_null: 'Null size', alpha: 'Test level', grid: 'Grid', B: 'Null draws', level: 'Family-wise level', k_nn: 'Neighbours' };
+  L.steps.forEach(function (s) { Object.assign(s, BOARD[s.id]); });
+  L.params.forEach(function (q) { q.short = SHORT[q.id]; });
   // ---------------------------------------------------------------- a missing value: an empty panel with its reason
   // there: a list counts when it holds a number; whole: a list whose every entry, at every depth, is there
   function there(v) { if (v == null) return false; if (typeof v !== 'object') return typeof v !== 'number' || isFinite(v); if (v.length === undefined) return true;
