@@ -22,12 +22,14 @@ const FRAME = process.argv[2] || '/home/claude/work/frames_d232/diag/Diagnostics
 const RAWF = process.argv[3] || '/home/claude/work/frames_d232/diag/diag_raw.json';
 const F = K.load(FRAME);
 // the held-out set is there when the page has opened (diag_layout.js, L.opened: in a browser a microtask puts it in)
-const mk0 = F.mk, C0 = F.Component;
-// the kit's own suites expect a page where nothing is done and Run can do every step: they see the layout without its first
-// step, which no run can start (K-c); section (B) holds that step
-F.Component = class extends C0 { _L() { const L = super._L(); if (L.steps[0].id === 'heldout') { L.steps.shift(); L.steps.forEach(s => { s.needs = s.needs.filter(n => n !== 'heldout'); }); L.stepGroups.shift(); L.views.stages.shift(); L.opened = function () {}; } return L; } };
-const CUTSTEP = F.Component; K.all(F);
-F.Component = C0; const mkFilled = F.mk = function (props) { const c = mk0(props); c._L().opened(); return c; };
+const mk0 = F.mk;
+// the kit's own suites expect a page where nothing is done and Run can do every step, and take a parameter's other value to be one a run
+// accepts: they see the layout without its first step, which no run can start (K-c), and without the refusal of the calibration split
+// (the first parameter's only other value). Section (B) holds that step and that refusal, section (V) the step in the two views
+const KITS = { of(C) { return class extends C { _L() { const L = super._L(); if (L.steps[0].id === 'heldout') { L.steps.shift(); L.steps.forEach(s => { s.needs = s.needs.filter(n => n !== 'heldout'); }); L.stepGroups.shift(); L.views.stages.shift(); L.opened = function () {}; const was = L.problems; L.problems = (S, found) => was(S, found).filter(q => q.cause !== 'split'); } return L; } }; },
+  comp: F.Component, compile: F.compile, on() { F.Component = this.of(this.comp); F.compile = o => this.of(this.compile(o)); F.mk = mk0; }, off() { F.Component = this.comp; F.compile = this.compile; } };
+KITS.on(); K.all(F);
+KITS.off(); const mkFilled = F.mk = function (props) { const c = mk0(props); c._L().opened(); return c; };
 const need = F.need;
 let SEC = ''; const sec = s => { SEC = s; };
 function f64(b) { const B = Buffer.from(b, 'base64'); return new Float64Array(B.buffer, B.byteOffset, B.length / 8); }
@@ -358,5 +360,5 @@ async function two() { const pause = ms => new Promise(z => setTimeout(z, ms)), 
     ['diagnostics.tours.json', 'diagnostics.md'].forEach(f => need(fs.readFileSync(__dirname + '/../tours/' + f, 'utf8') === fs.readFileSync(__dirname + '/' + f, 'utf8'), 'tours: the copy in frames/tours is this layout\'s: ' + f));
     const st = [].concat(...T.tours.map(t => t.steps)), L0 = F.mk({})._L(); need(Object.keys(L0.tourDo).every(d => st.some(s => s.action === d)) && Object.keys(L0.tourOk).every(d => st.some(s => s.expect === d)), 'tours: no action or expectation that no step uses'); }
   // the kit's own: the step a card fills, on the layout as it is; the rest without that step, which no run can start (as K.all above)
-  const n1 = await K.stepCard(F); F.Component = CUTSTEP; const n2 = await K.views(F), n0 = F.n; await K.host(F); K.pageNeeds(F); await K.pageFaults(F); F.Component = C0; console.log('stepCard ' + n1 + ', views ' + n2 + ', host, pageNeeds and pageFaults ' + (F.n - n0) + ' checks'); }
+  const n1 = await K.stepCard(F); KITS.on(); const n2 = await K.views(F), n0 = F.n; await K.host(F); K.pageNeeds(F); await K.pageFaults(F); KITS.off(); console.log('stepCard ' + n1 + ', views ' + n2 + ', host, pageNeeds and pageFaults ' + (F.n - n0) + ' checks'); }
 two().then(() => process.exit(K.report(F)), e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });
