@@ -194,14 +194,19 @@ function kitLayout(kit) {
   function selIds(S) { return Object.keys(S.sel || {}).filter(function (k) { return /^e\d+$/.test(k); }); }
   function elecStatus(S) { var D = rec(S), on = {}, st = {}; chosen(D, S.params.electrodes).forEach(function (e) { on[e] = true; });
     D.ids.forEach(function (e) { st[e] = on[e] ? 'ok' : D.active[e] ? 'out' : 'below'; }); return st; }
+  // what is left out ON the probe (D-328): the engine has one list, dynamics.electrodes, of the electrodes that ARE in; leaving some
+  // out writes the others. `sets` tells the kit which setting a tool changes (shared/kit/README.md (16))
+  function staying(S) { return chosen(rec(S), S.params.electrodes).filter(function (e) { return !S.sel[eid(e)]; }); }
+  function nextRun(S) { return 'The next run uses ' + chosen(rec(S), S.params.electrodes).length + ' electrodes.'; }
+  var OUT = { id: 'leave-out', sets: 'electrodes', label: 'Leave out the selected', title: 'Takes the selected electrodes out of the computation; at least two stay', dis: function (S) { var n = staying(S).length; return n < 2 || n === chosen(rec(S), S.params.electrodes).length; }, do: function (k) { k.setParam('electrodes', staying(k.state())); }, then: nextRun },
+    USE = { id: 'use', sets: 'electrodes', label: 'Use for the computation', title: 'Writes the selected electrodes to the parameter Electrodes (dynamics.electrodes)', dis: function (S) { return selElec(S).length < 2; }, do: function (k) { k.setParam('electrodes', selElec(k.state())); }, then: nextRun },
+    WHOLE = { id: 'whole', sets: 'electrodes', label: 'Whole probe', title: 'Every active electrode in the computation (the parameter\u2019s default, an empty list)', dis: function (S) { return !(S.params.electrodes || []).length; }, do: function (k) { k.setParam('electrodes', []); }, then: nextRun };
   var PROBE = {
     electrodes: function (S) { var D = rec(S); return { rows: D.rows, cols: D.cols, list: D.ids.filter(function (e) { return D.place[e]; }).map(function (e) { return { id: e, row: D.place[e][0], col: D.place[e][1] }; }) }; },
     regions: function (S) { return rec(S).subregions.map(function (sb, j) { return { members: sb.members, name: TXT.sub(j + 1) }; }); },
     status: function (S) { return elecStatus(S); },
     kinds: { ok: { name: 'in the computation', color: 'ok' }, out: { name: 'active, left out', color: 'line' }, below: { name: 'not analysed in Processing', color: 'muted' } },
-    actions: [
-    { id: 'use', label: 'Use for the computation', title: 'Writes the selected electrodes to the parameter Electrodes (dynamics.electrodes)', dis: function (S) { return selElec(S).length < 2; }, do: function (k) { k.setParam('electrodes', selElec(k.state())); } },
-    { id: 'whole', label: 'Whole probe', title: 'Every active electrode in the computation (the parameter\u2019s default, an empty list)', dis: function (S) { return !(S.params.electrodes || []).length; }, do: function (k) { k.setParam('electrodes', []); } }],
+    actions: [OUT, USE, WHOLE],
     count: function (S) { var D = rec(S); return D.ids.length && loaded(S).active ? selIds(S).length + ' of ' + D.ids.length + ' electrodes \u00b7 ' + chosen(D, S.params.electrodes).length + ' in use' : 'The electrodes come with Detection, in Processing'; },
     panels: ['activity', 'path', 'loadings'] };
   // ================================================================ end of the probe picker
@@ -278,7 +283,7 @@ function kitLayout(kit) {
       { id: 'span_start', name: 'Span start', unit: 's', kind: 'float', range: [0, 299], step: 0.1, default: 0, key: 'dynamics.span.start_s', explain: { plain: 'Where in the recording the analysed stretch begins.', formal: 't_{0} [s]: the first bin starts at t_{0}; the span is [t_{0}, t_{end}), t_{end} the recording\'s end T or the span end, whichever applies.' }, options: [{ v: 0, label: '0 s' }, { v: 5, label: '5 s' }, { v: 10, label: '10 s' }] },
       { id: 'span_to_end', name: 'Span to the recording\'s end', unit: '', kind: 'bool', default: true, key: 'dynamics.span.to_end', explain: { plain: 'On: the analysed stretch runs to the end of the recording, whatever its length. Off: it ends at the span end you set.', formal: 't_{end} = T (on) or min(span end, T) (off); T the recording\'s duration.' } },
       { id: 'span_end', name: 'Span end (when not to the end)', unit: 's', kind: 'float', range: [1, 300], step: 0.1, default: 20, key: 'dynamics.span.end_s', explain: { plain: 'Where the analysed stretch ends when it does not run to the recording\'s end; it never goes past the recording.', formal: 't_{end} = min(span end, T) [s], used only when Span to the recording end is off; the span is [t_{0}, t_{end}).' }, options: [{ v: 10, label: '10 s' }, { v: 20, label: '20 s' }, { v: 30, label: '30 s' }] },
-      { id: 'electrodes', name: 'Electrodes', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'dynamics.electrodes', explain: { plain: 'Which electrodes enter the computation: empty means every active electrode, that is every one that Processing analyses; choose others with the probe tool and \'Use for the computation\'.', formal: 'The computation takes the listed electrodes, or the active ones A when the list is empty: A = { e : theta_{lo} <= MFR_{e} <= theta_{hi}, e not excluded by hand }, MFR_{e} the electrode\'s mean rate over the recording [Hz], theta_{lo} and theta_{hi} Processing\'s rate thresholds (theta_{hi} may be none). Electrodes with no variance over the span are left out.' } },
+      { id: 'electrodes', name: 'Electrodes', unit: '', kind: 'ids', noun: 'electrodes', noun1: 'electrode', default: [], key: 'dynamics.electrodes', explain: { plain: 'Which electrodes enter the computation: empty means every active electrode, that is every one that Processing analyses; leave some out, or choose others, on the probe in Results.', formal: 'The computation takes the listed electrodes, or the active ones A when the list is empty: A = { e : theta_{lo} <= MFR_{e} <= theta_{hi}, e not excluded by hand }, MFR_{e} the electrode\'s mean rate over the recording [Hz], theta_{lo} and theta_{hi} Processing\'s rate thresholds (theta_{hi} may be none). Electrodes with no variance over the span are left out.' } },
       { id: 'burst_min_fraction', name: 'Electrodes in a burst at once', unit: '', kind: 'float', range: [0.01, 0.5], step: 0.01, default: 0.05, key: 'dynamics.network_bursts.min_fraction', explain: { plain: 'How many of the active electrodes must be inside a burst of their own at the same moment for that moment to count as a burst of the whole recording: a smaller share marks more and longer bursts, a larger one only those that most of the probe takes part in. It changes the marks and the shaded stretches, not the trajectory.', formal: 'phi in (0, 1]: with n(t) the number of active electrodes inside one of their own bursts at time t (each electrode\'s bursts from Processing) and |A| the number of active electrodes, a burst of the recording is a longest stretch of the 1 ms grid on which n(t) >= ceil(phi |A|).' }, display: { factor: 100, unit: '%' } },
       { id: 'standardise', name: 'Standardise the rates', unit: '', kind: 'bool', default: false, key: 'dynamics.pca.standardise', explain: { plain: 'On: every electrode\'s rate is divided by its own spread before PCA, so quiet and busy electrodes weigh the same. Off: busy electrodes dominate.', formal: 'Z_{te} = (X_{te} - mean_{t} X_{te}) / s_{e} with s_{e} the standard deviation (ddof 1) when on; Z_{te} = X_{te} - mean_{t} X_{te} when off; PCA of Z.' } },
       { id: 'n_keep', name: 'Components kept', unit: '', kind: 'int', range: [1, 10], step: 1, default: 3, key: 'dynamics.pca.n_components', explain: { plain: 'How many principal components are kept: the axes the trajectory can be shown on, and the curves of \'Components in time\'.', formal: 'n: the scores y_{k}(t) = (U S)_{tk} are kept for k = 1, ..., n, n <= q = min(K, E), K the number of bins and E of electrodes.' }, options: [{ v: 2, label: '2' }, { v: 3, label: '3' }, { v: 5, label: '5' }] },
@@ -287,6 +292,11 @@ function kitLayout(kit) {
       { id: 'rates', name: 'Smoothed rates', short: 'Smoothed rates', needs: [], params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'burst_min_fraction'], route: 'both', ms: 1400 },
       { id: 'pca', name: 'PCA', short: 'PCA', needs: ['rates'], params: ['standardise', 'n_keep', 'frac'], route: 'both', ms: 1600 }],
     probe: PROBE,
+    views: { stages: [
+      { id: 'rates', name: 'Rates', steps: ['rates'], check: 'playback', next: 'pca', guide: 'Check the rates, leave out electrodes, then go on.',
+        intro: 'Turns the spikes of each electrode into a smooth firing rate, and finds the bursts of the recording.' },
+      { id: 'pca', name: 'Trajectories', steps: ['pca'], check: 'overview', next: null,
+        intro: 'Finds the directions along which the rates vary together, and follows the activity along them.' }] },
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'decay', s2: 'loadings', s3: 'path', s4: 'comps' }, sizes: { root: [0.34, 0.66], g1: [0.66, 0.34] }, dims: { path: 3 } },
       { id: 'playback', title: 'Playback', arrangement: 'two-columns', slots: { s1: 'play', s2: 'activity' }, dims: { play: 3 } },
@@ -301,13 +311,13 @@ function kitLayout(kit) {
     problems: function (S, found) { var out = (found || []).filter(function (q) { return q.name === 'Processing has not been run for this recording'; })   // the engine's, in the application: the way out of it
         .map(function (q) { return { id: q.id, severity: q.severity, name: q.name, line: q.line, what: q.what, why: '', fixes: [{ label: 'Open Processing (the Layouts menu), run these steps for this recording, then come back.', text: true }] }; }), P = S.params, D = rec(S), T = D.T, here = !!D.ids.length && T > 0 && !!loaded(S).active, nE = chosen(D, P.electrodes).length;   // before Processing nothing is said of electrodes or span
       if (here && nE < 2) out.push({ id: 'Too few electrodes:dynamics.electrodes', severity: 'refuse', name: 'Too few electrodes', line: nE + ' electrode' + (nE === 1 ? '' : 's') + ' chosen', cause: 'electrodes',
-        what: 'PCA needs at least two electrodes; ' + nE + ' are chosen.', why: 'The rates step refuses it.', fixes: [{ label: 'Use the whole probe\'s active electrodes', patch: { electrodes: [] } }, { label: 'Or choose electrodes with the probe tool of the trajectory or of the loadings.', text: true }] });
+        what: 'PCA needs at least two electrodes; ' + nE + ' are chosen.', why: 'The rates step refuses it.', fixes: [{ label: 'Use the whole probe\'s active electrodes', patch: { electrodes: [] } }, { label: 'Or choose electrodes on the probe, in Results.', text: true }] });
       var E1 = spanEnd(P, T), L = E1 - P.span_start;
       if (here && L < 1) out.push({ id: 'Span too short:dynamics.span.start_s', severity: 'refuse', name: 'Span too short', line: P.span_start >= T ? 'it lies after the recording\'s end (' + f1(T) + ' s)' : L < 0 ? 'the span ends before it starts' : f1(L) + ' s of the recording', cause: 'span_start',
         what: 'The span runs from ' + f1(P.span_start) + ' s to ' + f1(E1) + ' s (' + (P.span_to_end ? 'the recording\'s end' : 'the span end you set, at most the recording\'s ' + FM.num(T, 2) + ' s') + '): ' + (L > 0 ? 'less than the 1 s the step needs.' : 'nothing of the recording.'),
         why: 'The rates step refuses it: a trajectory needs at least 1 s of bins.', fixes: [{ label: 'The whole recording', patch: { span_start: 0, span_to_end: true } }, { label: 'Start at ' + f1(Math.max(0, Math.floor((E1 - 5) * 10) / 10)) + ' s', patch: { span_start: Math.max(0, Math.floor((E1 - 5) * 10) / 10) } }] });
       if (nE >= 2 && P.n_keep > nE) out.push({ id: 'More components than electrodes:dynamics.pca.n_components', severity: 'refuse', name: 'More components than electrodes', line: P.n_keep + ' components from ' + nE + ' electrodes', cause: 'n_keep',
-        what: 'PCA of ' + nE + ' electrodes (' + elecName(S, P.electrodes) + ') has at most ' + nE + ' components; ' + P.n_keep + ' are asked for.', why: 'The PCA step refuses it.', fixes: [{ label: 'Keep ' + Math.max(1, nE) + ' components', patch: { n_keep: Math.max(1, nE) } }, { label: 'Or choose more electrodes with the probe tool.', text: true }] });
+        what: 'PCA of ' + nE + ' electrodes (' + elecName(S, P.electrodes) + ') has at most ' + nE + ' components; ' + P.n_keep + ' are asked for.', why: 'The PCA step refuses it.', fixes: [{ label: 'Keep ' + Math.max(1, nE) + ' components', patch: { n_keep: Math.max(1, nE) } }, { label: 'Or choose more electrodes on the probe, in Results.', text: true }] });
       if (P.smooth_s < P.bin_s) out.push({ id: 'Smoothing narrower than a bin:dynamics.rates.smoothing_s', severity: 'advice', name: 'Smoothing narrower than a bin', line: f1(1000 * P.smooth_s) + ' ms against bins of ' + f1(1000 * P.bin_s) + ' ms', cause: 'smooth_s',
         what: 'With a smoothing width of ' + FM.num((1000 * P.smooth_s), 0) + ' ms and bins of ' + FM.num((1000 * P.bin_s), 0) + ' ms the kernel barely reaches the next bin: the rates are nearly the raw counts.', why: 'Advice: the trajectory becomes jagged and the eigenvalues\' floor rises; the run accepts it.',
         fixes: [{ label: 'Smooth over ' + FM.num((5 * P.bin_s), 2) + ' s', patch: { smooth_s: Math.min(0.5, 5 * P.bin_s) } }] });
@@ -347,11 +357,12 @@ function kitLayout(kit) {
             formal: 'For the navigator\'s window [a, b] and the playback time tau in [a, b]: the stretch { y(t) : a <= t <= b } drawn quietly, the part tau - l <= t <= tau strong (l the tail), the marker at y(tau), interpolated linearly between bins; in the trail mode only the stretch tau - l <= t <= tau is drawn, fading. The axes\' range is the whole window\'s in both modes.' },
           read: ['Watch when the point leaves its resting region: if it leaves at the onset of the burst in the activity panel, the excursion is the burst. A lead or a lag between the two comes from the smoothing: a Gaussian of width sigma spreads every change over about plus or minus 2 sigma, so the trajectory starts to move before the spikes do.',
             'A short tail shows the direction of motion; a long one shows the whole loop a burst draws.',
-            'With Motion off (Settings), playback does not run: step it with [ and ] in the navigator, or click inside its window.',
+            'With Motion off (the button at the top right), playback does not run: step it with [ and ] in the navigator, or click inside its window.',
             'What it cannot tell: each axis is stretched to its own range, so equal distances on the screen are not equal changes of rate along different axes; the speed of the point on the screen is not a speed of the rates.'],
           sources: [SRC_CY, { tag: 'own', text: 'The playback, its tail and its reading.' }] } },
       { id: 'activity', title: 'Activity', shape: 'wide', feeds: ['rates'], params: ['bin_s', 'smooth_s', 'span_start', 'span_to_end', 'span_end', 'electrodes', 'burst_min_fraction'],
         more: [{ id: 'show', name: 'Show', options: [{ v: 'raster', label: 'Raster' }, { v: 'rate', label: 'Population rate', dis: function (S) { return !S.results.rates; }, title: 'The population rate comes with the step Smoothed rates: run it first' }], default: 'raster' }],
+        tools: [OUT, WHOLE],
         legend: function (S) { var rate = S.view.show === 'rate' && S.results.rates; return [{ name: rate ? 'population rate' : 'spikes', color: rate ? S.C.accent : S.C.muted, form: 'line' }].concat(!rate && selIds(S).length ? [{ name: 'spikes of the selected electrodes', color: S.C.role.selection, form: 'line' }] : []).concat(bursts(S) ? [{ name: 'bursts', color: S.C.role.bursts, form: 'band' }] : [], [{ name: 'playback time', color: S.C.ink, form: 'line' }]); },
         draw: function (ctx, r, S, Dd) { var R = S.results.rates, D = rec(S), a = S.time.a, b = S.time.b, C = S.C, hits = [];
           // before the run: the raster of the electrodes chosen now, from the data (nothing computed); after it, the run's
@@ -413,7 +424,7 @@ function kitLayout(kit) {
           sources: [SRC_CY, { tag: 'own', text: 'The reading of the decay and of its floor.' }] } },
       // ---------------------------------------------------------------- (d) the loadings over the probe
       { id: 'loadings', title: 'Loadings', shape: 'square', step: 'pca', params: ['standardise', 'electrodes'],
-        selects: true,
+        selects: true, tools: [OUT, WHOLE],
         // its own probe takes the picker's clicks and rectangle: the kit's selects (click sets, Shift toggles, Alt removes)
         more: [{ id: 'comp', name: 'Component', options: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (k) { return { v: k, label: 'PC' + k }; }), default: 1 }],
         legend: function (S) { return [{ name: 'positive loading', color: S.C.div(0.92), form: 'dot' }, { name: 'negative loading', color: S.C.div(0.08), form: 'dot' }, { name: 'not in the computation', color: S.C.hair2, form: 'dot' }]; },
@@ -478,8 +489,19 @@ function kitLayout(kit) {
         { head: true, k: 'From Processing' }].concat(old.map(function (s) { return { k: s, v: 'out of date: ' + D.stale[s].join('; ') + '. Run it again in Processing.' }; }), [{ k: 'subregions', v: G.length ? G.length + ' of ' + G[0].members.length + ' electrodes' : none }, { k: 'windows', v: W.length ? W.length + ' of ' + FM.num((W[0][1] - W[0][0]), 2) + ' s' + (known(D.W) && known(D.w_size_s) ? ' (W = ' + D.W + ' bins of ' + D.w_size_s + ' s)' : '') : none },
         { k: 'bursts', v: B ? B.list.length + ' (at least ' + B.need + ' electrodes in a burst at once)' : 'known after the step Smoothed rates' }]); } }],
     cards: [{ id: 'playback', title: 'Playback', explain: { plain: 'How the playback shows the trajectory: Shadow keeps the whole window\'s trajectory quietly with the recent part strong; Trail shows only the moving point and a fading trail. The tail is how many seconds stay strong.', formal: 'At playback time tau: Shadow draws { y(t) : a <= t <= b } quietly and { y(t) : tau - l <= t <= tau } strongly; Trail draws only the latter, fading with tau - t; l the tail [s], [a, b] the navigator\'s window.' }, rows: function () { return [{ more: 'play.reveal' }, { more: 'play.tail' }]; } }],
-    tourDo: { runLocal: function (k, c) { c._runGo(); }, show3d: function (k, c) { c._applyPreset('overview'); }, showPlayback: function (k, c) { c._applyPreset('playback'); } }, tourOk: { ran: function (S) { return 'pca' in S.results; } }
+    tourDo: { runRates: function (k, c) { c._runStage('rates'); }, runPca: function (k, c) { c._runStage('pca'); }, pickSome: function (k) { var D = rec(k.state()); if (D.subregions.length) k.select(D.subregions[0].members.map(eid), 'set'); } },
+    tourOk: { rates: function (S) { return 'rates' in S.results; }, pca: function (S) { return 'pca' in S.results; }, some: function (S) { return selElec(S).length > 0; } }
   };
+  // the steps' icons (20 x 20 line paths), one sentence each, their values in few words, and the settings' short names: read by the
+  // kit's Settings view (the kit's README (17))
+  var STEP = {
+    rates: { icon: 'M2.5 12.5c2.6 0 2.8-8 5-8s2.4 8 5 8 2.4-4 5-4 M4 15v2.5 M7 15v2.5 M9 15v2.5 M14 15v2.5', about: 'Smooths the spikes of each electrode into a firing rate, and finds the bursts of the recording.',
+      brief: function (P) { var n = (P.electrodes || []).length; return [{ t: 'bins ' + P.bin_s + ' s', ids: ['bin_s'] }, { t: '\u03c3 ' + P.smooth_s + ' s', ids: ['smooth_s'] }, { t: n ? n + ' electrodes' : 'active electrodes', ids: ['electrodes'] }]; } },
+    pca: { icon: 'M4 3v13h13 M6.5 13c0-6 3-8.5 6-8 3 .6 2.6 5-.4 5.2-2.2.1-2.4-2.4-.6-3', about: 'Finds the few directions along which the rates vary most, together.',
+      brief: function (P) { return [{ t: P.n_keep + (P.n_keep === 1 ? ' component' : ' components'), ids: ['n_keep'] }]; } } };
+  var SHORT = { bin_s: 'Bin width', smooth_s: 'Smoothing (\u03c3)', span_start: 'Span start', span_to_end: 'To the recording\'s end', span_end: 'Span end', electrodes: 'Chosen electrodes', burst_min_fraction: 'In a burst at once', standardise: 'Standardise', n_keep: 'Components kept', frac: 'Variance fraction' };
+  L.steps.forEach(function (st) { Object.assign(st, STEP[st.id]); });
+  L.params.forEach(function (q) { q.short = SHORT[q.id]; });
   // @illustrative
   // the steps' computation in the frame; in the application they are the engine's records
   var SIM = dynCore(chosen, spanEnd);
