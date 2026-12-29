@@ -1159,10 +1159,10 @@ _figLegend(ctx, legend, field, w, S) { var D = this._lib().D, C = S.C, row = 19,
 // below is used only by a layout with `views`: {stages: [{id, name, steps, intro, check, next, guide}]}; without it `_vw()` is null
 // and the page is the one it was.
 _vw() { var V = this._L().views; return V && V.stages && V.stages.length ? V : null; }
-// the view shown: the user's, the host's or the generator's; at opening Results when a step has a result, else Settings. That is
+// the view shown: the user's, the host's or the generator's; at opening the one a link asks for (`#settings`, `#results`: README (24)); else Results when a step has a result, else Settings. That is
 // settled once: a run that ends, or a result that arrives, never changes the view
 _phase() { if (!this._vw()) return null; var self = this, s = this._st().phase, p = this.props.phase; if (s === 'settings' || s === 'results') return s; if (p === 'settings' || p === 'results') return p;
-  if (!this._phase0) { this._phase0 = 'settings'; if (this._steps().some(function (q) { return self._has(q.id); })) this._phase0 = 'results'; } return this._phase0; }
+  if (!this._phase0) { p = /^#(settings|results)$/.exec((typeof location !== 'undefined' && location && location.hash) || ''); if (p) return this._phase0 = p[1]; this._phase0 = 'settings'; if (this._steps().some(function (q) { return self._has(q.id); })) this._phase0 = 'results'; } return this._phase0; }
 // kit.setPhase(p, {stage, param, preset}): in Settings to a stage or a parameter's row, which takes the focus
 kitSetPhase(p, o) { var self = this, sel; if (!this._vw() || (p !== 'settings' && p !== 'results')) return; o = o || {};
   if (p === 'results' || this._phase() === 'results') this._lookAt(p === 'results' && o.preset && this._presetObj(o.preset) ? o.preset : this._curPreset());
