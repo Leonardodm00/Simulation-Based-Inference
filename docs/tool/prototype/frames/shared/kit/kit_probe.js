@@ -4,7 +4,8 @@
 //   probe: { electrodes: function (S) -> { rows, cols, list: [{ id, row, col }] }   (id: the electrode's number),
 //            regions:    function (S) -> [{ members: [id, ...], name? }]            (subregion k = the k-th; [] before they exist),
 //            status:     function (S) -> { <id>: <kind> }                           (optional; no outline colour without it),
-//            kinds:      { <kind>: { name, color } }                                (color: a key of S.C: 'ok', 'flag', 'line', 'muted', 'accent3', ...),
+//            kinds:      { <kind>: { name, color } }                                (color: a key of S.C: 'ok', 'flag', 'line', 'muted', 'accent3', ...;
+//                          dim (optional): true, or an opacity: the electrode's dot and value are drawn that faint, its outline as before),
 //            actions:    [{ id, label, title, dis(S), do(kit) }]                    (the layout's own, after All, Clear, Invert),
 //            count:      function (S) -> text                                       (optional; the picker's first line),
 //            panels:     [<panel id>, ...] }                                        (the panels that carry the tool "Choose electrodes")
@@ -33,11 +34,11 @@ function kitProbe(P) {
   // colour bar beside the probe, the value in the hover text; an electrode without a value has an empty cell
   function draw(ctx, r, S, o) { var VV = o && o.values && o.values.v ? o.values : null, R0 = VV ? range(VV.v) : null; if (!R0) VV = null; var E = els(S), g = geo(VV ? { x: r.x, y: r.y, w: r.w - 70, h: r.h } : r, E), cs = g.cs, C = S.C, reg = regionOf(S), hr = hovReg(S), st = P.status ? P.status(S) || {} : {}, hits = [];
     E.list.forEach(function (q) { var e = q.id, x = g.x0 + q.col * cs, y = g.y0 + q.row * cs, K = kindOf(st[e]), j = e in reg ? reg[e] : -1, sel = !!(S.sel || {})[eid(e)], val = VV ? VV.v[e] : null;
-      if (val !== null && val !== undefined && isFinite(val)) { ctx.fillStyle = C.seq((val - R0[0]) / (R0[1] - R0[0])); ctx.fillRect(x + 2.5, y + 2.5, cs - 5, cs - 5); }
+      if (val !== null && val !== undefined && isFinite(val)) { ctx.save(); if (K && K.dim) ctx.globalAlpha = K.dim === true ? 0.28 : +K.dim; ctx.fillStyle = C.seq((val - R0[0]) / (R0[1] - R0[0])); ctx.fillRect(x + 2.5, y + 2.5, cs - 5, cs - 5); ctx.restore(); }
       ctx.save(); ctx.strokeStyle = K ? C[K.color] || C.line : C.line; ctx.lineWidth = 1.2; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); ctx.restore();
       if (sel) { ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.strokeRect(x - 0.5, y - 0.5, cs + 1, cs + 1); ctx.restore(); }
-      var on = hr !== null && j === hr, dim = hr !== null && !on, rad = j < 0 ? Math.max(1.1, cs * 0.08) : Math.max(1.6, cs * 0.168);
-      ctx.save(); ctx.globalAlpha = dim ? 0.28 : 1; ctx.fillStyle = j < 0 ? C.muted : color(S, j); ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill(); if (VV && j >= 0) { ctx.strokeStyle = C.surface; ctx.lineWidth = 1; ctx.stroke(); }
+      var on = hr !== null && j === hr, dim = hr !== null && !on, faint = K && K.dim ? (K.dim === true ? 0.28 : +K.dim) : 1, rad = j < 0 ? Math.max(1.1, cs * 0.08) : Math.max(1.6, cs * 0.168);
+      ctx.save(); ctx.globalAlpha = dim ? Math.min(0.28, faint) : on ? 1 : faint; ctx.fillStyle = j < 0 ? C.muted : color(S, j); ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad, 0, 6.283185307); ctx.fill(); if (VV && j >= 0) { ctx.strokeStyle = C.surface; ctx.lineWidth = 1; ctx.stroke(); }
       if (on) { ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x + cs / 2, y + cs / 2, rad + 2.2, 0, 6.283185307); ctx.stroke(); }
       ctx.restore();
       hits.push({ x0: x, y0: y, x1: x + cs, y1: y + cs, id: eid(e), text: 'electrode ' + e + (j >= 0 ? ' \u00b7 ' + (regs(S)[j].name || 'S' + (j + 1)) : '') + (K ? ' \u00b7 ' + K.name : '') + (val !== null && val !== undefined && isFinite(val) ? ' \u00b7 ' + num(val, VV.dec) + (VV.unit ? ' ' + VV.unit : '') : '') + (sel ? ' \u00b7 selected' : '') }); });

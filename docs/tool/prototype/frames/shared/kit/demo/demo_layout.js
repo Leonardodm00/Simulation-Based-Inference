@@ -58,7 +58,7 @@ function kitLayout(kit) {
     probe: { electrodes: function () { return { rows: 8, cols: 8, list: EL.map(function (e) { return { id: e.n, row: e.r, col: e.c }; }) }; },
       regions: function () { return [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return { name: 'S' + k, members: EL.filter(function (e) { return e.reg === k; }).map(function (e) { return e.n; }) }; }); },
       status: function (S) { var o = {}; EL.forEach(function (e) { o[e.n] = stOf(S, e); }); return o; },
-      kinds: { analysed: { name: 'analysed', color: 'ok' }, excluded: { name: 'excluded by hand', color: 'flag' }, below: { name: 'below the rate threshold', color: 'muted' } },
+      kinds: { analysed: { name: 'analysed', color: 'ok' }, excluded: { name: 'excluded by hand', color: 'flag', dim: true }, below: { name: 'below the rate threshold', color: 'muted' } },
       actions: [{ id: 'exclude', label: 'Exclude the selected', title: 'Exclude the selected electrodes by hand', dis: function (S) { return !nSel(S); }, do: function (k) { var S = k.state(), cur = (S.params.excluded || []).slice(); EL.forEach(function (e) { if (S.sel[e.id] && cur.indexOf(e.id) < 0) cur.push(e.id); }); k.setParam('excluded', cur); } }],
       panels: ['rate'] },
     presets: [
