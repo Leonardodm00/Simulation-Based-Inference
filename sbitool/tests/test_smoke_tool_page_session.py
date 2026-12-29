@@ -312,6 +312,14 @@ def test_t54b_drawings():
 def test_t54c_page():
     pdir = _need_browser()
     TS = _ts()
+    # At the evaluation's number of torch threads, as T49f and T76c (D-325): the page's inference runs
+    # in the server's worker thread, the oracle's in this one, which the fixture leaves at 1 thread; at
+    # unequal numbers the last float32 digits differ, and the command names each session's own number.
+    TS._at_evaluation_threads(lambda: _page(TS, pdir))()
+
+
+def _page(TS, pdir):
+    """The body of T54c: the page against a second session of this process, the oracle."""
     c = TS._case()
     page_sess = TS._session()
     oracle = TS._session()
