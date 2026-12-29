@@ -110,7 +110,7 @@
      "target": "panel-sbcgrid",
      "title": "Every parameter",
      "text": {
-      "guided": "One small plot per parameter: where the true value falls among the draws, against the uniform. A red curve leaves its band.",
+      "guided": "One small plot per parameter: where the true value falls among the draws, against the uniform. A highlighted curve leaves its band.",
       "standard": "Click a plot to select the parameter: the recovery panel follows it.",
       "expert": "S-shaped: too narrow. On one side: biased.",
       "author": "npe_diagnostics.simulation_based_calibration."

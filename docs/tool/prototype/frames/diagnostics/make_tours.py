@@ -74,7 +74,7 @@ TOURS = [
             'So does Author.'), open=res('calibration')),
         step('status-coverage', 'Its status', T('The icon in the head says whether the result is in order or flagged; it opens the reason.', 'It also says where the result comes from: computed here, or loaded from the cluster.', 'Out of date, computing and not run are shown the same way.', 'One icon, one popover.'), open=res('calibration')),
         step('panel-sbcgrid', 'Every parameter', T(
-            'One small plot per parameter: where the true value falls among the draws, against the uniform. A red curve leaves its band.',
+            'One small plot per parameter: where the true value falls among the draws, against the uniform. A highlighted curve leaves its band.',
             'Click a plot to select the parameter: the recovery panel follows it.',
             'S-shaped: too narrow. On one side: biased.',
             'npe_diagnostics.simulation_based_calibration.'), open=res('calibration')),
