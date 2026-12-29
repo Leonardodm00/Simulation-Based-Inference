@@ -95,7 +95,8 @@ RAW = "batch1/rec_A"
 BANK = {"w_size": 0.02, "W": 32}         # a bank's sidecar: the values of the project's own extraction
 _TMP = []
 # the rows whose controls come with blocks 98 (2), 99 (1) and 101 (6): until then the host tells them as `unlisted`
-LATER = {"raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
+# excluded_here, dropped_here: block E1 (2026-12-29), the exclusions of one recording; their controls come with wave G
+LATER = {"excluded_here", "dropped_here", "raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
          "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
 # Processing's records in the value forms of its frame's layout (block 98, commit A: the head of proc_layout.js and the
@@ -341,7 +342,7 @@ def test_t96c_rows():
             assert q["id"] != q["key"], q["key"]        # every row has its id (block 96b, E-a)
             (declared if '"%s"' % q["key"] in text else listed).append(q["id"])
     # the nine of blocks 98, 99 and 101 until their frames declare them
-    assert set(listed) <= LATER and len(declared) + len(listed) == len(T.KEYS) == 73, listed
+    assert set(listed) <= LATER and len(declared) + len(listed) == len(T.KEYS) == 75, listed
     TS, prj, c = _app("t96c")
     b = c.call("config", "set_value", 400, key="dynamics.pca.variance_fraction", value=95)
     assert b["problem"]["key"] == "dynamics.pca.variance_fraction" and T.stored(prj) == {}, b

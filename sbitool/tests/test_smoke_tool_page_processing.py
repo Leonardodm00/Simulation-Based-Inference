@@ -88,7 +88,8 @@ BANK = {"w_size": 0.02, "W": 32, "latent_spec": {"n_e": 3}, "provenance": {"extr
     "gaussian_window_s": 0.04, "mfr_threshold_hz": 0.1, "rate_rule": "recorded, not applied"}}}
 IDS = {"n": "n", "rate_hz": "rate", "isi_cv": "cv", "mean_isi_s": "meanIsi", "burst_rate_per_min": "burstRate",
        "burst_spike_fraction": "burstFrac", "burst_count": "burstCount"}
-LATER = {"raw_filter_order", "raw_reference_by"}      # no control yet (the user's question U2)
+LATER = {"raw_filter_order", "raw_reference_by",     # no control yet (the user's question U2)
+         "excluded_here", "dropped_here"}             # block E1: their controls come with wave G
 BROWSER_TIMEOUT_S = 1500
 _TMP, _MORE = [], {}
 
