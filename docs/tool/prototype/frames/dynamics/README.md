@@ -11,9 +11,9 @@ Reached from Processing (its top bar and Analysis card, V12.2); its top bar link
 | `dyn_data.py` | Writes `dyn_data.json` (the frame's data: trains, probe, subregions, windows, each electrode's bursts, the navigator's activity; the recording's bursts at 5 % for the check) and `dyn_ref.json` (the two steps computed with numpy / scipy for six configurations over the two recordings: `scipy.ndimage.gaussian_filter1d`, `numpy.linalg.svd`; the recording's bursts at four shares). No random draw. A `dyn_data.json` made before 2026-12-23 has no `electrode_bursts`: run it again before `gen_dyn.py`. |
 | `dyn_layout.js` | The layout object (`kitLayout`), the forms it reads (its head) and, between the markers `@illustrative` and `@end`, the frame's own computations (`dynCore`: the rates, the PCA by the Jacobi method on the E x E covariance). |
 | `gen_dyn.py` | The generator: `page_data()` puts `dyn_data.json` in the form the layout reads, then `kit_build.build`. |
-| `dynamics.tours.json` | The tutorials (a first run; playback). |
-| `dyn_check.js` | The node check: `kit_check.js` `all(F)`, then A the data are Processing's, B the frame's steps against numpy (1e-8), C an independent recomputation (power iteration) against numpy (1e-7), D the rules of V13, E drawing apart from data. |
-| `render/make_scenarios.py` | The render scenarios: `sc_walk.json` (the layout's interactions) and `sc_<layer>.json` (each layer at three sizes). |
+| `dynamics.tours.json` | The tutorials (a first run; leaving electrodes out; playback; the cluster); the same file is `../tours/dynamics.tours.json`. |
+| `dyn_check.js` | The node check: `kit_check.js` `all(F)`, then A the data are Processing's, B the frame's steps against numpy (1e-8), C an independent recomputation (power iteration) against numpy (1e-7), D the rules of V13, E drawing apart from data, F the two views and the kit's `views`, `host`, `pageNeeds`, `pageFaults`. |
+| `render/make_scenarios.py` | The render scenarios: `sc_<layer>.json` (each layer, both views, three sizes), `sc_light.json`, `sc_walk.json` (the layout's own pictures) and `sc_tours.json`. |
 
 ## Regenerate, check, render
 
@@ -28,6 +28,14 @@ cd /home/claude/work/proto/render
 flock /tmp/heavy.lock node render.js <this folder>/render/sc_walk.json --out <out>/walk
 for L in guided standard expert author; do flock /tmp/heavy.lock node render.js <this folder>/render/sc_$L.json --out <out>/$L; done
 ```
+
+## Two views (2026-12-29; D-327 to D-330, SPEC wave V, block V1)
+
+- Stages: `rates` (step `rates`; its results open on the preset `playback`) and `pca`, "Trajectories" (step `pca`; `overview`).
+- Leaving electrodes out: "Leave out the selected" and "Whole probe" under Activity and Loadings and in the probe picker, beside "Use for
+  the computation"; each declares `sets: 'electrodes'`. The parameter lists the electrodes that are IN, so leaving some out writes the
+  others that were in; at least two stay. Nothing is computed until the rates run again. The other nine parameters are set in Settings only.
+- No parameter, key or default changed.
 
 ## Drawing apart from data (SPEC, blocks 98 to 102, section 0: C1, C2, C6)
 
@@ -54,7 +62,7 @@ Visible in the frame:
 1. The recording's bursts come with the step Smoothed rates: before it no marks on the navigator, no shading, no legend
    entry in Activity [built on a default: the user's question U3].
 2. A tenth parameter, "Electrodes in a burst at once" (5 %, `dynamics.network_bursts.min_fraction`), on Trajectories and
-   Activity, in the Run panel, the configuration and the job [U3].
+   Activity, in Settings, the configuration and the job [U3].
 3. No model: the note about parameter names leaves the Configuration page (K-h).
 4. Fewer than two electrodes with activity, or fewer than the components asked for: no PCA, the pictures say why (and
    since the follow-up below the step is failed).
@@ -91,7 +99,7 @@ doi:10.1038/nn.3776 (abstract only); the rest is own reasoning.
 - The electrodes: the parameter `dynamics.electrodes` (the kit's `ids` kind) lists the probe's electrode indices;
   empty (the default, as the kit requires) means every active electrode (those Processing analyses; in the frame's
   recordings a mean rate >= 0.1 Hz). The probe tool (on the path, the activity and the loadings) opens the kit's picker:
-  the probe with click and rectangle selection, All / Clear / Invert, Whole probe, "Use for the computation", and the
+  the probe with click and rectangle selection, All / Clear / Invert, "Leave out the selected", "Use for the computation", Whole probe, and the
   Regions list (Processing's nine subregions). The kit stores the ids as strings. D-244 point 6: the picker is
   Processing's (its drawing, actions and popovers matched: 212 / 176 px), now the kit's component `kit_probe.js` (kit 7cf31e2):
   the layout only declares `probe` (electrodes, regions S1-S9, status, kinds, its two actions, count, the three

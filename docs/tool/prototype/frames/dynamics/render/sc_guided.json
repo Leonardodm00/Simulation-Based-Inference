@@ -10,221 +10,399 @@
  },
  "steps": [
   {
-   "name": "rest",
+   "name": "set-rest",
    "screenshot": true,
    "audit": true
   },
   {
-   "name": "running",
+   "name": "set-open-rates",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{rates:true,pca:true}},function(){c._runGo()});return 1})()",
+   "click": "tour:row-rates",
+   "wait": 500
+  },
+  {
+   "name": "set-info-par",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-par-electrodes",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "set-info-stage",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-stage-rates",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "set-info-step",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-step-pca",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "set-open-pca",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-pca",
+   "wait": 500
+  },
+  {
+   "name": "set-refused",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._setParam('span_start',29.5)",
+   "wait": 400
+  },
+  {
+   "name": "set-problems",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:badge-rates",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('span_start',0);c._bdSet({open:{},pop:null});return 1})()",
+   "wait": 300
+  },
+  {
+   "click": "tour:route-hpc",
+   "wait": 200
+  },
+  {
+   "name": "set-job",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:write-rates",
+   "wait": 400
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-local",
+   "wait": 200
+  },
+  {
+   "eval": "window.__dc.inst.kitSetPhase('results',{preset:'overview'})",
+   "wait": 500,
+   "name": "res-empty",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "window.__dc.inst.kitSetPhase('settings',{})",
+   "wait": 500
+  },
+  {
+   "name": "set-running",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('rates');setTimeout(function(){c.setState({running:Object.assign({},c._running(),{frac:0.6})});},60);return 1})()",
    "wait": 600
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('rates','local');c._compute('pca','local');c.setState({running:null});return 1})()"
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c.setState({running:null});return 1})()",
+   "wait": 300
   },
   {
-   "name": "culture03-rest",
+   "click": "tour:run-rates",
+   "waitMax": 60000,
+   "wait": 4500,
+   "name": "set-rates-ran",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "res-rates",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.renderVals().subjSet({target:{value:'culture_03'}});return 1})()"
+   "click": "tour:open-results-rates",
+   "wait": 1500
   },
   {
-   "name": "culture03-realrun",
+   "name": "res-rates-info",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-go",
-   "waitMax": 30000
-  },
-  {
-   "eval": "(function(){var c=window.__dc.inst;c.renderVals().subjSet({target:{value:'culture_01'}});return 1})()"
-  },
-  {
-   "name": "ran",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.setState({play:4.2})"
-  },
-  {
-   "name": "info",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:info-path"
+   "click": "tour:info-activity",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "info-decay",
+   "name": "res-rates-more",
    "screenshot": true,
    "audit": true,
-   "click": "tour:info-decay"
+   "click": "tour:more-activity",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "params",
+   "name": "res-rates-picker",
    "screenshot": true,
    "audit": true,
-   "click": "tour:params-path"
+   "click": "tour:tool-activity-pick",
+   "wait": 500
+  },
+  {
+   "name": "res-rates-picked",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['e104','e151','e152','e198','e199','e200'],'set')",
+   "wait": 500
   },
   {
    "key": "Escape"
   },
   {
-   "name": "status",
+   "name": "res-left-out",
    "screenshot": true,
    "audit": true,
-   "click": "tour:status-path"
+   "click": "tour:tool-activity-leave-out",
+   "wait": 600
+  },
+  {
+   "name": "res-left-out-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:bar-info",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "more",
+   "name": "res-left-out-values",
    "screenshot": true,
    "audit": true,
-   "click": "tour:more-loadings"
+   "click": "tour:params-activity",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "arrange",
+   "name": "set-left-out",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-arrange"
+   "click": "tour:bar-change",
+   "wait": 500
   },
   {
-   "name": "config",
+   "name": "set-left-out-open",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-config"
+   "eval": "window.__dc.inst.kitSetPhase('settings',{param:'electrodes'})",
+   "wait": 600
   },
   {
-   "name": "tours",
+   "click": "tour:run-rates",
+   "waitMax": 60000,
+   "wait": 4500,
+   "name": "set-rates-again",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('electrodes',[]);c.kitSelect([],'set');c._bdSet({open:{},pop:null});return 1})()",
+   "wait": 300
+  },
+  {
+   "click": "tour:run-rates",
+   "waitMax": 60000,
+   "wait": 4500
+  },
+  {
+   "name": "set-pca-running",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-tours"
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('pca');setTimeout(function(){c.setState({running:Object.assign({},c._running(),{frac:0.6})});},60);return 1})()",
+   "wait": 600
   },
   {
-   "name": "data",
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c.setState({running:null});return 1})()",
+   "wait": 300
+  },
+  {
+   "click": "tour:run-pca",
+   "waitMax": 60000,
+   "wait": 4500,
+   "name": "set-pca-ran",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "res-pca",
    "screenshot": true,
    "audit": true,
-   "click": "tour:rail-data"
+   "click": "tour:open-results-pca",
+   "wait": 1500
   },
   {
-   "click": "tour:sheet-close"
-  },
-  {
-   "name": "runpanel",
+   "name": "res-info",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-open"
+   "click": "tour:info-path",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "settings",
+   "name": "res-values",
    "screenshot": true,
    "audit": true,
-   "click": "tour:settings-open"
+   "click": "tour:params-path",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,pop:{kind:'params',panel:'path'}});return 1})()"
-  },
-  {
-   "name": "explain-i",
+   "name": "res-status",
    "screenshot": true,
    "audit": true,
-   "click": "tour:explain-par-smooth_s"
-  },
-  {
-   "eval": "window.__dc.inst.setState({explain:false,pop:null,exOpen:null})"
-  },
-  {
-   "name": "probe-all-subregions",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:tool-path-pick"
+   "click": "tour:status-path",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "key": "Escape"
-  },
-  {
-   "name": "layouts-menu",
+   "name": "res-more",
    "screenshot": true,
    "audit": true,
-   "click": "tour:layouts-open"
-  },
-  {
-   "key": "Escape"
-  },
-  {
-   "name": "explanations-on",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.setState({explain:true,rp:true})"
-  },
-  {
-   "eval": "window.__dc.inst.setState({explain:false,rp:false})"
-  },
-  {
-   "name": "realrun-hpc",
-   "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({route:'hpc',rp:true});return 1})()"
+   "click": "tour:more-loadings",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "eval": "window.__dc.inst.setState({route:'local'})"
-  },
-  {
-   "name": "playback",
+   "name": "res-loadings-tools",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst._applyPreset('playback')"
+   "click": "tour:expand-loadings",
+   "wait": 800
   },
   {
-   "name": "play-t4.2",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.setState({playing:false,play:4.2})"
+   "click": "tour:expand-loadings",
+   "wait": 500
   },
   {
-   "name": "play-t16.95",
+   "name": "res-playback",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.setState({playing:false,play:16.95})"
+   "click": "tour:preset-playback",
+   "wait": 1200
   },
   {
-   "name": "info-play",
+   "name": "res-play-t14",
    "screenshot": true,
    "audit": true,
-   "click": "tour:info-play"
+   "eval": "window.__dc.inst.setState({play:14.3})",
+   "wait": 400
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 800
+  },
+  {
+   "name": "res-stale",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst._setParam('smooth_s',0.2)",
+   "wait": 500
+  },
+  {
+   "eval": "window.__dc.inst.kitSetPhase('settings',{})",
+   "wait": 500,
+   "name": "set-stale",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "window.__dc.inst._setParam('smooth_s',0.1)"
+  },
+  {
+   "eval": "window.__dc.inst.kitSetPhase('results',{})",
+   "wait": 500
+  },
+  {
+   "name": "rail-arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange",
+   "wait": 300
+  },
+  {
+   "name": "rail-config",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-config",
+   "wait": 300
+  },
+  {
+   "name": "rail-tours",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-tours",
+   "wait": 300
+  },
+  {
+   "name": "rail-data",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-data",
+   "wait": 300
+  },
+  {
+   "click": "tour:sheet-close",
+   "wait": 300
+  },
+  {
+   "name": "menu",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "eval": "window.__dc.inst._applyPreset('overview')"
-  },
-  {
-   "name": "expanded",
+   "name": "culture03",
    "screenshot": true,
    "audit": true,
-   "click": "tour:expand-path"
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "culture_03"
+   },
+   "wait": 1000
+  },
+  {
+   "eval": "window.__dc.inst.kitSetPhase('settings',{})",
+   "wait": 500,
+   "name": "culture03-settings",
+   "screenshot": true,
+   "audit": true
   }
  ]
 }
