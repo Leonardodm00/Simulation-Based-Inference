@@ -73,14 +73,18 @@ ACCESS = {
     "jobs": {"write": WRITE, "expected": RUN, "progress": READ, "read_plan": READ, "load": RUN,
              "read_cluster": READ, "save_cluster": WRITE, "cluster_from_pipeline": WRITE},
     "builder": {"architecture": READ, "validate_search": READ, "space": READ, "read_search": READ,
-                "save_search": WRITE, "write_pipeline": WRITE}}
+                "save_search": WRITE, "write_pipeline": WRITE},
+    # start answers once the detached run is under way; describe follows it (block E5)
+    "pipeline": {"describe": READ, "estimate": READ, "problems": READ, "start": RUN,
+                 "stop": WRITE, "job_folder": WRITE, "load": RUN}}
 CANCELLABLE = {
     "processing": ("run",), "dynamics": ("run",),
     "diagnostics": ("run", "load_evaluation", "compute_heldout"),
     "posteriors": ("run",), "embeddings": ("run",), "export": ("write",)}
 
 SERVER_ARGS = ("project", "progress", "cancel", "route")    # never the client's ...
-OWN_ARGS = {("project", "set_route"): ("route",)}           # ... but where they are the argument
+OWN_ARGS = {("project", "set_route"): ("route",),           # ... but where they are the argument
+            ("pipeline", "problems"): ("route",), ("pipeline", "start"): ("route",)}
 
 CANCEL_LINE = "it stops at its next unit of work; nothing of this step is recorded"
 _ONE_CALL = "%s is one call and cannot be stopped inside: it runs to its end, then nothing is " \
@@ -709,11 +713,38 @@ class BuilderEngine(_Later):
         return self.load_module().write_pipeline(self._project, base_path)
 
 
+class PipelineEngine(_Later):
+    """Block E5 (sbitool.pipeline_run)."""
+    NAME, ENGINE, MODULE = "Search and training", "pipeline", "pipeline_run"
+
+    def describe(self):
+        return self.load_module().describe(self._project)
+
+    def estimate(self):
+        return self.load_module().estimate(self._project)
+
+    def problems(self, route="local"):
+        return _problems(self.load_module().problems, self._project, route)
+
+    def start(self, route="local", until="chain", cores=None, progress=None):
+        return self.load_module().start(self._project, route=route, until=until, cores=cores,
+                                        progress=progress)
+
+    def stop(self):
+        return self.load_module().stop(self._project)
+
+    def job_folder(self, dest):
+        return self.load_module().job_folder(self._project, dest)
+
+    def load(self, folder, progress=None):
+        return self.load_module().load(self._project, folder, progress=progress)
+
+
 ADAPTERS = {"project": ProjectEngine, "config": ConfigEngine, "processing": ProcessingEngine,
             "dynamics": DynamicsEngine, "diagnostics": DiagnosticsEngine,
             "posteriors": PosteriorsEngine, "nodes": NodesEngine, "embeddings": EmbeddingsEngine,
             "results": ResultsEngine, "export": ExportEngine, "jobs": JobsEngine,
-            "builder": BuilderEngine}
+            "builder": BuilderEngine, "pipeline": PipelineEngine}
 
 
 def engines(project):
