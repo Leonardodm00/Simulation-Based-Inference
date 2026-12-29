@@ -456,8 +456,10 @@ componentDidMount() { var self = this;
   this._onResize = function () { self._measure(); if (self._st().tour) self._ringUpdate(); };
   if (typeof addEventListener === 'function') addEventListener('resize', this._onResize);
   this._onScroll = function () { if (self._st().tour) self._ringUpdate(); }; if (typeof addEventListener === 'function') addEventListener('scroll', this._onScroll, true);
+  // what a tour points at may still be sliding in when the step opens (the board's rows): the highlight is placed again as each movement ends (README (22))
+  if (typeof addEventListener === 'function') ['animationend', 'transitionend'].forEach(function (t) { addEventListener(t, self._onScroll, true); });
   this._measure(); this._drawAll(); }
-componentWillUnmount() { if (this._hs()) this._hostLateFlush(); if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
+componentWillUnmount() { if (this._hs()) this._hostLateFlush(); if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); ['animationend', 'transitionend'].forEach(function (t) { removeEventListener(t, this._onScroll, true); }, this); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
 componentDidUpdate() { this._measure(); this._drawAll(); this._loop(); this._ringUpdate(); if (this._hs()) { this._hostChanged(); this._adoptWaiting(); } }
 _measure() { var el = this._centre; if (!el || !el.getBoundingClientRect) return; var r = el.getBoundingClientRect(), s = this._st(), w = Math.round(r.width), h = Math.round(r.height);
   if (w > 0 && h > 0 && (w !== s.cw || h !== s.ch)) this.setState({ cw: w, ch: h }); }

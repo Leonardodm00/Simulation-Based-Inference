@@ -883,3 +883,9 @@ All optional; a layout that declares none of them is as before, but for the firs
 - **`stages[].run`**: the words of the stage's Run button, and of its accessible name; "Run <name> first." and "run <name> in Settings" say them too. "Run again", "Write the job", "Open the results" and "Done" are unchanged.
 
 `kit_check.views` asserts each where a layout has it, and that up to seven steps stand above the button at 1100 x 760 without the box of (20); `probe` asserts `dim`. The demo: `KitDemoStages3.dc.html` (`run`, `shows`), `KitDemo.dc.html` (`dim`).
+
+## Added 2026-12-30 (22): a tour's highlight on what slides in (block 107c, item 26)
+
+A step that goes from Results to Settings points at a row, a name or a button of the board while it still slides in (up to 0.4 s). The highlight is placed again at the end of every animation and transition of the page,
+beside every update, resize and scroll as before; without motion nothing slides and it is right at once. `kit_check.views` asserts it; `demo/render/sc_ring.json` (on `KitDemoStages3`, whose third stage slides in last) with `tour_measure.js` measures it in a browser: the
+highlight is the target's rectangle and 3 px around it, within 1 px, with and without motion.

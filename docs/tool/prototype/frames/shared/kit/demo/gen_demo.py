@@ -25,8 +25,14 @@ print('written', kit_build.build('Kit demo, the pages\u2019 needs', [HERE + 'dem
 # (2026-12-27, README (16)) the same demo with two views, Settings and Results: demo_views.js adds `views` and a tool that sets
 props2 = dict(props, phase={"editor": "enum", "options": ["auto", "settings", "results"], "default": "auto"})
 tours2 = json.load(open(HERE + 'demo_views.tours.json', encoding='utf8'))
+# from Results to a button of the board that is still sliding in: demo/render/sc_ring.json measures the highlight (README (22))
+tour3 = [{'id': 'ring', 'title': 'Results, then settings', 'about': 'From a result to the next stage.', 'minutes': 1, 'steps': [
+    {'target': 'card-with', 'title': 'Computed with', 'text': 'This card says what each stage was computed with.', 'open': {'phase': 'results'}},
+    {'target': 'stage-foot-enc', 'title': 'The next stage', 'text': 'A stage runs from its own button.', 'open': {'phase': 'settings'}},
+    {'target': 'card-with', 'title': 'Back to the results', 'text': 'The results only show.', 'open': {'phase': 'results'}},
+    {'target': 'stage-foot-net', 'title': 'Another stage', 'text': 'Each stage has its button at the end of its line.', 'open': {'phase': 'settings'}}]}]
 print('written', kit_build.build('Kit demo, two views', [HERE + 'demo_layout.js', HERE + 'demo_views.js'], data, os.path.join(OUT, 'KitDemoViews.dc.html'), tours=tours2, props=props2))
 # (2026-12-29, README (18)) the board with one, three and four stages; without tutorials
 for n in (1, 3, 4, 'card'):
-    print('written', kit_build.build('Kit demo, a step filled by a card' if n == 'card' else 'Kit demo, %d stage%s' % (n, 's' if n > 1 else ''), [HERE + 'demo_layout.js', HERE + 'demo_stages.js'], dict(data, stagesDemo=n), os.path.join(OUT, 'KitDemoStages%s.dc.html' % str(n).capitalize()), tours={'frame': 'KitDemoStages%s' % str(n).capitalize(), 'data': tours2['data'], 'tours': []}, props=props2))
+    print('written', kit_build.build('Kit demo, a step filled by a card' if n == 'card' else 'Kit demo, %d stage%s' % (n, 's' if n > 1 else ''), [HERE + 'demo_layout.js', HERE + 'demo_stages.js'], dict(data, stagesDemo=n), os.path.join(OUT, 'KitDemoStages%s.dc.html' % str(n).capitalize()), tours={'frame': 'KitDemoStages%s' % str(n).capitalize(), 'data': tours2['data'], 'tours': tour3 if n == 3 else []}, props=props2))
 print('written', kit_build.build('Kit demo, a stage that is held', [HERE + 'demo_layout.js', HERE + 'demo_stages.js'], dict(data, stagesDemo=4, stagesHeld=True), os.path.join(OUT, 'KitDemoStagesHeld.dc.html'), tours={'frame': 'KitDemoStagesHeld', 'data': tours2['data'], 'tours': []}, props=props2))
