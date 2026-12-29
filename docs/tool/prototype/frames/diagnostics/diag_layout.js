@@ -349,7 +349,7 @@ function kitLayout(kit) {
         formal: ['An evaluation brings the test split. For a bank, the model\u2019s own split is made again: when it is the bank the networks were trained on, only its test split is used; for any other bank every simulation is used, and nothing here can prove that the networks were not trained on it.'] },
       rows: function (S) { var R = S.results.heldout, banks = kit.data.simulations || [], bank = kept('bank', (banks[0] || {}).v), perNet = kept('rows', 2), a = ['load', 'compute'].map(actionOf), on = filling(), bad = a.map(function (q) { return q.problem; }).filter(Boolean)[0], none = !kit.data.model;
         var why = on ? 'It is being filled' : none ? 'Choose the model file of this project first' : '';
-        return (R ? [{ name: 'From', text: sourceOf(R) }, { name: 'Networks', text: f(R.N, 0) + ', ' + (R.pairs === R.N ? 'each with two windows' : R.pairs ? f(R.pairs, 0) + ' of them with two windows' : 'one window each') }, { name: 'Draws', text: f(R.nPost, 0) + ' per window, from ' + f(R.M, 0) + ' networks' }, { name: 'Held out', text: R.heldoutBy === 'another bank' ? 'another bank, not proved unseen' : 'the test split' }] : [{ name: 'From', text: 'nothing yet' }])
+        return (R ? [{ name: 'From', text: sourceOf(R) }, { name: 'Networks', text: f(R.N, 0) + ', ' + (R.pairs === R.N ? 'each with two windows' : R.pairs ? f(R.pairs, 0) + ' of them with two windows' : 'one window each') }, { name: 'Draws', text: f(R.nPost, 0) + ' per window, ' + f(R.M, 0) + ' networks' }, { name: 'Held out', text: R.heldoutBy === 'another bank' ? 'another bank, not proved unseen' : 'the test split' }] : [{ name: 'From', text: 'nothing yet' }])
           .concat(bad ? [{ name: 'Refused', text: bad.name + ': ' + bad.line + '. ' + (bad.what || '') }] : [], [{ buttons: [{ id: 'load', label: 'Load the evaluation', dis: !!why, title: why || 'Choose the evaluation\u2019s folder \u201csamples\u201d', do: function () { fill('load', {}); } }] }],
             banks.length ? [{ id: 'bank', name: 'Simulations', list: true, options: banks, value: bank, set: function (v) { keep('bank', v); } },
               { id: 'rows', name: 'Windows per network', options: [{ v: 1, label: '1', title: 'One window of each network: no replicate check' }, { v: 2, label: '2' }, { v: null, label: 'All' }], value: perNet, set: function (v) { keep('rows', v); } }] : [],
@@ -371,9 +371,9 @@ function kitLayout(kit) {
     heldout: { icon: 'M3.5 6.5L10 3l6.5 3.5L10 10z M3.5 10l6.5 3.5 6.5-3.5 M3.5 13.5L10 17l6.5-3.5', about: 'Holds simulations the networks have not seen, with their true parameters and the posterior draws of each.',
       brief: function () { var R = kit.state().results.heldout; return R ? [{ t: R.source === 'bank' ? R.label : 'evaluation', ids: [] }, { t: f(R.N, 0) + ' networks', ids: [] }] : []; } },
     coverage: { icon: 'M3 3v14h14 M5 15L16.5 3.5 M5 15c5 .5 3.5-8.5 11.5-11.5', about: 'Counts how often the credible regions hold the true parameters.',
-      brief: brief(function (P) { return { t: P.split + ' split', ids: ['split'] }; }, function (P) { return { t: P.draws + ' draws', ids: ['draws'] }; }, band('cov_level')) },
+      brief: brief(function (P) { return { t: P.draws + ' draws', ids: ['draws'] }; }, band('cov_level')) },
     sbc: { icon: 'M3 16.5h14 M4.6 16.5V8.5h2.6v8 M8.7 16.5V7h2.6v9.5 M12.8 16.5V9h2.6v7.5', about: 'Ranks each true parameter among the posterior\u2019s draws, which should spread evenly.',
-      brief: brief(function (P) { return { t: P.sbc_bins + ' bins', ids: ['sbc_bins'] }; }, band('sbc_level'), function (P) { return { t: pct(frac(P.sbc_family)) + ' family', ids: ['sbc_family'] }; }) },
+      brief: brief(function (P) { return { t: P.sbc_bins + ' bins', ids: ['sbc_bins'] }; }, band('sbc_level')) },
     tarp: { icon: 'M9 5a6 6 0 1 0 .01 0z M9 9.5a1.5 1.5 0 1 0 .01 0z M13.5 6.5L17 3', about: 'Checks the coverage from the draws alone, by their distance to random points.', brief: brief(band('tarp_level')) },
     recovery: { icon: 'M3 3v14h14 M6 13.2a1 1 0 1 0 .01 0z M8.8 10.8a1 1 0 1 0 .01 0z M11 7.6a1 1 0 1 0 .01 0z M14.5 4.6a1 1 0 1 0 .01 0z', about: 'Compares the posterior medians with the true values, one parameter at a time.', brief: brief() },
     contraction: { icon: 'M2.5 16.5c4.5 0 4-4.5 7.5-4.5s3 4.5 7.5 4.5 M6.5 16.5c2.2 0 2-13 3.5-13s1.3 13 3.5 13', about: 'Measures how much narrower than the prior the posterior is.', brief: brief(above('con_thr')) },
@@ -503,7 +503,7 @@ function kitLayout(kit) {
     if (P.lct_k > N / 4) out.push({ id: 'A wide neighbourhood:diagnostics.local.n_neighbors', severity: 'advice', name: 'A wide neighbourhood', line: P.lct_k + ' of ' + N + ' observations per local estimate', cause: 'lct_k', what: 'A neighbourhood of more than a quarter of the held-out set is no longer local.', values: { k: P.lct_k, N: N, share: 4 } });
     return out; };
   // an action of the card: twelve ticks of progress, then the record; Cancel leaves what was there
-  SIM.put = function (v, over) { kit.patch(Object.assign({ results: { _: { heldout: v } }, ran: { _: { heldout: { params: {}, route: v.source === 'bank' ? 'local' : 'hpc' } } } }, over || {})); };
+  SIM.put = function (v, over) { kit.patch(Object.assign({ results: { _: { heldout: v } }, ran: { _: { heldout: { params: {}, route: v.source === 'bank' ? 'local' : 'hpc', when: Date.now() } } } }, over || {})); };
   SIM.fill = function (id, given) { var k = 0, A = OWN.act[id] = { running: true }, timer = 0;
     function show() { kit.patch({ running: { step: 'heldout', subject: '_', frac: k / 12, note: id === 'load' ? 'reading the arrays' : 'sampling the model', elapsed: k * 0.15, cancel: function () { clearTimeout(timer); A.running = false; kit.patch({ jobEnded: true }); } } }); }
     function tick() { k++; if (k < 12) { show(); timer = setTimeout(tick, 150); return; } A.running = false; SIM.put(SIM.heldout(id === 'compute' ? 'bank' : 'evaluation', given)); }
