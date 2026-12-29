@@ -34,5 +34,6 @@ if __name__ == '__main__':
     OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/dyn'
     data = page_data(json.load(open(os.path.join(OUT, 'data', 'dyn_data.json'))))
     tours = json.load(open(HERE + 'dynamics.tours.json', encoding='utf8'))
-    props = {"preset": {"editor": "enum", "options": ["overview", "playback", "playall", "single"], "default": "overview"}}
+    props = {"preset": {"editor": "enum", "options": ["overview", "rates", "playback", "playall", "single"], "default": "overview"},
+             "phase": {"editor": "enum", "options": ["auto", "settings", "results"], "default": "auto"}}   # the view it opens in (README (16) of the kit)
     print('written', kit_build.build('Neuronal dynamics', [HERE + 'dyn_layout.js'], data, os.path.join(OUT, 'Dynamics.dc.html'), tours=tours, props=props))
