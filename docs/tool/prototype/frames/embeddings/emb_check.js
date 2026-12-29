@@ -121,7 +121,8 @@ console.log('numbers compared with the Python reference: ' + numbers);
 // the tours: every target rendered at its step, every action and predicate defined, each predicate holding after its action
 { const T = JSON.parse(fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8')); let n = 0;
   T.tours.forEach(t => { const c = F.mk({ layer: 'standard' }); F.render(c); const Lay = c._L();
-    t.steps.forEach((s, i) => { n++; if (s.open) c._tourOpen(s.open); if (s.action) need(Lay.tourDo[s.action], 'tours: action ' + s.action); if (s.expect) need(Lay.tourOk[s.expect], 'tours: predicate ' + s.expect);
+    t.steps.forEach((s, i) => { n++; if (/^par-/.test(s.target)) need(s.open && s.open.param === s.target.slice(4), 'tours: ' + t.id + ' step ' + (i + 1) + ' opens the setting it points at: ' + s.target);
+      if (s.open) c._tourOpen(s.open); if (s.action) need(Lay.tourDo[s.action], 'tours: action ' + s.action); if (s.expect) need(Lay.tourOk[s.expect], 'tours: predicate ' + s.expect);
       if (s.expect) { const held = Lay.tourOk[s.expect](c._S()); need(!held, 'tours: ' + t.id + ' step ' + (i + 1) + ' waits: ' + s.expect + ' does not hold before its action'); }
       if (s.action) { Lay.tourDo[s.action](c._kitApi(), c); c._flush(); } const R = F.render(c, 'tour ' + t.id + ' ' + i);
       need(R.rendered.has(s.target), 'tours: ' + t.id + ' step ' + (i + 1) + ' target rendered: ' + s.target);
