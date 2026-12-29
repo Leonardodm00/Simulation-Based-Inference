@@ -16,7 +16,7 @@ def page_data(sim):
     """kit.data in the form the head of post_layout.js names; `sim` is post_data.json, which only the marked blocks of the layout's files read."""
     keys = ('id', 'name', 'symbol', 'unit', 'range', 'log')
     return {'model': {'name': sim['model_name'], 'placeholder': True, 'parameters': [{k: m[k] for k in keys} for m in sim['model']]},
-            'M': sim['M'], 'W': sim['W'], 'window_s': sim['tw'], 'n_sub': sim['C'], 'batch_rows': sim['batch_rows'],
+            'M': sim['M'], 'W': sim['W'], 'window_s': sim['tw'], 'n_sub': len(sim['regions']), 'probe': sim['probe'], 'batch_rows': sim['batch_rows'],
             'T': sim['T_rec'],
             'gate': {k: sim['gate'][k] for k in ('alpha', 'n_null', 'n_rank', 'level')},
             # U4: the recordings from the kit's illustrative project; the frame's data are those of culture_01 (DIV21)
@@ -27,6 +27,6 @@ def page_data(sim):
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/post'
 data = page_data(json.load(open(os.path.join(OUT, 'data', 'post_data.json'))))
 tours = json.load(open(HERE + 'posteriors.tours.json', encoding='utf8'))
-props = {"preset": {"editor": "enum", "options": ["verdict", "structure", "conditional", "predictive", "ensemble"], "default": "verdict"},
+props = {"preset": {"editor": "enum", "options": ["verdict", "regions", "structure", "conditional", "predictive", "ensemble"], "default": "verdict"},
          "example": {"editor": "enum", "options": ["well", "mis"], "default": "well"}}
 print('written', kit_build.build('Posteriors', [HERE + 'post_layout.js', HERE + 'post_core.js'], data, os.path.join(OUT, 'Posteriors.dc.html'), tours=tours, props=props))
