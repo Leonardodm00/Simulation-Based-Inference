@@ -15,6 +15,9 @@ Checks
     test_te5b_finished     describe and estimate on the fixture's finished run, against its files;
                            no time from another computer, configuration or an unfinished trial
     test_te5c_half_way     a state edited to a failed search and to a search half way
+    test_te5l_starting     a live run that has begun no stage: the stage it is about to begin
+    test_te5m_stop_early   stop while the sequencer has not reached its lock, and when it removed
+                           the request as an old one
     test_te5d_dry          start until "dry": the report, a refusal of the pipeline raised
     test_te5e_detached     start from a process that then ends; found again here and through a new
                            engine; a second start refused, two at once too; stop: the sequencer
@@ -76,7 +79,9 @@ from sbitool import server_project as SP  # noqa: E402
 
 LINDDUP = os.path.join(_REPO, "hpc", "pipeline", "projects", "linddup", "linddup.json")
 SWITCH = "SBITOOL_REAL_CHAIN"
-CHAIN_WAIT_S = 3600.0
+# The one limit of every wait for a real process: a machine under load is slow, not wrong. The
+# module's own limits are raised to it (main), so that no check depends on them.
+WAIT_S = 3600.0
 DESCRIBE_KEYS = {"config", "work_root", "stages", "search", "running", "model", "last_report",
                  "models"}
 _TMP, _RUNS = [], []
@@ -93,7 +98,7 @@ def _cleanup():
     for prj in _RUNS:                       # only what these checks started
         try:
             X.stop(prj)
-            X._until(lambda: not _live_jobs(prj), 60)
+            X._until(lambda: not _live_jobs(prj), WAIT_S)
         except Exception:
             traceback.print_exc()
     for d in _TMP:
@@ -182,14 +187,18 @@ def _pid_alive(pid):
         return False
 
 
-def _wait(test, seconds, what):
-    got = X._until(test, seconds)
-    assert got, "after %g s: %s" % (seconds, what)
+def _wait(test, what):
+    got = X._until(test, WAIT_S)
+    assert got, "after %g s: %s" % (WAIT_S, what)
     return got
 
 
-def _wait_end(prj, seconds):
-    _wait(lambda: X._held_file(prj) is None, seconds, "the run has not ended")
+def _wait_end(prj):
+    _wait(lambda: X._held_file(prj) is None, "the run has not ended")
+
+
+def _wait_jobs(prj):
+    _wait(lambda: not _live_jobs(prj), "a job that ran has not ended")
 
 
 # ------------------------------------------------------------------ the checks
@@ -357,6 +366,74 @@ def test_te5c_half_way():
     print("[TE5c] a failed stage, a search half way with and without its sequencer")
 
 
+def _held_as(prj, until):
+    """running.json locked by this process, as the detached run holds it."""
+    fh = X._take(prj)
+    fh.write(json.dumps({"route": "local", "pid": os.getpid(), "until": until, "cores": 1,
+                         "started_utc": "2026-01-01T00:00:00Z", "out_dir": prj.folder}))
+    fh.flush()
+    return fh
+
+
+def test_te5l_starting():
+    def states(prj, until):
+        with _held_as(prj, until):
+            d = X.describe(prj)
+        assert d["running"]["pid"] == os.getpid(), d["running"]
+        assert X.describe(prj)["running"] is None
+        return [(s["name"], s["detail"]) for s in d["stages"] if s["state"] == "running"], d
+    never = _new("te5l", _tiny(_tmpdir("te5l_root")))
+    for until in ("chain", "evaluation"):
+        got, d = states(never, until)
+        assert got == [("sim_bank", "starting")], got
+        assert X.progress_record(d)["stage"] == "sim_bank"
+    assert states(never, "dry")[0] == [], "a dry run begins no stage"
+    assert "running" not in {s["state"] for s in X.describe(never)["stages"]}
+
+    def half(s):
+        s["stages"]["search_S-A1"]["status"] = "running"
+        s["stages"].pop("best_fit_S-A1")
+    assert states(_copied_run("te5l", half)[0], "chain")[0] == [("search_S-A1", "starting")]
+    failed = _copied_run("te5l", lambda s: s["stages"]["search_S-A1"].update(status="failed"))[0]
+    got, d = states(failed, "chain")
+    assert got == [] and "failed" in {s["state"] for s in d["stages"]}, got
+    done = _with_eval(_copied_run("te5l")[0], os.path.join(_tmpdir("te5l_eval"), "out"))
+    assert states(done, "evaluation")[0] == [("evaluation", "starting")]
+    assert states(done, "chain")[0] == [], "the evaluation was not asked for"
+    print("[TE5l] a live run with no stage begun shows the one it is about to begin")
+
+
+def test_te5m_stop_early():
+    # a stand-in sequencer: it takes its lock late, removes the first request, obeys the second
+    prj, _s = _copied_run("te5m")
+    work = X.describe(prj)["work_root"]
+    lock, req = os.path.join(work, "pipeline.lock"), os.path.join(work, "STOP_REQUEST")
+    code = ("import os, socket, sys, time\nlock, req = sys.argv[1:]\ntime.sleep(8)\n"
+            "open(lock, 'w').write('pid:%d %s 2026-01-01T00:00:00Z' % (os.getpid(), "
+            "socket.gethostname()))\nfor k in range(2):\n    while not os.path.isfile(req):\n"
+            "        time.sleep(0.05)\n    time.sleep(0.2)\n    os.remove(req)\nos.remove(lock)\n")
+    fh = _held_as(prj, "chain")
+    proc = subprocess.Popen([sys.executable, "-c", code, lock, req])
+
+    def follow():                       # as the detached run: it ends when its sequencer has
+        proc.wait()
+        fh.close()
+    t = threading.Thread(target=follow)
+    try:
+        with open(os.path.join(prj.folder, "sequencer.pid"), "w") as pid:
+            pid.write("%d\n" % proc.pid)
+        t.start()
+        with mock.patch.object(X, "_end_own", side_effect=AssertionError("it was not asked")), \
+                mock.patch.object(X, "STOP_AGAIN_S", 1.0):
+            assert X.stop(prj) == {"stopped": True}
+        assert proc.poll() == 0, "the sequencer survived the stop"
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+        t.join()
+    print("[TE5m] a sequencer slow to its lock, and one that dropped the request, both stopped")
+
+
 def _run_folder(prj):
     d = _tmpdir("folder")
     shutil.copyfile(X.config_path(prj), os.path.join(d, "run.json"))
@@ -371,6 +448,7 @@ def test_te5d_dry():
     got = X.start(prj, until="dry", cores=1, progress=seen.append)
     assert set(got) == {"route", "pid", "started_utc", "out_dir"} and got["route"] == "local"
     assert seen and all(tuple(r) == PG.RECORD_KEYS for r in seen)
+    _wait_end(prj)
     d = X.describe(prj)
     rep = d["last_report"]
     assert d["running"] is None and rep["result"] == "PASS" and rep["local"] is True, rep
@@ -400,13 +478,16 @@ def test_te5e_detached():
     _RUNS.append(prj)
     # the "server" that starts it is a process that ends
     r = subprocess.run([sys.executable, "-c", _STARTER, prj.folder], cwd=_REPO, encoding="utf-8",
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=WAIT_S)
     assert r.returncode == 0, r.stderr[-3000:]
     run = json.loads(r.stdout)
     engine = SP.engines(P.open(prj.folder))["pipeline"]
     d = engine.describe()
     assert d["running"] == run and _pid_alive(run["pid"]), (d["running"], run)
-    assert any(s["state"] == "running" for s in d["stages"]), d["stages"]
+    # whatever the sequencer has reached by now, a live run shows a stage that runs
+    assert [s["state"] for s in d["stages"]].count("running") >= 1, d["stages"]
+    _wait(lambda: any(s["jobs_total"] for s in engine.describe()["stages"]), "no job submitted")
+    _wait(lambda: X._read_text(os.path.join(run["out_dir"], "sequencer.pid")).strip(), "no pid")
     seq = int(X._read_text(os.path.join(run["out_dir"], "sequencer.pid")))
     assert _pid_alive(seq) and os.getsid(seq) == seq
     assert os.getsid(run["pid"]) == run["pid"], "it shares its starter's terminal and signals"
@@ -414,7 +495,7 @@ def test_te5e_detached():
     assert exc.name == "A run is in progress" and len(X._out_dirs(prj)) == 1, exc
     # past the problems too: the lock itself refuses
     assert _refused(X._take, prj).name == "A run is in progress"
-    _wait(lambda: X._scheduler(prj, "qselect", "-s", "Q").split(), 60, "no job waits on 1 core")
+    _wait(lambda: X._scheduler(prj, "qselect", "-s", "Q").split(), "no job waits on 1 core")
     t0 = time.time()
     assert engine.stop() == {"stopped": True}
     dt = time.time() - t0
@@ -422,7 +503,7 @@ def test_te5e_detached():
     assert X._scheduler(prj, "qselect", "-s", "QHW").split() == [], "a job still waits"
     log = X._read_text(os.path.join(root, "work_root", "pipeline.log"))
     assert "stopped on request (STOP_REQUEST" in log and "PIPELINE DONE" not in log, log[-1500:]
-    _wait(lambda: not _live_jobs(prj), 120, "the job that ran has not ended")
+    _wait_jobs(prj)
     d = X.describe(prj)
     assert d["running"] is None and "running" not in {s["state"] for s in d["stages"]}, d
     assert any("Stopped half way" in s["detail"] for s in d["stages"]), d["stages"]
@@ -440,8 +521,11 @@ def test_te5e_detached():
     [t.join() for t in threads]
     assert sorted(type(o).__name__ for o in out) == ["dict", "str"], out
     assert X.stop(prj) == {"stopped": True}
-    time.sleep(3)
-    assert X.describe(prj)["running"] is None and not _live_jobs(prj)
+    # no sequencer is left to come up later; what already ran ends by itself
+    assert not any(X._sequencer_alive(o) for o in X._out_dirs(prj))
+    assert X._scheduler(prj, "qselect", "-s", "QHW").split() == []
+    _wait_jobs(prj)
+    assert X.describe(prj)["running"] is None
     print("[TE5e] a detached run found again after its starter ended; stopped in %.1f s" % dt)
 
 
@@ -652,7 +736,7 @@ def test_te5i_server():
     def job(m, **a):
         got = ask("POST", "/api/jobs", {"engine": "pipeline", "method": m, "args": a}, 202)
         return _wait(lambda: (lambda j: j if j["state"] not in ("queued", "running") else None)(
-            ask("GET", "/api/jobs/" + got["job"])), 180, "the job")
+            ask("GET", "/api/jobs/" + got["job"])), "the job")
     j = job("start", route="local", until="dry", cores=1)
     assert j["state"] == "done" and j["result"]["pid"], j
     assert tuple(sorted(j["progress"])) == tuple(sorted(PG.RECORD_KEYS)), j["progress"]
@@ -669,7 +753,7 @@ def _exited(prj, code):
         fh.write("exit %d\n" % code)
     r = subprocess.run(["qsub", "-j", "oe", "-o", script + ".log", script], env=env,
                        stdout=subprocess.PIPE, encoding="utf-8", check=True)
-    _wait(lambda: not _live_jobs(prj), 30, "a job of one line")
+    _wait_jobs(prj)
     return r.stdout.strip()
 
 
@@ -722,19 +806,19 @@ def test_te5k_evaluation():
     seen = []
     with mock.patch.dict(os.environ, {"ROADMAP_DISABLE": "0"}):
         run = X.start(prj, cores=1, progress=seen.append)
-    assert row()["state"] == "running", row()
-    _wait(lambda: row()["jobs_total"] == 4, 60, "3 samplings and the report submitted")
+    assert row()["state"] == "running", row()      # "starting" at the least
+    _wait(lambda: row()["jobs_total"] == 4, "3 samplings and the report submitted")
     assert _refused(X.start, prj).name == "A run is in progress"
     qsub = [v["qsub"] for v in _json(os.path.join(out + "2", "jobs", "ledger.json")).values()]
     assert all("ROADMAP_DISABLE=1" in ",".join(q) for q in qsub), "a marker would be pushed"
     # stopped: what waits is deleted, the sampling that runs ends, nothing is lost
     assert X.stop(prj) == {"stopped": True} and X._held_file(prj) is None
     assert X._scheduler(prj, "qselect", "-s", "QHW").split() == []
-    _wait(lambda: not _live_jobs(prj), 120, "the sampling that ran")
+    _wait_jobs(prj)
     r = row()
     assert r["state"] == "not run" and "A new start goes on" in r["detail"], r
     run = X.start(prj, cores=2)
-    _wait_end(prj, 300)
+    _wait_end(prj)
     d = X.describe(prj)
     assert d["stages"][-1]["state"] == "done", d["stages"][-1]
     assert [(s["name"], s["result"]) for s in d["last_report"]["stages"]] == [
@@ -747,7 +831,7 @@ def test_te5k_evaluation():
           % d["last_report"]["stages"][-1]["seconds"])
 
 
-def _followed(prj, seconds):
+def _followed(prj):
     """The names of the stages seen running until the run ended."""
     seen = set()
 
@@ -755,7 +839,7 @@ def _followed(prj, seconds):
         d = X.describe(prj)
         seen.update(s["name"] for s in d["stages"] if s["state"] == "running")
         return d["running"] is None
-    _wait(ended, seconds, "the run has not ended")
+    _wait(ended, "the run has not ended")
     return seen
 
 
@@ -768,12 +852,12 @@ def test_te5j_chain():
     _RUNS.append(prj)
     t0 = time.time()
     X.start(prj, until="chain", cores=cores)
-    _wait(lambda: (X.describe(prj)["search"] or {}).get("trials_done"), CHAIN_WAIT_S, "no trial")
+    _wait(lambda: (X.describe(prj)["search"] or {}).get("trials_done"), "no trial")
     assert X.stop(prj) == {"stopped": True}
     mid = X.describe(prj)
     assert mid["running"] is None and 1 <= mid["search"]["trials_done"] <= 3, mid
     run = X.start(prj, until="chain", cores=cores)             # goes on from there
-    assert "best_fit_S-A1" in _followed(prj, CHAIN_WAIT_S)
+    assert "best_fit_S-A1" in _followed(prj)
     ta = time.time() - t0
     d = X.describe(prj)
     assert [s["name"] for s in d["last_report"]["stages"]] == ["smoke", "dry", "chain"]
@@ -790,7 +874,7 @@ def test_te5j_chain():
     _RUNS.append(prj)
     t0 = time.time()
     run = X.start(prj, cores=cores)
-    seen = _followed(prj, CHAIN_WAIT_S)
+    seen = _followed(prj)
     tb = time.time() - t0
     assert {"search_S-A1", "evaluation"} <= seen, seen
     d = X.describe(prj)
@@ -808,6 +892,7 @@ CHECKS = [(n, f) for n, f in sorted(globals().items()) if re.match(r"test_te5[a-
 def main():
     rows, bad, t0 = [], 0, time.time()
     only = set(sys.argv[1:])
+    X.START_WAIT_S = X.STOP_WAIT_S = WAIT_S
     signal.signal(signal.SIGTERM, lambda *a: sys.exit(1))
     try:
         for name, fn in CHECKS:

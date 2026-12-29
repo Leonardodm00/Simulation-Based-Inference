@@ -77,6 +77,7 @@ from sbitool.problems import Refusal, problem
 ROUTES = ("local", "cluster")
 UNTIL = ("dry", "chain", "evaluation")     # the package's own smoke suites are not a user's run
 NOT_RUN, RUNNING, DONE, FAILED = "not run", "running", "done", "failed"
+STARTING = "starting"               # the detail of the stage a live run is about to begin
 
 CONFIG_FILE = ("config", "pipeline.json")
 RUNS_DIR = ("logs", "pipeline")
@@ -84,6 +85,7 @@ SPOOL, RUNNING_FILE, CONFIG_COPY = "local_scheduler", "running.json", "pipeline.
 COMMANDS_FILE = "COMMANDS.txt"
 EVAL_SUFFIX = "_rec_eval.json"      # the pipeline's name: <dataset>_rec_eval.json
 STATE_FILE, WORK_ROOT = "state.json", "work_root"
+STOP_REQUEST = "STOP_REQUEST"       # the pipeline's own file in the work root
 EVAL_STAGE, EVAL_LOG = "evaluation", "4_evaluation.log"     # after block 55's three stages
 EVAL_KEY = "evaluation"             # the key of a problem that prevents the evaluation only
 
@@ -94,6 +96,7 @@ EVAL_EXAMPLE = "hpc/pipeline/projects/linddup/linddup_rec_eval.json"
 
 START_WAIT_S = 120.0                # `start` waits at most this for the sequencer to tick
 STOP_WAIT_S = 30.0                  # `stop` waits at most this for it to end
+STOP_AGAIN_S = 5.0                  # and asks again after this when its request is gone
 POLL_S = 0.25
 EVAL_POLL_S = 2.0                   # the detached process looks at the evaluation's jobs
 LOCK_TRIES = 8                      # a reader holds running.json's lock for an instant
@@ -541,6 +544,21 @@ def _evaluation_stage(project, info, run, chain_done):
     return row
 
 
+def _mark_starting(stages, until):
+    """A run is alive and no stage has begun: the first stage not done is
+    RUNNING, its detail STARTING (or what it waits for). until: the run's own;
+    a dry run begins no stage, and only "evaluation" begins the evaluation. A
+    failed stage stays failed: the pipeline stops there."""
+    if until not in ("chain", "evaluation") or any(s["state"] == RUNNING for s in stages):
+        return
+    row = next((s for s in stages if s["state"] != DONE), None)
+    if row is None or row["state"] == FAILED or (row["name"] == EVAL_STAGE
+                                                 and until != "evaluation"):
+        return
+    waits = row["detail"] if "wait" in row["detail"] else STARTING
+    row.update(state=RUNNING, detail=waits)
+
+
 def _search_of(info):
     """({trials_done, trials_total, best} or None, {stage: its sentence}).
     A trial is done when it has its record, whatever its status; best: the
@@ -622,6 +640,9 @@ def _described(project, info, cfg):
             "detail": " ".join(t for t in (texts.get(row["name"]), detail) if t)})
     out["stages"].append(_evaluation_stage(
         project, info, run, all(s["state"] == DONE for s in out["stages"])))
+    if run is not None:
+        own = _held_file(project)       # another sequencer runs the pipeline's chain
+        _mark_starting(out["stages"], "chain" if own is None else own.get("until"))
     out["models"] = _models(project, info, out["model"])
     return out
 
@@ -631,7 +652,10 @@ def describe(project):
 
     {"config": path or None, "work_root", "stages": [{"name", "state" (NOT_RUN,
     RUNNING, DONE, FAILED), "jobs_done", "jobs_total" (the jobs submitted so
-    far), "detail"}] in the pipeline's order, the evaluation last, "search": {"trials_done",
+    far), "detail"}] in the pipeline's order, the evaluation last; while a run
+    is alive and has begun no stage (its dry run, the time before its first
+    job, between two stages) the first stage that is not done is RUNNING with
+    the detail "starting"; a dry run alone changes no stage; "search": {"trials_done",
     "trials_total", "best"} over every search or None before the first,
     "running": {"route", "pid", "started_utc", "out_dir"} or None, "model":
     {"found", "path", "exported_utc"}, "models": [{"name", "evaluated",
@@ -1074,6 +1098,23 @@ def _until(test, wait_s):
         time.sleep(POLL_S)
 
 
+def _sequencer_alive(out_dir):
+    """Whether the sequencer that the run in `out_dir` started still runs, also
+    before it holds the pipeline's lock. Its parent, the run's own process,
+    waits for it, so its number is not another's."""
+    path = os.path.join(out_dir or "", RUN.PID_FILE)
+    if not os.path.isfile(path):
+        return False
+    text = _read_text(path).strip()
+    if not text.isdigit():                  # being written
+        return True
+    try:
+        os.kill(int(text), 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 def _end_own(project, own):
     """Ends the tool's own detached process while no sequencer ticks: before
     the chain (its dry run runs in its process group) or during the
@@ -1102,11 +1143,21 @@ def _delete_queued(project):
     return ids
 
 
+def _ask_to_stop(cfg, env):
+    """The pipeline's own stop request."""
+    got = subprocess.run(["bash", os.path.join(_sources.REPO, ENTRY), "--config", cfg, "--stop"],
+                         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, encoding="utf-8")
+    if got.returncode != 0:
+        raise PipelineRefused(NAME, "The stop request was not accepted",
+                              (got.stdout.strip().splitlines() or ["no message"])[-1])
+
+
 def stop(project):
     """Stops the project's run on this computer: the pipeline's own stop
     request (during the evaluation, which has no sequencer, the end of the
-    tool's own process), then the runner's qdel of what still waits. {"stopped": True}
-    when the sequencer has ended (a job that already runs goes on to its end,
+    tool's own process), then the runner's qdel of what still waits.
+    {"stopped": True} when the sequencer has ended (a job that already runs goes on to its end,
     and `describe` says so); False when nothing ran, or when it had not ended
     after STOP_WAIT_S: the request stands and it ends at its next tick, but
     what waits is then deleted only by a second call. No process that the
@@ -1120,28 +1171,40 @@ def stop(project):
         return lock if lock is not None and lock["alive"] else None
     own, lock = _held_file(project), ticking()
     if lock is None and own is not None:
-        def file(name):
-            return os.path.isfile(os.path.join(own.get("out_dir") or "", name))
-        early = not file(RUN.PID_FILE)
-        if early:
+        out_dir = own.get("out_dir")
+        begun = _sequencer_alive(out_dir)
+        if not begun:                       # before the chain, or after it
             _end_own(project, own)
-        if file(RUN.PID_FILE) and not file(EVAL_LOG):   # a sequencer not yet at its lock
-            lock = _until(ticking, POLL_S * 20)
-        if lock is None and not early:                  # the chain has ended
-            _end_own(project, own)
+        if _sequencer_alive(out_dir):       # it has not reached its lock yet
+            lock = _until(lambda: ticking() or not _sequencer_alive(out_dir), STOP_WAIT_S)
+            if lock is True:                # it ended by itself
+                lock = None
+                _end_own(project, own)
+            elif not lock:
+                return {"stopped": False}
     if lock is not None:
         if not lock["here"]:
             raise PipelineRefused(NAME, "The run is not on this computer (%s)" % lock["host"],
                                   "Stop it there: run_pipeline.sh with --stop.")
         env = _runner_environment(project, None)
-        got = subprocess.run(["bash", os.path.join(_sources.REPO, ENTRY), "--config", cfg,
-                              "--stop"], env=env, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
-        if got.returncode != 0:
-            raise PipelineRefused(NAME, "The stop request was not accepted",
-                                  (got.stdout.strip().splitlines() or ["no message"])[-1])
-        if not _until(lambda: ticking() is None and _held_file(project) is None, STOP_WAIT_S):
-            return {"stopped": False}
+        request = os.path.join(_inspect(cfg)["work_root"], STOP_REQUEST)
+
+        def ended():
+            return ticking() is None and _held_file(project) is None
+        t_end = time.monotonic() + STOP_WAIT_S
+        while True:
+            # a sequencer that has just taken its lock removes a request it finds as an old
+            # one: gone without a stop, it is asked again
+            if not os.path.isfile(request):
+                _ask_to_stop(cfg, env)
+            left = t_end - time.monotonic()
+            if _until(ended, max(0.0, min(STOP_AGAIN_S, left))):
+                break
+            if own is not None and ticking() is None \
+                    and not _sequencer_alive(own.get("out_dir")):
+                _end_own(project, own)      # the chain ended instead: its evaluation began
+            if left <= STOP_AGAIN_S:
+                return {"stopped": False}
     deleted = _delete_queued(project)
     return {"stopped": own is not None or lock is not None or bool(deleted)}
 
