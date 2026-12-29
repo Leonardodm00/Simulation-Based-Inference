@@ -4,7 +4,7 @@ The tutorials open from the Tutorials button of the rail on the left. Each tutor
 control at a time, says what to do, and can do it for you.
 
 The Network diagnostics layout checks the two networks of a model, the encoder and the NPE, on simulations held out from training. It
-needs only the model. The panels come NPE first, then the encoder; the presets of the View card choose which are shown. Each panel says
+needs only the model. Settings holds three stages: the held-out set, the NPE's checks and the encoder's; Results holds the panels. Each panel says
 what it means in its information (the "i"); every global check is a necessary condition only.
 
 ## The data of the tutorials
@@ -14,31 +14,34 @@ calibrated, overconfident, biased) so that each picture can be seen failing. The
 
 ## Reading the checks
 
-Covers: run the checks, read coverage, the ranks and the encoder. About 4 minutes.
+Covers: load the held-out set, run the two stages of checks, read coverage, the ranks and the encoder. About 4 minutes.
 
-1. **Start.** Every check needs only the model and held-out simulations: no recording. The panels come NPE first, then the encoder; the presets choose which are shown.
-2. **The Run card.** "Steps and parameters" opens the list of checks: each is a step you can choose; a dot appears for each chosen one.
-3. **Run.** The checked steps run on this computer.
-4. **Expected coverage.** Below the diagonal the regions are too narrow or shifted; above, too broad.
-5. **What it says.** It is the only place where the pictures are put into words.
-6. **Its status.** It also says where the result comes from: computed here, or loaded from the cluster.
-7. **Every parameter.** Click a plot to select the parameter: the recovery panel follows it.
-8. **The encoder.** The cumulative line and the effective rank read it in one number.
+1. **Two views.** Every check needs only the model and held-out simulations: no recording.
+2. **Load the held-out set.** The evaluation holds the simulations of the test split, with the posterior draws of each.
+3. **Or compute it.** Choose the simulations and how many windows of each network; with one window there is no replicate check.
+4. **Run the NPE's checks.** Seven steps. Each opens on its settings: draws, bands, bins, neighbours.
+5. **Expected coverage.** Below the diagonal the regions are too narrow or shifted; above, too broad.
+6. **What it says.** It is the only place where the pictures are put into words.
+7. **Its status.** It also says where the result comes from: computed here, or loaded from the cluster.
+8. **Every parameter.** Click a plot to select the parameter: the recovery panel follows it.
+9. **Run the encoder's checks.** Four steps: the effective rank, the embedding, the information spectrum and the replicates.
+10. **The encoder.** The cumulative line and the effective rank read it in one number.
 
-**In more detail.** A held-out set holds 400 observations of 200 true parameter vectors (two replicates each); each observation gets 50 or 100 posterior draws, shared among 5 networks. Each step's parameters (held-out set, draws, bands, bins, neighbours) are set before the run. Changing a parameter afterwards marks the panels that depend on it stale. The band is the DKW band of the chosen level.
+**In more detail.** Every check uses one window of each simulated network; the draws of each window are shared equally among the model's networks. Filling this step again makes every check out of date. For another bank nothing here can prove that the networks were not trained on it. A setting changed afterwards makes the steps that use it out of date.
 
 ## Seeing a failure
 
 Covers: switch the example: overconfident, biased. About 3 minutes.
 
-1. **Make it overconfident.** Every network is narrower than it should be. The panels become stale: run again.
-2. **Run again.** Press Run.
-3. **Below the diagonal.** The standard sign of an overconfident posterior.
-4. **S-shaped ranks.** The truth falls too often at the extremes of the draws.
-5. **Make it biased.** Six parameters are pushed off their true value.
-6. **Run again.** Press Run.
-7. **Select a biased parameter.** Its curve stays on one side: biased.
-8. **Off the diagonal.** The thin lines are the 80 % intervals.
-9. **Back to well calibrated.** Run again to see every icon return to order.
+1. **The held-out set.** Load the evaluation first.
+2. **Make it overconfident.** Every network is narrower than it should be.
+3. **Run the checks.** Press the button of the NPE's stage.
+4. **Below the diagonal.** The standard sign of an overconfident posterior.
+5. **S-shaped ranks.** The truth falls too often at the extremes of the draws.
+6. **Make it biased.** Six parameters are pushed off their true value; the results are out of date until the checks run again.
+7. **Run again.** Press Run again.
+8. **Select a biased parameter.** Its curve stays on one side: biased.
+9. **Off the diagonal.** The thin lines are the 80 % intervals.
+10. **Back to well calibrated.** Run the checks again to see every icon return to order.
 
-**In more detail.** Each network is 0.75 as wide as the right posterior. Press Run. With 23 parameters a small narrowing of each one moves the joint coverage a long way. The pipeline's rule names the shape "too narrow".
+**In more detail.** Every example uses the same held-out set. Each network is 0.75 as wide as the right posterior. Press the button of the NPE's stage. With 23 parameters a small narrowing of each one moves the joint coverage a long way.

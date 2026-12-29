@@ -1,0 +1,221 @@
+{
+ "frame": "/home/claude/work/frames_d232/diag/Diagnostics.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "set-rest-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-rest-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-rest-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-rest-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});return 1})()",
+   "wait": 600
+  },
+  {
+   "click": "tour:act-data",
+   "wait": 3200
+  },
+  {
+   "name": "set-ran-data-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-ran-data-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-ran-data-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-ran-data-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});return 1})()",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'overconfident'});return 1})()",
+   "wait": 300
+  },
+  {
+   "click": "tour:run-npe",
+   "waitMax": 120000,
+   "wait": 1200
+  },
+  {
+   "name": "set-ran-npe-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-ran-npe-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-ran-npe-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "set-ran-npe-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "calibration",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-npe",
+   "wait": 1000
+  },
+  {
+   "name": "calibration-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "calibration-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "calibration-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "calibration-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});return 1})()",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings');return 1})()",
+   "wait": 500
+  },
+  {
+   "click": "tour:run-enc",
+   "waitMax": 120000,
+   "wait": 1200
+  },
+  {
+   "name": "encoder",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-enc",
+   "wait": 1000
+  },
+  {
+   "name": "encoder-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "encoder-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "encoder-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "encoder-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});return 1})()",
+   "wait": 600
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 900
+  },
+  {
+   "name": "overview-forest",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "overview-teal",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'teal'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "overview-rose",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'rose'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "overview-olive",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'olive'});return 1})()",
+   "wait": 600
+  }
+ ]
+}

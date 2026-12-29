@@ -3,8 +3,8 @@
 The checks of the two networks of a model, the encoder and the NPE, on simulations held out from training; it needs
 only the model (contract V10 for what it shows, V15 and GD0 to GD11 for how; D-238 item 4, D-239, D-240, D-241). The
 layout is ONE declarative object, `diag_layout.js` (`kitLayout(kit)`): its panels, their information and parameters,
-the run's twelve steps, the presets, the Model page. Everything else (shell, heads, status icons, popovers, Run card
-and panel, Configuration page, splitters, colours, the 1D / 2D / 3D view, tours) is the shared kit's
+the three stages and their twelve steps, the presets, the Model page. Everything else (shell, heads, status icons, popovers, the
+Settings board, Configuration page, splitters, colours, the 1D / 2D / 3D view, tours) is the shared kit's
 (`../shared/kit/`, inlined unchanged by `kit_build.py`).
 
 **Every number is illustrative data**, written by `diag_data.py` (seeded). The illustrative model is our own
@@ -38,9 +38,30 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 | `diag_data.py` | The seeded illustrative data and the pipeline estimators' outputs (writes `diag_data.json`, embedded, and `diag_raw.json`, the raw data the check recomputes from) |
 | `diag_layout.js` | The layout object: panels, information texts, parameters with their keys, steps, presets, problems, the Model page, the tours' actions; the illustrative data in marked blocks |
 | `gen_diag.py` | The generator (calls `kit_build.build`) |
-| `make_tours.py` | Writes `diagnostics.tours.json` and `diagnostics.md` |
-| `diag_check.js` | The node check: the kit's `all(F)`, then the numbers (D, S), the signatures (E), the layout's rules (L) and the drawings without the illustrative data (C) |
-| `render/make_scenarios.py` | Writes `render/sc_<layer>.json`, `render/sc_tarp.json` and `render/sc_walk.json` |
+| `make_tours.py` | Writes `diagnostics.tours.json`, `diagnostics.md` and their copies in `../tours/`; with `--page` the application's tours instead (`sbitool/web/pages/src/diagnostics/tours.json`) |
+| `diag_check.js` | The node check: the kit's `all(F)`, then the numbers (D, S), the signatures (E), the layout's rules (L), the drawings without the illustrative data (C), and the two views (V) with the kit's `stepCard`, `views`, `host`, `pageNeeds` and `pageFaults` |
+| `render/make_scenarios.py` | Writes `render/sc_<layer>.json`, `sc_walk.json`, `sc_light.json` (the four palettes) and `sc_tours.json` |
+
+## Two views (SPEC, wave V, block V2; 2026-12-29)
+
+**Settings** is the kit's board, **Results** the panels (the kit's README (16) to (18)). Three stages:
+
+| Stage | Steps | "Open the results" leads to |
+|---|---|---|
+| `data`, Held-out set | `heldout` | nothing: no `check` |
+| `npe`, NPE | `coverage`, `sbc`, `tarp`, `recovery`, `contraction`, `local`, `logprob` | `calibration` |
+| `enc`, Encoder | `spectrum`, `embedding`, `info`, `replicate` | `encoder` |
+
+- No run fills `heldout`: it names its card (`card: 'heldout'`), whose rows stand in the open step and whose first button, "Load the
+  evaluation", is the stage's button while the step is empty. While it is filled the button is Cancel. Filled again, every check is out of date.
+- The encoder's stage needs the held-out set only: both locks open once it is there.
+- The frame opens with nothing computed [corrected 2026-12-29: before, it opened as on a project whose evaluation is loaded].
+- `calibration`, `encoder` and the panels TARP coverage and SBC, one parameter had a lowest layer; they are now in every layer, because a
+  stage leads to them.
+- No panel shows the held-out set, so its stage has no `check`: once it is filled its button says "Done" and the NPE's run is the main one.
+- Each step has `icon`, `about` and `brief`, each parameter `short` (`BOARD` and `SHORT` in `diag_layout.js`). No tool declares `sets`:
+  nothing is discarded on a picture here. The parameters, their keys and their defaults are unchanged.
+- The kit's suites see the layout as it is: they fill the first step by its card's first button.
 
 ## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 100, 2026-12-22)
 
@@ -69,8 +90,8 @@ What is visible, one change per line, and where:
 
 | Change | Where it shows |
 |---|---|
-| A first step "Held-out simulations", group "Data", that Run never chooses; the other eleven need it | the stepper, the Run panel, the status bar's count (12); every panel while there is no held-out set |
-| A card "Held-out simulations": what is loaded, "Load the evaluation", a bank, windows per network, "Compute from simulations" | between the cards Run and View |
+| A first step "Held-out simulations", group "Data", that Run never chooses; the other eleven need it | the board, the status bar's count (12); every panel while there is no held-out set |
+| A card "Held-out simulations": what is loaded, "Load the evaluation", a bank, windows per network, "Compute from simulations" | in the open step on the board; in Results between "Computed with" and View |
 | One window of each simulated network (N = 400 true vectors) instead of 400 rows of 200 | every panel that a step fills |
 | The rank histogram's band and expected count per bin, from the bins' own probabilities | SBC, one parameter |
 | Local calibration counts h_n < alpha, strictly, as `hpc/npe_local.py`; its p-value (200 null replicates) on hover | Local calibration; two formulas |
@@ -84,11 +105,9 @@ What is visible, one change per line, and where:
 | The page's own marks (1.5, 0.15, e^{0.2}, 1 nat, the words on the silhouette) are called its own | the information |
 | A step that the held-out set can never serve is unavailable, with the engine's reason (`refused_steps` of the `heldout` record), and the run goes on | Local calibration, Information spectrum, Replicate consistency |
 | TARP names no direction (D-323, corrected by D-326): the largest gap and its level; in "How to read it" the two patterns of the TARP paper with their condition (posteriors narrow compared with their distance to the reference points), the many-parameters case, and that a one-sided curve names no failure | TARP coverage, its information |
-| The tour "Reading the checks" gains a stop at the card | Tutorials |
+| The tour "Reading the checks" has a stop at the held-out set | Tutorials |
 
-The frame opens as on a project whose evaluation is loaded (`L.opened`, in a microtask: as the application does it). The kit's own
-checks see the layout without its first step, because they expect a page where nothing is done; section (B) of
-`diag_check.js` checks that step. `make_tours.py` also writes the application's tours
+`L.opened` puts in the record of a loaded evaluation: the check's page uses it. `make_tours.py --page` writes the application's tours
 (`sbitool/web/pages/src/diagnostics/tours.json`): without the example switch, which the application does not have.
 
 ## Regenerate and check
@@ -101,7 +120,7 @@ python3 gen_diag.py                                 # /home/claude/work/frames_d
 flock /tmp/heavy.lock node --max-old-space-size=2500 diag_check.js
 python3 render/make_scenarios.py
 cd /home/claude/work/proto/render
-for L in guided standard expert author; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/diagnostics/render/sc_$L.json --out <out>/$L; done
+for L in walk guided standard expert author light tours; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/diagnostics/render/sc_$L.json --out <out>/$L; done
 ```
 
 Neither JSON file nor the frame is in the repository.
@@ -158,11 +177,11 @@ Written in `PARAM_EXPLAIN` (`diag_layout.js`): plain for every layer, formal fro
 |---|---|---|
 | Held-out set (`split`) | Which held-out simulations every check is computed on. The evaluation of a model stores posterior draws for the test split only, so the calibration split cannot be used. | own reasoning, the pipeline's split (`SBI_PIPELINE.md`) |
 | Posterior draws per observation (`draws`) | How many posterior samples are drawn for each held-out observation, shared equally among the networks. More samples make the ranks and the coverage finer and the checks less noisy, and take longer. | own reasoning (the ensemble as an equal-weight mixture: `hpc/npe_diagnostics.py`) |
-| Coverage band level (`cov_level`) | How wide the grey band around the diagonal of the coverage curve is. At 95 %, a well-calibrated posterior stays inside the band 95 times in 100; a higher level widens the band and flags less. | the DKW inequality (own statement of a textbook result); coverage as in Deistler et al. 2025, doi:10.48550/arXiv.2508.12939 |
+| Coverage band level (`cov_level`) | How wide the band around the diagonal of the coverage curve is. At 95 %, a well-calibrated posterior stays inside the band 95 times in 100; a higher level widens the band and flags less. | the DKW inequality (own statement of a textbook result); coverage as in Deistler et al. 2025, doi:10.48550/arXiv.2508.12939 |
 | Rank histogram bins (`sbc_bins`) | How many bars the rank histogram of one parameter has. Fewer bars hold more observations each and show less noise; the curve beside the histogram does not depend on this choice. | Deistler et al. 2025 (SBC, App. A5), doi:10.48550/arXiv.2508.12939; the binomial band own reasoning |
 | SBC band level (`sbc_level`) | How wide the band of each parameter's rank check is: a curve or bar outside it is flagged. A higher level flags less often. | as above; the mid-rank fractions from `hpc/npe_diagnostics.py` |
 | Family level (`sbc_family`) | How sure the verdict on all parameters together is. With many parameters a few fall outside their band by chance, so the family is judged with a wider band. | own reasoning (Bonferroni) |
-| TARP band level (`tarp_level`) | How wide the grey band around the TARP curve is: how sure it is that the curve of accurate posteriors stays inside. | Lemos et al. 2023, ICML (TARP; no DOI given); the band own reasoning |
+| TARP band level (`tarp_level`) | How wide the band around the TARP curve is: how sure it is that the curve of accurate posteriors stays inside. | Lemos et al. 2023, ICML (TARP; no DOI given); the band own reasoning |
 | Informed above (`con_thr`) | From which contraction on a parameter counts as informed by the data: 0 means the posterior is as wide as the prior, 1 that the data pin the parameter down. | `hpc/npe_diagnostics.py` posterior_contraction; `SBI_PIPELINE.md` sec. 10 |
 | Neighbours of the local check (`lct_k`) | How many neighbouring held-out simulations (nearest in the encoder's summary) the local check averages over. Few: truly local but noisy; many: smooth but no longer local. | Zhao, Dalmasso, Izbicki, Lee 2021, UAI (no DOI given); `hpc/npe_local.py` |
 | Local band level (`lct_level`) | How wide the band of the local check is, over all its credibility levels together. A higher level flags less often. | own reasoning (binomial quantiles, Bonferroni) |
