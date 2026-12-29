@@ -442,7 +442,7 @@ function kitLayout(kit) {
         tools: [Object.assign({}, LEAVE_OUT), Object.assign({}, PUT_BACK), SPAN_HERE],
         count: function (S) { var W = S.results.windows; return W && full(W.win) && num(W.nSpan) ? W.win.length + ' of ' + W.nSpan + ' windows' : null; },
         selects: true, click: function (id, k, e) { pick(k, /^r\d+$/.test(String(id)) ? subs(k.state())[+String(id).slice(1) - 1] : null, e); },
-        legend: function (S) { return [{ name: 'windows fed', color: S.C.role.window, form: 'band' }, { name: 'IFR', color: S.C.ink, form: 'line' }, { name: 'limits of the span', color: S.C.accent, form: 'line' }]; },
+        legend: function (S) { return [{ name: 'windows fed', color: S.C.role.window, form: 'band' }, { name: 'limits of the span', color: S.C.accent, form: 'line' }]; },
         draw: function (ctx, r, S, Dr) { return drawStrip(ctx, r, S, Dr); },
         info: { result: function (S) { var W = S.results.windows; return W.win.length + ' windows of ' + FMT.num(W.tw, 2) + ' s are fed, of the ' + W.nSpan + ' whole in the span from ' + FMT.num(W.span[0], 2) + ' to ' + FMT.num(W.span[1], 2) + ' s' + (W.clipped === true ? ' (the end asked lies beyond the recording\u2019s)' : '') + '.'; },
           what: { plain: 'One strip for each subregion: its IFR, and as bands the windows given to the networks. A window is fed when it lies whole between the two limits of the span and its subregion is fed. A strip without bands gives nothing to the posterior. Whether a window is unlike the simulations is known only after the misspecification check: that choice is made at the node.',
