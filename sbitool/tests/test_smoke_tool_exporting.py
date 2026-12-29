@@ -323,7 +323,7 @@ def hand_node(prj, spec, mixed=True):
     write("structure", {"q05": q[0], "q50": q[1], "q95": q[2], "contraction": rng.uniform(size=p),
                         "r": r, "r_se": r * 0.1}, {"S": 20})
     write("ccorr", {"Rc": r / 3, "se": np.full((p, p), np.nan),
-                    "n_resolved": np.full((p, p), 7, dtype=np.int64)}, {"N": 7})
+                    "n_resolved": np.full((p, p), 7, dtype=np.int64)}, {"N": 7, "limits_from": "draws"})
     return subj
 
 

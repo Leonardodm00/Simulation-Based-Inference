@@ -273,11 +273,24 @@ def test_t85c_coarse_grid():
             path.append("G = %d: %.3g" % (G, n))
             if C.resolved(n):
                 break
+            if C.grid_exceeds(n, G):            # the first guess is no number: the largest grid
+                assert C.grid_needed(n, G) is None and G < C.MAX_G, path
+                G = C.MAX_G
+                continue
             assert C.grid_needed(n, G) > G and len(path) < 8, path
             G = C.grid_needed(n, G)
         print("[T85c] SD 0.005 centred %s: narrow %s" % (where, "; ".join(path)))
     assert C.grid_needed(0.6, 50) == 50 and C.grid_needed(0.3, 50) == 99
     assert C.grid_needed(0.0, 50) is None and C.grid_needed(math.nan, 50) is None
+    assert not C.grid_exceeds(0.0, 50) and not C.grid_exceeds(math.nan, 50)
+    # block E3: no number above the largest grid that can be set. At G = 50 the number is
+    # 1 + 49 * 0.6 / narrow: 200 at narrow = 29.4 / 199
+    from sbitool import toolconfig
+    assert C.MAX_G == toolconfig.row("inference.conditional.grid")["range"][1] == 200
+    edge = 29.4 / 199
+    assert C.grid_needed(edge * (1 + 1e-9), 50) == 200 and not C.grid_exceeds(edge * (1 + 1e-9), 50)
+    for n in (edge * (1 - 1e-6), 1e-3, 4.2e-9, 1e-300):     # 4.2e-9: the 7e9 points of 2026-12-23
+        assert C.grid_needed(n, 50) is None and C.grid_exceeds(n, 50), n
 
     # the average's rule by hand: N = 4, one pair resolved 4, 2 and 1 times
     r = np.array([[0.1, 0.2, 0.3], [0.3, 0.4, 0.5], [0.5, 9.0, 9.0], [0.7, np.nan, 9.0]])
