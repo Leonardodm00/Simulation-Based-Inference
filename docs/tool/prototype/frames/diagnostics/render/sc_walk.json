@@ -115,17 +115,16 @@
    "audit": true
   },
   {
-   "name": "data-overview",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:open-results-data",
-   "wait": 900
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results');return 1})()",
+   "wait": 500
   },
   {
-   "name": "set-to-npe",
+   "name": "data-results",
    "screenshot": true,
-   "audit": true,
-   "click": "tour:bar-next",
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings');return 1})()",
    "wait": 500
   },
   {

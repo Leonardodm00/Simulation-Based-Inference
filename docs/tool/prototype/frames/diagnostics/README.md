@@ -48,7 +48,7 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 
 | Stage | Steps | "Open the results" leads to |
 |---|---|---|
-| `data`, Held-out set | `heldout` | `overview` |
+| `data`, Held-out set | `heldout` | nothing: no `check` |
 | `npe`, NPE | `coverage`, `sbc`, `tarp`, `recovery`, `contraction`, `local`, `logprob` | `calibration` |
 | `enc`, Encoder | `spectrum`, `embedding`, `info`, `replicate` | `encoder` |
 
@@ -58,12 +58,11 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 - The frame opens with nothing computed [corrected 2026-12-29: before, it opened as on a project whose evaluation is loaded].
 - `calibration`, `encoder` and the panels TARP coverage and SBC, one parameter had a lowest layer; they are now in every layer, because a
   stage leads to them.
-- No panel shows the held-out set, so `overview` is empty after the first stage: its guide line says so and leads on. Interim: with the kit's block 107c the stage has no
-  `check`, and the main button goes to the next stage's run.
+- No panel shows the held-out set, so its stage has no `check`: once it is filled its button says "Done" and the NPE's run is the main one.
 - Each step has `icon`, `about` and `brief`, each parameter `short` (`BOARD` and `SHORT` in `diag_layout.js`). No tool declares `sets`:
   nothing is discarded on a picture here. The parameters, their keys and their defaults are unchanged.
-- The kit's suites `all`, `views`, `host`, `pageNeeds` and `pageFaults` see the layout without its first stage and without the refusal of the
-  calibration split (`KITS` in `diag_check.js` says why); sections (B) and (V) check both.
+- The kit's `views` and `stepCard` see the layout as it is; `all`, `host`, `pageNeeds` and `pageFaults` see it without its first step, which no
+  run can start (`KITS` in `diag_check.js`); sections (B) and (V) check that step.
 
 ## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 100, 2026-12-22)
 

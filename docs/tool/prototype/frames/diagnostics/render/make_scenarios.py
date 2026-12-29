@@ -81,7 +81,7 @@ def steps(layer):
     st += [S('set-filling', eval=js("c.kitPatch({running:{step:'heldout',subject:'_',frac:0.4,note:'sampling the model',elapsed:12,cancel:function(){}}})"), wait=600), ev("c.kitPatch({running:null})", wait=300),
            view('results'), S('res-empty'), view('settings'), press('set-config', 'rail-config', 300), press('set-arrange', 'rail-arrange', 300), press('set-tours', 'rail-tours', 300), {'click': 'tour:sheet-close', 'wait': 300}]
     # the first stage: its button loads the evaluation
-    st += [fill('set-filled'), ev("c._bdSet({open:{}})", wait=400), S('set-ran-data'), press('data-overview', 'open-results-data', 900), press('set-to-npe', 'bar-next', 500)]
+    st += [fill('set-filled'), ev("c._bdSet({open:{}})", wait=400), S('set-ran-data'), view('results'), S('data-results'), view('settings')]
     # the NPE's settings
     st += [press('set-open-coverage', 'row-coverage'), press('set-changed', 'minus-draws', 400)] + pop('set-info-par', 'i-par-cov_level')
     st += [S('set-changed-list', click='tour:set-changed', wait=300), press('set-reset', 'set-reset-all', 400), press('set-open-sbc', 'row-sbc')]
