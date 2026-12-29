@@ -72,7 +72,7 @@ optional:
 | `problems` (optional) | `(S) -> [{id, severity: 'refuse'|'advice', name, line, what, cause: paramId, why, fixes: [{label, patch: {paramId: value}} or {label, text: true}]}]` | GD5 / V7.4: what prevents a run (`refuse`) or deserves a warning (`advice`). A refusal disables Run and Load results. A fix with `patch` is a button; never applied silently. |
 | `job` (optional) | `(stepIds, S) -> {text, file}` | the HPC job's text and file (V8.2). Default: a PBS job calling `python3 -m sbitool <id> --config <configPath> --steps ...` with the section as comments. |
 | `example` (optional) | `{name, default, options: [{id, label}]}` | the example switch in the View card (Diagnostics, Posteriors, Embeddings); `S.example`. A step that ran on another example is stale. |
-| `cards` (optional) | `[{id, title, rows(S) -> [{name, options: [{v, label, dis, title}], value, set(v)} or {name, text}]}]` | the layout's own cards, between Run and View: view choices only (a computation's choice is a parameter). |
+| `cards` (optional) | `[{id, title, rows(S) -> [{name, options: [{v, label, dis, title}], value, set(v)} or {name, text}]}]` | the layout's own cards, between Run and View: view choices only (a computation's choice is a parameter). `panel` (optional): the panel a card belongs to (19) |
 | `railPages` (optional) | `[{id, title, icon (SVG path, 20 x 20), rows(S) -> [{head: true, k} or {k, v}]}]` | the layout's own pages, after Arrangement, Configuration, Tutorials. |
 | `tourDo`, `tourOk` (optional) | `{key: (kit, component) => void}`, `{key: (S) => bool}` | the tours' actions and predicates (the format of `shared/tour_rt.js`; the tours JSON goes to `build(tours=...)`). |
 
@@ -88,7 +88,7 @@ optional:
 | `draw(ctx, rect, S, D)` | function | draws on its canvas (CSS pixels; the kit set the device pixel ratio and cleared it); returns hit regions `[{x0, y0, x1, y1, id, text}]` for hover and focus text. Called only when the step has results. Use `D` (`kit_draw.js`) for every axis. |
 | `view(S)` (instead of `draw`) | function -> view spec | the n-dimensional view (GD10, below) |
 | `dims` (optional) | `[1, 2, 3]` | the dimensions offered (default all three); `dim` the default (2), `axes` the default components (`[0, 1, 2]`) |
-| `nav` (optional) | `'full'|'compact'` | the time navigator under the picture |
+| `nav` (optional) | `'full'|'compact'|'alone'` | the time navigator under the picture; `'alone'`: only while no other panel shown has one (19) |
 | `legend(S)` (optional) | -> `[{name, color, form: 'dot'|'line'|'band', id}]` | the legend of its series, under the picture (GD2; colour only, GD9). An `id` links hover to the view. |
 | `count(S)` (optional) | -> string or null | the selection's count beside the title |
 | `status(S)` (optional) | -> `{kind: 'flag'|'ok'|'needs', reason}` | its own status; the kit adds computing, not run, stale, needs (HPC only) and the availability line |
@@ -728,7 +728,7 @@ views: { stages: [{ id: 'pre', name: 'Preprocessing', steps: ['filt', 'ref', 'de
 |---|---|
 | `steps` | the stages cut the layout's `steps` into consecutive parts, in the chain's order; each is run on its own |
 | `intro` | what the stage computes, in one or two plain sentences: behind the info button of the stage's name |
-| `check` | the preset "Open the results" leads to; it is offered in every layer |
+| `check` (optional) | the preset "Open the results" leads to; it is offered in every layer. Without it the stage has nothing to look at (block 107c): once computed its button reads "Done" and is off, the main button is the next stage's, and no guide line is tied to it |
 | `next` | the stage that follows, or `null` |
 | `guide` (optional) | one short sentence (ten words at most) over that preset while the next stage has no result, beside the button "Go to <next>"; without it "Look at these results." |
 
@@ -812,7 +812,8 @@ button downwards, runs back to the left and enters the first step of the third. 
 
 - **A stage can run when every step that its own steps need, through the whole chain of `needs`, and that lies outside it is done** [corrected 2026-12-29, block 107b: before, when every
   stage before it was computed]. Until then it is dim and the lock before it is closed. The path is drawn in the stages' order all the same: where a stage does not need the one before
-  it, its lock is open on a line not yet filled. A stage none of whose steps is available is passed over by the main button.
+  it, its lock is open on a line not yet filled. A stage none of whose steps is available is passed over by the main button
+  and by the guide line of Results (block 107c).
 - **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
   others here.
 - In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
@@ -826,4 +827,18 @@ stays in the menu of Results as before. `kit_check.stepCard(F)` checks it.
 **An empty list that means something: `params[].empty`** (optional; a short text, for `kind: 'ids'`). Where `[]` means "all", as in Neuronal dynamics' electrodes: the kit prints that text for the
 empty list instead of "none" or "0 electrodes", and a change gives the old and the new value ("every active electrode", then "114 electrodes") instead of "114 added".
 
-The demo: `KitDemoStages1`, `3` (its third stage needs the first only), `4` and `KitDemoStagesCard.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.
+The demo: `KitDemoStages1`, `3` (its third stage needs the first only), `4`, `KitDemoStagesCard` and `KitDemoStagesHeld.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.
+
+## Added 2026-12-29 (19): a card of one panel, a navigator where no other is (block 107c)
+
+Both optional; without them nothing changes. The demo: `KitDemoViews.dc.html` (`demo/demo_views.js`).
+
+- `cards[].panel: '<panel id>'`, or a list: the card stands in the right column only while one of those panels is shown (placed by a preset or by hand, or expanded). A tour step whose target is
+  such a card needs an `open.preset` that places its panel. In an open step (`step.card`) the card's rows stand in any case.
+- `panels[].nav: 'alone'`: the time navigator stands under this panel only while no other panel shown has one; of several such panels, under the first. The panel's smallest height and
+  the height of its picture follow. It is the full navigator where the layout's `time.play` is set, the compact one elsewhere, as for any panel.
+- A stage's name in its button is lowered ("Run analysis"), an acronym is not ("Run NPE"): `kitLowerFirst` in `kit_parts.js`.
+
+**`kit_check.views` on any first stage** (block 107c). It follows the first stage that has a setting and a step to run; what stands before that stage is put there first (a step a card fills, by the card's first
+button). For results that are out of date it takes the first setting whose other value the layout accepts. A part that a layout cannot have is left out, and a printed line says which ("views: left out, ...").
+`host` expands a panel that is not placed before it opens its values.

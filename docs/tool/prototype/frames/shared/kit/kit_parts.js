@@ -195,6 +195,8 @@ function kitSettingsMenu(doc, o) { doc = kitDoc(doc); var v = Object.assign({ la
 // the root's classes for the settings: the palette (pal-<name>), the tokens, Motion off (kt-calm)
 function kitApplySettings(el, v) { var c = (el.className || '').split(/\s+/).filter(function (x) { return x && !/^pal-/.test(x) && x !== 'kt-calm' && x !== 'kt-tokens'; });
   c.push('kt-tokens'); if (v.palette) c.push('pal-' + v.palette); if (v.motion === false) c.push('kt-calm'); el.className = c.join(' '); return el; }
+// a name within a sentence: its first letter lowered, but not an acronym's ("Run analysis", "Run NPE")
+function kitLowerFirst(t) { return String(t).replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }); }
 // where the Layouts menu stands: its left edge on the button's, its 230 px inside the window; one rule for a layout and for a page
 function kitLayoutsX(left, vw) { return Math.max(8, Math.min(vw - 238, Math.round(left))); }
 // ------------------------------------------------------------------ the Layouts menu (U6, U11) under any button of a page's own bar (2026-12-22)

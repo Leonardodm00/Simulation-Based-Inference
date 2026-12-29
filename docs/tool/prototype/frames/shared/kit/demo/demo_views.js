@@ -10,5 +10,7 @@ kitLayout = function (kit) { var L = viewsLayout0(kit), by = {};
   var act = L.probe.actions[0]; act.sets = 'excluded'; act.then = 'The electrodes left are used by the next run of Preprocessing.';
   by.probe.tools = [{ id: 'exclude', sets: 'excluded', label: 'Exclude the selected', title: act.title, dis: act.dis, do: act.do, then: act.then },
     { id: 'drop', proposed: true, label: 'Drop the subregion', title: 'Proposed: no step reads such a setting yet' }];
+  // a card of one panel, and a navigator only where no other panel has one (README (19))
+  L.cards.push({ id: 'probecard', title: 'Probe', panel: 'probe', explain: { plain: 'What the probe shows; this card stands only beside the probe.', formal: 'Shown while the panel "probe" is placed.' }, rows: function (S) { return [{ name: 'Electrodes selected', text: String(Object.keys(S.sel).filter(function (k) { return /^e\d/.test(k); }).length) }]; } }); by.rate.nav = 'alone';
   L.tourDo.runPrep = function (k, c) { c._runStage('prep'); };
   return L; };
