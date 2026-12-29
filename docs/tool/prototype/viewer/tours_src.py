@@ -71,14 +71,14 @@ TOURS.append(tour("start", "Getting started",
     S("flow-states", "The state of each step",
       "The small disc on each circle says where the step stands, by its colour: Done, Flagged, Blocked or Not run.",
       "Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, "
-      "run the inference.",
+      "compute an analysis.",
       "Four states: Done, Flagged, Blocked (always with the step that blocks it), Not run. With Explanations on, the i under the flowchart "
       "shows the four marks with their names.",
       "A step is blocked only by a step of the same workflow; the reason names it."),
     S("step-results", "Its substeps",
       "Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, "
       "each holding its own icon, listed above it; the step's reason appears under the flowchart.",
-      "Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot takes the colour "
+      "Results has three substeps, each opening a layout of its own: the embeddings, the posteriors and the network diagnostics. Each dot takes the colour "
       "of its state, as the steps' marks do.",
       "The dots start at the top and go clockwise in the substeps' order. A step is done when all its substeps are, needs attention when one of them does, "
       "and is blocked when it cannot start.",
@@ -100,7 +100,7 @@ TOURS.append(tour("start", "Getting started",
       "Open it.", "openLay", "lmOpen"),
     S("layouts-menu", "Where the page leads",
       "The layouts: Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on.",
-      "The network diagnostics, the posteriors and the embeddings are also opened from the Results step.",
+      "Each is also opened from the step that uses it: Processing and Neuronal dynamics from Processing, the other three from Results.",
       "Each is a link to its frame.",
       "Each step also leads to its own layout: Processing to Processing, Architecture to the model builder.", "closeLay", "lmClosed"),
     S("step-proc", "Open the first step",
@@ -287,8 +287,8 @@ TOURS.append(tour("proc", "The Processing step",
       "A label already used in the project is refused, and the row says why.",
       "Labels are unique among the recordings' and the simulations' sources together.",
       "Try it.", "dupRec", "dupRefused"),
-    S("same-recs", "The same settings for all",
-      "All sources are processed with the same settings.",
+    S("i-proc", "The same settings for all",
+      "All sources are processed with the same settings. The i beside the step's name says so.",
       "There is no per-source setting anywhere.",
       "The settings are the Processing layout's, one set for the project.",
       "That is the rule."),
@@ -319,15 +319,26 @@ TOURS.append(tour("proc", "The Processing step",
       "The excluded electrodes are treated like electrodes below the rate threshold: they enter no region.",
       "Read how it works.", "info4", "info4"),
     S("cfg-close", "Close the settings", "Close the settings.", "Close the window.", "State cfg.", "Close it.", "closeCfg", "cfgClosed"),
-    S("proc-link", "The Processing layout",
-      "Open the Processing layout opens the layout where the recording is processed.",
-      "It is a separate screen with its own tutorials.",
-      "A link to the frame Processing.",
-      "Open it to set the processing of a model."),
-    old("prep", "How preprocessing works",
-        guided="How preprocessing works opens the explanation of each stage of the preprocessing, a separate screen.") if any(
-        x["title"] == "How preprocessing works" for t in OLD["tours"] if t["id"] == "prep" for x in t["steps"]) else
-    S("prep-link", "How preprocessing works", "It explains each stage of the preprocessing.", "A separate screen.", "A link to the frame Preprocess.", "Open it."),
+    S("ent-proc", "Processing, one entry",
+      "Each analysis has one entry: its state for the recording shown, and one button that opens it.",
+      "It opens in Settings while nothing is computed, in Results otherwise.",
+      "The state is one mark and at most three words; point at it for the reason.",
+      "The same entry stands for every layout of the tool."),
+    S("ent-proc-settings", "Straight to one view",
+      "Settings and Results open the layout in that view. Results is off while nothing is computed.",
+      "Settings is where everything is chosen and started; Results shows what was computed.",
+      "Two links to the same frame, each naming its view.",
+      "Both views belong to one layout."),
+    S("ent-dyn", "Neuronal dynamics",
+      "After Processing: look at its results, leave out electrodes or regions, then go on to the analyses.",
+      "Neuronal dynamics needs a processed recording, not a model. The @synth@ have no electrodes, so it is off here.",
+      "The other analyses are in Results, because they need the networks.",
+      "Processing comes before every analysis."),
+    S("i-ent-proc", "How preprocessing works",
+      "The i beside an entry's name says what the layout does; Processing's also leads to How preprocessing works.",
+      "That page draws the path from spikes to windows, stage by stage.",
+      "A link to the frame Preprocess.",
+      "Explanations are behind an i, never written on the page."),
 ]))
 
 # ---------------------------------------------------------------- 4. simulation, search, training
@@ -342,8 +353,8 @@ TOURS.append(tour("jobs", "Simulation",
       "The simulations are a list of labelled sources too: the tool lists them and reads them on demand.",
       "The key is data.simulations[], a list of {label, path}: proposed.",
       "With the @synth@ it is the simulated bank.", "addSim0", "sims1"),
-    S("same-sims", "The same settings for all",
-      "All sources are processed with the same settings.",
+    S("i-sim", "The same settings for all",
+      "All sources are processed with the same settings. The i beside the step's name says so.",
       "A second bank is added the same way; its label names it.",
       "No setting belongs to one bank.",
       "That is the rule."),
@@ -397,7 +408,8 @@ TOURS.append(tour("arch", "The model's architecture",
       "Explanations are off at first, in every frame.",
       "Turn them on.", "xpOn", "xpOn"),
     old("arch", "Back to the whole model"),
-    old("arch", "Setting up a training",
+    old("arch", "Setting up a training", target="ent-builder",
+        guided="In a workflow that sets up a training, this entry opens the model builder, where the search's space is set.",
         standard="The model builder is a separate screen: there the ranges of the search are set, with a slider of two heads for each.",
         expert="The route is a link to the frame Builder; this layout itself stays read only."),
     S("arch-hp", "A loaded model",
@@ -405,38 +417,136 @@ TOURS.append(tour("arch", "The model's architecture",
       "In a workflow that loads a model file, this layout draws that model and shows its values, not ranges.",
       "Sets workflow diag and step arch.",
       "Switch to Diagnose a model and open Architecture.", "wfDiag", "diag"),
-    old("arch", "Inspected, not changed"),
+    old("arch", "Inspected, not changed", target="ent-builder-results",
+        guided="A loaded model can be inspected, not changed. To explore it fully, open the model builder.",
+        standard="Settings shows the architecture and the search's space; Results the trials and the training."),
 ]))
 
 # ---------------------------------------------------------------- 6, 7. the Run step
-for tid in ("runlocal", "runcluster"):
-    t = json.loads(json.dumps([x for x in OLD["tours"] if x["id"] == tid][0]))
-    for st in t["steps"]:
-        if st["target"] == "explain-close":   # the kit's popover (kitPopover): its close button
-            st["target"] = "pop-close"
-        for L in L4:
-            st["text"][L] = st["text"][L].replace("The panel on the right explains", "The panel explains")
-        if st["target"] == "settings-btn":
-            st["target"] = "settings-open"
-            name = st["action"].split("_")[1]
-            st["text"]["guided"] = "Open Settings at the top right, choose %s under Layer, then close the menu." % name.capitalize()
-        # D-246 (U1, B): the run's progress is the kit's stepper; the two steps on it say what the stepper shows
-        if tid == "runlocal" and st["target"] == "rs-progress" and st["title"] == "The parts of a step":
-            st["text"] = {"guided": "Each dot is one part of a step; the line fills as the parts finish.",
-                          "standard": "The parts are grouped under their step: the running one turns, the finished ones are filled.",
-                          "expert": "The running part shows its elapsed time; the time of the whole run is under the list.",
-                          "author": "The kit's stepper, as in every layout: one dot per part, in run order."}
-        elif tid == "runlocal" and st["target"] == "rs-progress" and st["title"] == "The log":
-            st["title"] = "The run's record"
-            st["text"] = {"guided": "A finished part keeps its filled dot.",
-                          "standard": "Point at a dot: its name, its state and how long it took.",
-                          "expert": "Each dot's label holds the part's state and its time; the total is under the list.",
-                          "author": "The same record feeds every level of detail."}
-    TOURS.append(t)
+TOURS.append(tour("runlocal", "Running on this computer",
+                  "The two places, the estimate for this computer, a dry run, the start, the stages, a stop, going on, the evaluation's settings and the model that comes back.", 5, [
+    S("route", "Open the Run step",
+      "Press Do it for me to open Run in the full pipeline.",
+      "Switches to the @synth@ and opens the Run step with nothing run.",
+      "Sets workflow full, step run, no place chosen, no run.",
+      "Opens Run.", "setup_runlocal", "ready_runlocal"),
+    S("route-choice", "Two places",
+      "The search, the training and the evaluation run on this computer or on the cluster.",
+      "The code is the same in both.",
+      "The place is not written in the pipeline's file.",
+      "Choose per run."),
+    S("pl-advice", "The cluster is recommended",
+      "The cluster is recommended: a search takes long. Beside it, the time on this computer when it is known.",
+      "It is known once an earlier run has timed a trial here. Nothing stops you from running here.",
+      "The estimate covers the search and the training, on every core but one.",
+      "Advice, never a limit."),
+    S("route-local", "Choose this computer", "Click This computer.", "Start and the stages appear.", "Sets route local.", "Choose it.", "pickLocal", "routeLocal"),
+    S("pl-dry", "A dry run first",
+      "Press Dry run.",
+      "It prints what would run and what is refused; it trains nothing.",
+      "The pipeline's own dry run; its report is kept with the run's logs.",
+      "Run it after every change of the file.", "plDry", "plDry"),
+    S("pl-dry", "Wait for it", "Wait until it is done, or press Do it for me.", "The button says so.", "No stage changes.", "It takes seconds.", "plDryEnd", "plDryEnd"),
+    S("pl-start", "Start",
+      "Press Start.",
+      "The run goes on when this page is closed: the page only follows it.",
+      "From the data to the evaluation, in the pipeline's order.",
+      "One run at a time.", "plStart", "plStart"),
+    S("pl-stages", "The stages",
+      "Four columns: Data, Search, Training, Evaluation. Each line is a stage with its state and its jobs.",
+      "A stage is Not run, Starting, Running, Done or Failed.",
+      "The stages come from the pipeline, in its own order.",
+      "One search and one training per arm and cohort."),
+    S("pl-lane-search", "The search under way",
+      "Wait for the first search, or press Do it for me.",
+      "A running search says how many trials are done and the best value so far.",
+      "The value is the negative log-likelihood in nats per simulated window: smaller is better.",
+      "A trial counts once it has its record.", "plSearch", "plSearch"),
+    S("pl-stop", "Stop",
+      "Press Stop.",
+      "The jobs that run come to their end; those that wait are not started.",
+      "What is done stays done.",
+      "Stop it.", "plStop", "plStop"),
+    S("pl-start", "Go on",
+      "Press Start again: the run goes on from where it stopped.",
+      "Nothing is computed twice.",
+      "The pipeline's state is kept in its work folder.",
+      "Start it.", "plAgain", "plAgain"),
+    S("pl-stages", "Wait for the end", "Wait, or press Do it for me.", "Every stage is done.", "The evaluation comes last.", "The model file needs the evaluation.", "plEnd", "plEnd"),
+    S("pl-load", "Load results",
+      "Press Load results.",
+      "The model becomes the project's; Results opens.",
+      "The run's folder is checked, then the model file is made.",
+      "Load it.", "plLoad", "plLoad"),
+    S("pl-model", "The model",
+      "Its name, its date and its file.",
+      "A run can give several models: load another one from here.",
+      "The first one evaluated is taken.",
+      "One model file per best fit."),
+    S("pl-eval", "The evaluation's settings",
+      "Press Show all beside Evaluation.",
+      "What the evaluation needs: the draws, the checks, the gate, the files, the jobs. Proposed: today this file is written by hand.",
+      "The keys are the pipeline's own; it has no default for any of them.",
+      "Shown to be judged, not yet in use.", "openEval", "openEval"),
+    S("ev-groups", "Each one explained",
+      "Each setting has its value, its unit and an i.",
+      "Nothing here can be changed yet.",
+      "From Expert on, each shows its key in the file.",
+      "The values are the synthetic evaluation's."),
+]))
+TOURS.append(tour("runcluster", "Running on the cluster",
+                  "The job's folder, the submission's settings and their rule, the pipeline's file, writing the job, and loading its results.", 5, [
+    S("route", "Open the Run step",
+      "Press Do it for me to open Run in the full pipeline.",
+      "Switches to the @synth@ and opens the Run step with nothing run.",
+      "Sets workflow full, step run, no place chosen, no job.",
+      "Opens Run.", "setup_runcluster", "ready_runcluster"),
+    S("route-cluster", "Choose the cluster", "Click The cluster.", "The tool connects to nothing: it writes a folder that you copy there.", "Sets route cluster.", "Choose it.", "pickCluster", "routeCluster"),
+    S("cl-sub", "The submission",
+      "Press Show all beside Submission.",
+      "What each job asks the cluster for, and where the folders are there.",
+      "Every value is a key of the pipeline's file.",
+      "Open it.", "openSub", "openSub"),
+    S("cl-settings", "The settings",
+      "Cores, memory, time, queue; each with its i and its two buttons.",
+      "Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.",
+      "search.trial.*, best_fit.*, driver.*, resources.max_cores.",
+      "The values are the synthetic project's."),
+    S("cl-folders", "The folders on the cluster",
+      "Where the simulations, the recordings and the work folders are on the cluster.",
+      "The two Python environments are named here too.",
+      "From Expert on, each shows its key.",
+      "They must be on a file system the jobs can reach."),
+    S("cl-max_cores", "Too few cores", "Press Do it for me to set the cores in total to 10.", "The settings now break a rule, and the tool says which.", "Sets cl.max_cores = 10.", "Break the rule.", "lowerCores", "clBad"),
+    S("cl-problem", "The rule",
+      "The cores in total must hold the sequencer's job and the largest single job.",
+      "With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the job cannot be written.",
+      "The rule is the pipeline's own check of its file.",
+      "Open the problem for its fix."),
+    S("cl-max_cores", "Back to the project's value", "Press Do it for me to restore 120 cores.", "The problem disappears.", "Removes the change.", "Restore it.", "restoreCores", "clOk"),
+    S("cl-max_cores", "What the cores in total are", "Press the i next to Cores in total.", "Every setting has an i that opens its explanation, at your level of detail.", "The explanation opens beside its i.", "Press the i.", "ex_max_cores", "ex_max_cores"),
+    S("explain-panel", "The explanation", "The cores in total in plain words.", "At the standard level it also says what the setting works together with, what it changes and its typical values.", "Expert adds the formula and where the code reads it.", "Author adds what must match."),
+    S("pop-close", "Close the explanation", "Close it.", "The setting keeps its value.", "State ex.", "Close it.", "closeEx", "exClosed"),
+    S("cl-file", "The pipeline's file", "Press Show all beside The pipeline's file.", "The part of the project's file that the run reads, in the pipeline's own keys.", "It goes into the job's folder.", "Open it.", "openFile", "openFile"),
+    S("cl-copy", "Copy it", "Press Copy to take the text with you.", "Copy is off while a setting breaks the rule.", "To the clipboard.", "Copy it.", "copy", "copied"),
+    S("pl-dest", "The job's folder", "Where the job is written on this computer.", "A new or empty folder: nothing is written over.", "An absolute path.", "Inside the project's folder by default."),
+    S("pl-write", "Write the job",
+      "Press Write the job.",
+      "The pipeline's file, the evaluation's file and COMMANDS.txt, which says what to run there.",
+      "Plain text files; the tool connects to nothing.",
+      "Write it.", "plWrite", "plWrite"),
+    S("pl-job", "A job for the cluster",
+      "Copy the folder to the cluster and run its commands there, in their order.",
+      "When they are done, copy the folder back to the same place.",
+      "The last commands put the model file in the folder.",
+      "The job waits here until its results are loaded."),
+    S("pl-load", "Load results", "With the folder back, press Load results.", "It is checked first; its model becomes the project's.", "The search's and the training's records come with the model file.", "Load it.", "plLoad", "plLoad"),
+    S("pl-model", "The model", "Its name, its date and its file. Results opens.", "A run can give several models: load another one from here.", "The first one evaluated is taken.", "The same as after a run on this computer."),
+]))
 
 # ---------------------------------------------------------------- 8. the results (D-238, V9)
 TOURS.append(tour("results", "Results",
-                  "The model file, and the results' three layouts: the network diagnostics, the posteriors, the embeddings.", 3, [
+                  "The model file, and the three analyses that need the networks: the embeddings, the posteriors, the network diagnostics.", 3, [
     S("results", "Open the Results step",
       "Press Do it for me to open Results, with no model file chosen yet.",
       "Opens Results in Infer from a recording, the recording processed, no model file.",
@@ -447,21 +557,21 @@ TOURS.append(tour("results", "Results",
       "A model file is one bundle: the trained networks, their card and their checks. In the full pipeline the networks come from the Run step instead.",
       "Every file of the bundle is checked by its digest when it is read.",
       "Choose it.", "pickModel", "loadedModel"),
-    S("res-rdiag", "Network diagnostics",
-      "The diagnostics of the encoder and of the NPE need only the networks: its layout can be opened now.",
+    S("ent-emb", "Embeddings",
+      "Where the recording's windows fall in the encoder's embedding, beside the simulated ones.",
+      "It needs the networks and a processed recording.",
       "Its own layout, a separate screen.",
-      "A link to the frame Diagnostics.",
-      "What the layout shows is grounded in the literature by its own implementer."),
-    S("res-rpost", "Posteriors",
-      "The posteriors need the networks and a processed recording. The inference's span and draws are set in their layout.",
-      "Its own layout, a separate screen.",
-      "A link to the frame Posteriors.",
-      "The recording's windows go through the networks there."),
-    S("res-remb", "Embeddings",
-      "Where the recording's windows fall in the encoder's embedding: the same needs as the posteriors.",
-      "Its own layout, a separate screen.",
-      "A link to the frame Embeddings.",
       "Compared there with the simulated windows."),
+    S("ent-post", "Posteriors",
+      "The entry says when the regions and the windows have not been checked yet: look at them before the posterior is computed.",
+      "It needs the networks and a processed recording. The span and the draws are set in its Settings.",
+      "Its own layout, a separate screen.",
+      "The recording's windows go through the networks there."),
+    S("ent-diag", "Network diagnostics",
+      "The diagnostics of the encoder and of the NPE need only the networks.",
+      "Its own layout, a separate screen.",
+      "It does not change with the recording shown.",
+      "What the layout shows is grounded in the literature by its own implementer."),
     S("res-cards", "Without a recording",
       "Press Do it for me: the workflow becomes Diagnose a model, which has no Processing step.",
       "The diagnostics stay open; the posteriors and the embeddings are blocked and say what they wait for.",
@@ -591,28 +701,20 @@ t["about"] = "The layouts editor: what each step shows and in which order."
 import re
 
 
-def words(x, run):
-    """D-246: one name per thing -- Processing (not the Processing layout), This computer / The HPC, steps (never stages) of a
+def words(x):
+    """D-246: one name per thing -- Processing (not the Processing layout), This computer / The cluster (D7), steps (never stages) of a
     run, Run (never Start), Done (never passed), Not run (never not started)."""
     x = re.sub(r"[Tt]he Processing layout|Processing layout", "Processing", x)
     x = x.replace("not started", "not run").replace("Not started", "Not run").replace("needs attention", "Flagged")
-    if run:
-        x = re.sub(r"\bhave passed\b", "are done", x); x = re.sub(r"\bhas passed\b", "is done", x); x = re.sub(r"\bas passed\b", "as done", x)
-        x = x.replace("to pass", "to finish"); x = re.sub(r"\bpassed\b", "done", x)
-        x = re.sub(r"\bPress Start\b", "Press Run", x); x = re.sub(r"\bStart the\b", "Run the", x); x = re.sub(r"\bstart the\b", "run the", x)
-        x = x.replace("On a cluster", "The HPC").replace("on a cluster", "on the HPC").replace("a cluster", "the HPC").replace("On this computer", "This computer")
-        x = re.sub(r"\bstages\b", "steps", x); x = re.sub(r"\bstage\b", "step", x); x = re.sub(r"\bStages\b", "Steps", x); x = re.sub(r"\bStage\b", "Step", x)
-        x = x.replace("Choose the HPC", "Choose the HPC")
     return x
 
 
 for tt in TOURS:
-    run = tt["id"] in ("runlocal", "runcluster")
-    tt["title"], tt["about"] = words(tt["title"], run), words(tt["about"], run)
+    tt["title"], tt["about"] = words(tt["title"]), words(tt["about"])
     for st in tt["steps"]:
-        st["title"] = words(st["title"], run)
+        st["title"] = words(st["title"])
         for L in L4:
-            st["text"][L] = words(st["text"][L], run)
+            st["text"][L] = words(st["text"][L])
 
 OUT = {"frame": "Main", "data": OLD["data"], "tours": TOURS}
 text = json.dumps(OUT, indent=1, ensure_ascii=True)
