@@ -812,7 +812,8 @@ button downwards, runs back to the left and enters the first step of the third. 
 
 - **A stage can run when every step that its own steps need, through the whole chain of `needs`, and that lies outside it is done** [corrected 2026-12-29, block 107b: before, when every
   stage before it was computed]. Until then it is dim and the lock before it is closed. The path is drawn in the stages' order all the same: where a stage does not need the one before
-  it, its lock is open on a line not yet filled. A stage none of whose steps is available is passed over by the main button.
+  it, its lock is open on a line not yet filled. A stage none of whose steps is available is passed over by the main button
+  and by the guide line of Results (block 107c).
 - **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
   others here.
 - In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
@@ -826,4 +827,4 @@ stays in the menu of Results as before. `kit_check.stepCard(F)` checks it.
 **An empty list that means something: `params[].empty`** (optional; a short text, for `kind: 'ids'`). Where `[]` means "all", as in Neuronal dynamics' electrodes: the kit prints that text for the
 empty list instead of "none" or "0 electrodes", and a change gives the old and the new value ("every active electrode", then "114 electrodes") instead of "114 added".
 
-The demo: `KitDemoStages1`, `3` (its third stage needs the first only), `4` and `KitDemoStagesCard.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.
+The demo: `KitDemoStages1`, `3` (its third stage needs the first only), `4`, `KitDemoStagesCard` and `KitDemoStagesHeld.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.

@@ -1262,7 +1262,8 @@ _rbar() { if (this._phase() !== 'results') return null; var self = this, V = thi
     ids.forEach(function (id) { var f = (self._notes || {})[id]; if (f && !then) then = String(typeof f === 'function' ? self._cb(f, [self._S()], '', id + '.then') : f); });
     t = n ? n + (n > 1 ? ' settings' : ' setting') + ' changed' : 'Out of date';
     return { kind: 'old', h: 40, text: t, list: (n ? ids.map(function (id) { return self._changeText(id, C[id]); }) : [g.name + ': ' + this._staleText(g.steps.filter(function (q) { return old.indexOf(q) >= 0; }))]).concat(then ? [then] : []), stage: g.id, back: n > 0 ? C : null }; }
-  g = V.filter(function (q) { return q.check && q.check === self._curPreset() && q.next; })[0]; n = g && this._stage(g.next);
+  g = V.filter(function (q) { return q.check && q.check === self._curPreset() && q.next; })[0];
+  n = g && V.slice(V.indexOf(g) + 1).filter(function (q) { return !q.steps.every(self._off, self) || self._stageCard(q); })[0];   // a stage none of whose steps is available is passed over, as by the board's button
   if (!n || this._running() || !g.steps.some(function (q) { return self._has(q); }) || n.steps.some(function (q) { return self._has(q); })) return null;
   return { kind: 'guide', h: 40, text: g.guide || 'Look at these results.', list: [], stage: n.id, back: null, next: n.name }; }
 // what a panel's picture was computed with
