@@ -46,6 +46,13 @@ Checks
                           warm-up and resumed; the key makes `sample` stale and has its own parts;
                           `whitened` per group; the calls; a warm-up too short
     test_t89m_structure   `structure` and `cond` against blocks 84 and 85 called directly
+    test_t89r_at_a_draw   (block E3) `cond` at its default: the first conditioning draw of `ccorr`,
+                          the grid over the draws, refused while the draws do not mix; the records
+                          written before: read with the limits 0 and 1, out of date
+    test_t89s_real_node   (block E3) the real flows: a node of 8 windows, and the same node repeated
+                          8 times (64 windows), on the new grid against the prior's range
+    test_t89t_sentences   (block E3) no grid above the largest one is printed; numbers with %g; the
+                          time of a call
     test_t89n_coarse      (ruling P15) sci/coarse's node code gives the same best vector and J_n on
                           the same windows and draws. SKIP unless SCI_COARSE=<a checkout of it>
 
@@ -93,7 +100,8 @@ TOL_J, COST_FACTOR, CALLS_TOL = 1e-3, 2.0, 0.10
 A1, A2 = "b/A1", "b/A2"
 WELL = "node:well:" + A1
 SHORT = {PO.K_FLAGGED: False, PO.K_CANDIDATES: 5, PO.K_CHAINS: 6, PO.K_WARMUP: 25, PO.K_KEEP: 50,
-         PO.K_GRID: 16, PO.K_N: 5, PO.K_BINS: 10}
+         PO.K_GRID: 16, PO.K_N: 5, PO.K_BINS: 10,
+         PO.K_POINT: "best"}        # 6 x 50 draws are never usable: `cond` at a draw is refused
 TIMES = ("elapsed_s", "seconds_per_call")       # the summary's timing
 _TMP, _CTX, _T45 = [], {}, []
 
@@ -206,6 +214,11 @@ def cheap(group=2):
         def __exit__(self, *_a):
             m.stop(), k.stop()
     return Both()
+
+
+def usable():
+    """The mixing rule's two thresholds lifted, so that the record of a short sample is `mixed`."""
+    return mock.patch.multiple(PS, RHAT_MAX=np.inf, ESS_MIN=0.0)
 
 
 def bits(a, b):
@@ -604,7 +617,11 @@ def test_t89h_parts():
         idx = CO.condition_indices(300, 5, five["params"][PO.K_SEED])
         dens = Cheap(None, PO.read(prj, WELL, "node")["arrays"]["z"])
         dens.offset = five["summary"] and PO.read(prj, WELL, "node")["summary"]["J_best"]
-        ref = CO.correlations_at(dens, U[idx], 16)
+        lim = PS.limits(whole["arrays"]["u"])
+        assert bits(whole["arrays"]["limits"], lim) and bits(five["arrays"]["limits"], lim)
+        assert (five["summary"]["limits_from"], five["summary"]["draws_sha256"]) == \
+            ("draws", whole["outputs"]["npz_sha256"])
+        ref = CO.correlations_at(dens, U[idx], 16, lo=lim[:, 0], hi=lim[:, 1])
         a = five["arrays"]
         assert bits(a["condition"], idx) and bits(a["r"], ref["r"]) and \
             bits(a["narrow"], ref["narrow"])
@@ -874,7 +891,11 @@ def test_t89k_refusals():
                 "draws", "301 conditioning draws of 300")
         refused(run(WELL, "cond", p=dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 300})),
                 "Configuration")
-        PO.run(prj, WELL, "cond", dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 299}))
+        at299 = dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 299})
+        with usable():
+            PO.run(prj, WELL, "sample", SHORT)
+        PO.run(prj, WELL, "cond", at299)
+        PO.run(prj, WELL, "sample", SHORT)          # the units are there: `mixed` False again
         r = PO.read(prj, WELL, "cond")
         u = PO.read(prj, WELL, "sample")["arrays"]["u"][299]
         assert np.array_equal(r["arrays"]["u_star"], u.astype(np.float64))
@@ -883,7 +904,8 @@ def test_t89k_refusals():
                 "Conditional distributions: cancelled")
         with mock.patch.object(Cheap, "SD", 0.05):      # SD 0.025 in u, the grid's step 0.067
             q = PO.run(prj, WELL, "cond", SHORT)["summary"]
-        assert q["n_unresolved"] == q["n_pairs"] == 45 and q["grid_needed"] > 16
+        assert q["n_unresolved"] == q["n_pairs"] == 45
+        assert q["grid_exceeds"] or 16 < q["grid_needed"] <= 200, q
         found = PO.problems(prj, WELL, dict(SHORT, **{PO.K_N: 301}))
         assert {"The draws cannot be used yet", "More conditioning draws than draws"} <= \
             {q["name"] for q in found}
@@ -979,13 +1001,165 @@ def test_t89m_structure():
         assert (q["level"], q["name"], q["n_used"]) == ("well", A1, 4)
         dens = Cheap(None, n["arrays"]["z"])
         dens.offset = n["summary"]["J_best"]
-        ref = CO.distributions(dens, n["arrays"]["best_u"], 16)
+        lim = PS.limits(n["arrays"]["cand_u"])          # at the best vector: the candidates' range
+        assert bits(d["arrays"]["limits"], lim) and d["summary"]["limits_from"] == "candidates"
+        assert d["summary"]["draws_sha256"] is None and set(d["needs"]) == {"posteriors:node"}
+        ref = CO.distributions(dens, n["arrays"]["best_u"], 16, lo=lim[:, 0], hi=lim[:, 1])
         for k in ("grid", "one", "two", "narrow_one", "narrow_two"):
             assert bits(d["arrays"][k], ref[k]), k
         assert bits(d["arrays"]["u_star"], n["arrays"]["best_u"])
         # Cheap's J at the best vector is the node's J_best
         assert abs(d["summary"]["J_at_point"] - n["summary"]["J_best"]) < 1e-4
         assert d["summary"]["n_unresolved"] == int((ref["narrow_two"] < 0.6).sum())
+
+
+# ------------------------------------------------------------------ T89r
+def _as_before_e3(prj, step):
+    """The record of `cond` or `ccorr` written again as before block E3: no grid named in it."""
+    r = R.read(prj, "posteriors", _id(prj), step)
+    a = {k: v for k, v in r["arrays"].items() if k != "limits"}
+    s = {k: v for k, v in r["summary"].items()
+         if k not in ("limits_from", "draws_sha256", "grid_exceeds")}
+    R.write(prj, "posteriors", _id(prj), step, a, s, r["params"], r["inputs"], r["needs"],
+            "local", r["timing"])
+
+
+def _id(prj):
+    return "node:" + N.resolve(prj, WELL)["id"]
+
+
+def test_t89r_at_a_draw():
+    """Block E3: `cond` at its default point, the grid over the draws, the records before it."""
+    prj = clone("t89r")
+    p = {k: v for k, v in SHORT.items() if k != PO.K_POINT}     # the point: the default
+    with cheap():
+        _node(prj, p=p)
+        PO.run(prj, WELL, "sample", p)
+        s = PO.read(prj, WELL, "sample")
+        # draws that do not mix: refused with the engine's reason, and the fix
+        exc = refused(lambda: PO.run(prj, WELL, "cond", p), "The draws cannot be used yet",
+                      s["summary"]["reasons"][0])
+        assert exc.key == PO.K_POINT and "at the best candidate" in exc.what, exc.what
+        assert PO.read(prj, WELL, "cond") is None
+
+        def would_refuse(q):
+            return [v for v in PO.problems(prj, WELL, q) if v["severity"] == "refuse"
+                    and v["key"] == PO.K_POINT]
+        assert [v["line"] for v in would_refuse(p)] == [s["summary"]["reasons"][0]]
+        assert would_refuse(SHORT) == [], "at the best candidate no draw is needed"
+        assert would_refuse(dict(p, **{PO.K_KEEP: 100})) == [], "a longer sample is to be run first"
+        PO.run(prj, WELL, "cond", SHORT)
+        # usable draws: the first of the conditioning draws of `ccorr`, on the grid over the draws
+        with usable():
+            PO.run(prj, WELL, "sample", p)
+        s = PO.read(prj, WELL, "sample")
+        U, S = s["arrays"]["u"], s["summary"]["S"]
+        lo, hi = U.min(axis=0).astype(np.float64), U.max(axis=0).astype(np.float64)
+        hand = np.stack([np.maximum(0, lo - 0.05 * (hi - lo)), np.minimum(1, hi + 0.05 * (hi - lo))],
+                        axis=1)
+        assert np.allclose(s["arrays"]["limits"], hand, rtol=0, atol=1e-15)
+        assert (hand[:, 1] - hand[:, 0]).max() < 0.95, "the draws span the box: nothing is tested"
+        PO.run(prj, WELL, "cond", p)
+        PO.run(prj, WELL, "ccorr", p)
+        c, cc = PO.read(prj, WELL, "cond"), PO.read(prj, WELL, "ccorr")
+        j = int(CO.condition_indices(S, 5, c["inputs"] and s["params"][PO.K_SEED])[0])
+        assert c["summary"]["draw"] == j == cc["arrays"]["condition"][0] and j != 0
+        assert (c["params"][PO.K_POINT], c["params"][PO.K_DRAW]) == ("draw", None)
+        assert bits(c["arrays"]["u_star"], U[j].astype(np.float64))
+        for q in (c, cc):
+            assert bits(q["arrays"]["limits"], s["arrays"]["limits"])
+            assert (q["summary"]["limits_from"], q["summary"]["draws_sha256"]) == \
+                ("draws", s["outputs"]["npz_sha256"])
+        g = c["arrays"]["grid"]
+        assert np.allclose(g[:, [0, -1]], np.clip(hand, CO.EPS, 1 - CO.EPS), atol=1e-7)
+        # the same conditionals as the averaged matrix' first condition, r recomputed from `two`
+        assert bits(c["arrays"]["narrow_two"].astype(np.float32), cc["arrays"]["narrow"][0])
+        r = [CO._corr(w.astype(np.float64)) for w in c["arrays"]["two"]]
+        assert np.abs(np.array(r) - cc["arrays"]["r"][0]).max() < 1e-5      # float32 densities
+        dens = Cheap(None, PO.read(prj, WELL, "node")["arrays"]["z"])
+        at = CO.correlations_at(dens, U[j:j + 1].astype(np.float64), 16, lo=hand[:, 0],
+                                hi=hand[:, 1])
+        assert np.abs(at["r"][0] - cc["arrays"]["r"][0]).max() < 1e-5
+        # another N keeps the point; another chosen draw changes the point, not the grid
+        PO.run(prj, WELL, "cond", dict(p, **{PO.K_N: 200}))
+        assert PO.read(prj, WELL, "cond")["summary"]["draw"] == j
+        PO.run(prj, WELL, "cond", dict(p, **{PO.K_DRAW: 0}))
+        q = PO.read(prj, WELL, "cond")
+        assert q["summary"]["draw"] == 0 and bits(q["arrays"]["limits"], c["arrays"]["limits"])
+        # a sample's record without `limits`: the same rule on its draws
+        old = {k: v for k, v in s["arrays"].items() if k != "limits"}
+        assert bits(PO._draws_limits(old), s["arrays"]["limits"])
+        # conditionals written before block E3 with the settings in force: they load, their limits
+        # read 0 and 1, and they are out of date for that reason alone
+        PO.run(prj, WELL, "cond", p)
+        assert {PO.state(prj, WELL, k, p)["state"] for k in ("cond", "ccorr")} == {"done"}
+        for step in ("cond", "ccorr"):
+            _as_before_e3(prj, step)
+            q = PO.read(prj, WELL, step)
+            assert q["arrays"]["limits"].tolist() == [[0.0, 1.0]] * 10, step
+            assert q["summary"]["limits_from"] == "prior"
+            assert PO.state(prj, WELL, step, p) == {"state": "stale", "reasons": [
+                "the grid: ran over the range of the prior, now over that of the node's draws"]}
+            PO.run(prj, WELL, step, p)
+            assert PO.state(prj, WELL, step, p)["state"] == "done"
+        # and one with the old defaults, "best" and draw 0: also out of date by its settings
+        PO.run(prj, WELL, "cond", dict(p, **{PO.K_POINT: "best", PO.K_DRAW: 0}))
+        _as_before_e3(prj, "cond")
+        why = PO.state(prj, WELL, "cond", p)["reasons"]
+        assert [w.split(":")[0] for w in why] == [PO.K_DRAW, PO.K_POINT, "the grid"], why
+
+
+def test_t89t_sentences():
+    """Block E3, items 3 and 4: the grid's problem, the settings' numbers, a call's time."""
+    prj = clone("t89t")
+
+    def coarse():
+        return [q for q in PO.problems(prj, WELL, SHORT) if q["name"] == "The grid is too coarse"]
+    with cheap():
+        _node(prj)
+        PO.run(prj, WELL, "cond", SHORT)
+        rec = R.read(prj, "posteriors", _id(prj), "cond")
+        for more, word, need in (
+                (dict(grid_needed=None, grid_exceeds=True),
+                 "more than the largest grid (200 points) is needed", None),
+                (dict(grid_needed=90, grid_exceeds=False), "at least about 90 points", 90),
+                (dict(grid_needed=6950725066), "more than the largest grid (200 points)", None),
+                (dict(grid_needed=None, grid_exceeds=False), "steps there.", None)):
+            s = {k: v for k, v in rec["summary"].items() if k != "grid_exceeds"}
+            R.write(prj, "posteriors", _id(prj), "cond", rec["arrays"],
+                    dict(s, n_unresolved=3, **more), rec["params"], rec["inputs"], rec["needs"],
+                    "local", rec["timing"])
+            q = coarse()
+            assert len(q) == 1 and word in q[0]["what"] and "69507" not in str(q), q
+            assert q[0]["values"] == {"grid": 16, "grid_needed": need}, q
+    # one conditional that asks for more than the largest grid decides; else the largest number
+    n = np.array([0.3, 1e-3, 0.9])
+    assert PO._grid_needed(n, None, 50) == {"grid_needed": None, "grid_exceeds": True}
+    assert PO._grid_needed(n[[0, 2]], None, 50) == {"grid_needed": 99, "grid_exceeds": False}
+    assert PO._grid_needed(n[2:], None, 50) == {"grid_needed": None, "grid_exceeds": False}
+    with mock.patch.object(PO, "_extraction_differs", lambda cfg, man: [
+            {"key": "a.b", "project": 0.1 + 0.2, "bundle": None},
+            {"key": "a.c", "project": 128, "bundle": "median"}]):
+        lines = [q["line"] for q in PO.problems(prj, A1) if q["severity"] == "report"]
+    assert lines == ["a.b: 0.3 here, None in the model", "a.c: 128 here, median in the model"], lines
+    # the time of a call: the least of three of this process's CPU time, per thread; a machine
+    # that waits (a sleep: elapsed time, no CPU time) does not enter
+    import torch
+    clock, took = [0.0], [9.0, 4.0, 2.0, 7.0]       # CPU seconds: the untimed call, then three
+
+    class Slow(object):
+        def __init__(self, models, Z):
+            self.left = list(took)
+
+        def log_joint(self, U):
+            clock[0] += self.left.pop(0)
+            time.sleep(0.02)
+    fake = types.SimpleNamespace(process_time=lambda: clock[0])
+    z = np.zeros((2, 4, 3), dtype=np.float32)
+    with mock.patch.object(PS, "NodeDensity", Slow), mock.patch.object(PO, "time", fake), \
+            mock.patch.object(PO, "_models", lambda b: []), mock.patch.dict(PO._TIMED, clear=True):
+        sec, _when, threads = PO._seconds_per_call(None, "x", z, np.zeros((2, 10)), 2)
+    assert threads == torch.get_num_threads() and sec == 2.0 / threads, (sec, threads)
 
 
 # ------------------------------------------------------------------ T89n

@@ -44,7 +44,9 @@ What `narrow` cannot show: it is measured on the grid, so a conditional much
 narrower than one step has narrow between 0 and about 0.5 whatever its true
 width (where it falls between the points decides). It is then UNRESOLVED, as it
 must be, but `grid_needed` computed from it is only a first guess: evaluate
-again with that grid and look at `narrow` again.
+again with that grid and look at `narrow` again. A guess above MAX_G, the largest
+grid the configuration accepts, is not a number to act on (far below one step it
+grows without bound): `grid_needed` is then None and `grid_exceeds` True.
 
 Pure ASCII, LF only.
 """
@@ -55,12 +57,14 @@ import numbers
 import numpy as np
 
 from sbitool import progress as PG
+from sbitool import toolconfig
 from sbitool.problems import CANCELLED_WHAT, Cancelled, Refusal
 
 EPS = 1e-6               # margin from the box's faces [u]: density is -inf on them (block 84)
 NARROW_MIN = 0.6         # smallest resolved width [grid steps] (SPEC 85.2)
 MIN_STEP = 100 * 2.0 ** -24   # smallest grid step [u]: float32 rounding of a point <= 0.5 % of a step
 MIN_G = 2                # a grid has two ends
+MAX_G = toolconfig.row("inference.conditional.grid")["range"][1]   # the largest grid that can be set
 
 NAME_FEW = "Fewer than two parameters"
 NAME_DRAWS = "More conditioning draws than draws"
@@ -267,16 +271,31 @@ def evaluations(p_or_subset_size, G, N=None):
     return _int(N, "the number of conditioning draws", 0) * n_pairs * G * G
 
 
-def grid_needed(narrow, G):
-    """int: ceil(1 + (G - 1) NARROW_MIN / narrow), the points per axis that would bring a
-    conditional of width `narrow` [steps of a grid of G points] to NARROW_MIN steps.
-    None when narrow is 0 or not finite (all mass on one grid point: nothing can be
-    said). A first guess only when narrow is below about 0.5 (module docstring)."""
+def _points_needed(narrow, G):
+    """float: 1 + (G - 1) NARROW_MIN / narrow, not rounded [points per axis]; None when narrow
+    [grid steps] is 0 or not finite (all mass on one grid point: nothing can be said)."""
     G = _int(G, "the grid", MIN_G)
     narrow = float(narrow)
     if not (math.isfinite(narrow) and narrow > 0.0):
         return None
-    return int(math.ceil(1 + (G - 1) * (NARROW_MIN / narrow)))
+    return 1 + (G - 1) * (NARROW_MIN / narrow)
+
+
+def grid_needed(narrow, G):
+    """int: ceil(1 + (G - 1) NARROW_MIN / narrow), the points per axis that would bring a
+    conditional of width `narrow` [steps of a grid of G points] to NARROW_MIN steps.
+    None when that number exceeds MAX_G (`grid_exceeds` says so), and when narrow is 0 or
+    not finite (nothing can be said). A first guess only when narrow is below about 0.5
+    (module docstring)."""
+    need = _points_needed(narrow, G)
+    return None if need is None or need > MAX_G else int(math.ceil(need))
+
+
+def grid_exceeds(narrow, G):
+    """bool: whether the number `grid_needed` would give exceeds MAX_G, the maximum of the
+    configuration's inference.conditional.grid. False when nothing can be said."""
+    need = _points_needed(narrow, G)
+    return need is not None and need > MAX_G
 
 
 def resolved(narrow, r=None):
