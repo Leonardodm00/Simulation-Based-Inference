@@ -377,7 +377,8 @@ def test_te5e_detached():
     assert d["running"] == run and _pid_alive(run["pid"]), (d["running"], run)
     assert any(s["state"] == "running" for s in d["stages"]), d["stages"]
     seq = int(X._read_text(os.path.join(run["out_dir"], "sequencer.pid")))
-    assert _pid_alive(seq) and os.getsid(seq) != os.getsid(0)
+    assert _pid_alive(seq) and os.getsid(seq) == seq
+    assert os.getsid(run["pid"]) == run["pid"], "it shares its starter's terminal and signals"
     exc = _refused(X.start, prj)
     assert exc.name == "A run is in progress" and len(X._out_dirs(prj)) == 1, exc
     # past the problems too: the lock itself refuses
@@ -485,7 +486,7 @@ def test_te5g_job_folder():
         assert _refused(X.job_folder, prj, bad).key == "dest", bad
     assert _files(dest) == before
     cfg["paths"]["sbi_dir"] = "/home/caf\u00e9/SBI"
-    prj = _new("te5g", cfg)                      # ASCII in the file (\\u00e9), not in the commands
+    prj = _new("te5g", cfg)                      # ASCII in the file (an escape), not in the commands
     assert "plain ASCII" in _refused(X.job_folder, prj, dest + "4").line
     assert not os.path.exists(dest + "4")
     print("[TE5g] %d commands, ASCII and LF; the dry run accepted as written" % len(run))
