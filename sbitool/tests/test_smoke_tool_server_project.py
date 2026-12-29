@@ -21,6 +21,7 @@ Checks
                            logs/runs.jsonl; a finished job forgotten
     test_t93f_meanwhile    what is answered and what is refused during a run
     test_te1_exclusions     block E1: the lists of one recording set, shown, sent and reset
+    test_te2_left_out       block E2: the same mechanism for the subregions left out of the posterior
     test_t93g_set_value    another section's span beyond the recording; a refused value
     test_t93h_dynamics     dyn_engine's two steps as jobs on written Processing records
     test_t93i_ptrain       a ptrain recording over a real socket: prepare, filt, ref, det,
@@ -1527,7 +1528,35 @@ def test_te1_exclusions():
           "was; a page's list becomes the mapping for the run and the job")
 
 
-CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith(("test_t93", "test_te1"))]
+def test_te2_left_out():
+    """block E2 over the server: `left_out_here` is one more by_recording row, set, shown, sent
+    with a run and reset for one recording by block E1's code."""
+    L, other = T.LEFT_OUT_HERE, "b/r2"
+    prj = _project("te2", names=("r1", "r2"))
+    c = _open(prj)
+    assert c.call("config", "set_value", key=L, value=[5, 2], subject=SUBJ)[L] == [2, 5]
+    assert c.call("config", "set_value", key=L, value=[7], subject=other)[L] == [7]
+    assert T.stored(prj) == {L: {SUBJ: [2, 5], other: [7]}}, T.stored(prj)
+    _problem(c.call("config", "set_value", 400, key=L, value=[1]), key=L)     # whose list?
+    r, = [r for r in c.call("config", "params", section="inference", subject=SUBJ)
+          if r["id"] == "left_out_here"]
+    assert (r["key"], r["kind"], r["default"]) == (L, "ids", []), r
+    for subject, want in ((SUBJ, [2, 5]), (other, [7]), ("b/r3", [])):
+        assert c.call("config", "values", section="inference", subject=subject)[L] == want
+    eng, seen = SP.engines(prj)["posteriors"], []
+
+    def run(project, subject, step, params=None, **_k):
+        seen.append(params)
+        return {}
+    with mock.patch.object(eng._module(), "run", run):
+        eng.run(SUBJ, "windows", params={L: [9]})
+    assert seen == [{L: {SUBJ: [9], other: [7]}}], seen
+    assert c.call("config", "reset", key=L, subject=SUBJ)[L] == []
+    assert T.stored(prj) == {L: {other: [7]}}
+
+
+CHECKS = [(k, v) for k, v in list(globals().items())
+          if k.startswith(("test_t93", "test_te1", "test_te2"))]
 
 
 def main():

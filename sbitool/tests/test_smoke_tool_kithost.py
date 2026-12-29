@@ -18,7 +18,7 @@ Checks
     test_t96b_node         host.test.mjs (T96c to T96h on a stand-in server) and
                            figures.test.mjs; the kit's own check of the demo with
                            and without a host
-    test_t96c_rows         the 73 rows of the configuration against the five
+    test_t96c_rows         the 76 rows of the configuration against the five
                            layouts: declared, or listed by key; 95 for the PCA's
                            variance refused through the server
     test_t96e_record       a record of `rates` and arrays of the four wire dtypes
@@ -96,7 +96,8 @@ BANK = {"w_size": 0.02, "W": 32}         # a bank's sidecar: the values of the p
 _TMP = []
 # the rows whose controls come with blocks 98 (2), 99 (1) and 101 (6): until then the host tells them as `unlisted`
 # excluded_here, dropped_here: block E1 (2026-12-29), the exclusions of one recording; their controls come with wave G
-LATER = {"excluded_here", "dropped_here", "raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
+# left_out_here: block E2 (2026-12-29), the subregions of one recording left out of the posterior; its control comes with wave G
+LATER = {"excluded_here", "dropped_here", "left_out_here", "raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
          "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
 # Processing's records in the value forms of its frame's layout (block 98, commit A: the head of proc_layout.js and the
@@ -342,11 +343,11 @@ def test_t96c_rows():
             assert q["id"] != q["key"], q["key"]        # every row has its id (block 96b, E-a)
             (declared if '"%s"' % q["key"] in text else listed).append(q["id"])
     # the nine of blocks 98, 99 and 101 until their frames declare them
-    assert set(listed) <= LATER and len(declared) + len(listed) == len(T.KEYS) == 75, listed
+    assert set(listed) <= LATER and len(declared) + len(listed) == len(T.KEYS) == 76, listed
     TS, prj, c = _app("t96c")
     b = c.call("config", "set_value", 400, key="dynamics.pca.variance_fraction", value=95)
     assert b["problem"]["key"] == "dynamics.pca.variance_fraction" and T.stored(prj) == {}, b
-    print("[T96c] 73 rows: %d declared by a frame, %d not yet (%s)" % (
+    print("[T96c] 76 rows: %d declared by a frame, %d not yet (%s)" % (
         len(declared), len(listed), ", ".join(listed)))
 
 
