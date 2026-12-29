@@ -14,6 +14,13 @@ Notation (block 84's; units in brackets; shapes in parentheses; axes 0-based in 
     W, fs_ifr     a window's length [bins]; the trace's rate [Hz]; W / fs_ifr a window's length [s]
     u             (p,) a point of the open unit box, the coordinate of every density and draw;
                   theta_k = lo_k + u_k (hi_k - lo_k) the physical value [the parameter's unit]
+    r, C, j, c_j  a recording; the number of subregions of its partition, the bundle's n_subsets;
+                  j = 0 .. C - 1 a subregion's index there, in the extractor's order; the id of its
+                  centre electrode
+    E_r, D_r      r's electrodes excluded before the partition; the centres of its subregions
+                  discarded after it, in every layout (toolconfig.exclusions, block E1)
+    L_r           the centres of r's subregions left out of the posterior: the other layouts keep
+                  them, no network here is given their windows (block E2)
     x_i, z_{m,i}  (W,) window i [spikes per bin per electrode]; (d_z,) member m's embedding of it
     log q_E       logsumexp_m log q_m(u | x_i) - log M [nats]
     I_n, |I_n|    the node's used windows and their number `n_used`
@@ -22,6 +29,11 @@ Notation (block 84's; units in brackets; shapes in parentheses; axes 0-based in 
     C_n, u_n      the candidates (each window's K_h draws of highest log q_E); the best of them
     S             the draws of pi_n: chains x draws per chain
     G, N          the conditionals' grid [points per axis]; the conditioning draws
+    U             (S, p) the kept draws of pi_n(u) = p(u | x_i, i in I_n), the record `sample`'s
+    [lo_k, hi_k]  the conditionals' grid on axis k, in u: poststruct.limits(U)[k], the range of
+                  the draws widened by 5 % of it on each side, within [0, 1] (computed level: it
+                  depends on the draws, not on pi_n alone); for `cond` at the best vector, which
+                  needs no draws of pi_n, the same rule on C_n's points
 
 Parts. `sample` (one part's unit: a group of chains, poststruct.group_slices) and `ccorr` (one
 condition) are computed unit by unit into files results/nodes/<id>/parts/<step>-<key>/
@@ -56,8 +68,9 @@ LAYOUT_ID, LAYOUT_NAME = "posteriors", "Posteriors"
 SUBJECT = {True: "a node", False: "a recording"}
 
 _I, _N, _C = "inference.", "inference.node.", "inference.conditional."
-K_START, K_END, K_EXCLUDED = _I + "span.start_s", _I + "span.end_s", \
-    "processing.excluded_electrodes"
+K_START, K_END = _I + "span.start_s", _I + "span.end_s"
+K_EXCLUDED, K_EXCLUDED_HERE = toolconfig.EXCLUDED, toolconfig.EXCLUDED_HERE     # E_r's two lists
+K_DISCARDED, K_LEFT_OUT = toolconfig.DROPPED_HERE, toolconfig.LEFT_OUT_HERE     # D_r, L_r
 K_N_POST, K_SEED, K_BINS = _I + "n_post", _I + "seed", _I + "summaries.bins"
 K_LOCAL_K, K_LOCAL_LEVEL = "diagnostics.local.n_neighbors", "diagnostics.local.band_level"
 K_FLAGGED, K_CANDIDATES = _N + "exclude_flagged", _N + "candidates_per_window"
@@ -65,14 +78,19 @@ K_CHAINS, K_WARMUP, K_KEEP = _N + "chains", _N + "warmup", _N + "draws_per_chain
 K_WHITEN = _N + "whiten"
 K_POINT, K_DRAW, K_N, K_GRID = _C + "point", _C + "draw", _C + "n_draws", _C + "grid"
 
-GRID_LO, GRID_HI = 0.0, 1.0     # the conditionals' grid spans the prior's bounds, in u (ruling P7)
+GRID_LO, GRID_HI = 0.0, 1.0     # in u: the grid of the conditionals' records written before block
+                                # E3, the prior's bounds (ruling P7); no new record uses them
+FROM_DRAWS, FROM_CANDIDATES, FROM_PRIOR = "draws", "candidates", "prior"    # `limits_from`
+_RANGE_OF = {FROM_DRAWS: "the node's draws", FROM_CANDIDATES: "the windows' candidates",
+             FROM_PRIOR: "the prior"}
 BEAT_NATS = 1.0                 # a draw this much above u_n is said in the record
 SRC_DIGITS = 12                 # of a source digest, in the name "draws:<...>"
 KEY_DIGITS = 16                 # of a parts folder's key
 PARTS = "parts"
 STEPS_WITH_PARTS = ("sample", "ccorr")
+FED, LEFT_OUT, DISCARDED = "fed", "left_out", "discarded"      # a subregion's `state`
 TIMED_WINDOWS = 50              # above it a call is timed on this many windows and scaled
-TIMED_CALLS = 3
+TIMED_CALLS = 3                 # of which the least is kept
 _NO_FILE = "0" * 64             # the digest of a model or a record that is not there
 
 NOTE_SAMPLE = ("the length of the run is fixed; how many EFFECTIVE draws it gives depends on how "
@@ -81,6 +99,8 @@ NOTE_NONE = "not estimated"
 NOTE_HPC = "this is this computer's time, not the cluster's; one part takes seconds_per_part"
 NAME_RECORDING = "The recording cannot be used"
 NAME_NO_LOCAL = "The local calibration cannot run"
+NAME_UNUSABLE = "The draws cannot be used yet"
+NAME_POINT = "The conditioning point may not be typical"
 
 
 class PosteriorsRefused(Refusal):
@@ -99,6 +119,11 @@ def _num(v):
     """A float for a summary, None when it is not finite (plain JSON)."""
     v = float(v)
     return v if math.isfinite(v) else None
+
+
+def _shown(v):
+    """A setting's value in a sentence: a float with %g (0.3, not 0.30000000000000004)."""
+    return "%g" % v if isinstance(v, float) else "%s" % (v,)
 
 
 def _now_utc():
@@ -294,10 +319,44 @@ def _extraction_differs(cfg, manifest):
     return out
 
 
+def _kept(centers, discarded, left_out):
+    """(kept, absent) of windows.kept_subregions for the partition with the centres c_j =
+    centers[j], D_r = `discarded` and L_r = `left_out`: the indices j whose centre is in neither;
+    the listed ids that are the centre of no subregion. Refused when no subregion is kept, with
+    the key of the list that removes the last one: D_r is applied first, so L_r's unless D_r
+    alone holds every centre."""
+    from sbitool import windows
+    try:
+        return windows.kept_subregions(centers, set(discarded) | set(left_out))
+    except windows.NoSubregion as exc:
+        alone = set(centers) <= set(discarded)
+        raise PosteriorsRefused("No subregion is left", "all %d subregions are %s"
+                                % (len(centers), "discarded" if alone else
+                                   "discarded or left out" if set(centers) & set(discarded) else
+                                   "left out"), "No window of this recording would be given to "
+                                "the networks: keep at least one subregion.",
+                                key=K_DISCARDED if alone else K_LEFT_OUT,
+                                values={"subregions": len(centers)}) from exc
+
+
 def _compute_windows(ctx):
-    """x (n, W) f4 and trace (n_sub, K) f4 [spikes per bin per electrode]; subregion, window_idx
-    (n,) i8; t_start_s (n,) f8 [s]: the windows of the bundle's extraction with t_start >= t_a and
-    t_start + W / fs_ifr <= t_b, the span [t_a, t_b] [s].
+    """The windows given to the encoder and the NPE; no network is run here.
+
+    x (n, W) f4 and trace (C, K) f4 [spikes per bin per electrode], K the recording's bins, the
+    traces of the whole partition; subregion, window_idx (n,) i8; t_start_s (n,) f8 [s]: the
+    windows of the bundle's extraction with t_start >= t_a and t_start + W / fs_ifr <= t_b, the
+    span [t_a, t_b] [s], whose subregion's centre is in neither D_r nor L_r. The partition is
+    formed with E_r left out, and D_r and L_r remove WINDOWS from it: `subregion` is j, the index
+    in the partition before any removal, so a node that names subregion j means the same one
+    whatever is discarded or left out. (It does change with the partition: `partition_of`.)
+
+    In the summary: `subregions`, for every j its index, center, members, state (FED, LEFT_OUT or
+    DISCARDED; DISCARDED for a centre in both lists) and n_windows; per_subregion (C,), the same
+    numbers; n the windows kept, n_span those whole in the span before the removal; excluded = E_r;
+    discarded, left_out: the centres of D_r and of L_r that are the centre of a subregion, and
+    discarded_absent, left_out_absent those that are not; partition_of: the digest of E_r and the
+    bundle's extraction (what the partition of r is formed with): two records of r with one digest
+    number the same subregions.
 
     t_b = min(`inference.span.end_s`, T_rec), T_rec the recording's duration [s] (None: T_rec):
     one span serves the whole project, so an end beyond a shorter recording is clipped, as
@@ -324,10 +383,13 @@ def _compute_windows(ctx):
         ctx.check()
         desc = s.describe()
         held = {e["id"] for e in desc["recording"]["electrodes"]}
-        listed = ctx.params[K_EXCLUDED]
-        s.set_excluded([e for e in listed if e in held])
+        out = toolconfig.exclusions(ctx.cfg, ctx.subject, held)
+        discarded, left_out = out["dropped"], ctx.params[K_LEFT_OUT]
+        s.set_excluded(out["excluded"])
         rep.start("windows", total=1)
-        subs, tr = s.subregions(), s.traces()
+        subs = s.subregions()           # the whole partition: the session is told of no discard
+        kept, absent = _kept([q["center"] for q in subs], discarded, left_out)
+        tr = s.traces()
         T_rec, window_s, fs = desc["recording"]["duration_s"], desc["window_s"], tr["fs_ifr_hz"]
         a, e = ctx.params[K_START], ctx.params[K_END]
         clipped = e is not None and float(e) > T_rec
@@ -343,21 +405,32 @@ def _compute_windows(ctx):
         raise PosteriorsRefused(NAME_RECORDING, _first_line(exc), "The recording, its source's "
                                 "options or the span do not fit what the model's file asks "
                                 "for.") from exc
-    keep = (ids["t_start_s"] >= a) & (ids["t_start_s"] + window_s <= e)
-    if not keep.any():
+    whole = (ids["t_start_s"] >= a) & (ids["t_start_s"] + window_s <= e)
+    if not whole.any():
         raise PosteriorsRefused("No whole window in the span", "a window is %g s long%s"
                                 % (window_s, ", the recording lasts %g s" % T_rec if clipped
                                    else ""), "Widen the span, or use a longer recording.", key=K_START,
                                 values={"start_s": a, "end_s": e, "window_s": window_s,
                                         "T_rec_s": T_rec})
+    keep = whole & np.isin(ids["subregion"], kept)
     arrays = {"x": x[keep], "trace": np.asarray(tr["x"], dtype=np.float32)}
     arrays.update((k, ids[k][keep]) for k in session.WINDOW_KEYS)
-    summary = {"rec": ctx.subject, "n": int(keep.sum()), "n_sub": len(subs),
-               "per_subregion": np.bincount(arrays["subregion"], minlength=len(subs)).tolist(),
+    per = np.bincount(arrays["subregion"], minlength=len(subs)).tolist()
+    summary = {"rec": ctx.subject, "n": int(keep.sum()), "n_span": int(whole.sum()),
+               "n_sub": len(subs), "per_subregion": per,
                "T_rec": T_rec, "window_s": window_s, "fs_ifr_hz": fs, "W": W, "span_s": [a, e],
                "span_clipped": clipped,
-               "excluded": s.excluded, "excluded_absent": sorted(set(listed) - held),
-               "subregions": [{k: q[k] for k in ("index", "center", "members")} for q in subs],
+               "excluded": s.excluded, "excluded_absent": out["excluded_absent"],
+               "discarded": [c for c in discarded if c not in absent],
+               "discarded_absent": [c for c in discarded if c in absent],
+               "left_out": [c for c in left_out if c not in absent],
+               "left_out_absent": [c for c in left_out if c in absent],
+               "partition_of": cache.key("partition", {"excluded": s.excluded,
+                                                       "extraction": b.manifest["extraction"]}),
+               "subregions": [dict({k: q[k] for k in ("index", "center", "members")},
+                                   state=DISCARDED if q["center"] in discarded else
+                                   LEFT_OUT if q["center"] in left_out else FED,
+                                   n_windows=per[q["index"]]) for q in subs],
                "extraction_differs": _extraction_differs(ctx.cfg, b.manifest)}
     rep.finish()
     return arrays, summary, ()
@@ -702,7 +775,8 @@ class _SampleUnits(_Units):
         rep.finish()
 
     def merge(self, ctx):
-        """u (S, p) f4 chain by chain, log_joint (S,) f8 [nats], chain (S,) i8, rhat, ess (p,).
+        """u (S, p) f4 chain by chain, log_joint (S,) f8 [nats], chain (S,) i8, rhat, ess (p,),
+        limits (p, 2) f8: the range of these draws (`_draws_limits`), the grid of `cond` and `ccorr`.
         Summary `whitened`: per group, whether its kept draws were made in whitened coordinates (a
         group whose covariance does not allow it goes on in u); None for exact draws."""
         names, _bounds = _parameters(self.bundle)
@@ -749,7 +823,15 @@ class _SampleUnits(_Units):
                                      "chains": C, "draws_per_chain": keep}})
         top = float(np.max(J))
         summary.update(J_max_draw=top, draw_beats_best=bool(top > J_best + BEAT_NATS))
-        return {"u": U, "log_joint": J, "chain": chain, "rhat": rhat, "ess": ess}, summary, ()
+        return {"u": U, "log_joint": J, "chain": chain, "rhat": rhat, "ess": ess,
+                "limits": PS.limits(U)}, summary, ()
+
+
+def _draws_limits(sample_arrays):
+    """(p, 2) f8, in u: [lo_k, hi_k] of the node's draws, as its record `sample` holds them; of a
+    record written before block E3, by the same rule from its draws."""
+    lim = sample_arrays.get("limits")
+    return PS.limits(sample_arrays["u"]) if lim is None else np.asarray(lim, dtype=np.float64)
 
 
 class _CcorrUnits(_Units):
@@ -761,9 +843,10 @@ class _CcorrUnits(_Units):
         self.sample = sample_rec
         N, S = cfg[K_N], sample_rec["summary"]["S"]
         self.index = CO.condition_indices(S, N, cfg[K_SEED])    # refuses N > S
+        self.limits = _draws_limits(sample_rec["arrays"])
         _Units.__init__(self, project, node_rec["summary"]["id"], "ccorr", N,
                         {"sample": sample_rec["outputs"]["npz_sha256"], "G": cfg[K_GRID],
-                         "subset": None, "seed": cfg[K_SEED]})
+                         "subset": None, "seed": cfg[K_SEED], "limits": self.limits.tolist()})
 
     def done(self, u):
         st = _Part(self.file(u)).load()
@@ -780,34 +863,42 @@ class _CcorrUnits(_Units):
         rep = _reporter(ctx, "pairs")
         rep.start("pairs", total=per * len(units))
         for k, u in enumerate(units):
-            CO.correlations_at(density, U[self.index[u:u + 1]], self.cfg[K_GRID], lo=GRID_LO,
-                               hi=GRID_HI, checkpoint=_Part(self.file(u)), cancel=ctx.cancel,
+            CO.correlations_at(density, U[self.index[u:u + 1]], self.cfg[K_GRID],
+                               lo=self.limits[:, 0], hi=self.limits[:, 1],
+                               checkpoint=_Part(self.file(u)), cancel=ctx.cancel,
                                progress=None if ctx.progress is None else
                                lambda r: rep.update(done=k * per + r["done"]))
         rep.finish()
 
     def merge(self, ctx):
         """Rc, se (p, p) f8, n_resolved (p, p) i8, condition (N,) i8 into the sample's draws,
-        r, narrow (N, n_pairs) f4: block 85's correlations_at, unresolved ones included."""
+        r, narrow (N, n_pairs) f4: block 85's correlations_at, unresolved ones included; limits
+        (p, 2) f8: the grid, over the node's draws. `draws_sha256`: the digest of these draws;
+        `draws_usable`: False when they do not mix, `reasons` then says why."""
         parts = [_Part(self.file(u)).load() for u in range(self.n)]
         r, narrow = (np.concatenate([q[k] for q in parts]) for k in ("r", "narrow"))
         s = self.sample["summary"]
         avg = CO.average(r, narrow, max(s["ess_min"] or 0.0, 1.0))
         summary = _titled(self.info, N=self.n, G=self.cfg[K_GRID], S=s["S"],
                           unresolved_share=avg["unresolved_share"], ess=s["ess_min"],
-                          grid_needed=_grid_needed(narrow, r, self.cfg[K_GRID]),
-                          narrow_min=CO.NARROW_MIN,
-                          mixed=s["mixed"], reasons=s["reasons"])
+                          narrow_min=CO.NARROW_MIN, limits_from=FROM_DRAWS,
+                          draws_sha256=self.sample["outputs"]["npz_sha256"],
+                          **_grid_needed(narrow, r, self.cfg[K_GRID]),
+                          mixed=s["mixed"], draws_usable=s["mixed"], reasons=s["reasons"])
         return {"Rc": avg["R"], "se": avg["se"], "n_resolved": avg["n_resolved"],
-                "condition": self.index, "r": r, "narrow": narrow}, summary, ()
+                "condition": self.index, "r": r, "narrow": narrow, "limits": self.limits}, \
+            summary, ()
 
 
 def _grid_needed(narrow, r, G):
-    """The largest of conditionals.grid_needed over the unresolved conditionals: "at least about"
-    this grid; None when all are resolved or nothing can be said."""
-    bad = np.asarray(narrow)[~CO.resolved(narrow, r)]
-    need = [g for g in (CO.grid_needed(v, G) for v in bad.ravel()) if g is not None]
-    return max(need) if need else None
+    """{"grid_needed", "grid_exceeds"} over the unresolved conditionals. grid_exceeds: at least one
+    asks for more points than the largest grid that can be set (CO.MAX_G); grid_needed is then
+    None. Else grid_needed is the largest of conditionals.grid_needed, "at least about" this grid;
+    None when all are resolved or nothing can be said."""
+    bad = np.asarray(narrow)[~CO.resolved(narrow, r)].ravel()
+    beyond = any(CO.grid_exceeds(v, G) for v in bad)
+    need = [] if beyond else [g for g in (CO.grid_needed(v, G) for v in bad) if g is not None]
+    return {"grid_needed": max(need) if need else None, "grid_exceeds": beyond}
 
 
 def _units(ctx):
@@ -868,32 +959,49 @@ def _compute_structure(ctx, node):
 
 
 def _compute_cond(ctx):
-    """conditionals.distributions at u*, the best vector or a chosen draw."""
+    """conditionals.distributions of p(u | x_i, i in I_n) at u*: a draw of it, or the best vector.
+
+    Point "draw": u* = u^(j), j = `inference.conditional.draw`, or, when that is None, the FIRST of
+    the conditioning draws of `ccorr`, condition_indices(S, N, seed)[0] (it does not depend on N),
+    so that what is shown is one of the conditions the averaged matrix holds; the grid spans the
+    node's draws (`_draws_limits`).
+    Point "best": u* = u_n; the node's draws are not read, and the grid spans C_n's points by the
+    same rule.
+    Given u*, the conditionals are evaluations of pi_n on the grid, exact up to it whatever the
+    draws: draws that do not mix are no reason to refuse. What depends on them is how typical u* is
+    of pi_n, and the grid's limits: `draws_usable` is then False (None at "best", which uses no
+    draws) and `reasons` says why, as in `ccorr`.
+    limits (p, 2) f8 in the arrays; `limits_from` and `draws_sha256` (None at "best") say of what."""
     b = _bundle(ctx.project)
     na, ns = _need(ctx, "node")
     G, chosen = ctx.params[K_GRID], ctx.params[K_POINT] == "draw"
-    more = {"mixed": None, "reasons": []}
+    draw, more = None, {"mixed": None, "draws_usable": None, "reasons": []}
     if chosen:
-        sa, ss = _need(ctx, "sample")
-        u_star = sa["u"][ctx.params[K_DRAW]].astype(np.float64)
-        more = {"mixed": ss["mixed"], "reasons": ss["reasons"]}
+        rec = ctx.need(LAYOUT_ID, "sample")
+        sa, ss = rec["arrays"], rec["summary"]
+        draw = ctx.params[K_DRAW]
+        if draw is None:
+            draw = int(CO.condition_indices(ss["S"], 1, ctx.cfg[K_SEED])[0])
+        u_star, lim = sa["u"][draw].astype(np.float64), _draws_limits(sa)
+        more = {"mixed": ss["mixed"], "draws_usable": ss["mixed"], "reasons": ss["reasons"]}
     else:
-        u_star = na["best_u"]
+        u_star, lim = na["best_u"], PS.limits(na["cand_u"])
     density = PS.NodeDensity(_models(b), na["z"])
     density.offset = ns["J_best"]
-    d = CO.distributions(density, u_star, G, lo=GRID_LO, hi=GRID_HI, progress=ctx.progress,
+    d = CO.distributions(density, u_star, G, lo=lim[:, 0], hi=lim[:, 1], progress=ctx.progress,
                          cancel=ctx.cancel)
     arrays = {k: d[k] for k in ("grid", "one", "two", "narrow_one", "narrow_two")}
-    arrays.update(u_star=u_star, theta_star=PS.to_physical(u_star[None], _parameters(b)[1])[0])
+    arrays.update(u_star=u_star, theta_star=PS.to_physical(u_star[None], _parameters(b)[1])[0],
+                  limits=lim)
     every = np.concatenate([d["narrow_one"], d["narrow_two"]])
-    return arrays, _titled(ns, point=ctx.params[K_POINT],
-                           draw=ctx.params[K_DRAW] if chosen else None, G=G,
+    return arrays, _titled(ns, point=ctx.params[K_POINT], draw=draw, G=G,
                            J_at_point=_num(d["log_joint_at_point"] + ns["J_best"]),
                            n_unresolved=int((~CO.resolved(d["narrow_two"])).sum()),
                            n_unresolved_one=int((~CO.resolved(d["narrow_one"])).sum()),
-                           n_pairs=len(d["narrow_two"]), grid_needed=_grid_needed(every, None, G),
-                           narrow_min=CO.NARROW_MIN,
-                           **more), ()
+                           n_pairs=len(d["narrow_two"]), narrow_min=CO.NARROW_MIN,
+                           limits_from=FROM_DRAWS if chosen else FROM_CANDIDATES,
+                           draws_sha256=rec["outputs"]["npz_sha256"] if chosen else None,
+                           **_grid_needed(every, None, G), **more), ()
 
 
 # ------------------------------------------------------------------ the layout
@@ -905,7 +1013,8 @@ _COVERAGE = ("diagnostics", "coverage")
 RECORDING_STEPS = ("windows", "draws", "gate", "summaries", "local", "ppc")
 NODE_STEPS = ("node", "sample", "structure", "cond", "ccorr")
 STEPS = (
-    stepping.Step("windows", "Windows of the span", (), (K_START, K_END, K_EXCLUDED)),
+    stepping.Step("windows", "Windows of the span", (),
+                  (K_START, K_END, K_EXCLUDED, K_EXCLUDED_HERE, K_DISCARDED, K_LEFT_OUT)),
     stepping.Step("draws", "Posterior draws", (_nd("windows"),), (K_N_POST, K_SEED)),
     stepping.Step("gate", "Misspecification check", (_nd("windows"),), ()),
     stepping.Step("summaries", "Summaries", (_nd("draws"),), (K_BINS,)),
@@ -1068,10 +1177,23 @@ def parts(project, subject, step, params=None):
 
 
 # ------------------------------------------------------------------ public: states and results
+def _other_grid(project, subject, step, cfg):
+    """The reason why a record of `cond` or `ccorr` is out of date although its settings are the
+    current ones: it was written before block E3, on the grid over the prior's range. None when it
+    was not, or when there is no record."""
+    rec = R.read_record(project, LAYOUT_ID, subject, step)
+    if rec is None or "limits_from" in rec["summary"]:
+        return None
+    now = FROM_CANDIDATES if step == "cond" and cfg[K_POINT] == "best" else FROM_DRAWS
+    return "the grid: ran over the range of %s, now over that of %s" % (_RANGE_OF[FROM_PRIOR],
+                                                                       _RANGE_OF[now])
+
+
 def states(project, subject, params=None):
     """{step id: {"state", "reasons"}} of the steps of a recording or of a node. For a node also
     the members' draws count: one not done makes every step with a record stale, reason
-    "<subject>: Posterior draws <not run | stale>"."""
+    "<subject>: Posterior draws <not run | stale>"; and a record of `cond` or `ccorr` on the
+    prior's range (written before block E3) is stale, whatever its settings."""
     subject, node = _subject(project, subject)
     cfg, _context = _config(project, params)
     if node is None:
@@ -1081,6 +1203,10 @@ def states(project, subject, params=None):
         out.setdefault("local", {"state": "not_run", "reasons": []})
         return {s: out[s] for s in RECORDING_STEPS}
     out = stepping.states(_layout(node, None, cfg), project, subject, cfg)
+    for step in ("cond", "ccorr"):
+        why = _other_grid(project, subject, step, cfg)
+        if why is not None:
+            out[step] = {"state": "stale", "reasons": out[step]["reasons"] + [why]}
     extra = _member_reasons(project, node, cfg)
     if extra:
         for st in out.values():
@@ -1102,10 +1228,16 @@ def state(project, subject, step, params=None):
 
 def read(project, subject, step):
     """The step's record with its arrays, or None (results.read); a node by its description or its
-    id."""
+    id. A record of `cond` or `ccorr` written before block E3 names no grid: its limits are read as
+    0 and 1 on every axis, `limits_from` "prior" (`states` says that it is out of date)."""
     if _is_node(subject):
         subject = _subject(project, subject)[0]
-    return R.read(project, LAYOUT_ID, subject, step)
+    rec = R.read(project, LAYOUT_ID, subject, step)
+    if rec is not None and step in ("cond", "ccorr") and "limits_from" not in rec["summary"]:
+        p = rec["arrays"]["u_star" if step == "cond" else "Rc"].shape[0]
+        rec["arrays"]["limits"] = np.tile([GRID_LO, GRID_HI], (p, 1))
+        rec["summary"]["limits_from"] = FROM_PRIOR
+    return rec
 
 
 results = read                  # the entry's name of it
@@ -1137,11 +1269,31 @@ def _local_lacks(project, cfg):
     return None
 
 
+def _absent_subregions(project, subject, cfg, s):
+    """The advices on the centres of D_r and L_r that name no subregion of the partition, from
+    the summary `s` of the record `windows` (None without one). Nothing when that record is not
+    done, its partition or its lists being then others, or was written before block E2."""
+    if not s or not (s.get("discarded_absent") or s.get("left_out_absent")) or stepping.states(
+            _layout(None, "windows"), project, subject, cfg)["windows"]["state"] != "done":
+        return []
+    out = []
+    if s["discarded_absent"]:
+        out.append(toolconfig.drop_absent_problem(s["discarded_absent"]))
+    if s["left_out_absent"]:
+        out.append(problem("A subregion left out no longer exists", "no subregion has the centre "
+                           "%s" % ", ".join(str(c) for c in s["left_out_absent"]),
+                           "The partition has changed since it was left out: nothing is left out "
+                           "for it. Remove it from the list.", key=K_LEFT_OUT, severity="advise"))
+    return out
+
+
 def problems(project, subject, params=None):
     """[problems.problem] of the values in force, without running a step: what a run would refuse
     ("refuse"), what the existing records advise ("advise"), and the Processing settings that
-    differ from the model's extraction ("report": never applied). Of a recording also what `local`
-    lacks in Network diagnostics ("advise": it stops that step alone, never the others)."""
+    differ from the model's extraction ("report": never applied). Of a recording also the centres
+    listed in D_r and L_r that are no longer the centre of a subregion, known from its record
+    `windows` when that is done ("advise"), and what `local` lacks in Network diagnostics
+    ("advise": it stops that step alone, never the others)."""
     out = []
     try:
         subject, node = _subject(project, subject)
@@ -1166,8 +1318,9 @@ def problems(project, subject, params=None):
         else:
             for d in _extraction_differs(cfg, b.manifest):
                 advise("Processing differs from the model", "%s: %s here, %s in the model"
-                       % (d["key"], d["project"], d["bundle"]), "The windows are cut with the "
-                       "model's value, not with Processing's.", d["key"], "report")
+                       % (d["key"], _shown(d["project"]), _shown(d["bundle"])), "The windows are "
+                       "cut with the model's value, not with Processing's.", d["key"], "report")
+        out += _absent_subregions(project, subject, cfg, summary("windows"))
         g = summary("gate")
         if g is not None and g["verdict"] == "above":
             advise("Many windows are flagged", "%d of %d windows" % (g["n_flagged"], g["n"]),
@@ -1189,10 +1342,15 @@ def problems(project, subject, params=None):
     s = summary("sample")
     if s is not None:
         if not s["mixed"]:
-            advise("The draws cannot be used yet", s["reasons"][0], "Draw more per chain, or run "
+            advise(NAME_UNUSABLE, s["reasons"][0], "Draw more per chain, or run "
                    "it on the cluster. Chains that agree would still not exclude a mode that none "
                    "of them started near.", K_KEEP,
                    values={"draws_per_chain": cfg[K_KEEP]})
+            if cfg[K_POINT] == "draw":
+                advise(NAME_POINT, "; ".join(s["reasons"]), "The conditionals are exact at their "
+                       "point, but the point is one of draws that do not mix yet: it may not be "
+                       "typical of the node's posterior, and the grid spans these draws. The best "
+                       "candidate needs no draws and can be chosen instead.", K_POINT)
         if s["draw_beats_best"]:
             advise("A draw is better than the best vector", "%.1f nats above it"
                    % (s["J_max_draw"] - s["J_best"]), "The best vector is the best of the "
@@ -1209,11 +1367,15 @@ def problems(project, subject, params=None):
                                             "conditionals" % (100 * q["unresolved_share"])))):
         q = summary(step)
         if q is not None and line(q)[0]:
+            # a record written before block E3 may hold a number above the largest grid
+            need = q["grid_needed"]
+            beyond = q.get("grid_exceeds", need is not None and need > CO.MAX_G)
+            need = None if beyond else need
             advise("The grid is too coarse", "%s: %s not resolved" % (_step(step).name, line(q)[1]),
                    "The posterior is narrower than the grid's steps there%s."
-                   % ("" if q["grid_needed"] is None else ": a grid of at least about %d points is "
-                      "needed" % q["grid_needed"]), K_GRID,
-                   values={"grid": q["G"], "grid_needed": q["grid_needed"]})
+                   % (": more than the largest grid (%d points) is needed" % CO.MAX_G if beyond
+                      else "" if need is None else ": a grid of at least about %d points is "
+                      "needed" % need), K_GRID, values={"grid": q["G"], "grid_needed": need})
     return out
 
 
@@ -1223,8 +1385,20 @@ _TIMED = {}         # {(model digest, n_used, points, threads): (seconds per cal
 
 def _seconds_per_call(bundle, digest, z, cand_u, points):
     """(seconds of one call of the node's log_joint at `points` points, when it was timed, the
-    threads): one untimed call, then the median of TIMED_CALLS; above TIMED_WINDOWS windows on the
-    first TIMED_WINDOWS, scaled by their number."""
+    threads): one untimed call, then the least of TIMED_CALLS; above TIMED_WINDOWS windows on the
+    first TIMED_WINDOWS, scaled by their number.
+
+    A call is timed by this process's own CPU time, so that the time it spends waiting for a
+    processor does not enter. That time adds up the threads of torch; divided by their number it is
+    the elapsed time of a call on an idle machine as long as all of them are busy. Measured on
+    2026-12-29, 2 threads, 8 windows, least of 9 calls: at 2500 points 446.4 ms elapsed, 892.8 ms
+    of CPU time (/ 2 = 446.4); at 500 points 88.2 and 176.1 (88.1); at 10 points 6.5 and 10.5
+    (5.3). So a call of few points, which leaves threads idle part of the time, is underestimated,
+    by a factor of at most the number of threads: expected (not measured) to matter more on a
+    machine with many. A loaded machine can still enter: one sampling run beside other work
+    took about 155 ms a call of 6 points, in elapsed and in CPU time alike, against 10 ms idle (why
+    was not established); the least of the calls is kept for that. What other threads of this
+    process compute meanwhile enters too."""
     import torch
     n, threads = z.shape[1], torch.get_num_threads()
     key = (digest, n, points, threads)
@@ -1234,10 +1408,10 @@ def _seconds_per_call(bundle, digest, z, cand_u, points):
         density.log_joint(U)
         took = []
         for _k in range(TIMED_CALLS):
-            t0 = time.perf_counter()
+            t0 = time.process_time()
             density.log_joint(U)
-            took.append(time.perf_counter() - t0)
-        _TIMED[key] = (float(np.median(took)) * max(1.0, n / TIMED_WINDOWS), _now_utc())
+            took.append((time.process_time() - t0) / threads)
+        _TIMED[key] = (min(took) * max(1.0, n / TIMED_WINDOWS), _now_utc())
     return _TIMED[key] + (threads,)
 
 

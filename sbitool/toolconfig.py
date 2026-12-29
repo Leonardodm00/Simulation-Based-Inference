@@ -14,7 +14,8 @@ are copied from the frozen layouts (docs/tool/prototype/frames/<layout>/
 (sbitool/tests/test_smoke_tool_toolconfig.py, T81g), whose DEPARTURES lists
 the rows and fields that differ from the frames on purpose, each with its
 decision (D-307: the ranges of dynamics.span.* and inference.span.*; D-305:
-the rows inference.node.*, and three of inference.conditional.*, block 84a).
+the rows inference.node.*, and three of inference.conditional.*, block 84a;
+D-337: the defaults of inference.conditional.point and .draw, block E3).
 The names, chip labels and explanations of the parameters stay in the
 layouts; this module holds none and computes nothing.
 
@@ -27,8 +28,10 @@ Notation
               that is not in it has the empty list; an empty list is not
               stored. `of_subject` gives one recording's list, `exclusions`
               what a recording leaves out, the one place where that is
-              decided. The kit is given such a row as an `ids` parameter: the
-              list of the page's own recording.
+              decided, but for LEFT_OUT_HERE (block E2): the subregions that
+              Posteriors alone leaves out, read there. The kit is given such
+              a row as an `ids` parameter: the list of the page's own
+              recording.
     row       one dict of KEYS (fields: ROW_FIELDS).
     [lo, hi]  a row's `range`, inclusive; `step` the typed field's increment;
               with `step_only`, v is valid iff (v - lo) / step is within
@@ -59,10 +62,13 @@ Notation
               a key is SET outside its static range only with the context
               (set_value).
 
-Stored form of three special values (own decisions, reported to the
+Stored form of the special values (own decisions, reported to the
 orchestrator):
     none_at   `processing.extraction.mfr_max_hz`: the kit value 0 is stored
               None ("no upper threshold", schema.EXTRACTION_OPTIONAL_KEYS).
+              `inference.conditional.draw`: the kit value -1 is stored None
+              ("the first of the conditioning draws", found by the engine from
+              the node's draws and the seed; block E3).
     None for `inference.span.end_s` (NONE_MEANS_CONTEXT): "the recording's
               end"; its default without a T_rec context, resolved to T_rec
               by `defaults(context=...)`. No default is ever written.
@@ -95,6 +101,7 @@ KINDS = ("int", "float", "bool", "choice", "ids", BY_RECORDING)
 EXCLUDED = "processing.excluded_electrodes"     # left out in every recording of the project
 EXCLUDED_HERE = "processing.excluded_electrodes_by_recording"      # ... in one recording
 DROPPED_HERE = "processing.excluded_subregions_by_recording"       # centres, of one recording
+LEFT_OUT_HERE = "inference.left_out_subregions_by_recording"       # centres, Posteriors only (E2)
 ROW_FIELDS = ("key", "section", "layout", "param_id", "kind", "default", "range", "step",
               "step_only", "options", "unit", "display", "fixed", "none_at", "context",
               "exists")
@@ -252,11 +259,13 @@ KEYS = (
        options=_o([0.05, 0.1, 0.2])),
     _r("diagnostics.replicate.correct_mc", "rep_correct", "bool", True,
        exists="argument correct_mc of replicate_statistic"),
-    # ---- inference (11 frame keys + 5, D-305)
+    # ---- inference (11 frame keys + 5, D-305; + 1, block E2)
     _r("inference.span.start_s", "span_a", "float", 0, [0, None], 0.01, unit="s",
        context="T_rec"),
     _r("inference.span.end_s", "span_b", "float", None, [0, None], 0.01, unit="s",
        context="T_rec"),
+    _r(LEFT_OUT_HERE, "left_out_here", BY_RECORDING, {},
+       exists="argument drop of windows.kept_subregions, with dropped_here (block E2)"),
     _r("inference.n_post", "n_post", "int", 100, [50, 200], 10, options=_o([50, 100, 200]),
        unit="draws", context="bundle_sample", exists="schema.SAMPLE_KEYS; ev_config.py"),
     _r("inference.seed", "seed", "int", 4242, [0, 99999], 1, context="bundle_sample",
@@ -276,9 +285,12 @@ KEYS = (
     # off until the user decides the default (D-309)
     _r("inference.node.whiten", "node_whiten", "bool", False),
     _r("inference.summaries.bins", "bins", "int", 25, [10, 60], 1),
-    # point, n_draws and grid: not the frame's values (D-305)
-    _r("inference.conditional.point", "cond_point", "choice", "best", options=["best", "draw"]),
-    _r("inference.conditional.draw", "cond_draw", "int", 0, None, 1, context="draws"),
+    # point, draw, n_draws and grid: not the frame's values (D-305; point and draw: D-337, D3)
+    _r("inference.conditional.point", "cond_point", "choice", "draw", options=["best", "draw"]),
+    # -1, stored None: the first of the conditioning draws of the averaged matrix, whose index
+    # depends on the number of draws and the seed (conditionals.condition_indices)
+    _r("inference.conditional.draw", "cond_draw", "int", -1, None, 1, none_at=-1,
+       context="draws"),
     _r("inference.conditional.n_draws", "cond_n", "int", 500, [2, 2000], 1, unit="draws"),
     _r("inference.conditional.grid", "cond_grid", "int", 50, [16, 200], 1,
        unit="points per axis"),

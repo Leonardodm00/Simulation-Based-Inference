@@ -146,6 +146,12 @@ def run(bundle, windows, ids=None, n_post=None, seed=None, batch=None, log=print
              None: the bundle's sample.n_post, sample.seed, sample.batch_rows.
              n_post a multiple of M; member k draws from seed + k.
 
+    The same bundle, windows, n_post, seed and batch give the same arrays bit
+    for bit only on one machine, with the same libraries and the same number
+    of torch threads: with another number the last float32 digits of z, and
+    the draws, densities and gate values with them, can differ (seen: 4e-7 in
+    a draw; D-325). The number is the caller's; nothing here sets it.
+
     Returns {"arrays": {name: numpy array}, "json": dict}: ARRAYS, `rows`
     and the ids; JSON_KEYS. InferRefused for windows of another shape or
     dtype or with a non-finite value, n = 0, n_post not a positive multiple

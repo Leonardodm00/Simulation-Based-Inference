@@ -217,7 +217,8 @@ def test_t101c_contract():
         # the engine sees the members' draws through the node's inputs; the page says it as a need (SPEC, block 101)
         assert (page[s.id]["name"], page[s.id]["needs"]) == (s.name, ["draws"] if s.id == "node" else needs), page[s.id]
     rows, listed = {q["key"]: q["id"] for q in T.params_for_kit("inference")}, {q["key"]: q["id"] for q in o["rows"]}
-    assert {k: v for k, v in rows.items() if v} == listed and len(listed) == 17, (rows, listed)
+    # 17 with a control; left_out_here (block E2) has none until wave G: the host lists it, read only
+    assert {k: v for k, v in rows.items() if v} == listed and len(listed) == 18, (rows, listed)
     man, d = TP.ctx().b.manifest, o["data"]
     assert [(p["name"], p["range"]) for p in d["model"]["parameters"]] == list(zip(
         man["parameters"]["names"], man["parameters"]["bounds"])) and len(d["model"]["parameters"]) == P_
@@ -231,7 +232,7 @@ def test_t101c_contract():
     _evaluation(prj)
     o, _g = _node(prj, "values")
     assert o["data"]["localWhy"] is None and o["choice"] == WELL and o["answers"][0] == WELL and o["errors"] == []
-    print("[T101c] 11 steps, 17 rows, no error of the host")
+    print("[T101c] 11 steps, 18 rows, no error of the host")
 
 
 # ------------------------------------------------------------------ T101d
@@ -332,7 +333,10 @@ def test_t101d_adapter():
     # a chosen draw; a density narrower than the grid: no pair resolved, undefined correlations
     tight = _done("t101d1")
     _set(tight, {PO.K_POINT: "draw", PO.K_DRAW: 7})
-    with mock.patch.object(TP.Cheap, "SD", 0.05):
+    # a FIXTURE, not what the engine gives: since block E3 the grid follows the node's draws, so a narrower density no
+    # longer leaves every pair unresolved; the engine runs here with its grid forced back to the prior's range, on which
+    # SD 0.025 (0.05 over 4 windows) is less than half a step of 16 points
+    with mock.patch.object(TP.Cheap, "SD", 0.05), mock.patch.object(PO, "_draws_limits", lambda a: np.tile([0.0, 1.0], (P_, 1))):
         _runs(tight, NODE_STEPS)
     o, _g = _node(tight, "values")
     M = _same_values(tight, o)

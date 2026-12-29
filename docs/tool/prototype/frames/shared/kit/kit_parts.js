@@ -195,16 +195,20 @@ function kitSettingsMenu(doc, o) { doc = kitDoc(doc); var v = Object.assign({ la
 // the root's classes for the settings: the palette (pal-<name>), the tokens, Motion off (kt-calm)
 function kitApplySettings(el, v) { var c = (el.className || '').split(/\s+/).filter(function (x) { return x && !/^pal-/.test(x) && x !== 'kt-calm' && x !== 'kt-tokens'; });
   c.push('kt-tokens'); if (v.palette) c.push('pal-' + v.palette); if (v.motion === false) c.push('kt-calm'); el.className = c.join(' '); return el; }
+// a name within a sentence: its first letter lowered, but not an acronym's ("Run analysis", "Run NPE")
+function kitLowerFirst(t) { return String(t).replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }); }
+// where the Layouts menu stands: its left edge on the button's, its 230 px inside the window; one rule for a layout and for a page
+function kitLayoutsX(left, vw) { return Math.max(8, Math.min(vw - 238, Math.round(left))); }
 // ------------------------------------------------------------------ the Layouts menu (U6, U11) under any button of a page's own bar (2026-12-22)
 // btn: the page's button, in the page's style (kitTopbar uses it for its own); o: {current: the page's id in KIT_LAYOUTS ('' or none:
 // none marked), host, onOpen(btn), onClose(btn)}. The menu's entries, names and order are names.json's; its left edge stands on
 // the button's, inside the window; Escape or a click outside closes it and gives the focus back. The button gets its aria
 // attributes. Returns {open(), close(refocus = true), isOpen()}.
-function kitLayoutsMenu(btn, o) { var doc = kitDoc(btn), lay = null; o = o || {}; btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'layouts-menu');
+function kitLayoutsMenu(btn, o) {   /* the left edge: kitLayoutsX */ var doc = kitDoc(btn), lay = null; o = o || {}; btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'layouts-menu');
   function close(refocus) { if (!lay) return; lay.m.parentNode.removeChild(lay.m); lay.b.parentNode.removeChild(lay.b); doc.removeEventListener('keydown', lay.k, true); lay = null; btn.setAttribute('aria-expanded', 'false'); if (refocus !== false && btn.focus) btn.focus(); if (o.onClose) o.onClose(btn); }
   function open() { if (lay) return; var host = o.host || kitHost(btn), r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { left: 0, bottom: 44 }, vw = (doc.defaultView || {}).innerWidth || 1440;
     var b = kitEl(doc, 'div', 'kt-back'); b.setAttribute('aria-hidden', 'true'); b.style.position = 'fixed'; b.addEventListener('click', function () { close(); });
-    var mm = kitEl(doc, 'div', 'kt-set kt-laymenu'); mm.id = 'layouts-menu'; kitTour(mm, 'layouts-menu'); mm.setAttribute('role', 'menu'); mm.setAttribute('aria-label', 'Layouts'); mm.style.position = 'fixed'; mm.style.top = Math.round(r.bottom + 2) + 'px'; mm.style.left = Math.max(8, Math.min(vw - 238, Math.round(r.left))) + 'px'; mm.style.right = 'auto';
+    var mm = kitEl(doc, 'div', 'kt-set kt-laymenu'); mm.id = 'layouts-menu'; kitTour(mm, 'layouts-menu'); mm.setAttribute('role', 'menu'); mm.setAttribute('aria-label', 'Layouts'); mm.style.position = 'fixed'; mm.style.top = Math.round(r.bottom + 2) + 'px'; mm.style.left = kitLayoutsX(r.left, vw) + 'px'; mm.style.right = 'auto';
     KIT_LAYOUTS.forEach(function (q) { var cur = q.id === o.current, a = kitEl(doc, 'a', 'kt-seti'); kitTour(a, 'layout-' + q.id); a.setAttribute('role', 'menuitem'); a.setAttribute('aria-current', cur ? 'true' : 'false'); a.href = q.file; a.appendChild(kitEl(doc, 'span', 'kt-mk', cur ? '\u2713' : '')); a.appendChild(kitEl(doc, 'span', '', q.name)); mm.appendChild(a); });
     var k = function (e) { if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); close(); } }; doc.addEventListener('keydown', k, true); host.appendChild(b); host.appendChild(mm); lay = { m: mm, b: b, k: k }; btn.setAttribute('aria-expanded', 'true'); var f = mm.querySelector('a'); if (f && f.focus) f.focus(); if (o.onOpen) o.onOpen(btn); }
   kitClick(btn, '__kitLay', function () { if (lay) close(); else open(); }); return { open: open, close: close, isOpen: function () { return !!lay; } }; }
