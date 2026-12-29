@@ -29,3 +29,4 @@ print('written', kit_build.build('Kit demo, two views', [HERE + 'demo_layout.js'
 # (2026-12-29, README (18)) the board with one, three and four stages; without tutorials
 for n in (1, 3, 4, 'card'):
     print('written', kit_build.build('Kit demo, a step filled by a card' if n == 'card' else 'Kit demo, %d stage%s' % (n, 's' if n > 1 else ''), [HERE + 'demo_layout.js', HERE + 'demo_stages.js'], dict(data, stagesDemo=n), os.path.join(OUT, 'KitDemoStages%s.dc.html' % str(n).capitalize()), tours={'frame': 'KitDemoStages%s' % str(n).capitalize(), 'data': tours2['data'], 'tours': []}, props=props2))
+print('written', kit_build.build('Kit demo, a stage that is held', [HERE + 'demo_layout.js', HERE + 'demo_stages.js'], dict(data, stagesDemo=4, stagesHeld=True), os.path.join(OUT, 'KitDemoStagesHeld.dc.html'), tours={'frame': 'KitDemoStagesHeld', 'data': tours2['data'], 'tours': []}, props=props2))

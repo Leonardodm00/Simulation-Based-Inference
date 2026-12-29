@@ -5,7 +5,8 @@
 // Last, the drawings apart from the illustrative data (C): with the marked blocks cut as the application's build cuts them the
 // layout has no computation and no example; given the frame's values it draws, says and lists exactly what the frame does;
 // without a value every panel is empty with its reason; each value taken away in turn: no throw, no number made up.
-// Usage: flock /tmp/heavy.lock node --max-old-space-size=3000 emb_check.js
+// Then the two views (D: SPEC, wave V, block V4), with the kit's own checks of them (views, host, pageNeeds, pageFaults).
+// Usage: flock /tmp/heavy.lock node --max-old-space-size=3000 emb_check.js [frame]
 'use strict';
 const fs = require('fs');
 const K = require(__dirname + '/../shared/kit/kit_check.js');
@@ -120,11 +121,20 @@ console.log('numbers compared with the Python reference: ' + numbers);
 // the tours: every target rendered at its step, every action and predicate defined, each predicate holding after its action
 { const T = JSON.parse(fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8')); let n = 0;
   T.tours.forEach(t => { const c = F.mk({ layer: 'standard' }); F.render(c); const Lay = c._L();
-    t.steps.forEach((s, i) => { n++; if (s.action) need(Lay.tourDo[s.action], 'tours: action ' + s.action); if (s.expect) need(Lay.tourOk[s.expect], 'tours: predicate ' + s.expect);
+    t.steps.forEach((s, i) => { n++; if (/^par-/.test(s.target)) need(s.open && s.open.param === s.target.slice(4), 'tours: ' + t.id + ' step ' + (i + 1) + ' opens the setting it points at: ' + s.target);
+      if (s.open) c._tourOpen(s.open); if (s.action) need(Lay.tourDo[s.action], 'tours: action ' + s.action); if (s.expect) need(Lay.tourOk[s.expect], 'tours: predicate ' + s.expect);
+      if (s.expect) { const held = Lay.tourOk[s.expect](c._S()); need(!held, 'tours: ' + t.id + ' step ' + (i + 1) + ' waits: ' + s.expect + ' does not hold before its action'); }
       if (s.action) { Lay.tourDo[s.action](c._kitApi(), c); c._flush(); } const R = F.render(c, 'tour ' + t.id + ' ' + i);
       need(R.rendered.has(s.target), 'tours: ' + t.id + ' step ' + (i + 1) + ' target rendered: ' + s.target);
+      if (s.action === 'showFlagged') { const v = c._viewSpec('path'); need(v.paths.length === 1 && s.text.guided.indexOf('Choose ' + v.paths[0].name + ' in') > 0 && v.pts.some(q => /, flagged$/.test(q.name)), 'tours: the subregion the step names is shown, with a flagged window'); }
       if (s.expect) need(Lay.tourOk[s.expect](c._S()), 'tours: ' + t.id + ' step ' + (i + 1) + ' holds after its action'); }); });
-  const md = fs.readFileSync(__dirname + '/embeddings.md', 'utf8').split('\n').filter(l => /^\d+\. \*\*/.test(l)).length; need(md === n, 'tours: the written page has the tours\' ' + n + ' steps'); }
+  const md = fs.readFileSync(__dirname + '/embeddings.md', 'utf8').split('\n').filter(l => /^\d+\. \*\*/.test(l)).length; need(md === n, 'tours: the written page has the tours\' ' + n + ' steps');
+  need(fs.readFileSync(__dirname + '/../tours/embeddings.tours.json', 'utf8') === fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8'), 'tours: the copy in frames/tours is this layout\'s'); need(fs.readFileSync(__dirname + '/../tours/embeddings.md', 'utf8') === fs.readFileSync(__dirname + '/embeddings.md', 'utf8'), 'tours: and the copy of the tutorial');
+  const acts = [].concat(...T.tours.map(t => t.steps)); ['action', 'expect'].forEach(k => { const L0 = F.mk({})._L(), def = Object.keys(k === 'action' ? L0.tourDo : L0.tourOk); need(def.every(d => acts.some(s => s[k] === d) || d === 'collapsed' || d === 'isCollapsed'), 'tours: no ' + k + ' that no step uses'); }); }
+// D7: the words of the two views, in the layout, its tours and its tutorial
+{ const texts = []; (function walk(v) { if (typeof v === 'string') texts.push(v); else if (v && typeof v === 'object') Object.keys(v).forEach(k => walk(v[k])); })([F.mk({})._L().panels.map(p => [p.info.what, p.info.read]), F.mk({})._L().params.map(q => q.explain), JSON.parse(fs.readFileSync(__dirname + '/embeddings.tours.json', 'utf8')).tours]);
+  const named = texts.filter(t => /\b(red|black|white|gr[ea]y|blue|orange|green|pink|violet|purple)\b/i.test(t)); need(texts.length > 60 && !named.length, 'no text names a colour: the palettes differ: ' + named.map(t => t.slice(0, 80))); }
+{ const said = ['emb_layout.js', 'embeddings.tours.json', 'embeddings.md', 'make_tours.py'].map(f => [f, fs.readFileSync(__dirname + '/' + f, 'utf8').match(/\b[Ss]tale\b|\bHPC\b|\bRun card\b|\bRun panel\b/g) || []]).filter(q => q[1].length); need(!said.length, 'D7: no old word: ' + JSON.stringify(said)); }
 const src = ['emb_layout.js', 'emb_data.py', 'gen_emb.py', 'make_tours.py', 'emb_check.js', 'embeddings.tours.json', 'embeddings.md', 'README.md', 'render/make_scenarios.py'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('');
 need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure ASCII with LF');
 // (C) the drawings apart from the illustrative data
@@ -201,4 +211,30 @@ need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure A
            if (eq) kept++;
         need(!s.err.length && (eq || said || fewer) && !bad.length, 'C2: ' + id + ', ' + ex + ', ' + space + ', without ' + path.join('.') + (j ? ' (NaN)' : ' (null)') + ': as it was, or it says what is missing (' + (s.err[0] || '') + (bad.length ? ' a bare null or NaN: ' + bad[0].slice(0, 90) : '') + ')'); }); })); }));
   console.log('(C) values taken away, panels looked at: ' + n + ', of them unchanged: ' + kept); }
-process.exit(K.report(F));
+// (D) the two views (SPEC, wave V, block V4)
+async function two() { const end = x => { x._flush(); return x; }, X = F.mk({ phase: null, layer: 'guided' }); let R = F.render(X, 'V4: opened'); const LY = X._L(), V = LY.views;
+  need(V && V.stages.map(g => [g.id, g.name, g.steps.join(), g.check, g.next].join(':')).join('|') === 'load:Projections:load:space:cmp|cmp:Comparison:test,witness,nullmap,nbrs:witness:', 'V4: the two stages, their steps, the presets they lead to');
+  need(X._phase() === 'settings' && R.rendered.has('settings-view'), 'V4: with nothing computed it opens in Settings');
+  // the presets a stage leads to: in every layer, each of their panels too
+  V.stages.forEach(g => { const pr = LY.presets.find(p => p.id === g.check); need(pr && !pr.min && Object.values(pr.slots).every(id => !(LY.panels.find(p => p.id === id).min)), 'V4: the preset ' + g.check + ' and its panels are there in every layer'); });
+  // no parameter added, removed or renamed, no default changed
+  need(LY.params.map(q => q.id + '=' + q.key.replace('embeddings.', '') + '=' + q.default).join('|') === 'perplexity=tsne.perplexity=30|trust_k=tsne.trustworthiness_k=10|factors=gate.factors=0.25,0.5,1,2,4|n_ref=gate.n_reference=400|n_null=gate.n_null=400|alpha=gate.alpha=0.05|grid=witness.grid=36|B=witness.n_null_draws=200|level=witness.level=0.95|k_nn=neighbours.k=5', 'V4: the ten parameters, their keys and defaults as they were');
+  // the board: an icon of its own, one sentence, the values in one line, a short name
+  need(new Set(LY.steps.map(s => s.icon)).size === 5 && LY.steps.every(s => /^M[\d.]/.test(s.icon || '') && /^[^.]+\.$/.test(s.about || '')), 'V4: every step has its icon and one sentence');
+  need(LY.params.every(q => q.short && q.short.length <= 18) && new Set(LY.params.map(q => q.short)).size === 10, 'V4: every parameter has a short name of its own');
+  LY.steps.forEach(s => { const P = X._params(), b0 = s.brief ? s.brief(P) : []; need(b0.length && b0.every(b => b.t && b.ids.every(i => s.params.indexOf(i) >= 0)), 'V4: ' + s.id + ' says its values in one line'); b0.forEach((b, i) => b.ids.forEach(id => { const q = X._par(id), o = (q.options || []).find(x => x.v !== P[id]); need(s.brief(Object.assign({}, P, { [id]: o.v }))[i].t !== b.t, 'V4: the line of ' + s.id + ' follows ' + id); })); });
+  // nothing is discarded on a picture here: no tool sets a parameter (SPEC, V4: none is declared)
+  { const tools = [].concat(...LY.panels.map(p => p.tools || []), ...(LY.popovers || []).map(p => [].concat(...p.blocks.filter(b => b.kind === 'actions').map(b => b.buttons))), (LY.probe && LY.probe.actions) || []); need(tools.length === 2 && tools.every(t => !('sets' in t)), 'V4: no tool of the pictures sets a parameter'); }
+  // the first stage alone, and its results
+  end((X._runStage('load'), X)); need(Object.keys(X._results()).join() === 'load' && X._phase() === 'settings', 'V4: the projections run alone, and the view stays'); X.renderVals().setStages[0].open(); R = F.render(X, 'V4: the space');
+  need(X._phase() === 'results' && X._curPreset() === 'space' && X._viewSpec('map') && X._status('rank').kind === 'ok' && R.v.barGo === 'Go to Comparison' && !(X._moreRows('map').find(r => r.name === 'Projection').opts.find(o => o.label === 't-SNE').dis), 'V4: the space, with t-SNE, in Guided; then the way to the comparison');
+  X._applyPreset('witness'); need(['witness', 'nullmap'].every(id => X._viewSpec(id) === null && /^Not computed yet/.test(X._none(id).reason)), 'V4: the witness and the null map say in their place that they are not computed');
+  // the second, on the first one's value
+  R.v.barGoTo(); const kept = X._results().load; end((X._runStage('cmp'), X)); need(X._results().load === kept && ['test', 'witness', 'nullmap', 'nbrs'].every(s => s in X._results()), 'V4: the comparison runs its four steps and does not run the first again'); X.renderVals().setStages[1].open(); F.render(X, 'V4: the witness');
+  need(X._curPreset() === 'witness' && X._viewSpec('witness').field && X._viewSpec('nullmap').field, 'V4: the witness and the null map, in Guided');
+  // a setting of the second stage leaves the first done; one of the first makes the second out of date
+  X.kitSetPhase('settings'); X._setParam('alpha', 0.1); need(!X._stale('load') && X._stale('test') && !X._stale('witness') && !X._stale('nbrs'), 'V4: the test level concerns the test alone'); X._setParam('alpha', 0.05); X._setParam('perplexity', 20); need(LY.steps.every(s => X._stale(s.id)), 'V4: the perplexity concerns every step, as the chain says'); X._setParam('perplexity', 30);
+  need(!/phase|views/.test(X._configText()), 'V4: the view is not in the configuration'); need(!(X._cbErr || []).length, 'V4: no callback error ' + (X._cbErr || [])[0]);
+  // the kit's own: the two views, the host's seam, what the pages need, the page's faults
+  const n0 = F.n, nv = await K.views(F); await K.host(F); K.pageNeeds(F); await K.pageFaults(F); console.log('views ' + nv + ', host, pageNeeds and pageFaults ' + (F.n - n0 - nv) + ' checks'); }
+two().then(() => process.exit(K.report(F)), e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

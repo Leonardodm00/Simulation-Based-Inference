@@ -159,6 +159,8 @@ function kitLayout(kit) {
     rankdoc: { tag: 'docs', text: 'hpc/gate_data.py effective_rank and the witness guide, sec. 8 (a collapsed embedding makes a pass weak evidence).' },
     own: { tag: 'own', text: 'Own reasoning (the note lists this panel without a source).' } };
   var PLANE = 'The field and the windows are drawn on a plane of their own, fitted on half of the simulations it uses and this recording: a window\u2019s place here differs from its place on the map, and the plane can be the map\u2019s mirror image.';
+  // the steps have run, on the example shown (the application has no example: `ex` is null there)
+  function fresh(S, ids) { return ids.every(function (id) { var w = S.ran[id]; return id in S.results && !(w && w.ex && w.ex !== S.example); }); }
   // ---------------------------------------------------------------- the layout
   var L = {
     id: 'embeddings', name: 'Embeddings', section: 'embeddings', configPath: 'project/sbitool.json',
@@ -182,13 +184,19 @@ function kitLayout(kit) {
       { id: 'witness', name: 'Witness', short: 'Witness', needs: ['load'], params: ['factors', 'n_ref', 'grid'], route: 'both', ms: 1800 },
       { id: 'nullmap', name: 'Null-referenced map', short: 'Null map', needs: ['witness'], params: ['B', 'level'], route: 'both', ms: 1800 },
       { id: 'nbrs', name: 'Nearest simulations', short: 'Neighbours', needs: ['load'], params: ['k_nn'], route: 'both', ms: 900 }],
+    // the two views (SPEC, wave V, block V4; the kit's README (16) to (18)): Settings is the kit's board, Results holds the panels
+    views: { stages: [
+      { id: 'load', name: 'Projections', steps: ['load'], check: 'space', next: 'cmp',
+        intro: 'Passes the recording\u2019s windows through the trained encoder and draws them among the simulations, in one, two or three dimensions.' },
+      { id: 'cmp', name: 'Comparison', steps: ['test', 'witness', 'nullmap', 'nbrs'], check: 'witness', next: null,
+        intro: 'Compares the recording with the simulations the networks were trained on: tests whether its windows look like them, and shows where they differ and which simulations are nearest.' }] },
     // one view value, two places: the map's projection and colour in its "more" and in this card (kit.setView, S.views)
     cards: [{ id: 'mapview', title: 'Map', explain: { plain: 'The projection the map is drawn on, what it colours its windows by, and another recording to draw beside this one: the same choices as in the map\u2019s own view options.', formal: 'Projection: PCA (the right singular vectors of the centred matrix P - P_{bar} of the simulated rows and this recording\u2019s), the contrast axes (a_{1} = Delta / |Delta| with Delta = mean(z^{sim}) - mean(z^{real}), then the leading directions of P - P_{bar} orthogonal to a_{1}) or t-SNE with three components; another recording is projected on these axes, (z - P_{bar}) A^{T} with A the axes as rows, which t-SNE does not have; colour: the recording of each window, or whether the discrepancy test flagged it (p_{j} < alpha).' }, rows: function () { return [{ more: 'map.space' }, { more: 'map.by' }, { more: 'map.other' }]; } }],
     // the recording's windows as a list beside the map (the map's tool "list"): hovering a row lights its point, a click
     // selects the window (one selection with the map, the path and the navigator); above it, the chosen window's nearest
     // simulations (after the step "Nearest simulations") and a button that draws them on the map
     popovers: [{ id: 'near', title: 'Windows and their nearest simulations', width: 300, blocks: [
-      { kind: 'text', text: function (S) { if (!hasNear(S) || !loaded(S)) return 'nearest simulations: run \u201cNearest simulations\u201d'; var N = S.results.nbrs, j = chosen(S);
+      { kind: 'text', text: function (S) { if (!hasNear(S) || !loaded(S)) return 'nearest simulations: not computed yet'; var N = S.results.nbrs, j = chosen(S);
           return wshort(loaded(S).win[j]) + ': simulations ' + N.nn[j].map(function (q) { return q[0] + 1; }).join(', ') + '; nearest ' + f(N.nn[j][0][1] / N.ref, 2) + ' \u00d7 the reference'; } },
       { kind: 'actions', buttons: [{ id: 'show', label: 'Show them on the map', do: function (kit) { kit.setView('map', 'nbrs', true); }, dis: function (S) { return !hasNear(S) || !!(S.views.map && S.views.map.nbrs); }, title: 'Draw the nearest simulations of the chosen window on the map' }] },
       { kind: 'list', rows: function (S) { var E = loaded(S), T = S.results.test; return !E ? [] : E.win.map(function (w, j) { var id = wid(S.subject, j);
@@ -196,9 +204,9 @@ function kitLayout(kit) {
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side-two', slots: { s1: 'test', s2: 'map', s3: 'path' } },
       { id: 'map-test', title: 'Map and test', arrangement: 'side-main', slots: { s1: 'test', s2: 'map' } },
-      { id: 'space', title: 'The space', min: 1, arrangement: 'side-main', slots: { s1: 'rank', s2: 'map' }, dims: { map: 3 } },
+      { id: 'space', title: 'The space', arrangement: 'side-main', slots: { s1: 'rank', s2: 'map' }, dims: { map: 3 } },
       { id: 'neighbours', title: 'Neighbours', min: 1, arrangement: 'side-main', slots: { s1: 'nbrs', s2: 'map' } },
-      { id: 'witness', title: 'Witness', min: 2, arrangement: 'two-columns', slots: { s1: 'witness', s2: 'nullmap' } }],
+      { id: 'witness', title: 'Witness', arrangement: 'two-columns', slots: { s1: 'witness', s2: 'nullmap' } }],
     time: { T: function (S0) { return lasts(S0); }, unit: 's', def: function (S0) { return [0, lasts(S0)]; }, get minLen() { return kit.data.windowS; }, play: true,
       // the largest distance over the subregions at each time
       activity: function (S) { var E = loaded(S), T = S.results.test, out = []; if (!E) return null; E.win.forEach(function (w, j) { var v = T && T.t ? T.t[j] : 1; out[w.k] = out[w.k] === undefined ? v : Math.max(out[w.k], v); }); return out; },
@@ -257,10 +265,10 @@ function kitLayout(kit) {
         info: { result: function (S) { var o = otherOf(S), v = o && o.verdict, out = [testVerdict(S, S.results.test) + (v ? ' ' + nameOf(o.id) + ': ' + (v.discrepant ? 'discrepant' : 'no discrepancy found') + ', p = ' + pv(v.p) + '.' : '')]; if (S.layer >= 2) out.push(secondForm(S.results.test)); return out; },
           what: { plain: 'Each window of the recording is compared with the reference simulations by a kernel distance (how unlike the simulations it is); the same distance computed for simulated windows that the networks never saw gives the null: how unlike the simulations a simulation can look. A window is flagged when few simulated windows are as far; the recording is discrepant when its typical window is. How many windows are flagged is shown beside how many a calibrated check would flag, without a verdict: windows of one culture are not independent.',
             formal: 't_{j} = MMD^{2}({z^{real}_{j}}, {z^{ref}_{i}}) with the kernel k(z, z\u2032) = sum_{s} exp(-|z - z\u2032|^{2} / (2 sigma_{s}^{2})), sigma_{s} = c_{s} m with m the median distance between all pairs of the reference embeddings z^{ref}_{i}; the null t_{b}, b = 1 .. B, the same for single simulated windows of networks disjoint from the reference\u2019s; p_{j} = (#{t_{b} >= t_{j}} + 1) / (B + 1); flagged when p_{j} < alpha; the recording as one group: T = median_{j} t_{j}, p = median_{j} p_{j}, discrepant when p < alpha; the share a calibrated check flags: the central 95 % interval of Beta(r, B + 1 - r), r = ceil(alpha (B + 1)) - 1.' },
-          read: ['Good: the black line (the recording) inside the grey null, p well above the level, and a share of flagged windows near what a calibrated check would flag.', 'A pass is weak evidence: the verdict reads the typical window, and a displacement smaller than the spread between windows can pass.', 'Displaced in bulk: the line beyond the null\u2019s ' + '95 % mark, p below the level, most ticks red.', 'Many windows flagged although the recording passes: some stretches may lie where no simulation goes; the Path in time shows where they are. The count alone is no verdict.', 'Collapsed embedding: a pass is weak evidence, because the test sees only the directions the encoder kept.', 'What it cannot tell: in which direction the recording differs (the witness does), nor whether the posterior is wrong; a failed test says the simulator does not produce windows like these.'],
+          read: ['Good: the recording\u2019s line inside the null, p well above the level, and a share of flagged windows near what a calibrated check would flag.', 'A pass is weak evidence: the verdict reads the typical window, and a displacement smaller than the spread between windows can pass.', 'Displaced in bulk: the line beyond the null\u2019s ' + '95 % mark, p below the level, most of its windows flagged.', 'Many windows flagged although the recording passes: some stretches may lie where no simulation goes; the Path in time shows where they are. The count alone is no verdict.', 'Collapsed embedding: a pass is weak evidence, because the test sees only the directions the encoder kept.', 'What it cannot tell: in which direction the recording differs (the witness does), nor whether the posterior is wrong; a failed test says the simulator does not produce windows like these.'],
           sources: [SRC.test, SRC.gate, SRC.guide], estimator: 'biased squared MMD with a sum of Gaussian kernels; a null of single simulated windows from a pool disjoint from the reference; medians over the windows; the second form draws one window of each subregion and compares it with as many simulated windows (500 null draws, 20 choices, the median p).', get code() { return 'sbitool/embeddings.py discrepancy, group_test, verdict (hpc/npe_misspec.py mmd2_multiscale, bandwidth_grid, _pvalue; hpc/pipeline/evaluation/ev_gate.py member_statistic; ev_rec_metrics.py gate_size)'; }, keys: 'test: t, p, flag, t_null, T, crit, p_one, p_group, k_flag, size_lo, size_hi, n_reference_used, n_null_used' } },
       // ------------------------------------------------------------ the effective rank
-      { id: 'rank', title: 'Effective rank', shape: 'free', step: 'load', min: 1,
+      { id: 'rank', title: 'Effective rank', shape: 'free', step: 'load',
         legend: function (S) { return [{ name: f(S.results.load.nSim, 0) + ' simulations', color: SIM(S), form: 'line' }].concat(hasRank(S) ? [{ name: nameOf(S.subject) + ', ' + f(S.results.load.n, 0) + ' windows', color: S.C.role.chosen, form: 'line' }] : [], [{ name: 'isotropic', color: S.C.muted, form: 'line' }]); },
         status: function (S) { var E = S.results.load; return low(E.rankSim) ? { kind: 'flag', reason: 'Flagged: collapsed; the simulations\u2019 embedding uses about ' + f(E.rankSim, 1) + ' of ' + E.d + ' directions.' } : { kind: 'ok', reason: 'Not collapsed: about ' + f(E.rankSim, 1) + ' of ' + E.d + ' directions.' }; },
         draw: function (ctx, r, S, Dd) { var E = S.results.load, p = Dd.plot(r), n = E.d, A = Dd.axes(ctx, p, { x: { lo: 1, hi: n, name: 'number of directions', unit: '' }, y: { lo: 0, hi: 1, name: 'cumulative share of variance', unit: '' } }, S), hits = [];
@@ -277,13 +285,13 @@ function kitLayout(kit) {
       { id: 'path', title: 'Path in time', shape: 'wide', feeds: ['load', 'test'], dim: 2, nav: 'full', selects: true,
         count: function (S) { var p = pre(S.subject), n = Object.keys(S.sel).filter(function (q) { return q.indexOf(p) === 0; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'space', name: 'Projection', options: SPACES(true), default: 'pca' }, { id: 'sub', name: 'Subregion', list: true, default: 0, options: function (S0) { var E = loaded(S0); return !E ? [] : [{ v: 'all', label: 'All' }].concat(subs(E).map(function (c) { return { v: c, label: sub(c) }; })); } }],
-        legend: function (S) { return flagGroups(S).concat(pathSubs(S).map(function (c) { return { name: sub(c) + ', in time order', color: S.C.subregion(c + 1), form: 'line' }; })); },
+        legend: function (S) { return flagGroups(S).concat(pathSubs(S).map(function (c) { return { name: sub(c), color: S.C.subregion(c + 1), form: 'line' }; })); },
         view: function (S) { var k = kOf(S, S.view.space), E = loaded(S), sp = spaceOf(S, k), T = S.results.test, shown = pathSubs(S), pts = points(S, own(S, k), function (j) { return flagOf(S, j) ? 1 : 0; }).filter(function (q, j) { return shown.indexOf(E.win[j].c) >= 0; });
           return { key: ['path', S.subject, E.digest, k, T ? T.digest : '', shown.join()].join(':'), comps: compsOf(k), held: full(sp.held), pts: pts, groups: flagGroups(S), density: null, tail: 3 * (kit.data.windowS || 0),
             paths: shown.map(function (c) { var js = E.win.filter(function (w) { return w.c === c; }).sort(function (a, b) { return a.k - b.k; }); return { c: js.map(function (w) { return sp.real[w.w]; }), t: js.map(function (w) { return (w.t0 + w.t1) / 2; }), name: sub(c), color: S.C.subregion(c + 1), marker: js.length > 1 }; }) }; },
         info: { result: function (S) { var R0 = loaded(S), fl = []; for (var j = 0; j < R0.win.length; j++) if (flagOf(S, j)) fl.push(j); return nameOf(S.subject) + ': ' + R0.win.length + ' windows in ' + subs(R0).length + ' subregions over ' + f(R0.T, 1) + ' s; ' + (S.results.test ? (fl.length ? 'flagged windows, by subregion: ' + runs(R0.win, fl) + '.' : 'no window flagged.') : 'the flags come with the discrepancy test.'); },
-          what: { plain: 'The windows of one subregion joined in their order in time, on the same projections as the map; \u201cSubregion\u201d in the view options chooses it, or all of them, one line each. The strip under it is the whole recording, its height the largest distance from the simulations over the subregions at each time, its red marks the flagged windows. Choosing a stretch there highlights those windows here and on the map; selecting windows here marks their times on the strip.', formal: 'For subregion c and its windows k = 1 .. K with centres (k - 1/2) W dt (W bins of dt seconds a window), the path joins y_{ck} in the projection; the strip shows max_{c} t_{ck}, t_{ck} the test\u2019s MMD^{2} of that window.' },
-          read: ['Good: the path wanders inside the cloud without a lasting excursion.', 'Drift: the path moves steadily in one direction over the recording; the recording\u2019s state changes during it.', 'A stretch of consecutive flagged windows (red) that leaves and returns: something happened there that the simulations do not produce; the rest of the subregion fits.', 'What it cannot tell: why the windows move; the posterior of each window does.'],
+          what: { plain: 'The windows of one subregion joined in their order in time, on the same projections as the map; \u201cSubregion\u201d in the view options chooses it, or all of them, one line each. The strip under it is the whole recording, its height the largest distance from the simulations over the subregions at each time, with the flagged windows marked. Choosing a stretch there highlights those windows here and on the map; selecting windows here marks their times on the strip.', formal: 'For subregion c and its windows k = 1 .. K with centres (k - 1/2) W dt (W bins of dt seconds a window), the path joins y_{ck} in the projection; the strip shows max_{c} t_{ck}, t_{ck} the test\u2019s MMD^{2} of that window.' },
+          read: ['Good: the path wanders inside the cloud without a lasting excursion.', 'Drift: the path moves steadily in one direction over the recording; the recording\u2019s state changes during it.', 'A stretch of consecutive flagged windows that leaves and returns: something happened there that the simulations do not produce; the rest of the subregion fits.', 'What it cannot tell: why the windows move; the posterior of each window does.'],
           sources: [SRC.own, { tag: 'docs', text: 'Replicate consistency in the project\u2019s pipeline documents (the deck pack, sec. D).' }], estimator: 'the windows\u2019 coordinates on the chosen projection, in time order.', code: 'sbitool/embeddings.py, step load', keys: 'load: pca_real, contrast_real, tsne_real, subregion, window_idx, t_start_s; test: t, flag' } },
       // ------------------------------------------------------------ nearest simulations
       { id: 'nbrs', title: 'Nearest simulations', shape: 'free', step: 'nbrs', params: ['k_nn'], min: 1,
@@ -326,12 +334,25 @@ function kitLayout(kit) {
           read: ['Good: no region crosses the lines at \u00b11: nothing beyond what the simulator\u2019s own sampling produces on this plane.', 'Real-dense beyond the threshold: a region the recording occupies and simulations seldom reach. Read it with the Discrepancy test: marked cells alone are no verdict, because the plane is fitted on the recording too.', 'Simulation-dense beyond the threshold: simulations crowd where the recording is absent; with tens of windows this can be sampling.', 'What it cannot tell: anything off this plane; the threshold controls the error over the whole plane, not per cell.'],
           sources: [SRC.guide, SRC.gate], estimator: 'witness_null_map with the open recording as one group: B null draws of one simulated window each, 8 window picks, the maximum statistic over the grid for the family-wise thresholds.', code: 'hpc/npe_misspec.py witness_null_map', keys: 'nullmap: <space>_rel, <space>_x, <space>_y, t_neg, t_pos, n_neg, n_pos; witness: <space>_real' } }],
     tourDo: {
-      runAll: function (k, c) { c._runGo(); },
-      dim3: function (k, c) { c.setState({ dims: Object.assign({}, (c.state || {}).dims, { map: 3 }) }); },
-      mapTest: function (k, c) { c.renderVals().arrPresets.filter(function (p) { return p.title === 'Map and test'; })[0].pick(); },
-      overview: function (k, c) { c.renderVals().arrPresets.filter(function (p) { return p.title === 'Overview'; })[0].pick(); } },
-    tourOk: { ran: function (S) { return 'load' in S.results && 'test' in S.results; }, selected: function (S) { return Object.keys(S.sel).length > 0; } }
+      runLoad: function (k, c) { c._runStage('load'); }, runCmp: function (k, c) { c._runStage('cmp'); } },
+    tourOk: { loaded: function (S) { return fresh(S, ['load']); }, compared: function (S) { return fresh(S, ['test', 'witness', 'nullmap', 'nbrs']); }, selected: function (S) { return Object.keys(S.sel).length > 0; } }
   };
+  // ---------------------------------------------------------------- Settings: what the kit's board reads of a step and a parameter
+  // (README (17)): an icon (a line path on 20 x 20), one sentence, the values in few words, a short name
+  var BOARD = {
+    load: { icon: 'M3.5 3v13.5H17 M7.6 11.6a1.1 1.1 0 1 0 .01 0z M10.4 7.6a1.1 1.1 0 1 0 .01 0z M13.4 9.6a1.1 1.1 0 1 0 .01 0z M14.6 4.4a1.1 1.1 0 1 0 .01 0z', about: 'Encodes the windows and places them among the simulations.',
+      brief: function (P) { return [{ t: 'perplexity ' + P.perplexity, ids: ['perplexity'] }, { t: P.trust_k + ' neighbours', ids: ['trust_k'] }]; } },
+    test: { icon: 'M2.5 15.5c3.6 0 3.4-10.5 6-10.5s2.4 10.5 6 10.5h3 M14 4v11.5', about: 'Tests whether each window is as near the reference simulations as a new simulation is.',
+      brief: function (P) { return [{ t: 'level ' + P.alpha, ids: ['alpha'] }, { t: P.n_null + ' null', ids: ['n_null'] }, { t: P.n_ref + ' reference', ids: ['n_ref'] }]; } },
+    witness: { icon: 'M7.4 5a5 5 0 1 0 .01 0z M12.6 5a5 5 0 1 0 .01 0z', about: 'Shows where simulations crowd and the recording does not, and the reverse.',
+      brief: function (P) { return [{ t: P.grid + ' \u00d7 ' + P.grid + ' cells', ids: ['grid'] }]; } },
+    nullmap: { icon: 'M3 3h14v14H3z M10 5.8a4.2 4.2 0 1 0 .01 0z M10 8.5a1.5 1.5 0 1 0 .01 0z', about: 'Measures the witness against what simulations alone produce.',
+      brief: function (P) { return [{ t: P.B + ' draws', ids: ['B'] }, { t: FM.level(P.level), ids: ['level'] }]; } },
+    nbrs: { icon: 'M10 8.2a1.8 1.8 0 1 0 .01 0z M8.7 8.8L5.8 6 M11.4 8.8l3-3.2 M10.3 11.8l.9 3 M4.8 3.9a1.1 1.1 0 1 0 .01 0z M15.4 3.5a1.1 1.1 0 1 0 .01 0z M11.6 14.9a1.1 1.1 0 1 0 .01 0z', about: 'Finds the simulations closest to each window.',
+      brief: function (P) { return [{ t: P.k_nn + ' per window', ids: ['k_nn'] }]; } } };
+  var SHORT = { perplexity: 'Perplexity', trust_k: 'Trust neighbours', factors: 'Bandwidths', n_ref: 'Reference', n_null: 'Null size', alpha: 'Test level', grid: 'Grid', B: 'Null draws', level: 'Family-wise level', k_nn: 'Neighbours' };
+  L.steps.forEach(function (s) { Object.assign(s, BOARD[s.id]); });
+  L.params.forEach(function (q) { q.short = SHORT[q.id]; });
   // ---------------------------------------------------------------- a missing value: an empty panel with its reason
   // there: a list counts when it holds a number; whole: a list whose every entry, at every depth, is there
   function there(v) { if (v == null) return false; if (typeof v !== 'object') return typeof v !== 'number' || isFinite(v); if (v.length === undefined) return true;
@@ -488,11 +509,14 @@ function kitLayout(kit) {
   SIMS.nbrs = function (P, ex, r) { var q = computeNbrs(P, ex, r); return { nn: q.nn, ref: q.ref, theta: q.nn.map(function (w) { return w.map(function (z) { return D.theta[z[0]]; }); }) }; };
   L.steps.forEach(function (s) { s.compute = function (P, data, R, ex, subj) { var v = SIMS[s.id](P, ex, ri(subj), R); v.sim = { ex: ex, med: v.med }; delete v.med;
     v.digest = JSON.stringify([s.id, ex, subj].concat(s.params.map(function (q) { return P[q]; }), s.needs.map(function (q) { return R[q].digest; }))); return v; }; });
+  // the first subregion with a flagged window
+  function flaggedSub(S) { var E = loaded(S), j = (flagsOf(S) || []).indexOf(true); return E && j >= 0 ? E.win[j].c : null; }
   // the example switch and its tours
   L.example = { name: 'Example', default: 'well', options: [{ id: 'well', label: 'Well specified' }, { id: 'bulk', label: 'Displaced in bulk' }, { id: 'support', label: 'Outside the support' }, { id: 'collapsed', label: 'Collapsed embedding' }] };
   Object.assign(L.tourDo, { bulk: function (k, c) { c.setState({ ex: 'bulk' }); }, support: function (k, c) { c.setState({ ex: 'support' }); }, collapsed: function (k, c) { c.setState({ ex: 'collapsed' }); },
+    showFlagged: function (k) { k.setView('path', 'sub', flaggedSub(k.state())); },
     selectRun: function (k) { var ids = []; for (var j = 20; j < 28; j++) ids.push(wid(M.recs[0].name, j)); k.select(ids, 'set'); } });
-  Object.assign(L.tourOk, { isBulk: function (S) { return S.example === 'bulk'; }, isSupport: function (S) { return S.example === 'support'; }, isCollapsed: function (S) { return S.example === 'collapsed'; } });
+  Object.assign(L.tourOk, { isBulk: function (S) { return S.example === 'bulk'; }, isSupport: function (S) { return S.example === 'support'; }, flaggedShown: function (S) { var c = flaggedSub(S), v = (S.views.path || {}).sub; return c !== null && (v === c || v === 'all'); }, isCollapsed: function (S) { return S.example === 'collapsed'; } });
   // @end
   return L;
 }

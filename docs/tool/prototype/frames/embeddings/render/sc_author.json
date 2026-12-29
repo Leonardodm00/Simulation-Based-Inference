@@ -10,209 +10,662 @@
  },
  "steps": [
   {
-   "name": "rest",
+   "name": "set-rest",
    "screenshot": true,
    "audit": true
   },
   {
-   "name": "rest-1d",
+   "name": "set-open",
    "screenshot": true,
    "audit": true,
-   "click": "tour:dim-map-1"
+   "click": "tour:row-load",
+   "wait": 500
   },
   {
-   "click": "tour:dim-map-2"
-  },
-  {
-   "name": "ran",
+   "name": "set-changed",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-go",
-   "waitMax": 20000
+   "click": "tour:plus-perplexity",
+   "wait": 400
   },
   {
-   "name": "pal-teal",
+   "name": "set-info-par",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.setState({pal:'teal'})"
-  },
-  {
-   "name": "pal-rose",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.setState({pal:'rose'})"
-  },
-  {
-   "name": "pal-olive",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.setState({pal:'olive'})"
-  },
-  {
-   "name": "pal-forest",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.setState({pal:'forest'})"
-  },
-  {
-   "name": "info",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:info-map"
+   "click": "tour:i-par-perplexity",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "params",
+   "name": "set-info-step",
    "screenshot": true,
    "audit": true,
-   "click": "tour:params-test"
+   "click": "tour:i-step-load",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "status",
+   "name": "set-info-stage",
    "screenshot": true,
    "audit": true,
-   "click": "tour:status-test"
+   "click": "tour:i-stage-load",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "more",
+   "name": "set-info-stage-cmp",
    "screenshot": true,
    "audit": true,
-   "click": "tour:more-map"
+   "click": "tour:i-stage-cmp",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "windows",
+   "name": "set-changed-list",
    "screenshot": true,
    "audit": true,
-   "click": "tour:tool-map-near"
+   "click": "tour:set-changed",
+   "wait": 300
+  },
+  {
+   "name": "set-reset",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:set-reset-all",
+   "wait": 400
+  },
+  {
+   "name": "set-open-test",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-test",
+   "wait": 500
+  },
+  {
+   "name": "set-advice",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('n_null',100);c._setParam('alpha',0.01);return 1})()",
+   "wait": 400
+  },
+  {
+   "name": "set-problems",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:badge-cmp",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "name": "map-1d",
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('n_null',400);c._setParam('alpha',0.05);c._bdSet({open:{}});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "set-steps",
    "screenshot": true,
    "audit": true,
-   "click": "tour:dim-map-1"
-  },
-  {
-   "name": "map-3d",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:dim-map-3"
-  },
-  {
-   "click": "tour:dim-map-2"
-  },
-  {
-   "name": "arrange",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:rail-arrange"
-  },
-  {
-   "name": "config",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:rail-config"
-  },
-  {
-   "name": "tours",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:rail-tours"
-  },
-  {
-   "click": "tour:sheet-close"
-  },
-  {
-   "name": "runpanel",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:run-open"
+   "click": "tour:stage-steps-cmp",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "click": "tour:route-hpc"
+   "click": "tour:route-hpc",
+   "wait": 200
   },
   {
-   "name": "runpanel-hpc",
+   "name": "set-job",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-open"
+   "click": "tour:write-load",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "click": "tour:route-local"
+   "click": "tour:route-local",
+   "wait": 200
   },
   {
-   "name": "split",
+   "name": "set-running",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()"
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('load');setTimeout(function(){var r=c._running(),k=0;r.steps.slice(0,k).forEach(function(id){c._compute(id,'local',c._runSubj)});c.setState({running:Object.assign({},r,{i:k,frac:0.6})});},60);return 1})()",
+   "wait": 600
   },
   {
-   "eval": "window.__dc.inst.setState({dragKey:null})"
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._resLatest=c._ranLatest=null;c.setState({running:null,results:{},ranWith:{}});return 1})()",
+   "wait": 300
   },
   {
-   "name": "settings",
+   "name": "set-config",
    "screenshot": true,
    "audit": true,
-   "click": "tour:settings-open"
+   "click": "tour:rail-config",
+   "wait": 300
+  },
+  {
+   "name": "set-arrange",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-arrange",
+   "wait": 300
+  },
+  {
+   "name": "set-tours",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:rail-tours",
+   "wait": 300
+  },
+  {
+   "click": "tour:sheet-close",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "name": "res-empty",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "res-empty-space",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-space",
+   "wait": 600
+  },
+  {
+   "name": "res-empty-witness",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-witness",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "name": "set-ran-load",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-load",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "name": "space",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-load",
+   "wait": 1200
+  },
+  {
+   "name": "space-info-rank",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-rank",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "click": "tour:example-bulk"
+   "name": "space-info-map",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-map",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "space-status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-map",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "space-values",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-map",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "space-more",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-map",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "space-windows",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-map-near",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "space-2d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-map-2",
+   "wait": 400
+  },
+  {
+   "name": "space-1d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-map-1",
+   "wait": 400
+  },
+  {
+   "name": "space-expanded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-map",
+   "wait": 600
+  },
+  {
+   "click": "tour:expand-map",
+   "wait": 400
+  },
+  {
+   "name": "set-to-cmp",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:bar-next",
+   "wait": 500
+  },
+  {
+   "name": "set-running-cmp",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('cmp');setTimeout(function(){var r=c._running(),k=2;r.steps.slice(0,k).forEach(function(id){c._compute(id,'local',c._runSubj)});c.setState({running:Object.assign({},r,{i:k,frac:0.6})});},60);return 1})()",
+   "wait": 900
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c.setState({running:null});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "set-ran-cmp",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-cmp",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "name": "witness",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-cmp",
+   "wait": 1200
+  },
+  {
+   "name": "witness-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-witness",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "witness-status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-witness",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "witness-values",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-witness",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "nullmap-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-nullmap",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "nullmap-status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-nullmap",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "witness-1d",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:dim-witness-1",
+   "wait": 400
+  },
+  {
+   "name": "witness-contrast",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({dims:{}});c.kitSetView('witness','space','contrast');c.kitSetView('nullmap','space','contrast');return 1})()",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('witness','space','pca');c.kitSetView('nullmap','space','pca');return 1})()"
+  },
+  {
+   "name": "overview",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-overview",
+   "wait": 1000
+  },
+  {
+   "name": "test-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-test",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "test-status",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:status-test",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "test-values",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-test",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "path-more",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-path",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "path-all",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('path','sub','all')",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('path','sub',0);return 1})()"
+  },
+  {
+   "name": "select",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSelect(['w1_3','w1_4','w1_5'],'set')",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSelect([],'set');return 1})()"
+  },
+  {
+   "name": "other",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('map','other','culture_02')",
+   "wait": 500
+  },
+  {
+   "name": "tsne-flag",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','other','');c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','space','pca');c.kitSetView('map','by','rec');return 1})()"
+  },
+  {
+   "name": "map-and-test",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-map-test",
+   "wait": 800
+  },
+  {
+   "name": "neighbours",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-neighbours",
+   "wait": 800
+  },
+  {
+   "name": "neighbours-on-map",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('map','nbrs',true)",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','nbrs',false);return 1})()"
+  },
+  {
+   "name": "neighbours-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-nbrs",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 600
+  },
+  {
+   "name": "changed",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('alpha',0.1);return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "changed-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:bar-info",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "set-out-of-date",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:bar-change",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('alpha',0.05);c._bdSet({open:{}});return 1})()"
+  },
+  {
+   "name": "set-first-out-of-date",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('perplexity',20);return 1})()",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('perplexity',30);return 1})()"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'bulk'});return 1})()",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "click": "tour:run-load",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "click": "tour:run-cmp",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 500
   },
   {
    "name": "bulk",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-go",
-   "waitMax": 30000
+   "wait": 600
   },
   {
-   "name": "layouts-menu",
+   "click": "tour:preset-witness",
+   "wait": 600
+  },
+  {
+   "name": "bulk-witness",
    "screenshot": true,
-   "audit": true,
-   "click": "tour:layouts-open"
+   "audit": true
   },
   {
-   "key": "Escape"
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'support'});return 1})()",
+   "wait": 300
   },
   {
-   "name": "explain-on",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "click": "tour:run-load",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "click": "tour:run-cmp",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 600
+  },
+  {
+   "name": "support",
    "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true,runSel:{load:true},exOpen:'par:perplexity'});return 1})()"
+   "audit": true
   },
   {
-   "key": "Escape"
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'collapsed'});return 1})()",
+   "wait": 300
   },
   {
-   "eval": "window.__dc.inst.setState({explain:false,exOpen:null})"
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 500
   },
   {
-   "name": "tsne",
+   "click": "tour:run-load",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "click": "tour:run-cmp",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "click": "tour:preset-space",
+   "wait": 600
+  },
+  {
+   "name": "collapsed",
    "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()"
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'well'});return 1})()",
+   "wait": 300
   },
   {
    "name": "culture02",
@@ -221,173 +674,80 @@
    "set": {
     "target": "tour:subject-chooser",
     "value": "culture_02"
-   }
+   },
+   "wait": 800
   },
   {
-   "name": "culture02-running",
+   "name": "culture02-settings",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c.setState({runSel:{load:true,test:true,witness:true,nullmap:true,nbrs:true}},function(){c._runGo()});return 1})()",
-   "wait": 600
+   "eval": "window.__dc.inst.kitSetPhase('settings')",
+   "wait": 500
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c._compute('load','local');c._compute('test','local');c._compute('witness','local');c._compute('nullmap','local');c._compute('nbrs','local');c.setState({running:null});return 1})()"
+   "click": "tour:run-load",
+   "waitMax": 120000,
+   "wait": 1500
   },
   {
    "name": "culture02-ran",
    "screenshot": true,
    "audit": true,
-   "wait": "idle"
+   "click": "tour:run-cmp",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "name": "culture02-witness",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-cmp",
+   "wait": 800
   },
   {
    "set": {
     "target": "tour:subject-chooser",
     "value": "culture_01"
-   }
+   },
+   "wait": 500
   },
   {
-   "name": "expanded",
+   "name": "config",
    "screenshot": true,
    "audit": true,
-   "click": "tour:expand-map"
+   "click": "tour:rail-config",
+   "wait": 300
   },
   {
-   "click": "tour:expand-map"
-  },
-  {
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','space','pca');c.kitSetView('map','by','rec');return 1})()"
-  },
-  {
-   "click": "tour:more-map"
-  },
-  {
-   "name": "other-list",
+   "name": "arrange",
    "screenshot": true,
    "audit": true,
-   "click": "tour:pick-more-map-other"
+   "click": "tour:rail-arrange",
+   "wait": 300
+  },
+  {
+   "click": "tour:sheet-close",
+   "wait": 300
+  },
+  {
+   "name": "menu",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:settings-open",
+   "wait": 300
   },
   {
    "key": "Escape"
   },
   {
-   "key": "Escape"
-  },
-  {
-   "name": "other",
+   "name": "layouts",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.kitSetView('map','other','culture_02')"
-  },
-  {
-   "name": "other-tsne",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.kitSetView('map','space','tsne')"
-  },
-  {
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('map','space','pca');c.kitSetView('map','other','');return 1})()"
-  },
-  {
-   "name": "path-s3",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.kitSetView('path','sub',2)"
-  },
-  {
-   "name": "path-all",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.kitSetView('path','sub','all')"
-  },
-  {
-   "name": "test-info",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:info-test"
+   "click": "tour:layouts-open",
+   "wait": 300
   },
   {
    "key": "Escape"
-  },
-  {
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('path','sub',0);c.kitSetView('map','space','tsne');c.kitSetView('map','by','flag');return 1})()"
-  },
-  {
-   "name": "map-and-test",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='Map and test'})[0].pick()"
-  },
-  {
-   "name": "support",
-   "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'support'},function(){c._runGo()});return 1})()",
-   "wait": 12000,
-   "waitMax": 30000
-  },
-  {
-   "name": "select",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.kitSelect(['w1_21','w1_22','w1_23','w1_24','w1_25','w1_26','w1_27','w1_28'],'set')"
-  },
-  {
-   "name": "space",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='The space'})[0].pick()"
-  },
-  {
-   "name": "collapsed",
-   "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'collapsed'},function(){c._runGo()});return 1})()",
-   "wait": 12000,
-   "waitMax": 30000
-  },
-  {
-   "name": "neighbours",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='Neighbours'})[0].pick()"
-  },
-  {
-   "name": "nbrs-on-map",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.kitSetView('map','nbrs',true)"
-  },
-  {
-   "name": "witness",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.renderVals().arrPresets.filter(function(p){return p.title==='Witness'})[0].pick()"
-  },
-  {
-   "name": "witness-bulk",
-   "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({ex:'bulk'},function(){c._runGo()});return 1})()",
-   "wait": 12000,
-   "waitMax": 30000
-  },
-  {
-   "name": "witness-contrast",
-   "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('witness','space','contrast');c.kitSetView('nullmap','space','contrast');return 1})()"
-  },
-  {
-   "name": "witness-1d",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:dim-witness-1"
-  },
-  {
-   "name": "nullmap-1d",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:dim-nullmap-1"
   }
  ]
 }
