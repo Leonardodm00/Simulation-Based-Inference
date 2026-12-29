@@ -16,6 +16,11 @@ const K = require(__dirname + '/../shared/kit/kit_check.js');
 const fs = require('fs'), path = require('path');
 const FRAME = process.argv[2] || '/home/claude/work/frames_d232/dyn/Dynamics.dc.html', OUT = path.dirname(path.resolve(FRAME));   // its data are beside it, in data/
 const F = K.load(FRAME);
+// F, first: every step stands in exactly one stage, and every stage has a step. Asked before anything reads them: the rest would throw
+{ const L = F.mk({})._L(), n0 = F.fails, at = id => L.views.stages.filter(g => (g.steps || []).indexOf(id) >= 0).map(g => g.id);
+  L.steps.forEach(s => F.need(at(s.id).length === 1, 'F: the step ' + s.id + ' stands in exactly one stage: ' + (at(s.id).join(', ') || 'in none')));
+  L.views.stages.forEach(g => F.need((g.steps || []).length > 0 && g.steps.every(id => L.steps.some(s => s.id === id)), 'F: the stage ' + g.id + ' has steps, all of the layout: ' + ((g.steps || []).join(', ') || 'none')));
+  if (F.fails > n0) process.exit(K.report(F)); }
 K.all(F);
 const REFUSED = [];   // the checks that wait for a promise
 const need = F.need;
