@@ -379,6 +379,27 @@ def test_t82b_chain():
           % (got, s1["c"]["reasons"]))
 
 
+def test_te1_absent_key():
+    """rule (2) for a key the record does not hold (block E1): no cause when its value now is the
+    empty list, a cause for every other value; a list emptied since the run is one."""
+    from sbitool import results
+    top, prj, rec = _setup("te1")
+
+    def st(now):
+        return results.state(prj, "processing", SUBJ, "a", dict({"p.x": 1}, **now), {}, [])
+    results.write(prj, "processing", SUBJ, "a", {}, {}, {"p.x": 1}, {}, {}, "local", _timing())
+    assert st({}) == {"state": "done", "reasons": []}
+    assert st({"p.e": [], "p.d": []}) == {"state": "done", "reasons": []}
+    for v, text in (([6], "[6]"), ([[]], "[[]]"), (0, "0"), (0.0, "0.0"), (False, "false"),
+                    ("", '""'), ("[]", '"[]"'), (None, "null"), ({}, "{}")):
+        assert st({"p.e": v, "p.d": []}) == {
+            "state": "stale", "reasons": ["p.e: not recorded, now %s" % text]}, v
+    results.write(prj, "processing", SUBJ, "a", {}, {}, {"p.x": 1, "p.e": [6]}, {}, {}, "local",
+                  _timing())
+    assert st({"p.e": [6]})["state"] == "done"
+    assert st({"p.e": []}) == {"state": "stale", "reasons": ["p.e: ran with [6], now []"]}
+
+
 def test_t82c_rerun():
     from sbitool import results
     top, prj, rec = _setup("t82c")
@@ -820,6 +841,7 @@ def test_t82j_only():
 
 CHECKS = [("test_t82a_roundtrip", test_t82a_roundtrip),
           ("test_t82b_chain", test_t82b_chain),
+          ("test_te1_absent_key", test_te1_absent_key),
           ("test_t82c_rerun", test_t82c_rerun),
           ("test_t82d_digests", test_t82d_digests),
           ("test_t82e_load_folder", test_t82e_load_folder),

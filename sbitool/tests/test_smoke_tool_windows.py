@@ -11,6 +11,7 @@ Checks
     test_t44b_partition      the subregions equal the extractor's command-line result
     test_t44c_windows        the windows' count, order, start times and dtype
     test_t44d_refusals       another rate, grid or pitch; a bundle without extraction
+    test_te1_drop            block E1's `drop`: the partition minus the discarded subregions
     test_t44e_exclude        block 49's `exclude`: an excluded electrode as a silent one
     test_t44f_mfr_max        block 63's upper rate threshold: an electrode above it as a silent one
 
@@ -782,7 +783,60 @@ def test_t44f_mfr_max():
           "nothing; with an exclusion" % (n_cut, len(rates) - 1))
 
 
-CHECKS = [("test_t44a_ifr", test_t44a_ifr),
+def test_te1_drop():
+    """block E1's `drop` of subregions (specs/SPEC.md block E1; D-337): the partition with
+    `drop` is the one without it minus the subregions of those centres, member for member; the
+    windows of the subregions that stay are bit-equal; `drop_absent`; every one dropped, and a
+    malformed `drop`, refused; the same with an exclusion, and on positions with other ids."""
+    _need_extractor()
+    W = _W()
+    fx = _fixture()
+    rec, ext = fx["rec"], _grid_ext()
+    off, K_w = 1000, 16
+    pos = {e + off: (float((e - BASE) % GW) * PITCH, float((e - BASE) // GW) * PITCH)
+           for e in rec.spikes}
+    rec_p = _rec({e + off: t for e, t in rec.spikes.items()}, FS, NSAMP, positions=pos)
+    n = 0
+    for r, o in ((rec, 0), (rec_p, off)):
+        first = _parts(W.subregions(r, ext))
+        for ex in ((), (first[0][0],)):
+            full = W.subregions(r, ext, exclude=ex)
+            base, C = _parts(full), len(full)
+            assert C == int(ext["n_subsets"]) >= 2 and full.drop_absent == (), (C, full.drop_absent)
+            assert len(set(p[0] for p in base)) == C        # a centre names one subregion
+            x, fs = W.traces(r, full, ext)
+            win, ids = W.cut(x, K_w, fs)
+            assert win.shape[0] > C
+            absent = sorted(set(m for p in base for m in p[1]) - set(p[0] for p in base))[0]
+            for gone in [[j] for j in range(C)] + [list(range(1, C)), [0, C - 1][:C - 1]]:
+                centers = [base[j][0] for j in gone]
+                got = W.subregions(r, ext, exclude=ex, drop=centers + [absent, 10 ** 6])
+                stay = [j for j in range(C) if j not in gone]
+                assert isinstance(got, list) and _parts(got) == [base[j] for j in stay], (ex, gone)
+                assert got.drop_absent == (absent, 10 ** 6), got.drop_absent
+                assert W.subregions(r, ext, exclude=ex, drop=centers).drop_absent == ()
+                xg, fg = W.traces(r, got, ext)
+                wg, ig = W.cut(xg, K_w, fg)
+                keep = np.isin(ids["subregion"], stay)
+                assert fg == fs and wg.dtype == win.dtype and wg.shape == win[keep].shape
+                assert wg.tobytes() == win[keep].tobytes(), (ex, gone)
+                assert np.array_equal(ig["t_start_s"], ids["t_start_s"][keep])
+                assert np.array_equal(np.asarray(stay)[ig["subregion"]], ids["subregion"][keep])
+                n += 1
+            every = [p[0] for p in base]
+            _refused(lambda: W.subregions(r, ext, exclude=ex, drop=every), ["No subregion is left"])
+            try:
+                W.subregions(r, ext, exclude=ex, drop=every)
+            except W.NoSubregion:
+                pass
+    for bad in (5, "12", [True], [1.0], ["1"]):
+        _refused(lambda: W.subregions(rec, ext, drop=bad), ["drop"])
+    print("[TE1] %d sets of discarded subregions: the others member for member, their windows bit "
+          "for bit; absent centres named; all of them, and 5 malformed lists, refused" % n)
+
+
+CHECKS = [("test_te1_drop", test_te1_drop),
+          ("test_t44a_ifr", test_t44a_ifr),
           ("test_t44b_partition", test_t44b_partition),
           ("test_t44c_windows", test_t44c_windows),
           ("test_t44d_refusals", test_t44d_refusals),

@@ -23,6 +23,13 @@ Notation
     cfg       a FLAT dict {key: value}, key dotted, its first part the section
               (`processing.extraction.w_size_s`); the values in their stored
               (canonical) form, see `normalise`.
+    by_recording  a kind (block E1; D-337, D1): one list of electrode ids per
+              recording, {subject: ids}, subject = "<label>/<name>". A subject
+              that is not in it has the empty list; an empty list is not
+              stored. `of_subject` gives one recording's list, `exclusions`
+              what a recording leaves out, the one place where that is
+              decided. The kit is given such a row as an `ids` parameter: the
+              list of the page's own recording.
     row       one dict of KEYS (fields: ROW_FIELDS).
     [lo, hi]  a row's `range`, inclusive; `step` the typed field's increment;
               with `step_only`, v is valid iff (v - lo) / step is within
@@ -87,7 +94,11 @@ SECTIONS = ("processing", "dynamics", "diagnostics", "inference", "embeddings")
 LAYOUT_OF_SECTION = {"processing": "processing", "dynamics": "dynamics",
                      "diagnostics": "diagnostics", "inference": "posteriors",
                      "embeddings": "embeddings"}
-KINDS = ("int", "float", "bool", "choice", "ids")
+BY_RECORDING = "by_recording"        # {subject: sorted distinct electrode ids} (block E1)
+KINDS = ("int", "float", "bool", "choice", "ids", BY_RECORDING)
+EXCLUDED = "processing.excluded_electrodes"     # left out in every recording of the project
+EXCLUDED_HERE = "processing.excluded_electrodes_by_recording"      # ... in one recording
+DROPPED_HERE = "processing.excluded_subregions_by_recording"       # centres, of one recording
 ROW_FIELDS = ("key", "section", "layout", "param_id", "kind", "default", "range", "step",
               "step_only", "options", "unit", "display", "fixed", "none_at", "context",
               "exists")
@@ -142,7 +153,7 @@ _FIXED_SCHEMA_SIGN = "the only sign the code accepts (sbitool/schema.py)"
 # diag_layout.js lines 97-109 (levelParam, lines 55-58); post_layout.js lines 103-113;
 # emb_layout.js lines 161-170. Pinned by the contract test T81g.
 KEYS = (
-    # ---- processing (21 frame keys + 2, Q21)
+    # ---- processing (21 frame keys + 2, Q21; + 2, block E1)
     _r("processing.extraction.preprocessing.bandpass_filter", "raw_bandpass_hz", "choice",
        "300-3000", options=["off", "300-3000", "300-5000"],
        exists="schema.PREPROCESSING_PARAMS['bandpass_filter'] (freq_min, freq_max)"),
@@ -175,6 +186,10 @@ KEYS = (
        [1, 16], 1, options=_o([4, 9, 16]), exists="schema.EXTRACTION_KEYS"),
     _r("processing.excluded_electrodes", "excluded_electrodes", "ids", [],
        exists="workbench setting 'excluded' (block 68)"),
+    _r(EXCLUDED_HERE, "excluded_here", BY_RECORDING, {},
+       exists="argument exclude of windows.subregions, with excluded_electrodes (block E1)"),
+    _r(DROPPED_HERE, "dropped_here", BY_RECORDING, {},
+       exists="argument drop of windows.subregions: centre electrode ids (block E1)"),
     _r("processing.extraction.w_size_s", "w_size_s", "float", 0.02, [0.001, 0.1], 0.001,
        options=_o([0.01, 0.02, 0.05]), unit="s", exists="schema.EXTRACTION_KEYS"),
     _r("processing.extraction.gaussian_window_s", "gaussian_window_s", "float", 0.04,
@@ -444,13 +459,30 @@ def defaults(section=None, context=None):
     return out
 
 
+def _ids_of(value, no):
+    """The sorted distinct electrode ids of a list; no(what): the refusal."""
+    if not isinstance(value, (list, tuple)):
+        raise no("An ids key takes a list of electrode ids (non-negative integers).")
+    ids = set()
+    for e in value:
+        if _is_int_number(e) and int(e) >= 0:
+            ids.add(int(e))
+        elif isinstance(e, str) and _DIGITS.match(e):
+            ids.add(int(e))
+        else:
+            raise no("An ids key takes a list of electrode ids (non-negative integers "
+                     "or digit strings); %s is not one." % _fmt(e))
+    return sorted(ids)
+
+
 def normalise(key, value):
     """The canonical stored form of `value` for `key`.
 
     float -> float (an int accepted, finite only); int -> int (a float of
     integral value accepted, a bool refused); bool -> bool (True / False
     only); choice -> the str; ids -> sorted list of distinct non-negative
-    ints (digit strings accepted); the row's none_at value -> None; None
+    ints (digit strings accepted); by_recording -> {subject: such a list},
+    the empty lists left out; the row's none_at value -> None; None
     accepted for a NONE_MEANS_CONTEXT key and for a none_at key.
     ConfigRefused (line "<key>: <value> is not <kind>") otherwise."""
     r = _BY_KEY.get(key)
@@ -484,19 +516,21 @@ def normalise(key, value):
         if not isinstance(value, str):
             raise no("A choice key takes one of its options, a string.")
         return str(value)
+    elif kind == BY_RECORDING:
+        if not isinstance(value, dict):
+            raise no("A by_recording key takes an object {recording: list of electrode ids}, a "
+                     "recording named <label>/<name>.")
+        out = {}
+        for s in value:
+            if not isinstance(s, str) or s.count("/") != 1 or s.startswith("/") \
+                    or s.endswith("/"):
+                raise no("A recording is named <label>/<name>; %r is not." % (s,))
+            ids = _ids_of(value[s], no)
+            if ids:
+                out[s] = ids
+        return out
     else:   # ids
-        if not isinstance(value, (list, tuple)):
-            raise no("An ids key takes a list of electrode ids (non-negative integers).")
-        ids = set()
-        for e in value:
-            if _is_int_number(e) and int(e) >= 0:
-                ids.add(int(e))
-            elif isinstance(e, str) and _DIGITS.match(e):
-                ids.add(int(e))
-            else:
-                raise no("An ids key takes a list of electrode ids (non-negative integers "
-                         "or digit strings); %s is not one." % _fmt(e))
-        return sorted(ids)
+        return _ids_of(value, no)
     if r["none_at"] is not None and v == r["none_at"]:
         return None
     return v
@@ -855,11 +889,88 @@ def _preprocessing(cfg):
     return steps or None
 
 
+def of_subject(key, value, subject):
+    """`value` of `key` as the recording `subject` ("<label>/<name>") has it: its own
+    list (a copy; [] when it has none) for a by_recording key, `value` itself for any
+    other key and for subject None."""
+    if subject is None or _BY_KEY[key]["kind"] != BY_RECORDING:
+        return value
+    return list(value.get(subject, ()))
+
+
+def with_subject(project, key, ids, subject):
+    """The whole mapping of the by_recording `key`, as the project's file holds it, with
+    the list of the recording `subject` replaced by `ids`; the other recordings' lists
+    are as they were. ConfigRefused for a bad subject or list."""
+    r = row(key)
+    if r["kind"] != BY_RECORDING:
+        raise _refuse(key, "%s: not a list per recording" % key,
+                      "Only a by_recording key is set for one recording.")
+    held = normalise(key, stored(project).get(key, r["default"]))
+    held.pop(subject, None)
+    held.update(normalise(key, {subject: ids}))
+    return held
+
+
+def rename_label(project, old, new):
+    """Rewrites the subjects "<old>/<name>" of every by_recording key as "<new>/<name>" in
+    the configuration file, for a recordings source whose label is renamed: the lists go with
+    their recordings. The label is the whole part before the "/": "a" is not "ab". Returns None,
+    nothing written, without a file or when no subject has the label; else what the file held
+    before ({key: value}, as `stored`), which `write` puts back when the rename fails later.
+    A list already kept under a new subject (of a removed source of that label) gives way to
+    the renamed recording's. ConfigRefused for a file that cannot be read."""
+    before = stored(project)
+    after = dict(before)
+    for k in [k for k in before if k in _BY_KEY and _BY_KEY[k]["kind"] == BY_RECORDING]:
+        held = normalise(k, before[k])
+        moved = {s: held.pop(s) for s in list(held) if s.split("/")[0] == old}
+        if moved:
+            held.update(("%s/%s" % (new, s.split("/")[1]), ids) for s, ids in moved.items())
+            after[k] = held
+    if after == before:
+        return None
+    write(project, after)
+    return before
+
+
+def exclusions(cfg, subject, held):
+    """What the recording r = `subject` leaves out of its partition: the ONE place where
+    the sets E_r and D_r are formed (block E1; D-337, D1).
+
+    held: the ids of the electrodes r holds. Returns {
+      "excluded"         E_r, the electrodes left out before the partition: the project's
+                         list (EXCLUDED) kept to the ids r holds, united with r's own list
+                         (EXCLUDED_HERE),
+      "excluded_absent"  the ids of the PROJECT's list that r does not hold (one list for
+                         all recordings: no error),
+      "dropped"          D_r, r's list of centres (DROPPED_HERE): the subregions removed
+                         after the partition},
+    each sorted. An id of r's OWN list that r does not hold stays in E_r, and
+    windows.subregions refuses it by name: that list was made for this recording."""
+    held = set(int(e) for e in held)
+    listed = normalise(EXCLUDED, cfg.get(EXCLUDED, []))
+    own = of_subject(EXCLUDED_HERE, normalise(EXCLUDED_HERE, cfg.get(EXCLUDED_HERE, {})), subject)
+    drop = of_subject(DROPPED_HERE, normalise(DROPPED_HERE, cfg.get(DROPPED_HERE, {})), subject)
+    return {"excluded": sorted(held.intersection(listed).union(own)),
+            "excluded_absent": [e for e in listed if e not in held], "dropped": drop}
+
+
+def drop_absent_problem(absent):
+    """The advice every engine gives on the ids `absent` of D_r (`exclusions`) that are
+    the centre of no subregion of the partition as it is now (block E1)."""
+    return problem("A discarded subregion no longer exists",
+                   "no subregion has the centre %s" % ", ".join(str(c) for c in absent),
+                   "The partition has changed since it was discarded: nothing is left out for it. "
+                   "Remove it from the list.", key=DROPPED_HERE, severity="advise")
+
+
 def processing_settings(cfg):
     """The Processing section in exactly the shape of
     workbench.SETTINGS_DEFAULT: preprocessing (None or the list of steps,
     band-pass then reference), detection (the four keys), bursts (the
-    five), excluded (the ids), extraction (its six keys; mfr_max_hz None =
+    five), excluded (the ids of the PROJECT's list alone: what one recording
+    leaves out is `exclusions`), extraction (its six keys; mfr_max_hz None =
     none), W (window_bins). cfg is completed with the defaults and
     normalised; ConfigRefused for a value of the wrong kind or one that
     fails its own row's checks (range, options, fixed)."""
@@ -896,6 +1007,9 @@ def params_for_kit(section, context=None):
     the engine clips it there. A none_at
     key is sent with the kit value; context ranges and defaults resolved
     when the context is given (n_post's step M with the bundle's sample).
+    A by_recording key is given as an `ids` parameter with the default []: the
+    list of the page's own recording (block E1), whose value in force the
+    server's `values` gives under the row's key.
     `id` is the frame's param id (of nine rows the id its frame is to declare,
     block 96b), or the key for a row that has none."""
     ctx = _check_context(context)
@@ -906,12 +1020,12 @@ def params_for_kit(section, context=None):
         step = r["step"]
         if k == "inference.n_post" and "bundle_sample" in ctx:
             step = ctx["bundle_sample"]["M"]
-        rng = _range(r, ctx)
-        out.append({"id": r["param_id"] or k, "key": k, "kind": r["kind"],
+        rng, mapped = _range(r, ctx), r["kind"] == BY_RECORDING
+        out.append({"id": r["param_id"] or k, "key": k, "kind": "ids" if mapped else r["kind"],
                     "range": list(rng) if rng is not None else None, "step": step,
                     "stepOnly": r["step_only"],
                     "options": [{"v": v} for v in r["options"]] if r["options"] else None,
-                    "default": _kit_value(r, d[k]), "unit": r["unit"],
+                    "default": [] if mapped else _kit_value(r, d[k]), "unit": r["unit"],
                     "display": dict(r["display"]) if r["display"] else None,
                     "fixed": r["fixed"], "none_at": r["none_at"], "context": r["context"]})
     return out

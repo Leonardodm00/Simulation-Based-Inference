@@ -234,7 +234,7 @@ def put(prj, layout, subject, step, arrays, summary, params=None):
     for lay, need in st.needs:
         needs["%s:%s" % (lay, need)] = R.digest(prj, lay, subject, need)
     return R.write(prj, layout, subject, step, arrays, summary,
-                   dict(S.step_params(st, S.config(prj)), **(params or {})),
+                   dict(S.step_params(st, S.config(prj), subject), **(params or {})),
                    L.inputs(prj, subject), needs, "local", TIMING)
 
 

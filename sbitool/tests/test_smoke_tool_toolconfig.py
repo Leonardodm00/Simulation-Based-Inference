@@ -82,6 +82,10 @@ DEPARTURES = {
         {"row": True, "fields": (), "decision": "D-280 Q21 (by probe_row)"},
     "dynamics.network_bursts.min_fraction":
         {"row": True, "fields": (), "decision": "D-280 Q11 (a); range O8"},
+    "processing.excluded_electrodes_by_recording":
+        {"row": True, "fields": (), "decision": "D-337 (D1), block E1"},
+    "processing.excluded_subregions_by_recording":
+        {"row": True, "fields": (), "decision": "D-337 (D1), block E1"},
     "processing.extraction.mfr_max_hz":
         {"row": False, "fields": (), "decision": "plan part C, schema.EXTRACTION_OPTIONAL_KEYS: "
                                                   "kit 0 stored None"},
@@ -244,6 +248,8 @@ def test_t81a_rows():
             assert d in r["options"], k
         elif r["kind"] == "bool":
             assert isinstance(d, bool) and r["options"] is None and rng is None, k
+        elif r["kind"] == T.BY_RECORDING:
+            assert d == {} and rng is None, k
         else:
             assert d == [] and rng is None, k
         if r["display"] is not None:
@@ -261,7 +267,7 @@ def test_t81a_rows():
         assert T.keys(s), s
     assert T.keys() == [r["key"] for r in T.KEYS]
     counts = {s: len(T.keys(s)) for s in T.SECTIONS}
-    assert counts == {"processing": 23, "dynamics": 10, "diagnostics": 13, "inference": 17,
+    assert counts == {"processing": 25, "dynamics": 10, "diagnostics": 13, "inference": 17,
                       "embeddings": 10}, counts
     # the frame's burst defaults equal the detector's (bursts.DEFAULTS)
     d = T.defaults("processing")
@@ -1008,14 +1014,70 @@ def test_t81g_contract():
     n = sum(len(fr["params"]) for fr in F.values())
     lacking = {r["key"] for r in T.KEYS} - seen
     later = {k for k, d in DEPARTURES.items() if d["row"]}
-    assert n == len(seen) and lacking <= later and len(T.KEYS) == 73 and len(later) == 9, lacking
+    assert n == len(seen) and lacking <= later and len(T.KEYS) == 75 and len(later) == 11, lacking
     # every row has an id, and no two of a layout the same one (block 96b, E-a)
     ids = [(r["layout"], r["param_id"]) for r in T.KEYS]
-    assert None not in {i for _l, i in ids} and len(set(ids)) == 73
+    assert None not in {i for _l, i in ids} and len(set(ids)) == 75
+
+
+# ------------------------------------------------------------------ TE1
+def test_te1_by_recording():
+    """block E1: the kind by_recording (its stored form, its refusals), one recording's list
+    set beside the others', exclusions' E_r and D_r, the kit's rows, a file without the keys."""
+    E, H, D = T.EXCLUDED, T.EXCLUDED_HERE, T.DROPPED_HERE
+    A, B, C = "b1/r A", "b1/r2", "b2/r A"
+    for k in (H, D):
+        assert T.normalise(k, {A: ["7", 2, 2], B: []}) == {A: [2, 7]} and T.defaults()[k] == {}
+        for bad in ([1], None, 3, {A: 3}, {A: [-1]}, {A: [1.5]}, {"noslash": [1]}, {"a/b/c": [1]},
+                    {"/x": [1]}, {"x/": [1]}, {5: [1]}):
+            try:
+                T.normalise(k, bad)
+                raise AssertionError("accepted %r" % (bad,))
+            except T.ConfigRefused as exc:
+                assert exc.key == k and "is not by_recording" in exc.line, exc.line
+    assert T.of_subject(H, {A: [1]}, A) == [1] and T.of_subject(H, {A: [1]}, B) == []
+    assert T.of_subject(H, {A: [1]}, None) == {A: [1]} and T.of_subject(E, [4], A) == [4]
+    # E_r and D_r: by hand
+    cfg = dict(T.defaults(), **{E: [3, 77], H: {A: [5, 3], B: [9]}, D: {A: [2, 88], C: [4]}})
+    held = range(8)
+    for s, want in ((A, ([3, 5], [77], [2, 88])), (B, ([3, 9], [77], [])), (C, ([3], [77], [4])),
+                    ("b9/none", ([3], [77], []))):
+        got = T.exclusions(cfg, s, held)
+        assert (got["excluded"], got["excluded_absent"], got["dropped"]) == want, (s, got)
+    assert T.exclusions(T.defaults(), A, held) == {"excluded": [], "excluded_absent": [],
+                                                   "dropped": []}
+    assert T.processing_settings(cfg)["excluded"] == [3, 77]
+    # one recording's list, the others' untouched, in the file's two mappings
+    root = _tmpdir("te1")
+    try:
+        P = FakeProject(root)
+        T.set_value(P, H, {A: [1], B: [2]})
+        assert T.with_subject(P, H, ["6", 4], A) == {A: [4, 6], B: [2]}
+        assert T.with_subject(P, H, [], A) == {B: [2]} and T.with_subject(P, D, [4], C) == {C: [4]}
+        assert T.stored(P) == {H: {A: [1], B: [2]}}, "with_subject wrote"
+        T.set_value(P, D, T.with_subject(P, D, [4], C))
+        with open(os.path.join(root, "config", "sbitool.json")) as f:
+            data = json.load(f)
+        assert data["processing"] == {"excluded_electrodes_by_recording": {A: [1], B: [2]},
+                                      "excluded_subregions_by_recording": {C: [4]}}, data
+        assert T.read(P)[H] == {A: [1], B: [2]} and T.reset(P, H)[H] == {}
+        # a file of before the block: loads, the mappings empty, its values as they were
+        old = {"schema": T.CONFIG_SCHEMA, "processing": {"excluded_electrodes": [3],
+                                                         "windows.window_bins": 512}}
+        with open(os.path.join(root, "config", "sbitool.json"), "w") as f:
+            json.dump(old, f)
+        now = _snapshot(root)
+        assert T.read(P) == dict(T.defaults(), **{E: [3], "processing.windows.window_bins": 512})
+        assert _snapshot(root) == now
+    finally:
+        _cleanup()
+    rows = {q["id"]: q for q in T.params_for_kit("processing")}
+    for i, k in (("excluded_here", H), ("dropped_here", D)):
+        assert (rows[i]["key"], rows[i]["kind"], rows[i]["default"]) == (k, "ids", []), rows[i]
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items())
-          if n.startswith("test_t81") and callable(f)]
+          if n.startswith(("test_t81", "test_te1")) and callable(f)]
 
 
 def main():
