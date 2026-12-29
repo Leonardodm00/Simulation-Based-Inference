@@ -25,6 +25,7 @@ Pure ASCII, LF only.
 """
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -108,13 +109,43 @@ def _bank_case(name):
     return bundle.read(c["bundles"][name][0]), e, prov, r, rec
 
 
+@contextlib.contextmanager
+def evaluation_threads():
+    """torch at the number of threads the fixture's evaluation sampled with (its provenance holds
+    it), the number before restored: a comparison of bits holds only at equal numbers. On some CPUs
+    one convolution of the encoder gives other last bits with 1 thread than with 2 (D-325), and
+    the fixture leaves this thread at 1: ev_rec_metrics.compute with one worker limits its
+    caller."""
+    import torch
+    T41 = _t41()
+    _ctx()
+    n = {int(T41._ensemble(name)[1]["torch_threads"]) for name in T41.ENSEMBLES}
+    assert len(n) == 1, n
+    before = torch.get_num_threads()
+    torch.set_num_threads(max(1, n.pop()))
+    try:
+        yield
+    finally:
+        torch.set_num_threads(before)
+
+
+def at_evaluation_threads(fn):
+    """The check fn, whole, within evaluation_threads()."""
+    @functools.wraps(fn)
+    def check():
+        with evaluation_threads():
+            fn()
+    return check
+
+
 def _inference(name):
     """infer.run on the bank's windows with block 35's seed for that bank,
-    n_post and batch left to the bundle (cached)."""
+    n_post and batch left to the bundle, at the evaluation's threads (cached)."""
     if name not in _RUN:
         from sbitool import infer
         b, e, prov, r, rec = _bank_case(name)
-        res = infer.run(b, rec["x"], seed=int(prov["seeds"][r]), log=_quiet)
+        with evaluation_threads():
+            res = infer.run(b, rec["x"], seed=int(prov["seeds"][r]), log=_quiet)
         _RUN[name] = dict(bundle=b, e=e, prov=prov, r=r, rec=rec, res=res)
     return _RUN[name]
 
@@ -260,6 +291,7 @@ def test_t45b_mixture():
 
 # ------------------------------------------------------------ T45c
 
+@at_evaluation_threads
 def test_t45c_contract():
     """T45c: every key, shape and dtype of ARRAYS and JSON_KEYS; two runs with one seed give
     identical files; another seed gives other draws and the same z; another batch gives other

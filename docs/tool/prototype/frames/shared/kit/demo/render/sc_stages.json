@@ -17,6 +17,17 @@
    "wait": 700
   },
   {
+   "name": "layouts",
+   "screenshot": true,
+   "audit": true,
+   "wait": 700,
+   "eval": "(function(){document.querySelector('[data-tour=layouts-open]').click();return 1})()"
+  },
+  {
+   "key": "Escape",
+   "wait": 200
+  },
+  {
    "name": "open",
    "screenshot": true,
    "audit": true,

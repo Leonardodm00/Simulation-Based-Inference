@@ -11,6 +11,8 @@ What the tests override
       counts its evaluations. The fixture's flows take about 0.05 to 0.1 s per call here and the
       shortest run makes about 7600; block 84's own suite tests the sampler on NodeDensity's rules.
       Check g starts the sampler on the real flows and cancels it.
+    - in test_te2_regions `windows` cuts 3 subregions of 2 electrodes instead of the fixture's 2 of
+      4, smoothed over 0.2 s instead of 0.3 s (`three`).
     - poststruct.GROUP is 2 there (6 chains = 3 groups); chains 4 to 6 (default 10), warm-up 25
       (300), draws per chain 50 to 100 (400), candidates 5 (20), grid 16 or 60 (50), conditioning
       draws 5 to 7 (500), bins 10 (25); inference.ppc_draws 40 (100: above the bundle's n_post).
@@ -46,6 +48,23 @@ Checks
                           warm-up and resumed; the key makes `sample` stale and has its own parts;
                           `whitened` per group; the calls; a warm-up too short
     test_t89m_structure   `structure` and `cond` against blocks 84 and 85 called directly
+    test_t89r_at_a_draw   (block E3) `cond` at its default: the first conditioning draw of `ccorr`,
+                          the grid over the draws; draws that do not mix are said, not refused;
+                          the records written before: read with the limits 0 and 1, out of date
+    test_t89s_real_node   (block E3) the real flows: a node of 8 windows, and the same node repeated
+                          8 times (64 windows), on the new grid against the prior's range. SKIP
+                          unless SBITOOL_REAL_NODES=1 (about 5 minutes)
+    test_t89u_narrow_node (block E3) the same claim where the truth is known and the draws mix: 45
+                          of 45 pairs unresolved over the prior's range, 0 over the draws'
+    test_t89t_sentences   (block E3) no grid above the largest one is printed; numbers with %g; the
+                          time of a call
+    test_te2_regions      (block E2) `windows` on a partition of 3 subregions: nothing listed, one
+                          left out, one discarded, both lists; state, n_windows, n_span; the ids
+                          that are no centre; the refusal; the recording's own electrodes, against
+                          Processing's partition
+    test_te2_states       (block E2) a recording's lists make that recording's steps stale only; a
+                          record written before the block is done while the lists are empty
+    test_te2_nodes        (block E2) a node on a removed subregion, and one on a kept one
     test_t89n_coarse      (ruling P15) sci/coarse's node code gives the same best vector and J_n on
                           the same windows and draws. SKIP unless SCI_COARSE=<a checkout of it>
 
@@ -55,7 +74,7 @@ Run
         Prints a PASS / FAIL / ERROR / SKIP table, then the full message of every failure. Exit 1
         if any check failed or errored. REC_FIXTURE=<dir> reuses a kept fixture tree.
 
-Not run here: a real bundle, a real recording, the cluster, a full-length sample on real flows.
+Not run here: a real recording, the cluster, a full-length sample on real flows (T89s: a short one).
 
 Pure ASCII, LF only.
 """
@@ -93,7 +112,8 @@ TOL_J, COST_FACTOR, CALLS_TOL = 1e-3, 2.0, 0.10
 A1, A2 = "b/A1", "b/A2"
 WELL = "node:well:" + A1
 SHORT = {PO.K_FLAGGED: False, PO.K_CANDIDATES: 5, PO.K_CHAINS: 6, PO.K_WARMUP: 25, PO.K_KEEP: 50,
-         PO.K_GRID: 16, PO.K_N: 5, PO.K_BINS: 10}
+         PO.K_GRID: 16, PO.K_N: 5, PO.K_BINS: 10,
+         PO.K_POINT: "best"}        # not the default, a draw: T89r and T89u test that
 TIMES = ("elapsed_s", "seconds_per_call")       # the summary's timing
 _TMP, _CTX, _T45 = [], {}, []
 
@@ -208,6 +228,11 @@ def cheap(group=2):
     return Both()
 
 
+def usable():
+    """The mixing rule's two thresholds lifted, so that the record of a short sample is `mixed`."""
+    return mock.patch.multiple(PS, RHAT_MAX=np.inf, ESS_MIN=0.0)
+
+
 def bits(a, b):
     a, b = np.asarray(a), np.asarray(b)
     return a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes()
@@ -258,8 +283,8 @@ def test_t89e_windows():
     for k in ("subregion", "window_idx", "t_start_s"):
         assert bits(a[k], ids[k]) and a[k].tolist() == ref[k]
     assert q["per_subregion"] == ref["per_subregion"]
-    assert q["subregions"] == [{k: v[k] for k in ("index", "center", "members")}
-                               for v in s.subregions()]
+    assert [{k: v[k] for k in ("index", "center", "members")} for v in q["subregions"]] == \
+        [{k: v[k] for k in ("index", "center", "members")} for v in s.subregions()]
     assert (q["T_rec"], q["window_s"]) == (s.describe()["recording"]["duration_s"],
                                            s.describe()["window_s"])
     differ = {d["key"]: (d["project"], d["bundle"]) for d in q["extraction_differs"]}
@@ -604,7 +629,11 @@ def test_t89h_parts():
         idx = CO.condition_indices(300, 5, five["params"][PO.K_SEED])
         dens = Cheap(None, PO.read(prj, WELL, "node")["arrays"]["z"])
         dens.offset = five["summary"] and PO.read(prj, WELL, "node")["summary"]["J_best"]
-        ref = CO.correlations_at(dens, U[idx], 16)
+        lim = PS.limits(whole["arrays"]["u"])
+        assert bits(whole["arrays"]["limits"], lim) and bits(five["arrays"]["limits"], lim)
+        assert (five["summary"]["limits_from"], five["summary"]["draws_sha256"]) == \
+            ("draws", whole["outputs"]["npz_sha256"])
+        ref = CO.correlations_at(dens, U[idx], 16, lo=lim[:, 0], hi=lim[:, 1])
         a = five["arrays"]
         assert bits(a["condition"], idx) and bits(a["r"], ref["r"]) and \
             bits(a["narrow"], ref["narrow"])
@@ -874,16 +903,19 @@ def test_t89k_refusals():
                 "draws", "301 conditioning draws of 300")
         refused(run(WELL, "cond", p=dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 300})),
                 "Configuration")
-        PO.run(prj, WELL, "cond", dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 299}))
+        at299 = dict(SHORT, **{PO.K_POINT: "draw", PO.K_DRAW: 299})
+        PO.run(prj, WELL, "cond", at299)
         r = PO.read(prj, WELL, "cond")
         u = PO.read(prj, WELL, "sample")["arrays"]["u"][299]
         assert np.array_equal(r["arrays"]["u_star"], u.astype(np.float64))
         assert set(r["needs"]) == {"posteriors:node", "posteriors:sample"}
         refused(lambda: PO.run(prj, WELL, "cond", SHORT, cancel=lambda: True), "Cancelled",
                 "Conditional distributions: cancelled")
-        with mock.patch.object(Cheap, "SD", 0.05):      # SD 0.025 in u, the grid's step 0.067
+        # SD 0.01 in u over the 4 windows; the grid's step is a 15th of the candidates' range
+        with mock.patch.object(Cheap, "SD", 0.02):
             q = PO.run(prj, WELL, "cond", SHORT)["summary"]
-        assert q["n_unresolved"] == q["n_pairs"] == 45 and q["grid_needed"] > 16
+        assert q["n_unresolved"] == q["n_pairs"] == 45
+        assert q["grid_exceeds"] or 16 < q["grid_needed"] <= 200, q
         found = PO.problems(prj, WELL, dict(SHORT, **{PO.K_N: 301}))
         assert {"The draws cannot be used yet", "More conditioning draws than draws"} <= \
             {q["name"] for q in found}
@@ -979,13 +1011,258 @@ def test_t89m_structure():
         assert (q["level"], q["name"], q["n_used"]) == ("well", A1, 4)
         dens = Cheap(None, n["arrays"]["z"])
         dens.offset = n["summary"]["J_best"]
-        ref = CO.distributions(dens, n["arrays"]["best_u"], 16)
+        lim = PS.limits(n["arrays"]["cand_u"])          # at the best vector: the candidates' range
+        assert bits(d["arrays"]["limits"], lim) and d["summary"]["limits_from"] == "candidates"
+        assert d["summary"]["draws_sha256"] is None and set(d["needs"]) == {"posteriors:node"}
+        ref = CO.distributions(dens, n["arrays"]["best_u"], 16, lo=lim[:, 0], hi=lim[:, 1])
         for k in ("grid", "one", "two", "narrow_one", "narrow_two"):
             assert bits(d["arrays"][k], ref[k]), k
         assert bits(d["arrays"]["u_star"], n["arrays"]["best_u"])
         # Cheap's J at the best vector is the node's J_best
         assert abs(d["summary"]["J_at_point"] - n["summary"]["J_best"]) < 1e-4
         assert d["summary"]["n_unresolved"] == int((ref["narrow_two"] < 0.6).sum())
+
+
+# ------------------------------------------------------------------ T89r
+def _as_before_e3(prj, step):
+    """The record of `cond` or `ccorr` written again as before block E3: no grid named in it."""
+    r = R.read(prj, "posteriors", _id(prj), step)
+    a = {k: v for k, v in r["arrays"].items() if k != "limits"}
+    s = {k: v for k, v in r["summary"].items()
+         if k not in ("limits_from", "draws_sha256", "grid_exceeds")}
+    R.write(prj, "posteriors", _id(prj), step, a, s, r["params"], r["inputs"], r["needs"],
+            "local", r["timing"])
+
+
+def _id(prj):
+    return "node:" + N.resolve(prj, WELL)["id"]
+
+
+def test_t89r_at_a_draw():
+    """Block E3: `cond` at its default point, the grid over the draws, the records before it."""
+    prj = clone("t89r")
+    p = {k: v for k, v in SHORT.items() if k != PO.K_POINT}     # the point: the default
+    with cheap():
+        _node(prj, p=p)
+        PO.run(prj, WELL, "sample", p)
+        s = PO.read(prj, WELL, "sample")
+        # draws that do not mix: `cond` runs, marked, with the engine's reasons, as `ccorr` does
+        why = s["summary"]["reasons"]
+        assert s["summary"]["mixed"] is False and len(why) >= 1
+        PO.run(prj, WELL, "cond", p)
+        PO.run(prj, WELL, "ccorr", p)
+        for step in ("cond", "ccorr"):
+            q = PO.read(prj, WELL, step)["summary"]
+            assert (q["draws_usable"], q["mixed"], q["reasons"]) == (False, False, why), (step, q)
+
+        def advice(q):
+            return [v for v in PO.problems(prj, WELL, q) if v["name"] == PO.NAME_POINT]
+        v = advice(p)
+        assert len(v) == 1 and (v[0]["severity"], v[0]["key"], v[0]["line"]) == \
+            ("advise", PO.K_POINT, "; ".join(why)), v
+        assert "best candidate" in v[0]["what"] and "may not be typical" in v[0]["what"], v
+        assert not [q for q in PO.problems(prj, WELL, p) if q["severity"] == "refuse"]
+        assert advice(SHORT) == [], "at the best candidate no draw is needed"
+        PO.run(prj, WELL, "cond", SHORT)
+        q = PO.read(prj, WELL, "cond")["summary"]
+        assert (q["draws_usable"], q["reasons"]) == (None, []), q
+        # usable draws: the first of the conditioning draws of `ccorr`, on the grid over the draws
+        with usable():
+            PO.run(prj, WELL, "sample", p)
+        s = PO.read(prj, WELL, "sample")
+        U, S = s["arrays"]["u"], s["summary"]["S"]
+        lo, hi = U.min(axis=0).astype(np.float64), U.max(axis=0).astype(np.float64)
+        hand = np.stack([np.maximum(0, lo - 0.05 * (hi - lo)), np.minimum(1, hi + 0.05 * (hi - lo))],
+                        axis=1)
+        assert np.allclose(s["arrays"]["limits"], hand, rtol=0, atol=1e-15)
+        assert (hand[:, 1] - hand[:, 0]).max() < 0.95, "the draws span the box: nothing is tested"
+        PO.run(prj, WELL, "cond", p)
+        PO.run(prj, WELL, "ccorr", p)
+        c, cc = PO.read(prj, WELL, "cond"), PO.read(prj, WELL, "ccorr")
+        assert c["summary"]["draws_usable"] is cc["summary"]["draws_usable"] is True
+        assert advice(p) == []
+        j = int(CO.condition_indices(S, 5, s["params"][PO.K_SEED])[0])
+        assert c["summary"]["draw"] == j == cc["arrays"]["condition"][0] and j != 0
+        assert (c["params"][PO.K_POINT], c["params"][PO.K_DRAW]) == ("draw", None)
+        assert bits(c["arrays"]["u_star"], U[j].astype(np.float64))
+        for q in (c, cc):
+            assert bits(q["arrays"]["limits"], s["arrays"]["limits"])
+            assert (q["summary"]["limits_from"], q["summary"]["draws_sha256"]) == \
+                ("draws", s["outputs"]["npz_sha256"])
+        g = c["arrays"]["grid"]
+        assert np.allclose(g[:, [0, -1]], np.clip(hand, CO.EPS, 1 - CO.EPS), atol=1e-7)
+        # the same conditionals as the averaged matrix' first condition, r recomputed from `two`
+        assert bits(c["arrays"]["narrow_two"].astype(np.float32), cc["arrays"]["narrow"][0])
+        r = [CO._corr(w.astype(np.float64)) for w in c["arrays"]["two"]]
+        assert np.abs(np.array(r) - cc["arrays"]["r"][0]).max() < 1e-5      # float32 densities
+        dens = Cheap(None, PO.read(prj, WELL, "node")["arrays"]["z"])
+        at = CO.correlations_at(dens, U[j:j + 1].astype(np.float64), 16, lo=hand[:, 0],
+                                hi=hand[:, 1])
+        assert np.abs(at["r"][0] - cc["arrays"]["r"][0]).max() < 1e-5
+        # another N keeps the point; another chosen draw changes the point, not the grid
+        PO.run(prj, WELL, "cond", dict(p, **{PO.K_N: 200}))
+        assert PO.read(prj, WELL, "cond")["summary"]["draw"] == j
+        PO.run(prj, WELL, "cond", dict(p, **{PO.K_DRAW: 0}))
+        q = PO.read(prj, WELL, "cond")
+        assert q["summary"]["draw"] == 0 and bits(q["arrays"]["limits"], c["arrays"]["limits"])
+        # a sample's record without `limits`: the same rule on its draws
+        old = {k: v for k, v in s["arrays"].items() if k != "limits"}
+        assert bits(PO._draws_limits(old), s["arrays"]["limits"])
+        # conditionals written before block E3 with the settings in force: they load, their limits
+        # read 0 and 1, and they are out of date for that reason alone
+        PO.run(prj, WELL, "cond", p)
+        assert {PO.state(prj, WELL, k, p)["state"] for k in ("cond", "ccorr")} == {"done"}
+        for step in ("cond", "ccorr"):
+            _as_before_e3(prj, step)
+            q = PO.read(prj, WELL, step)
+            assert q["arrays"]["limits"].tolist() == [[0.0, 1.0]] * 10, step
+            assert q["summary"]["limits_from"] == "prior"
+            assert PO.state(prj, WELL, step, p) == {"state": "stale", "reasons": [
+                "the grid: ran over the range of the prior, now over that of the node's draws"]}
+            PO.run(prj, WELL, step, p)
+            assert PO.state(prj, WELL, step, p)["state"] == "done"
+        # and one with the old defaults, "best" and draw 0: also out of date by its settings
+        PO.run(prj, WELL, "cond", dict(p, **{PO.K_POINT: "best", PO.K_DRAW: 0}))
+        _as_before_e3(prj, "cond")
+        why = PO.state(prj, WELL, "cond", p)["reasons"]
+        assert [w.split(":")[0] for w in why] == [PO.K_DRAW, PO.K_POINT, "posteriors",
+                                                     "the grid"], why      # it needs `sample` now
+
+
+def test_t89s_real_node():
+    """Block E3 on the real flows, about 5 minutes, only with SBITOOL_REAL_NODES=1: the node of the
+    project's 8 windows, and the same node with every window repeated 8 times (J -> 8 J: 64
+    windows, an extrapolation, not data). These short chains do not mix, so their draws
+    depend on where each chain starts, and that depends on the ORDER of the node's two recordings:
+    nodes.py sorts them by the digest of their files, and scipy's savemat writes the time into the
+    header of each .mat file of this suite's project. So a run gives one of two results; the counts
+    are printed, only their order is asserted."""
+    if os.environ.get("SBITOOL_REAL_NODES", "").strip() != "1":
+        raise unittest.SkipTest("set SBITOOL_REAL_NODES=1 (about 5 minutes)")
+    prj = clone("t89s")
+    p = dict(SHORT, **{PO.K_POINT: "draw", PO.K_GRID: 50})
+    spec, real = "node:batch:b", PS.NodeDensity
+
+    class Repeated(real):
+        def log_joint(self, U):
+            return 8 * real.log_joint(self, U)
+    for density, windows in ((real, 8), (Repeated, 64)):
+        with mock.patch.object(PS, "NodeDensity", density):
+            for step in ("node", "sample", "cond"):
+                PO.run(prj, spec, step, p)
+            n, s, c = (PO.read(prj, spec, k) for k in ("node", "sample", "cond"))
+            d = density(PO._models(ctx().b), n["arrays"]["z"])
+            d.offset = n["summary"]["J_best"]
+            before = CO.distributions(d, c["arrays"]["u_star"], 50)     # over the prior's range
+        q, J = c["summary"], s["arrays"]["log_joint"]
+        was = int((~CO.resolved(before["narrow_two"])).sum())
+        print("[T89s] %d windows, G = 50, at draw %d: %d of %d pairs unresolved over the draws' "
+              "range, %d over the prior's; J there %.1f nats, at the best vector %.1f, median draw "
+              "%.1f; the draws usable: %s" % (windows, q["draw"], q["n_unresolved"], q["n_pairs"],
+                                              was, q["J_at_point"], n["summary"]["J_best"],
+                                              np.median(J), q["draws_usable"]))
+        assert q["n_pairs"] == 45 and abs(q["J_at_point"] - J[q["draw"]]) < TOL_J * windows
+        assert bits(c["arrays"]["limits"], PS.limits(s["arrays"]["u"]))
+        assert q["draws_usable"] is s["summary"]["mixed"]
+        assert q["n_unresolved"] == 0 if windows == 8 else q["n_unresolved"] < was, (q, was)
+
+
+# ------------------------------------------------------------------ T89u
+class Narrow(Cheap):
+    """Cheap with fixed centres: J(u) = sum_i -|u - mu_i|^2 / (2 SD^2) over n_used windows. In the
+    box's interior its posterior is N(mean of mu_i, SD^2 / n_used I): every conditional's standard
+    deviation is SD / sqrt(n_used) exactly, 0.01 for the well's 4 windows."""
+    SD = 0.02
+
+    def __init__(self, models, Z, max_pairs=PS.MAX_PAIRS):
+        Cheap.__init__(self, models, Z, max_pairs)
+        self.mu = 0.5 + 0.1 * np.random.default_rng(5).uniform(-1, 1, size=self.mu.shape)
+
+
+def test_t89u_narrow_node():
+    """Block E3's claim where the truth is known and the draws mix: a node whose conditionals are
+    0.49 steps of the grid over the prior's range (G = 50, a step of 1 / 49) has none of its 45
+    pairs resolved there, and all of them on the grid over its own draws."""
+    prj = clone("t89u")
+    p = dict(SHORT, **{PO.K_POINT: "draw", PO.K_GRID: 50, PO.K_WARMUP: 100, PO.K_KEEP: 400})
+    sd = Narrow.SD / 2                                              # 4 windows
+    with cheap(), mock.patch.object(PS, "NodeDensity", Narrow):
+        for step in ("node", "sample", "cond", "ccorr"):
+            PO.run(prj, WELL, step, p)
+        n, s, c, cc = (PO.read(prj, WELL, k) for k in ("node", "sample", "cond", "ccorr"))
+        assert s["summary"]["mixed"] is True, s["summary"]["reasons"]
+        assert c["summary"]["draws_usable"] is cc["summary"]["draws_usable"] is True
+        lim, u = c["arrays"]["limits"], c["arrays"]["u_star"]
+        dens = Narrow(None, n["arrays"]["z"])
+        before = CO.distributions(dens, u, 50)
+    new, was = c["arrays"]["narrow_two"], before["narrow_two"]
+    print("[T89u] SD 0.01, G = 50: widths %.3f to %.3f steps over the prior's range, %.2f to %.2f "
+          "over the draws'" % (was.min(), was.max(), new.min(), new.max()))
+    assert int((~CO.resolved(was)).sum()) == 45 and int((~CO.resolved(new)).sum()) == 0
+    assert (c["summary"]["n_unresolved"], c["summary"]["n_pairs"]) == (0, 45)
+    assert cc["summary"]["unresolved_share"] == 0
+    # the counts have room: no width near NARROW_MIN = 0.6 steps
+    assert was.max() < 0.55 and new.min() > 3
+    # and the new grid's widths are the truth, in u: a grid that ends 2.5 SD from the centre on both
+    # sides cuts 5 % of the SD, one that ends at 2.8 SD (the range of 2400 draws goes beyond) 2 %
+    one = c["arrays"]["narrow_one"] * (lim[:, 1] - lim[:, 0]) / 49
+    assert np.abs(one / sd - 1).max() < 0.04, one / sd
+    mean = dens.mu.mean(axis=0)
+    assert np.abs(s["arrays"]["u"].mean(axis=0) - mean).max() < 5 * sd / math.sqrt(400)
+
+
+def test_t89t_sentences():
+    """Block E3, items 3 and 4: the grid's problem, the settings' numbers, a call's time."""
+    prj = clone("t89t")
+
+    def coarse():
+        return [q for q in PO.problems(prj, WELL, SHORT) if q["name"] == "The grid is too coarse"]
+    with cheap():
+        _node(prj)
+        PO.run(prj, WELL, "cond", SHORT)
+        rec = R.read(prj, "posteriors", _id(prj), "cond")
+        for more, word, need in (
+                (dict(grid_needed=None, grid_exceeds=True),
+                 "more than the largest grid (200 points) is needed", None),
+                (dict(grid_needed=90, grid_exceeds=False), "at least about 90 points", 90),
+                (dict(grid_needed=6950725066), "more than the largest grid (200 points)", None),
+                (dict(grid_needed=None, grid_exceeds=False), "steps there.", None)):
+            s = {k: v for k, v in rec["summary"].items() if k != "grid_exceeds"}
+            R.write(prj, "posteriors", _id(prj), "cond", rec["arrays"],
+                    dict(s, n_unresolved=3, **more), rec["params"], rec["inputs"], rec["needs"],
+                    "local", rec["timing"])
+            q = coarse()
+            assert len(q) == 1 and word in q[0]["what"] and "69507" not in str(q), q
+            assert q[0]["values"] == {"grid": 16, "grid_needed": need}, q
+    # one conditional that asks for more than the largest grid decides; else the largest number
+    n = np.array([0.3, 1e-3, 0.9])
+    assert PO._grid_needed(n, None, 50) == {"grid_needed": None, "grid_exceeds": True}
+    assert PO._grid_needed(n[[0, 2]], None, 50) == {"grid_needed": 99, "grid_exceeds": False}
+    assert PO._grid_needed(n[2:], None, 50) == {"grid_needed": None, "grid_exceeds": False}
+    with mock.patch.object(PO, "_extraction_differs", lambda cfg, man: [
+            {"key": "a.b", "project": 0.1 + 0.2, "bundle": None},
+            {"key": "a.c", "project": 128, "bundle": "median"}]):
+        lines = [q["line"] for q in PO.problems(prj, A1) if q["severity"] == "report"]
+    assert lines == ["a.b: 0.3 here, None in the model", "a.c: 128 here, median in the model"], lines
+    # the time of a call: the least of three of this process's CPU time, per thread; a machine
+    # that waits (a sleep: elapsed time, no CPU time) does not enter
+    import torch
+    clock, took = [0.0], [9.0, 4.0, 2.0, 7.0]       # CPU seconds: the untimed call, then three
+
+    class Slow(object):
+        def __init__(self, models, Z):
+            self.left = list(took)
+
+        def log_joint(self, U):
+            clock[0] += self.left.pop(0)
+            time.sleep(0.02)
+    fake = types.SimpleNamespace(process_time=lambda: clock[0])
+    z = np.zeros((2, 4, 3), dtype=np.float32)
+    with mock.patch.object(PS, "NodeDensity", Slow), mock.patch.object(PO, "time", fake), \
+            mock.patch.object(PO, "_models", lambda b: []), mock.patch.dict(PO._TIMED, clear=True), \
+            mock.patch.object(torch, "get_num_threads", lambda: 4):
+        sec, _when, threads = PO._seconds_per_call(None, "x", z, np.zeros((2, 10)), 2)
+    assert (sec, threads) == (2.0 / 4, 4), (sec, threads)
 
 
 # ------------------------------------------------------------------ T89n
@@ -1048,7 +1325,245 @@ def test_t89n_coarse():
         assert np.array_equal(f["u"], a["best_u"].astype(np.float32))
 
 
-CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_t89")]
+# ------------------------------------------------------------------ TE2
+class three(object):
+    """The bundle's extraction with 3 subregions of 2 electrodes instead of its 2 of 4, for the
+    engine and for the session (which reads the bundle itself): a recording from which one, two or
+    all subregions can be removed. The step `windows` runs no network, so nothing else reads it."""
+
+    def __enter__(self):
+        from sbitool import session
+        c = ctx()
+        self.ext = ext = dict(c.b.manifest["extraction"], n_subsets=3, electrodes_per_subset=2,
+                                   gaussian_window_s=0.2)      # 0.3 is beyond Processing's range
+
+        class Session(session.Session):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                self._extraction = ext
+        self.Session = Session
+        fake = types.SimpleNamespace(manifest=dict(c.b.manifest, extraction=ext), path=c.model)
+        self.all = [mock.patch.object(session, "Session", Session),
+                    mock.patch.object(PO, "_bundle", lambda project: fake)]
+        for m in self.all:
+            m.start()
+        return self
+
+    def __exit__(self, *_a):
+        for m in reversed(self.all):
+            m.stop()
+
+
+def _windows(prj, subject=A1, **over):
+    PO.run(prj, subject, "windows", {getattr(PO, k): v for k, v in over.items()})
+    r = PO.read(prj, subject, "windows")
+    return r, r["arrays"], r["summary"]
+
+
+OLD_FIELDS = ("rec", "n", "n_sub", "per_subregion", "T_rec", "window_s", "fs_ifr_hz", "W", "span_s",
+              "span_clipped", "excluded", "excluded_absent", "extraction_differs")
+
+
+def test_te2_regions():
+    from sbitool import processing
+    from sbitool import windows as WIN
+    from sbitool.embeddings import model_values
+    c, prj, w = ctx(), clone("te2"), None
+    with three() as t:
+        r0, a0, q0 = _windows(prj)
+        # nothing listed: the record of before the block, from the session and windows.cut alone
+        s = t.Session(c.model, os.path.join(c.data, "A1"), "ptrain", c.options)
+        subs, tr, w = s.subregions(), s.traces(), q0["window_s"]
+        x, ids = WIN.cut(tr["x"], q0["W"], tr["fs_ifr_hz"])
+        assert set(a0) == {"x", "trace"} | set(ids)
+        assert bits(a0["x"], x) and bits(a0["trace"], tr["x"]) and all(bits(a0[k], ids[k])
+                                                                       for k in ids)
+        T_rec = s.describe()["recording"]["duration_s"]
+        old = {"rec": A1, "n": 6, "n_sub": 3, "per_subregion": [2, 2, 2], "T_rec": T_rec,
+               "window_s": s.describe()["window_s"], "fs_ifr_hz": tr["fs_ifr_hz"],
+               "W": c.b.manifest["W"], "span_s": [0.0, T_rec], "span_clipped": False,
+               "excluded": [], "excluded_absent": []}
+        assert {k: q0[k] for k in old} == old and set(OLD_FIELDS) <= set(q0)
+        assert [{k: v[k] for k in ("index", "center", "members")} for v in q0["subregions"]] == \
+            [{k: v[k] for k in ("index", "center", "members")} for v in subs]
+        assert [(v["state"], v["n_windows"]) for v in q0["subregions"]] == [("fed", 2)] * 3
+        assert q0["n_span"] == 6 and all(q0[k] == [] for k in (
+            "discarded", "discarded_absent", "left_out", "left_out_absent"))
+        same(r0, _windows(prj, K_LEFT_OUT={}, K_DISCARDED={}, K_EXCLUDED_HERE={})[0])
+        cen = [v["center"] for v in subs]
+        none, = [e for e in range(1, 10) if e not in {m for v in subs for m in v["members"]}][:1]
+
+        def check(a, q, gone, states, D=(), L=()):
+            """The windows are the old ones without those of the subregions `gone`."""
+            keep = ~np.isin(a0["subregion"], gone)
+            assert all(bits(a[k], a0[k][keep]) for k in ("x", "subregion", "window_idx",
+                                                         "t_start_s")), (gone, q)
+            assert set(a["subregion"].tolist()) == set(range(3)) - set(gone)
+            assert bits(a["trace"], a0["trace"]), "the traces are the whole partition's"
+            n = [0 if j in gone else 2 for j in range(3)]
+            assert (q["n"], q["n_span"], q["n_sub"], q["per_subregion"]) == (sum(n), 6, 3, n), q
+            assert [v["n_windows"] for v in q["subregions"]] == n
+            assert [v["state"] for v in q["subregions"]] == states, q["subregions"]
+            assert [(v["index"], v["center"], v["members"]) for v in q["subregions"]] == \
+                [(v["index"], v["center"], v["members"]) for v in q0["subregions"]]
+            assert (q["discarded"], q["left_out"]) == (sorted(D), sorted(L)), q
+            assert q["partition_of"] == q0["partition_of"]
+            assert {k: q[k] for k in OLD_FIELDS if k not in ("n", "per_subregion")} == \
+                {k: q0[k] for k in OLD_FIELDS if k not in ("n", "per_subregion")}
+        F, LO, DI = "fed", "left_out", "discarded"
+        for j in range(3):
+            st = [F] * 3
+            st[j] = LO
+            r, a, q = _windows(prj, K_LEFT_OUT={A1: [cen[j]], A2: [cen[0], cen[1], cen[2]]})
+            check(a, q, [j], st, L=[cen[j]])
+            assert r["params"][PO.K_LEFT_OUT] == [cen[j]], "its own recording's list only"
+            st[j] = DI
+            r, a, q = _windows(prj, K_DISCARDED={A1: [cen[j]]})
+            check(a, q, [j], st, D=[cen[j]])
+        _r, a, q = _windows(prj, K_DISCARDED={A1: [cen[0]]}, K_LEFT_OUT={A1: [cen[2]]})
+        check(a, q, [0, 2], [DI, F, LO], [cen[0]], [cen[2]])
+        _r, a, q = _windows(prj, K_DISCARDED={A1: [cen[1]]}, K_LEFT_OUT={A1: [cen[1], cen[2]]})
+        check(a, q, [1, 2], [F, DI, LO], [cen[1]], [cen[1], cen[2]])
+        # with a span: n_span counts what is whole in it before the removal
+        _r, a, q = _windows(prj, K_START=w, K_LEFT_OUT={A1: [cen[0]]})
+        assert (q["n"], q["n_span"], q["per_subregion"]) == (2, 3, [0, 1, 1])
+        assert a["window_idx"].tolist() == [1, 1] and a["subregion"].tolist() == [1, 2]
+        # a listed id that is the centre of no subregion: advice, by list; nothing is removed for it
+        TC.set_value(prj, PO.K_DISCARDED, {A1: [none]})
+        TC.set_value(prj, PO.K_LEFT_OUT, {A1: [cen[1], none, 77]})
+        _r, a, q = _windows(prj)
+        check(a, q, [1], [F, LO, F], [], [cen[1]])
+        assert (q["discarded_absent"], q["left_out_absent"]) == ([none], [none, 77])
+
+        def advice(params=None):
+            return [(p["name"], p["line"], p["key"], p["severity"]) for p in
+                    PO.problems(prj, A1, params) if "no longer exists" in p["name"]]
+        told = [("A discarded subregion no longer exists", "no subregion has the centre %d" % none,
+                 PO.K_DISCARDED, "advise"), ("A subregion left out no longer exists",
+                 "no subregion has the centre %d, 77" % none, PO.K_LEFT_OUT, "advise")]
+        assert advice() == told, advice()
+        assert "Remove it from the list" in [p for p in PO.problems(prj, A1)
+                                             if p["key"] == PO.K_LEFT_OUT][0]["what"]
+        assert advice({PO.K_LEFT_OUT: {A1: [cen[1]]}}) == [], "of a record that is out of date"
+        _windows(prj, K_LEFT_OUT={A1: [none]})
+        assert advice({PO.K_LEFT_OUT: {A1: [none]}})[0] == told[0]
+        TC.set_value(prj, PO.K_DISCARDED, {})
+        TC.set_value(prj, PO.K_LEFT_OUT, {})
+        # nothing left: refused before a trace is computed, the key that of the last list
+        for D, L, key, line in (
+                (cen, [], PO.K_DISCARDED, "all 3 subregions are discarded"),
+                (cen, cen, PO.K_DISCARDED, "all 3 subregions are discarded"),
+                ([], cen, PO.K_LEFT_OUT, "all 3 subregions are left out"),
+                (cen[:1], cen[1:], PO.K_LEFT_OUT, "all 3 subregions are discarded or left out")):
+            with mock.patch.object(t.Session, "traces", lambda self: 1 / 0):
+                exc = refused(lambda: _windows(prj, K_DISCARDED={A1: D}, K_LEFT_OUT={A1: L}),
+                              "No subregion is left", line)
+            assert exc.key == key and exc.values == {"subregions": 3}, (exc.key, exc.values)
+        # E_r: the recording's own list too; the partition is then Processing's for that recording
+        own = {PO.K_EXCLUDED: [none, 77], PO.K_EXCLUDED_HERE: {A1: [cen[0]], A2: [cen[1]]}}
+        r, a, q = _windows(prj, K_EXCLUDED=own[PO.K_EXCLUDED],
+                           K_EXCLUDED_HERE=own[PO.K_EXCLUDED_HERE])
+        assert (q["excluded"], q["excluded_absent"]) == (sorted([none, cen[0]]), [77])
+        assert q["partition_of"] != q0["partition_of"] and r["params"][PO.K_EXCLUDED_HERE] == \
+            [cen[0]]
+        same_as = dict(own, **model_values({"extraction": t.ext, "W": q["W"]}))
+        for step in ("filt", "ref", "det", "win"):
+            processing.run(prj, A1, step, same_as)
+        p = processing.read(prj, A1, "win")["arrays"]
+        got = [v["center"] for v in q["subregions"]]
+        assert p["sub_center"].tolist() == got != cen, (got, cen)
+        assert p["sub_members"].tolist() == [v["members"] for v in q["subregions"]]
+        assert bits(p["traces"], a["trace"])
+        exc = refused(lambda: _windows(prj, K_EXCLUDED_HERE={A1: [99]}), PO.NAME_RECORDING)
+        assert "99" in exc.line
+    print("[TE2] centres %s: each left out, then discarded, then two at once: the other "
+          "subregions' windows bit for bit under their old index; %s with %d excluded, as in "
+          "Processing" % (cen, got, cen[0]))
+
+
+def _as_before_e2(prj, subject):
+    """The record `windows` written again as before block E2: none of the three lists per
+    recording among its parameters, none of the summary's new fields."""
+    r = R.read(prj, "posteriors", subject, "windows")
+    params = {k: v for k, v in r["params"].items()
+              if k not in (PO.K_EXCLUDED_HERE, PO.K_DISCARDED, PO.K_LEFT_OUT)}
+    s = {k: r["summary"][k] for k in OLD_FIELDS}
+    s["subregions"] = [{k: q[k] for k in ("index", "center", "members")}
+                       for q in r["summary"]["subregions"]]
+    assert set(params) == {PO.K_START, PO.K_END, PO.K_EXCLUDED}
+    R.write(prj, "posteriors", subject, "windows", r["arrays"], s, params, r["inputs"],
+            r["needs"], "local", r["timing"])
+
+
+def test_te2_states():
+    prj = clone("te2s")
+
+    def st(subject):
+        return [PO.states(prj, subject, {PO.K_BINS: 10})[k]["state"] for k in
+                ("windows", "draws", "gate", "summaries")]
+    done, stale = ["done"] * 4, ["stale"] * 4
+    for k in (PO.K_EXCLUDED_HERE, PO.K_DISCARDED, PO.K_LEFT_OUT):
+        TC.set_value(prj, k, {A1: [6]})
+        assert (st(A1), st(A2)) == (stale, done), (k, st(A1), st(A2))
+        TC.set_value(prj, k, {A1: [6], A2: [2]})
+        assert (st(A1), st(A2)) == (stale, stale), k
+        TC.set_value(prj, k, {})
+        assert (st(A1), st(A2)) == (done, done), k
+    # a project of before the block: its record is done, no advice, and what follows runs on it
+    _as_before_e2(prj, A1)
+    assert PO.state(prj, A1, "windows")["state"] == "done"
+    for step in ("draws", "gate", "summaries"):
+        PO.run(prj, A1, step, {PO.K_BINS: 10})
+        same(PO.read(prj, A1, step), dict(PO.read(ctx().prj, A1, step),
+                                          needs=PO.read(prj, A1, step)["needs"]))
+    assert st(A1) == done
+    assert not [p for p in PO.problems(prj, A1) if "no longer exists" in p["name"]]
+    TC.set_value(prj, PO.K_LEFT_OUT, {A2: [2]})
+    assert st(A1) == done
+    TC.set_value(prj, PO.K_LEFT_OUT, {A1: [6]})
+    assert PO.state(prj, A1, "windows") == {"state": "stale", "reasons": [
+        "%s: not recorded, now [6]" % PO.K_LEFT_OUT]}
+
+
+def test_te2_nodes():
+    """A node on a removed subregion, and one on a subregion that is kept."""
+    prj, p = clone("te2n"), {PO.K_FLAGGED: False, PO.K_CANDIDATES: 5}
+    c0 = PO.read(prj, A1, "windows")["summary"]["subregions"][0]["center"]
+    N.save_hierarchy(prj, {"schema": N.HIERARCHY_SCHEMA, "default_level": "well", "levels": [
+        {"name": "mix", "nodes": {"m": [A1 + ":0", A2 + ":0"]}}]})
+    first, second = ("node:region:%s:%d" % (A1, j) for j in (0, 1))
+
+    def node(spec):
+        PO.run(prj, spec, "node", p)
+        r = PO.read(prj, spec, "node")
+        return r["summary"], r["arrays"]
+    s0, a0 = node(second)
+    d0 = PO.read(prj, A1, "draws")["arrays"]
+    for k in (PO.K_LEFT_OUT, PO.K_DISCARDED):
+        TC.set_value(prj, PO.K_LEFT_OUT, {})
+        TC.set_value(prj, PO.K_DISCARDED, {})
+        TC.set_value(prj, k, {A1: [c0]})
+        for step in ("windows", "draws", "gate", "summaries"):
+            PO.run(prj, A1, step)
+        d = PO.read(prj, A1, "draws")["arrays"]
+        assert d["subregion"].tolist() == [1, 1] and d["z"].shape[1] == 2
+        s, a = node(second)
+        assert (s["id"], s["n_used"], s["absent"]) == (s0["id"], 2, []) and s0["n_used"] == 2
+        for name in ("subregion", "window_idx", "t_start_s"):
+            assert bits(a[name], a0[name]), name
+        assert np.abs(a["z"] - a0["z"]).max() <= 1e-5 * np.abs(a0["z"]).max(), "other windows"
+        refused(lambda: node(first), "The node", "Node: empty")
+        s, a = node("node:mix:m")
+        assert [(q["subject"], q["subregion"]) for q in s["absent"]] == [(A1, 0)], s["absent"]
+        assert s["n_used"] == 2 and {s["subjects"][i] for i in a["used_subject"]} == {A2}
+        s, a = node(WELL)
+        assert (s["n_used"], s["absent"], set(a["subregion"].tolist())) == (2, [], {1})
+    print("[TE2] subregion 0 of A1 removed: node:region 1 has the same windows; their draws equal "
+          "to those before: %s; embeddings bit for bit: %s" % (
+              np.array_equal(d["draws"], d0["draws"][2:]), bits(d["z"], d0["z"][:, 2:])))
+
+
+CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith(("test_t89", "test_te2"))]
 
 
 def main():

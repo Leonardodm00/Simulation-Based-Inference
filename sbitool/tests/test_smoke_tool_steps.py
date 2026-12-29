@@ -116,10 +116,17 @@ def stand_in():
 
 
 def environment(cheap=None, slow=0.0, **more):
-    """The other process's environment: no NCPUS (torch's threads are then this process's)."""
+    """The other process's environment: no NCPUS, and OMP_NUM_THREADS this process's number of
+    torch threads, which is not always the variable's (the fixture's evaluation changes it), so
+    that what both sample can be compared bit for bit (D-325). SyntaxWarnings are left out of its
+    standard error, whose first line is read: python >= 3.12 gives one for a docstring of the
+    extractor (channel_subset_extraction.py) whenever it has no bytecode of it."""
     env = {k: v for k, v in os.environ.items()
            if k not in ("NCPUS", "PBS_JOBID", "PBS_ARRAY_INDEX", "STEPS_CHEAP", "STEPS_SLOW")}
-    env.update(PATH=stand_in() + os.pathsep + env["PATH"], PYTHONDONTWRITEBYTECODE="1")
+    env.update(PATH=stand_in() + os.pathsep + env["PATH"], PYTHONDONTWRITEBYTECODE="1",
+               PYTHONWARNINGS="ignore::SyntaxWarning")
+    if "torch" in sys.modules:
+        env["OMP_NUM_THREADS"] = str(sys.modules["torch"].get_num_threads())
     if cheap:
         env.update(STEPS_CHEAP=str(cheap), STEPS_SLOW=str(slow))
     env.update(more)
