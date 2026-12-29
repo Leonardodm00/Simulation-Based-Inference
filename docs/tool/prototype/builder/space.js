@@ -41,7 +41,8 @@ function builderSpace() {
   var CATOV = { loss_type: 1, mining_strategy: 1, block_family: 1, head_fusion: 1, head_pool_ops: 1, batch_size_npe: 1 };
   var PROV = {
     depth_exponent: 'DSN config.SearchConfig.depth_exponent_range', width_multiplier: 'DSN config.SearchConfig.width_multiplier_range',
-    block_family: 'DSN config.SearchConfig.block_family_choices', embedding_size: 'DSN config.SearchConfig.embedding_size_range',
+    block_family: 'DSN config.SearchConfig.block_family_choices',
+    embedding_size: 'DSN config.SearchConfig.embedding_size_range, its upper limit 16 raised to 128 (D-331)',
     head_fusion: 'DSN config.SearchConfig.head_fusion_choices', dropout: 'DSN config.SearchConfig.dropout_range',
     head_pool_ops: 'DSN condition_space.HEAD_POOL_OPS_LEVELS (D-086); pinned at 1 by every campaign unless an override frees it',
     dsn_on: 'campaign switch (plan S5.2)', log10_lambda_dsn: 'plan S5.1, [-3, 1]', loss_type: 'DSN condition_space.LOSS_TYPES',
@@ -101,7 +102,7 @@ function builderSpace() {
     else if (drawsHi < 4 * dt) problems.push('n_posterior_draws upper bound ' + drawsHi + ' is below the hard lower bound 4 * d_theta = ' + 4 * dt +
       '. Below that bound C_hat_g is rank-deficient and the Cholesky solve fails, so this is not a range to widen downwards -- raise the upper bound instead.');
     return { ranges: {
-      depth_exponent: [3, 6], width_multiplier: [1.5, 3.0], block_family: [0, 1], embedding_size: [8, 16], head_fusion: [0, 1],
+      depth_exponent: [3, 6], width_multiplier: [1.5, 3.0], block_family: [0, 1], embedding_size: [8, 128], head_fusion: [0, 1],
       dropout: [0.0, 0.3], head_pool_ops: [0, 1], dsn_on: [0, 1], log10_lambda_dsn: [-3.0, 1.0],
       loss_type: ['triplet', 'joint', 'joint_sep'], mining_strategy: ['hard', 'easy_positive', 'easy_pos_semihard_neg'],
       margin: [0.1, 1.0], angular_alpha_deg: [2.0, 20.0], lambda_sep: [1e-3, 1.0], rep_on: [0, 1], log10_lambda_rep: [-3.0, 1.0],

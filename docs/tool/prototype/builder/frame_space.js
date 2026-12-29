@@ -5,6 +5,7 @@ return this._S;
 }
 _presets() {
   var ov = { depth_exponent: [3, 5], embedding_size: [16, 64], head_pool_ops: [0, 1] };
+  var ovG = Object.assign({}, ov, { embedding_size: [16, 128] });   // giulia.json (D-332)
   var gp = { n_initial_points: 50, gp_rounds: 20, trials_per_round: 10 };
   // the configuration's own keys behind the training information (V7.3; D-237), as each project file sets them on
   // sci/pipeline: search.max_concurrent_trials, gp_seed, train_seed, gp_noise_sigma, max_total_walltime_h,
@@ -15,11 +16,11 @@ _presets() {
   // the two project files (hpc/pipeline/projects/*/*.json); display names from shared/names.json (D-203), never the file names
   var N = this._names(), L = function (c) { return N.campaigns[c].label; };
   return {
-    giulia: { label: N.presets.giulia, shape: { p: 23, d_theta: 23, embedding_dim: 64 }, searches: ['S-A1'], ov: ov, hl: 2, bins: 10, gp: gp, train: train(400, ten),
-      note: 'One search, ' + L('S-A1') + '; depth 3–5 and embedding 16–64 instead of the code’s ranges; both poolings searched.' },
+    giulia: { label: N.presets.giulia, shape: { p: 23, d_theta: 23, embedding_dim: 64 }, searches: ['S-A1'], ov: ovG, hl: 2, bins: 10, gp: gp, train: train(400, ten),
+      note: 'One search, ' + L('S-A1') + '; depth 3–5 and embedding 16–128 instead of the code’s ranges; both poolings searched.' },
     linddup: { label: N.presets.linddup, shape: { p: 14, d_theta: 14, embedding_dim: 64 }, searches: ['S-A1', 'S-A2-only', 'S-A5-only'], ov: ov,
       cores: { 'S-A1': 440, 'S-A2-only': 148, 'S-A5-only': 148 }, train: train(null, ten),
-      hl: 2, bins: 10, gp: gp, note: 'Three searches, ' + ['S-A1', 'S-A2-only', 'S-A5-only'].map(L).join(', ') + ', over one space; the same narrowed depth, embedding and pooling.' },
+      hl: 2, bins: 10, gp: gp, note: 'Three searches, ' + ['S-A1', 'S-A2-only', 'S-A5-only'].map(L).join(', ') + ', over one space; depth 3–5 and embedding 16–64, both poolings searched.' },
     // hpc/pipeline/projects/synth/synth.json, key "search" and "synthetic.searches" (config v11): the bench generator's ten
     // parameters (p = d_theta = 10), the same three overrides, the small budget 20 + 4 x 10; five searches: A1 once, scored
     // on R0, and the two term arms once per synthetic cohort, R0 (pi = 0) and R3 (pi = 0.3) (synthetic.real)
@@ -754,8 +755,11 @@ _advice(sp, D) {             // the advice the code does not enforce (V7.4): row
   if (c1 > c0 + 1e-9) out.push({ id: 'adv-collapse', axis: 'depth_exponent', frac: c1, frac0: c0 });
   if (aHi.enc > Math.max(5e7, e0 * (1 + 1e-9))) out.push({ id: 'adv-big-encoder', axis: 'depth_exponent', enc: aHi.enc, enc0: e0 });
   var hfLo = D.cur.hidden_features[0], Ehi = D.cur.embedding_size[D.cur.embedding_size.length - 1], need = sp.shape.d_theta + Ehi;
-  if (hfLo < need) out.push({ id: 'adv-flow-narrow', axis: 'hidden_features', need: need, hf: hfLo });
-  if (Ehi > sp.shape.embedding_dim) out.push({ id: 'adv-e-anchor', axis: 'embedding_size', E: Ehi });
+  // the flow's two advices weigh the ranges against the code's own too: its embedding sizes go up to 128, above the anchor of 64
+  // the frame opens with, and its flows start at 64 hidden features (D-331)
+  var E0 = D.def.embedding_size[1], A = sp.shape.embedding_dim, further = Ehi > E0;
+  if (hfLo < need && (further || hfLo < D.def.hidden_features[0])) out.push({ id: 'adv-flow-narrow', axis: 'hidden_features', need: need, hf: hfLo });
+  if (Ehi > A && (further || A < this._spStart().shape.embedding_dim)) out.push({ id: 'adv-e-anchor', axis: 'embedding_size', E: Ehi });
   [['S-A2', 'S-A2-only'], ['S-A5', 'S-A5-only']].forEach(function (q) {
     if (sp.searches.indexOf(q[0]) >= 0 && sp.searches.indexOf(q[1]) >= 0) out.push({ id: 'adv-variant-twice', axis: null, variant: q[0], main: q[1] }); });
   return out;

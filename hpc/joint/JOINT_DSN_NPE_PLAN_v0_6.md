@@ -64,7 +64,7 @@ only]**, or **[reasoning]** (mine, no source).
 | $c$ | phenotype (diagnosis) label | $c \in \{0,\dots,C-1\}$; $C = 2$ on the cohort | -- | S2 |
 | $h_\psi$ | encoder, $h_\psi : \mathbb{R}^{W} \to S^{E-1}$ | weights $\psi$ | -- | S2 |
 | $z$ | embedding, $z = h_\psi(x)$, L2-normalised | $z \in S^{E-1} \subset \mathbb{R}^E$ | -- | S2 |
-| $E$ | embedding dimension; searched in $\{8..16\}$ | $\mathbb{N}$ | -- | S2 |
+| $E$ | embedding dimension; searched in $\{8..16\}$ [2026-12-28: by default in $\{8..128\}$, D-331] | $\mathbb{N}$ | -- | S2 |
 | $q_\omega(\theta \mid z)$ | conditional flow (zuko NSF via sbi) | density on $\Theta$ for each fixed $z$ | -- | S2 |
 | $\mathcal{L}^{\rm sim}_{\rm NPE}$ | NLL of $\theta$ given $h_\psi(x)$, under the simulator's joint law | $\mathbb{R}$ | nats/row | S2.2 |
 | $\ell_{\rm DSN}$ | composite metric loss (triplet + angular + ETF separation) on real class-labelled batches | $\mathbb{R}_{\ge 0}$ | -- | S2.2 |

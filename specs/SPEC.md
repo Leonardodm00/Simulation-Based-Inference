@@ -1989,7 +1989,7 @@ Claude's as the log records (D-085..D-090).
 | `replicate.group_key` | str | v11: the real bank's id array that names a row's group: `rep_group` (the standard; Sbi-extractor block 9), `donor`, `batch` or `well` |
 | `search.{campaign, arm}` | str | `campaign` in {S-A1, S-A2, S-A5, S-A25} [and S-A2-only, S-A5-only since block 26]; `arm` in the runner's arms; [v11] only with `searches` null |
 | `search.shape_anchors.{p, d_theta, embedding_dim}` | int | >= 1 |
-| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) [2026-11-29, block 62c, D-216: a list of ONE value holds the axis -- [level] for a categorical axis, [v, v] for a numeric one; an empty list is refused; the space the overrides give must be one the tuner can replay (block 62a), which the inputs check reports per search] |
+| `search.space_overrides` | object | axis -> [lo, hi] (numeric axes) or [levels] (categorical); axes must exist in the joint space (block 7) [2026-11-29, block 62c, D-216: a list of ONE value holds the axis -- [level] for a categorical axis, [v, v] for a numeric one; an empty list is refused; the space the overrides give must be one the tuner can replay (block 62a), which the inputs check reports per search] [2026-12-28, D-331: an axis the overrides leave out keeps the code's default range; the default of `embedding_size` is [8, 128] (before: [8, 16]), and a project file written by hand for a new search writes [16, 128]; block 7, amendment (k)] |
 | `search.flow.conditioner_hidden_layers` | int | >= 1 |
 | `search.flow.num_bins` | int | [2026-11-29, block 62c, D-216] exactly 10, the value the joint space holds fixed (the tuner passes the space's value to the runner whatever this key says, D-038 F-a); before: >= 1, validated and recorded but never reaching the trainer |
 | `search.{n_initial_points, gp_rounds, trials_per_round, max_concurrent_trials}` | int | >= 1 |
@@ -3743,7 +3743,8 @@ fixture, not part of the pipeline.
     three copies of one member gives that member's mean within 1e-12, on
     two members L_bar <= the members' mean (Jensen), and refuses members
     of different row counts; `costliest` on the Giulia space gives depth
-    5, width 3.0, ResNet, embedding 64, fusion, pooling 1, hidden 512, 12
+    5, width 3.0, ResNet, embedding 64 [128 since 2026-12-28, amendment
+    (l)], fusion, pooling 1, hidden 512, 12
     transforms at each of 256 / 512 / 1024; the committed configuration
     has no NEEDS-CODE key and `config_version` 6 [5 until 2026-10-18].
   - reference: the Giulia dry run prints the gate's, the trials' and the
@@ -4607,6 +4608,151 @@ fixture, not part of the pipeline.
     failure, qsub and qselect from a job on a node without conda), a real
     conda installation's hook and activate.d scripts, and the 300-3600 s
     backoff and the 600 s hold at their own scale (the tests use 1-2 s).
+- Amendment (k), 2026-12-28 (D-331, the user: "please place 128 as the
+  defaulte upper limit"): the default upper limit of the embedding-size
+  search range is 128.
+  - Modules: `hpc/joint/stage4/joint_space.py` (`JointSpaceSpec.
+    embedding_size`, the axis's text in `RANGE_PROVENANCE`, the module's
+    docstring); `hpc/joint/stage4/smoke_test_joint_space.py` (J43); dated
+    notes in `hpc/joint/docs/P1_ENCODER_AXES.md`,
+    `P0_PARAMETERS_OVERVIEW.md` and `hpc/joint/JOINT_DSN_NPE_PLAN_v0_6.md`.
+    On `sci/tool` and `sci/coarse` also the model builder's frame,
+    `docs/tool/prototype/builder/` (`space.js`, `frame_space.js`,
+    `frame_check.js`), and the two texts of `explain.json` that state the
+    default (the axis's "typical" and "range"; in `docs/tool/prototype/
+    frames/texts/` and its copy `sbitool/web/shared/`; on `sci/tool` also
+    the five built pages that embed them).
+  - Statement: E, the embedding size, is the number of values the encoder
+    hands to the flow for one window. The default search range of E is the
+    integers 8 to 128 with a uniform prior; before, 8 to 16, the range of
+    the DSN's own search. As before, `search.space_overrides.
+    embedding_size` replaces it. A project file written by hand for a new
+    search writes [16, 128]: the lower limit of D-085 with the new upper
+    limit. The model builder's frame leaves out a range equal to the
+    default, so a search left at its opening state runs on [8, 128] (the
+    app's `sbitool/builder.py` writes the block it is given).
+  - Change scope.
+    - Changes: (1) the default of `JointSpaceSpec.embedding_size`,
+      (8, 16) -> (8, 128), and what follows from it in a search whose
+      configuration does not set the axis: the space the optimiser
+      proposes from (and the tuner's random draw), the range that
+      `provenance_report` prints, the ends that `boundary_axes` compares
+      the best configuration with, and E = 128 in the budget gate's
+      costliest configuration (`COSTLIEST_RULE`: the axis's upper end).
+      (2) The axis's text in `RANGE_PROVENANCE` and one sentence of the
+      module's docstring, which now name the raised limit. (3) On
+      `sci/tool` and `sci/coarse`: the frame's copy of the default and of
+      that text, and two of its advices, "Embedding above its anchor" and
+      "Conditioners narrower than their input", which now weigh the ranges
+      against the code's own, as the encoder's two advices already do. The
+      first is given when E's upper end is above the anchor and either
+      above the default's upper end or the anchor is below the opening
+      state's (64); the second when the hidden features start below the
+      inputs of a conditioner (d_theta + E at E's upper end) and either
+      below the default's lower end or E's upper end is above the
+      default's. Otherwise the builder would open
+      with both on its own defaults, which its check V7.4 excludes. E's
+      slider ends at 128, so on the page only an anchor below 64 raises the
+      first and only hidden features from below the default's lower end the
+      second; the three presets, which had two advices each, have none.
+      (4) On the same two branches, the two texts of `explain.json`. (5)
+      What reads the default shows it: there the front page's row
+      "Embedding size E" (`viewer/gen3.py` inlines `space.js`), and on
+      `sci/tool` the app's `builder.space`.
+    - Must not change: the default range, prior, order and pins of every
+      other axis, in every campaign and for every shape; the shape rules
+      (`hidden_features` follows max(p, `shape_anchors.embedding_dim`), not
+      the range of E); the space, the costliest configurations and the
+      identity of every committed project file (each sets the axis itself,
+      at [16, 64] [2026-12-28: `giulia.json` since at [16, 128], amendment
+      (l)]) and the frame's presets, which copy them; trial ids; the
+      runner and its `--embedding-size` default (10); the DSN's own search
+      (`hpc/dsn/config.py` `SearchConfig.embedding_size_range`, (8, 16));
+      every other advice, refusal and text of the frame.
+    - The setting under which the new code gives the old space exactly:
+      `space_overrides` {"embedding_size": [8, 16]}.
+  - The old default lies inside the new one, so a ledger written under it
+    still replays. The reverse does not hold: a search started on the new
+    default cannot be continued from a checkout that has the old one (skopt
+    refuses the points above 16). A search that is running on the default
+    would go on with the wider range after a pull; no committed project is
+    one.
+  - Not decided: whether `shape_anchors.embedding_dim` follows (D-331, Open
+    calls); it stays 64 in the project files.
+  - Custom code: none.
+  - Test oracles: J43 -- the default (8, 128) at three shapes; the
+    override [8, 16] changes nothing but this axis; the override [16, 64]
+    replaces the default; the skopt dimension is Integer, 8 to 128,
+    uniform, in every campaign; the costliest configuration has E = 128.
+    Once, old code against new: the default space of every campaign at five
+    shapes equal but for this axis, and the space of every committed
+    project file equal; a training run of the runner at E = 128 on the test
+    bank. The frame, on `sci/tool` and `sci/coarse`: `space_check` (its
+    ranges are the code's) and `frame_check` (no advice at the defaults;
+    each advice when its condition holds). On `sci/tool` also T95d and
+    `build_pages.py --check`.
+  - Audit: `specs/change_audits/2026-12-28_1720_embedding_upper_limit.md`,
+    on 68fdf46 (`sci/pipeline`), b541e4a (`sci/tool`) and 6c88f7e
+    (`sci/coarse`): only the declared change, seven notes. Settled after
+    it: N1, N2, N3, N5 and N6 in this text; N4 by the same edit of the
+    frame on `sci/coarse`; N7 by the notes in P0 and the plan. The rows of
+    `00_INDEX.md` and `inventory.json` stay, generated from `834eb41`, and
+    so does the note in `giulia.json`, which tells how her range came to be
+    [16, 64] [2026-12-28: rewritten since, amendment (l)]. A second round
+    on the commits after it (77f144c, a704938, 9670a33): only the declared
+    change, four notes on this text (N8 to N11), settled here.
+- Amendment (l), 2026-12-28 (D-332, the user: "It's the new default thus
+  change it as well"): Giulia's embedding sizes go up to 128 too.
+  - Modules: `hpc/pipeline/projects/giulia/giulia.json`; two tests that
+    spell her range out, `hpc/pipeline/tests/test_smoke_block7.py` (its
+    check (c), her costliest configuration) and `test_smoke_block62.py`
+    (`test_downstream`, her command line; not on `sci/coarse`, which has no
+    block 62); `hpc/pipeline/README.md` (a dated note where her halted
+    search is described). On `sci/tool` and `sci/coarse` also the model
+    builder's copy of her file (the preset `giulia` of `docs/tool/
+    prototype/builder/frame_space.js`), the two texts of `explain.json`
+    that say what the project files set (the "typical" of `embedding_size`
+    and of `shape_anchor_embedding_dim`, in both copies; on `sci/tool` also
+    the five built pages) and the line of `frames/texts/SOURCES.md` on
+    them.
+  - Statement: `search.space_overrides.embedding_size` of `giulia.json`
+    is [16, 128]; before, [16, 64]. Her search was halted and its folder
+    deleted (D-116, D-117): no finished search rests on the old value.
+  - Change scope.
+    - Changes: (1) that value, and with it her search's space, her
+      costliest configuration (E = 128 instead of 64), her identity's
+      `space_overrides` and the file's digest. (2) The file's notes that
+      state it or follow from it (`_comment`, `_space_overrides`,
+      `_budget_gate`) and one remark in `_shape_anchors`; the two tests and
+      the README's note. (3) The preset's range and note; LindDUP's note,
+      which said "the same" as hers, now states its own ranges. (4) The two
+      texts and the pages that embed them.
+    - Must not change: every other value of `giulia.json`; the files of
+      LindDUP, the synthetic project, `linddupn` and DUP15 DIV 35, byte
+      for byte (so the notes of the first two still call [16, 64]
+      Giulia's); every value of the presets `linddup` and `synth`; the
+      code's defaults (amendment (k)); every module of `hpc/` that is not a
+      test.
+  - Her next run needs `--retry sim_bank --retry search
+    --accept-config-change`: the file's digest is not the one the state
+    keeps (so already since config v11, 2026-11-17), and the state still
+    holds the deleted search's identity, which `--retry search` clears. New
+    with this change: without `--retry search` the search stage refuses
+    (amendment (j)). The deletion ended without an error but its last
+    listing was not read (D-117); if the folder were still there, the start
+    would refuse it as a search of another identity.
+  - Not decided: `shape_anchors.embedding_dim`, 64 (D-331, Open calls).
+  - Test oracles: `test_smoke_block7.py` (c), E = 128, and
+    `test_smoke_block62.py` `test_downstream`; `test_smoke_identity.py`
+    `test_contract` and `test_smoke_inputs_check.py` on the file; every
+    other value equal to the old file's. Once: the restart above replayed
+    on the fake PBS, with and without `--retry search`. The frame:
+    `frame_check` (the preset gives the project file's block) and
+    `space_frame_oracle`.
+  - Audit: `specs/change_audits/2026-12-28_1847_giulia_embedding_limit.md`,
+    on f08515a (`sci/pipeline`), c2436c2 (`sci/tool`) and 1d93ef4
+    (`sci/coarse`): only the declared change, six notes on sentences left
+    behind, settled after it in the file's notes, the README and this text.
 ### Block 8: end to end on the stand-in and the delivery
 
 - Test (`tests/test_smoke_block8.py`): the one command from an empty work
@@ -15606,6 +15752,95 @@ What the user asked to see and do after the preprocessing, in the Results view o
 Files of block 106 (one implementer, because the kit's part and its first user are designed together): `docs/tool/prototype/frames/shared/kit/**` (with its demo, check, README section (16)), `docs/tool/prototype/render/**` only if an audit rule must learn the new view, and `docs/tool/prototype/frames/processing/**` (layout, tours, check, scenarios, README). Not its files: `sbitool/**`, the other layouts' files, `specs/SPEC.md`.
 
 Checks the block must pass: the kit demo with a two-view layout and a one-view layout; `kit_check.views` on Processing; Processing's check ALL PASS (its total will change; every removed check is named with its reason); the four other layouts and the front page regenerated on the new kit id with their checks ALL PASS and, at Expert 1440x900, no pixel changed against bd7ee79 (`render_exact.js`); no high or medium audit finding in any state of Processing's scenarios, in both views, four layers, three sizes; tours rewritten for the two views (Guided opens in Settings).
+
+#### Block 106: as built (branch `wip/block-106` at 081d945, kit id 081d945; NOT merged, by 'Until the user's OK' above), the gate, and what is put to the user
+
+Changelog: 2026-12-27, written at the gate.
+
+**Built** `[reported by the implementer; the file set, the frame and its checks verified by the orchestrator]`: the kit's `views` (106.1) and Processing as the pilot (106.2), in 6 commits touching only `frames/shared/kit/**` and `frames/processing/**`. Settings: a top line (links to the stages, the count of changed settings, 'Reset all to defaults'), per stage its state, intro, steps with full parameter rows (a shared parameter has one row; later steps say 'Also uses' with links), and the stage's foot (Problems, steps with check boxes, where, estimate, Run / Write the job / Load results, Cancel, progress, 'Open the results'). Results: the card 'Computed with' in place of the Run card; the sliders button lists the values used, each with 'Change in Settings'; empty panels say why, with 'Go to Settings'; the changed-settings bar with 'Change settings' and 'Put the settings back'; the guide line on a stage's check preset. Four tours rewritten; `kit_check.views`; the demo `KitDemoViews`; kit README (16).
+
+**Added to 106.1 by the implementer, accepted** `[orchestrator]`: a stage's optional `guide` (the guide line's sentence; without it a generic line); `sets` tools drawn as labelled buttons in a row under the picture (left out in a panel lower than 230 px), and also allowed on a popover's action; a tool may carry `then`, `dis`, `proposed`; an undeclared `kit.setParam` in Results is refused and recorded as a callback error; `step.expected` [s], an optional estimate from the host; a ticked step runs even if it is done; only a stage's own Problems block it; the phase saved in the arrangement is not used at opening (the results rule decides, unless the prop or the host says otherwise); with no result, a panel that draws raw data still draws it. In a two-view layout the gear menu shows its icon alone ('Layer, explanations, motion and palette'), because the switch already says 'Settings'.
+
+**[corrected 2026-12-27]** 106.2 said 'Probe: each electrode coloured by its mean firing rate over the probe window (as built)'. It was not built: the probe showed status and subregion only. The implementer added it: the cell's colour is MFR_e [Hz], the mean firing rate of electrode e over the whole recording, with a colour bar, from Detection on, and a view option to turn it off (an optional `values` argument of the kit's probe).
+
+**The subregion question, answered from the engine's code** `[reported; the quoted lines are in sbitool/processing.py and sbitool/windows.py]`: an electrode excluded by hand is left out of the valid electrodes the partition draws from, and `partition_subregions` returns exactly C subregions or raises. Excluding a subregion's electrodes with C unchanged leaves the other C - 1 identical and forms a new one; with C lowered by one it leaves exactly the other C - 1 `[the implementer ran the extractor's partition on the frame's two recordings, for each of the 9 subregions]`. So for ONE recording a whole subregion can already be dropped with two existing keys (`processing.excluded_electrodes`, and `processing.extraction.n_subsets` lowered by one); what cannot be said is 'this subregion in this recording only', because both keys hold for the whole project. Built: the electrode route, with the bar saying what the next run will do. Shown as a proposal, disabled and marked 'proposed': 'Exclude it and form no other' (it would need `processing.excluded_subregions`; no such parameter is declared or written).
+
+**Gate** `[verified by running it, 2026-12-27]`: Processing regenerated from the branch by the orchestrator: byte-equal to the implementer's build; frame checks on kit 081d945: Processing ALL PASS 3541 of 3541 (2437 before: it now awaits `views`, `host`, `pageNeeds`, `pageFaults`; no check removed, one changed: a panel before its run must say 'Not computed yet'), Neuronal dynamics 3581 of 3581, Posteriors 13557 of 13557, Network diagnostics 11125 of 11125, Embeddings 13457 of 13457, front page 868418 of 868418. Screens looked at by the orchestrator (Standard, 1440x900): Settings with nothing run, the second stage's foot, Results on 'Preprocessing check' with the guide line, Results after an exclusion. Reported, not rerun: kit demo 2094 of 2094; the four other layouts pixel-equal to kit bd7ee79 at Expert 1440x900 (182 of 188 screenshots, the other 6 equal with motion off); Processing 759 audited states plus 73, 0 high and 0 medium.
+
+**Canvas**: version 1798399007-ef8d (over 1798389822-4aa6): Processing (the pilot), Neuronal dynamics, Network diagnostics, Embeddings, Posteriors and the front page on kit 081d945, from the BRANCH. The Builder is still the ef074ea build. The application's Processing page on sci/tool is unchanged (kit bd7ee79).
+
+**Put to the user at the inspection:** (1) the pilot itself; (2) discarding a whole subregion: with the two existing keys (project-wide), or a new per-recording parameter in the engine; (3) the words: the two-view layout says 'Out of date' and 'A job for the cluster' as 106.1 wrote, while the contract (U9, U11, `names.json`) and the one-view layouts say 'Stale' and 'The HPC': one pair for the whole tool, before step 2; (4) 'the MFR on the electrodes in the probe window' read as the Probe PANEL, the rate being taken over the whole recording.
+
+**Open, small:** 'Preprocessing check' holds the same three panels as 'Overview' in other proportions; on 'Probe and map' at 1100x760 the Probe's title and count are cut when electrodes are selected; by keyboard the arrows on 'Subregions and windows' walk many places; the two-view demo has no committed render scenario; the pages (`build_pages.py`, adapters, browser tests) need step 4: the Run card and panel ids they use are gone in a two-view layout.
+
+#### 106.3 Three versions of the Settings view, to be tried (D-330); nothing chosen yet
+
+Changelog: 2026-12-28, written before any code. The user inspected the pilot: the Settings view carries too many words and is boring; explanations go behind a small info button; three minimal versions are to be shown side by side for his feedback (D-330). The view as built in 106.1 stays the default until he chooses, so that the pilot's checks hold; the three versions are selected by the generator's option `settings = 'path' | 'board' | 'sheet'` and built as three more frames, `SettingsPath.dc.html`, `SettingsBoard.dc.html`, `SettingsSheet.dc.html` (the Processing layout, opened in Settings, with that version).
+
+**Common to the three** (the general directive of D-330 applied to this view):
+
+- No sentence on the page: no stage intro, no explanation, no 'default', no 'range'. A parameter is its name, its control and its value with its unit.
+- A small info button (the kit's 'i') beside each parameter and each step opens a popover: the explanation (`explain.plain`; `.formal` from Standard, with every symbol defined), the default, the range, from Expert the configuration key. For a step it also lists the parameters it shares with an earlier step, each with a jump to its control, and its fixed parameters with the reason ('Detection method: by channel, the only one the code accepts'). A fixed parameter has no row.
+- A setting that differs from its default carries a small accent dot before its name and a reset button on hover and focus. One chip at the top, 'n changed', opens their list with 'Reset all'.
+- Every step has an icon (a line drawing on a 20 x 20 grid, in the kit's stroke; the layout supplies it as `step.icon`, the kit draws a generic one when it is missing). A state is shown by an icon and its colour with the word in the tooltip and the accessible name: not run (a hollow ring), running (the kit's spinner), done (a check that draws itself), out of date (a refresh mark), cannot run yet (a lock), failed (the warning mark).
+- The run: one main button per stage ('Run preprocessing', 'Run analysis'); 'where' as a two-part control (this computer / the cluster); the estimate as a few words ('about 6 s'); Problems as a count on a small badge that opens the kit's list; which steps run is behind a 'Steps' menu, all needed ones ticked. After a run: 'Open the results'. Nothing runs or switches by itself.
+- Motion: 150 to 250 ms, eased; none under the system's reduced-motion setting, where the end state is shown at once. No motion carries information that is not also there at rest.
+- Keyboard: everything reachable in reading order; focus visible; a popover closes with Escape and returns the focus.
+
+**'path': one step at a time.** A horizontal track of the eight step icons joined by a line, in two groups ('1 Preprocessing', '2 Analysis'); the current step's icon is larger with an accent ring, a done step is filled, and the line fills as steps are done. Below, ONE card (at most about 720 px wide, centred) for the current step: its icon and name, its few parameters as large controls, 'Back' and 'Next'. At a stage's last step 'Next' leads to a short 'ready' card: the chosen values as chips and the Run button. Moving between steps slides the card sideways with a fade; a click on a track icon jumps there. While the stage runs the track shows it step by step.
+
+**'board': two lanes.** Preprocessing and Analysis side by side as two columns with a connector between them, each with its head (number, name, state) and its Run button at the foot. A step is a compact card: icon, name, and ONE line of its values in the kit's mono type ('300-3000 Hz', 'Median', '5 x noise, 1 ms'), a changed value in the accent. Pressing a card opens it in place (its height animates) to show its controls; one card open per column. The Analysis lane is dimmed and its button carries a lock until Preprocessing is computed; the lock opens and the lane comes to full contrast when it is. While a stage runs its cards show spinner then check, in order.
+
+**'sheet': tabs and rows.** The two stages as tabs with an underline that slides between them and a state icon in each. Under a tab: on the left a narrow list of the stage's steps (icon and name) that follows the scroll and jumps on click; in the middle ONE sheet of rows grouped by step under small icon heads, a row being the name on the left and the control on the right on one line, with hairlines between; on the right a slim Run card that stays in place: a ring that shows steps done of steps in the stage and animates, 'where', the Run button, the Problems badge.
+
+**What the three must pass before they go to the canvas** (a trial, not the final gate): generated from the branch; Processing's own check unchanged and ALL PASS on the default; each version rendered at Standard and Expert 1440x900 and Standard 1100x760 in these states: nothing run, a setting changed, an info popover open, the preprocessing running, the preprocessing computed, the analysis ready; no high or medium audit finding; the keyboard walk reaches every control. The version the user chooses then replaces the default and takes the full checks of 106.1; the other two are removed.
+
+#### 106.3 as built for the trial (branch `wip/block-106` at 408fd02, kit id f928f28); on the canvas for the user's feedback
+
+Changelog: 2026-12-28, written at the trial's gate.
+
+`[reported by the implementer; the file set, the default frame and its check verified by the orchestrator]` The three versions are built by `build(settings='path'|'board'|'sheet')` from three new kit files (`kit_trial.js`, `kit_trial.html`, `kit_trial.css`), inlined only with that option: a frame built without it holds nothing of them. A layout may give `step.icon` (a line path on 20 x 20), `step.about` (one sentence, for the info popover), `step.brief(P)` (the one line of values of a card) and `params[].short`. Departures from 106.3, accepted for the trial: the Path's track has ten nodes (each stage ends in a 'Run' node that opens the ready card); one main button per stage changes between Run, Cancel and 'Open the results'; on the cluster it reads 'Write the job' with 'Load results' and 'The job' beside it; the three have no tutorials.
+
+Gate of the trial `[verified by running it]`: files changed only under `frames/shared/kit/` and `frames/processing/`; the default Processing frame regenerated from the branch is byte-equal to the implementer's and its check is ALL PASS 3541 of 3541 on kit f928f28; the orchestrator looked at the side-by-side sheet of the three and at two full screens. Reported, not rerun: no high or medium audit finding in 18 states per version (Standard and Expert 1440x900, Standard 1100x760); a keyboard walk in Chrome at Standard 1440x900; motion seen running and off under reduced motion; kit demo 2094 of 2094. Not checked by anyone: the canvas's own runtime (the trial code extends the component after its class is defined; the browser extension was not connected at the gate), Guided and Author, other palettes, the other layouts on kit f928f28 (not regenerated: the canvas holds them on 081d945).
+
+Canvas: version 1798475416-8cb1 (over 1798472393-eded): three new boards `SettingsPath.dc.html`, `SettingsBoard.dc.html`, `SettingsSheet.dc.html` in a row under the results layouts, with a note; `canvas.json` rewritten with them; the other frames untouched.
+
+#### 106.4 The Settings view is the Board (D-333): it becomes the kit's Settings view, refined
+
+Changelog: 2026-12-28, written before any code. The user chose version 2 of the trial ('Let's go on with the second version refine it'). The refinements below are the orchestrator's proposal; they go to the canvas for his feedback.
+
+**What changes in the kit.** The Board's code moves from `kit_trial.*` into the kit's own files and is THE Settings view of a layout with `views`. Removed: the versions 'path' and 'sheet', the Settings view of 106.1 (explanations printed on the page), the option `build(settings=)` and the three trial frames. Kept from 106.1 unchanged: `views.stages`, the phase and `kit.setPhase`, the switch, the whole Results view, `sets` tools. The layout's additions of the trial stay as fields of the interface: `step.icon`, `step.about`, `step.brief(P)`, `params[].short`.
+
+**The refinements** (each is to make the board read as ONE path through the two stages, with fewer boxes and one thing to do next):
+
+1. **A line through the steps.** In each lane a thin vertical line joins the steps' icons, which sit on it in small circles. It is the state: it fills with the accent from the top as the steps are computed, and the connector between the lanes continues it (the end of lane 1, the lock, the start of lane 2), so that the board reads as one path that turns into the second lane. The fill animates when a step ends.
+2. **Rows, not boxes.** A step at rest is a row on the line (icon, name, the one line of its values, the info button), with no border and no surface. The surface appears on hover, on focus and when the row is open. Only the open step looks like a card.
+3. **The icon's circle carries the state**, so the separate mark at the right edge goes: hollow (not run), the kit's spinner around it (running), filled with the accent and a check that draws itself (done), the refresh mark (out of date), the warning mark (failed, or a Problem of one of its settings). The word stays in the tooltip and the accessible name.
+4. **One main button on the page**: the accent-filled button is the next thing to do, every other button is quiet. Nothing computed: 'Run preprocessing'. Preprocessing computed, analysis not: 'Open the results' in lane 1, and 'Run analysis' enabled beside its lane but quiet. Everything computed: 'Open the results' in lane 2. Something out of date: 'Run again' in the first lane that is out of date. While a stage runs its button is Cancel with a thin bar along its lower edge that shows the steps done.
+5. **An open step**: a choice as a segmented control; a number as its value with minus and plus, the unit after it, and its suggested values as small chips that appear under it on focus; the changed dot and the reset as in the trial. The one line of values hides while the step is open.
+6. **The page's two small controls sit on one row above the lanes**: 'where' (this computer / the cluster) at the left edge of lane 1, 'n changed' at the right edge of lane 2. Nothing is centred alone.
+7. **Proportions**: the lanes are wider (each up to about 520 px), the board is centred in the width and starts high on the page, with even gaps. At 1100 x 760 the lanes stay side by side. Under about 900 px of width they stack, and the connector turns downwards.
+8. **Arrival**: when the Settings view opens, the rows rise into place one after the other (about 30 ms apart, once per opening). When the preprocessing ends, the lock opens, the connector fills and lane 2 comes to full contrast.
+9. **Out of date and Problems on the board**: a step whose results are older than its settings shows the refresh mark on its circle and the changed values in the accent in its line; a step with a Problem shows the warning mark and, when open, the Problem's short name under the setting that causes it. The Problems badge stays on the stage's button.
+10. **Words** (D-330): the board shows names, values and units. No other text at rest except the two stage names and the buttons.
+
+Motion as in 106.3: 150 to 250 ms, eased, none under reduced motion (the end state at once). Keyboard as in 106.3; a row opens with Enter or Space and closes with Escape; the arrow keys move between the rows of a lane and, left and right, between the lanes.
+
+**Checks** (the full gate of 106.1, on the new Settings view): `kit_check.views` rewritten for the board (every step in one stage; every parameter reachable from its step's row and explained in its info; no sentence at rest; one main button in each of the states of point 4; Results holds no control that sets a parameter except `sets` tools; the switch and every row by keyboard; the opening phase); the kit demo with a two-view and a one-view layout; Processing's check ALL PASS, every changed or removed check named with its reason; tours rewritten for the board (Guided opens in Settings); Processing rendered in both views, four layers, 1440x900, 1280x800 and 1100x760, in the dark palette and one light palette, no high or medium audit finding; the four other layouts and the front page regenerated on the new kit id with their checks ALL PASS and, at Expert 1440x900, no pixel changed against kit 081d945.
+
+#### 106.4 as built (branch `wip/block-106` at eab8c1d, kit id 8b0ce64; not merged), the gate, the canvas
+
+Changelog: 2026-12-28, written at the gate.
+
+`[reported by the implementer; the file set, the frame and the checks verified by the orchestrator]` The Board is the kit's Settings view; 'path', 'sheet', the Settings view of 106.1, `build(settings=)` and the `kit_trial.*` files are gone. The ten points of 106.4 are built as written, with these choices where it was silent, accepted: the line also fills under a RUNNING step with that step's progress; when a step is done the check replaces its icon; the warning mark on a circle is only for a failure or a Problem that prevents the run (a milder one shows in the badge and under its setting); a failed step makes 'Run again' the main button; on the cluster the main button is 'Write the job', then 'Load results'; while a stage runs, or a Problem prevents the run, no button is filled (the button then opens the Problems); the rows below an open step move only after the mouse button is released; the lanes stack when the VIEW is under 900 px wide; 'Steps' is a small icon and the estimate reads as a number with its unit; an info button beside each stage's name holds its `intro` and state. Interface additions: `step.icon`, `step.about`, `step.brief(P)`, `params[].short` (from the trial); a tour step's `open` may hold `param` (opens the step that holds it).
+
+`kit_check.views` rewritten for the board `[reported]`: removed with the old page: the full row with 'default' and the range printed, the count sentence, the reset that asks first, the lines 'Computed. Look at the results.' and 'Nothing to run'; changed: explanation, default, range, key, fixed reason and shared parameters are looked for in the popovers, 'where' once for the page, a setting in its step's row; new: no sentence at rest, one main button in each state, the circles and the line, the lock, minus and plus, arrow keys and Escape, the changed list, a Problem's name under its setting. The checks of the job (H5), of a step's line (K-d) and of a closed Problem open their popover first.
+
+Gate `[verified by running it, 2026-12-28]`: only `frames/shared/kit/**` and `frames/processing/**` changed; Processing regenerated from the branch is byte-equal to the implementer's build; frame checks on kit 8b0ce64: Processing ALL PASS 3806 of 3806, Neuronal dynamics 3581 of 3581, Posteriors 13557 of 13557, Network diagnostics 11125 of 11125, Embeddings 13457 of 13457, front page 868418 of 868418. Looked at by the orchestrator: the side-by-side sheet of the trial board and the refined one (nothing run, running, a step open with a changed value, computed) and the unlocked state at full size. Reported, not rerun: kit demo 2094 of 2094 and its two-view demo 2441 of 2441; Processing in four layers at three sizes in the dark palette and Standard in a light one, and every tour step at two sizes, no high or medium audit finding; keyboard and reduced-motion walks in Chrome; the four other layouts at Expert 1440x900 against kit 081d945: 181 of 188 pictures identical, the other 7 running or filling states with a moving spinner or scroll timing. Not proved: pixel equality of the front page (its moving logo differs from itself; its files differ by the kit id and by style rules of the Settings view). Not checked: the forest and olive palettes on the board, the stacked form beyond Standard dark, other browsers.
+
+Known, small: at 1100x760 the eight settings of 'Subregions and windows' are taller than the page when open, so the stage's button needs a scroll; at 1440x900 a Problem's line pushes the button partly under the status bar.
+
+Canvas: version 1798491345-5239 (over 1798475416-8cb1): Processing (the refined Board as its Settings view), the four other layouts and the front page on kit 8b0ce64, from the branch; the boards 'Path' and 'Sheet' removed; the trial Board kept for one round as the reference.
 
 ## 6. Pipeline entry points
 

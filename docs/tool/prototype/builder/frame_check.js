@@ -274,7 +274,11 @@ segsOf(c)[0].click(); c.renderVals(); c.componentDidUpdate(); need(c._mode() ===
   { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('width_multiplier').setLo(ev(q('width_multiplier').min)); q('depth_exponent').setHi(ev(q('depth_exponent').max));
     const ids = advIds(cx); A.push(['adv-collapse', ids]); console.log('collapse probe: width from ' + cx._sp().ax.width_multiplier.lo + ', depth to ' + cx._sp().ax.depth_exponent.hi + ': ' + JSON.stringify(cx.renderVals().probRows.filter(r => r.cat === 'adv-collapse').map(r => r.line))); }
   { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('hidden_features').setLo(ev(Math.log10(32))); A.push(['adv-flow-narrow', advIds(cx)]); }
-  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('embedding_size').setHi(ev(100)); A.push(['adv-e-anchor', advIds(cx)]); }
+  { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('embedding_size').setHi(ev(100)); need(advIds(cx).length === 0, 'V7.4 (D-331): an embedding range inside the code\'s own gives no advice: ' + JSON.stringify(advIds(cx))); }
+  { const cx = new Component({ layer: 'expert' }); openAll(cx); const q = k => rows(cx.renderVals()).find(x => x.key === k), E0 = cx._space().defaults(cx._sp().shape).ranges.embedding_size[1];
+    typeIn(q('shape_anchor_embedding_dim').fV, 32); A.push(['adv-e-anchor', advIds(cx)]);
+    const r = cx.renderVals().probRows.find(x => x.cat === 'adv-e-anchor'); need(r && r.line === 'Embedding up to ' + E0 + ', the anchor is 32', 'V7.4 (D-331): the anchor below the opening state\'s: ' + JSON.stringify(r && r.line));
+    r.hows[0].apply(); need(cx._sp().shape.embedding_dim === E0 && advIds(cx).indexOf('adv-e-anchor') < 0, 'V7.4 (D-331): the advice\'s fix raises the anchor to ' + E0 + ' and clears it'); }
   { const cx = fresh(), q = k => rows(cx.renderVals()).find(x => x.key === k); q('dropout').setHi(ev(0.5)); A.push(['adv-outside-code', advIds(cx)]); }
   { const cx = new Component({ layer: 'expert' }); openAll(cx); cx.renderVals().spCamps.find(q => q.label === NAMES.campaigns['S-A2-only'].label).pick(); cx.renderVals().spCamps.find(q => q.label === NAMES.campaigns['S-A2'].label).pick(); A.push(['adv-variant-twice', advIds(cx)]);
     const r = cx.renderVals().probRows.find(q => q.cat === 'adv-variant-twice'); r.hows[0].apply(); need(!cx._sp().searches.includes('S-A2'), 'V7.4: an advice\'s fix applied ("Leave out")'); }
