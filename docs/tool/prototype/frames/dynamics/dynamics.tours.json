@@ -5,36 +5,128 @@
   {
    "id": "first",
    "title": "A first run",
-   "about": "Compute the rates and the PCA, then read the trajectory.",
-   "minutes": 2,
+   "about": "Compute the rates, look at them, then compute the trajectories.",
+   "minutes": 3,
    "steps": [
     {
-     "target": "card-run",
-     "title": "The Run card",
-     "text": "The two steps of this layout start here: the smoothed rates of the chosen electrodes, then their PCA."
+     "target": "view-switch",
+     "title": "Two views",
+     "text": "Settings is where every parameter is chosen and a run is started. Results is for looking.",
+     "open": {
+      "phase": "settings"
+     }
     },
     {
-     "target": "run-go",
-     "title": "Run",
-     "text": "Run computes both steps on this computer with the parameters as they stand (the defaults, unless you changed them).",
-     "action": "runLocal",
-     "expect": "ran"
+     "target": "stage-foot-rates",
+     "title": "Run the rates",
+     "text": "The spikes of each electrode become a smooth firing rate.",
+     "action": "runRates",
+     "expect": "rates",
+     "open": {
+      "phase": "settings"
+     }
+    },
+    {
+     "target": "panel-activity",
+     "title": "Look at the electrodes",
+     "text": "One row for each electrode, with the bursts shaded.",
+     "open": {
+      "phase": "results",
+      "preset": "rates"
+     }
+    },
+    {
+     "target": "change-settings-pca",
+     "title": "On to the trajectories",
+     "text": "This leads to the settings of the trajectories.",
+     "open": {
+      "phase": "results",
+      "preset": "rates"
+     }
+    },
+    {
+     "target": "stage-foot-pca",
+     "title": "Run the trajectories",
+     "text": "PCA finds the directions along which the rates vary together.",
+     "action": "runPca",
+     "expect": "pca",
+     "open": {
+      "phase": "settings"
+     }
     },
     {
      "target": "dim-path-3",
      "title": "One, two or three dimensions",
-     "text": "The trajectory can be seen on one, two or three components; in 3D drag to turn it, the wheel zooms, double-click resets the view.",
-     "action": "show3d"
+     "text": "In 3D drag to turn it; the wheel zooms; double-click resets the view.",
+     "open": {
+      "phase": "results",
+      "preset": "overview"
+     }
     },
     {
      "target": "info-path",
-     "title": "Reading the trajectories",
-     "text": "The i opens what the trajectory says for this recording, what it is, how to read loops, excursions, blobs and drifts, and its sources."
+     "title": "Read the trajectories",
+     "text": "The i says what the picture is, how to read it, and where it comes from.",
+     "open": {
+      "phase": "results",
+      "preset": "overview"
+     }
     },
     {
      "target": "info-decay",
      "title": "The eigenvalues",
-     "text": "How much of the variance each component holds, and how many reach the chosen fraction."
+     "text": "How much of the variance each component holds, and how many reach the chosen fraction.",
+     "open": {
+      "phase": "results",
+      "preset": "overview"
+     }
+    }
+   ]
+  },
+  {
+   "id": "leave",
+   "title": "Leave electrodes out",
+   "about": "Choose electrodes on the probe and compute without them.",
+   "minutes": 2,
+   "steps": [
+    {
+     "target": "stage-foot-rates",
+     "title": "The rates first",
+     "text": "There is something to choose from once the rates have run.",
+     "action": "runRates",
+     "expect": "rates",
+     "open": {
+      "phase": "settings"
+     }
+    },
+    {
+     "target": "tool-activity-pick",
+     "title": "Choose electrodes",
+     "text": "The probe opens here. Click an electrode, or drag a rectangle; Shift adds.",
+     "action": "pickSome",
+     "expect": "some",
+     "open": {
+      "phase": "results",
+      "preset": "rates"
+     }
+    },
+    {
+     "target": "tool-activity-leave-out",
+     "title": "Leave them out",
+     "text": "The selected electrodes leave the computation. Whole probe brings them back.",
+     "open": {
+      "phase": "results",
+      "preset": "rates"
+     }
+    },
+    {
+     "target": "par-electrodes",
+     "title": "Where it is written",
+     "text": "The setting lists the electrodes that stay. The rates have to run again to use it.",
+     "open": {
+      "phase": "settings",
+      "param": "electrodes"
+     }
     }
    ]
   },
@@ -47,20 +139,54 @@
     {
      "target": "view-presets",
      "title": "The Playback arrangement",
-     "text": "Choose Playback in the View card (or Do it for me): the trajectory of the navigator's window with the point moving along it, and the activity beside it.",
-     "action": "showPlayback"
+     "text": "The trajectory in the navigator's window, with the activity beside it.",
+     "open": {
+      "phase": "results",
+      "preset": "playback"
+     }
     },
     {
      "target": "timenav",
      "title": "The scrubber",
-     "text": "The navigator is the scrubber: its window is the stretch that plays, a click inside it moves the time there, and its play button starts and pauses. With Motion off, step with [ and ]."
+     "text": "Its window is the stretch that plays. A click inside it moves the time; its button plays and pauses. With Motion off, step with [ and ].",
+     "open": {
+      "phase": "results",
+      "preset": "playback"
+     }
     },
     {
      "target": "more-play",
      "title": "The tail",
-     "text": "The more menu sets how many seconds of the trajectory stay strong behind the point.",
+     "text": "This menu sets how many seconds stay strong behind the point.",
      "open": {
+      "phase": "results",
+      "preset": "playback",
       "zoom": "play"
+     }
+    }
+   ]
+  },
+  {
+   "id": "hpc",
+   "title": "On the cluster",
+   "about": "Write the job for the cluster and load its results back.",
+   "minutes": 1,
+   "steps": [
+    {
+     "target": "set-where",
+     "title": "Where",
+     "text": "A job for the cluster runs the same steps with the same settings. Nothing runs here.",
+     "open": {
+      "phase": "settings"
+     }
+    },
+    {
+     "target": "stage-foot-rates",
+     "title": "Write the job",
+     "text": "The job appears as text, to copy to the cluster. When it has ended, Load results reads its results back.",
+     "open": {
+      "phase": "settings",
+      "route": "hpc"
      }
     }
    ]
