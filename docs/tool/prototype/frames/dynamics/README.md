@@ -31,7 +31,7 @@ for L in guided standard expert author; do flock /tmp/heavy.lock node render.js 
 
 ## Two views (2026-12-29; D-327 to D-330, SPEC wave V, block V1)
 
-- Stages: `rates` (step `rates`; its results open on the preset `playback`) and `pca`, "Trajectories" (step `pca`; `overview`).
+- Stages: `rates` (step `rates`; its results open on the preset `rates`: Activity alone, whose tool opens the probe) and `pca`, "Trajectories" (step `pca`; `overview`).
 - Leaving electrodes out: "Leave out the selected" and "Whole probe" under Activity and Loadings and in the probe picker, beside "Use for
   the computation"; each declares `sets: 'electrodes'`. The parameter lists the electrodes that are IN, so leaving some out writes the
   others that were in; at least two stay. Nothing is computed until the rates run again. The other nine parameters are set in Settings only.

@@ -293,12 +293,13 @@ function kitLayout(kit) {
       { id: 'pca', name: 'PCA', short: 'PCA', needs: ['rates'], params: ['standardise', 'n_keep', 'frac'], route: 'both', ms: 1600 }],
     probe: PROBE,
     views: { stages: [
-      { id: 'rates', name: 'Rates', steps: ['rates'], check: 'playback', next: 'pca', guide: 'Check the rates, leave out electrodes, then go on.',
+      { id: 'rates', name: 'Rates', steps: ['rates'], check: 'rates', next: 'pca', guide: 'Check the rates, leave out electrodes, then go on.',
         intro: 'Turns the spikes of each electrode into a smooth firing rate, and finds the bursts of the recording.' },
       { id: 'pca', name: 'Trajectories', steps: ['pca'], check: 'overview', next: null,
         intro: 'Finds the directions along which the rates vary together, and follows the activity along them.' }] },
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'decay', s2: 'loadings', s3: 'path', s4: 'comps' }, sizes: { root: [0.34, 0.66], g1: [0.66, 0.34] }, dims: { path: 3 } },
+      { id: 'rates', title: 'Rates', arrangement: 'one', slots: { s1: 'activity' } },   // stage 1: nothing here waits for the PCA; the probe opens from Activity
       { id: 'playback', title: 'Playback', arrangement: 'two-columns', slots: { s1: 'play', s2: 'activity' }, dims: { play: 3 } },
       { id: 'playall', title: 'Playback and trajectories', min: 1, arrangement: 'side-two', slots: { s1: 'path', s2: 'play', s3: 'activity' }, sizes: { root: [0.4, 0.6], g1: [0.62, 0.38] }, dims: { path: 2, play: 3 } },
       { id: 'single', title: 'Trajectories alone', min: 1, arrangement: 'one', slots: { s1: 'path' }, dims: { path: 3 } }],

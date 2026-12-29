@@ -32,7 +32,7 @@
      "text": "One row for each electrode, with the bursts shaded.",
      "open": {
       "phase": "results",
-      "preset": "playback"
+      "preset": "rates"
      }
     },
     {
@@ -41,7 +41,7 @@
      "text": "This leads to the settings of the trajectories.",
      "open": {
       "phase": "results",
-      "preset": "playback"
+      "preset": "rates"
      }
     },
     {
@@ -107,7 +107,7 @@
      "expect": "some",
      "open": {
       "phase": "results",
-      "preset": "playback"
+      "preset": "rates"
      }
     },
     {
@@ -116,7 +116,7 @@
      "text": "The selected electrodes leave the computation. Whole probe brings them back.",
      "open": {
       "phase": "results",
-      "preset": "playback"
+      "preset": "rates"
      }
     },
     {

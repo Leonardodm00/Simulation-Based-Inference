@@ -53,7 +53,7 @@ both = [
     do("(function(){var c=$c;c._setParam('span_start',0);c._bdSet({open:{},pop:null});return 1})()", wait=300),
     {'click': 'tour:route-hpc', 'wait': 200}, S('set-job', click='tour:write-rates', wait=400), esc(), {'click': 'tour:route-local', 'wait': 200},
     # Results with nothing computed
-    dict(view('results', "preset:'overview'"), **S('res-empty')), view('settings'),
+    dict(view('results', "preset:'overview'"), **S('res-empty')), S('res-empty-rates', click='tour:preset-rates', wait=600), view('settings'),
     # the rates: running, computed, looked at, electrodes left out
     S('set-running', eval=FREEZE % 'rates', wait=600), THAW,
     dict(run('rates'), **S('set-rates-ran')), S('res-rates', click='tour:open-results-rates', wait=1500),

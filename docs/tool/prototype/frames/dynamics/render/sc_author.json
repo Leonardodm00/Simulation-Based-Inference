@@ -105,6 +105,13 @@
    "audit": true
   },
   {
+   "name": "res-empty-rates",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-rates",
+   "wait": 600
+  },
+  {
    "eval": "window.__dc.inst.kitSetPhase('settings',{})",
    "wait": 500
   },
