@@ -15842,6 +15842,41 @@ Known, small: at 1100x760 the eight settings of 'Subregions and windows' are tal
 
 Canvas: version 1798491345-5239 (over 1798475416-8cb1): Processing (the refined Board as its Settings view), the four other layouts and the front page on kit 8b0ce64, from the branch; the boards 'Path' and 'Sheet' removed; the trial Board kept for one round as the reference.
 
+### Wave V goes on (D-337): the integration branch, block 107 (the Board for one to four stages, the words, fewer words in Results), block E3 (a node's conditionals)
+
+Changelog: 2026-12-29, written before any code. The user approved the refined Board, `docs/tool/MACHINERY_PLAN.md` and its proposals D1 to D7 (D-337).
+
+**The integration branch `wave-v`** `[orchestrator; a change to the plan's block V0]`: block 106 is NOT merged into sci/tool. `wave-v` = `wip/block-106` (eab8c1d) + sci/tool, pushed; every frame block of wave V branches from it and is merged back into it; sci/tool keeps the one-view frames and the pages built from them until wave G has rebuilt the pages, and then takes `wave-v` in one merge. Reason: the application's pages are built from the frames' sources, and the Processing page's adapter and tests drive a Run card that a two-view layout no longer has; a merge now would leave sci/tool, where another chat also works, with a failing suite for weeks. Engine blocks (wave E) work on sci/tool; the orchestrator merges sci/tool into `wave-v` at each gate.
+
+#### Block 107: the Board for one to four stages; the words of D7; Results by D-330 (kit and Processing; branch `wip/block-107` from `wave-v`)
+
+1. **Lanes.** The Board is drawn for `views.stages` of length 1 to 4: one stage is one lane, centred, with no connector; two as built; three side by side, the line running through both connectors; four as two rows of two, the line turning down from the end of lane 2 to the start of lane 3 (a path that reads left to right, then down, as a text does). In the stacked form the lanes follow one another downwards. A lock stands on every connector whose earlier stage is not computed; a later stage is dim until every stage before it is computed. The main button (106.4, point 4) is still ONE for the page: it belongs to the first stage that is not computed or is out of date. A stage may declare `route: 'hpc'` steps only: its button is then 'Write the job'.
+2. **The demo** gains layouts with one, three and four stages; `kit_check.views` covers them.
+3. **Words (D7).** Everywhere in the kit and in `names.json`: 'Out of date' (not 'Stale'), 'A job for the cluster' and 'The cluster' (not 'The HPC'); the contract's U9 and U11 are rewritten to say so. A one-view layout says the same words. The layouts' own files that still print the old words are NOT this block's: it lists them (file, line) in its report for the layouts' blocks.
+4. **Results by D-330.** The guide line of a stage's check preset is at most one short sentence and its button; the out-of-date bar is a count, the two buttons, and the list behind an info button; 'Computed with' shows per stage a state icon, the stage's name and the time, the rest in its tooltip. No other sentence is added to Results.
+5. **The two known faults of 106.4**: an open step taller than the page keeps its stage's button reachable without scrolling the whole view (the open step scrolls inside, or the button stays in view); a Problem's line never pushes the button under the status bar. The Problems chip of a one-view Run panel no longer wraps onto two lines.
+6. Checks: the gate of 106.1 again (kit demo, `kit_check.views`, Processing ALL PASS with every changed check named, four layers, three sizes, dark and one light palette, no high or medium audit finding); the four one-view layouts and the front page regenerated: their checks may now fail ONLY on the old words of point 3 (each failing check listed); pixel equality is not asked of them this time, the words having changed.
+
+Files: `docs/tool/prototype/frames/shared/kit/**`, `docs/tool/prototype/frames/shared/CONTRACT.md` (U9, U11 and the Settings view only), `docs/tool/prototype/frames/processing/**`.
+
+#### Block E3: a node's conditionals at draws of its own posterior, on a grid over those draws (D3 of D-337; sci/tool)
+
+Notation. p: the number of parameters. u in (0, 1)^p: a parameter vector in the unit coordinates of the prior's bounds. A node is a set of W windows x_1..x_W; its posterior density is p(u | x_1..x_W), known up to a constant through J(u) = log p(u | x_1..x_W) + const [nats]. U = (u^(1), ..., u^(S)): the S kept draws of the node's posterior (the step `sample`; computed level). For a pair of parameters (a, b) and a point u*, the conditional of the pair at u* is the density of (u_a, u_b) given u_k = u*_k for every k not in {a, b}, evaluated on a G x G grid; r_ab(u*) is its Pearson correlation.
+
+What is built `[read in sbitool/posteriors.py, conditionals.py, poststruct.py, toolconfig.py on 2026-12-29]`: the step `cond` evaluates the conditionals at ONE point, `inference.conditional.point` = 'best' (the candidate of highest J among single windows' draws; the default) or 'draw' (the draw `inference.conditional.draw`); the step `ccorr` averages r_ab(u^(i)) over N = `inference.conditional.n_draws` (default 500) conditioning draws chosen by `conditionals.condition_indices(S, N, seed)`; both on a grid over the whole prior range (`GRID_LO, GRID_HI = 0.0, 1.0`, ruling P7).
+
+What changes:
+
+1. **The default point of `cond` is a draw of the node's posterior**: `inference.conditional.point` defaults to 'draw', and the default draw is the FIRST of the conditioning draws of `ccorr`, `condition_indices(S, N, seed)[0]`, so that the picture shown is one of the conditions that the averaged matrix holds. 'best' stays as a choice, named 'The best candidate'. `cond` then needs `sample`; when the node's draws cannot be used yet (the engine's own mixing rule), `cond` at a draw is refused with that reason and 'best' is offered as the fix.
+2. **The grid spans the node's draws**: for `cond` and `ccorr`, the limits of axis k are `poststruct.limits(U)[k]` (the range of the draws widened by 5 % on each side, within [0, 1]), computed once per node sample and stored in the node's record with the draws' digest; ruling P7 is superseded for nodes. A recording's own conditionals, if any step computes them over one window, are not changed. When the node has no usable draws ('best' chosen), the limits are the candidates' range by the same rule.
+3. `conditionals.grid_needed` returns None, and `posteriors.problems` says 'more than the largest grid (200 points) is needed', whenever the number it would print exceeds the maximum of `inference.conditional.grid`.
+4. Also in this block, in the same files: `expected_cost` times one call of the node's density with the process's own CPU time over at least 3 calls and keeps the least (so that the machine's load does not enter); the sentence 'Processing differs from the model' prints its numbers with `%g`.
+5. Tests: a node of 8 windows of the tests' real bundle: every pair resolved at G = 50 on the new grid (it was already, on the prior range: 0 of 45 unresolved) and, for the 8-window node repeated 8 times (64 windows), fewer unresolved pairs than the 43 of 45 found on the prior range on 2026-12-23; `cond` at the default equals `correlations_at` at that draw; the record holds the limits; records written before this block still load (their limits are read as 0 and 1 and they are marked out of date by the configuration's digest, not silently reinterpreted).
+
+Not this block: the Posteriors FRAME and page (they follow the engine in waves V and G); the choice of the regions and windows (block E2).
+
+Files: `sbitool/posteriors.py`, `sbitool/conditionals.py`, `sbitool/poststruct.py` (only `limits` and what item 2 needs), `sbitool/toolconfig.py` (the three rows of `inference.conditional.*`), their tests.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
