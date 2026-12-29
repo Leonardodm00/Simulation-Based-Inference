@@ -172,6 +172,7 @@ class Session:
         self._signal = rec.signal
         self._W = int(b.manifest["W"])
         self._excluded = frozenset()
+        self._dropped = frozenset()     # block E1: centres of the subregions discarded
         self._cache = {}
         # block 76: what reproduce() writes, and the inference kept (None until one is run)
         self._recording_path = os.path.abspath(recording_path)
@@ -210,7 +211,8 @@ class Session:
         if "subs" not in self._cache:
             try:
                 self._cache["subs"] = WIN.subregions(self._recording, self._extraction,
-                                                     exclude=sorted(self._excluded))
+                                                     exclude=sorted(self._excluded),
+                                                     drop=sorted(self._dropped))
             except _refusals() as exc:
                 raise SessionError(_one_line(exc)) from exc
         return self._cache["subs"]
@@ -368,9 +370,45 @@ class Session:
     def excluded(self):
         return sorted(self._excluded)
 
+    def set_dropped(self, centers):
+        """The subregions discarded, by their centre electrode ids (block E1;
+        D-337, D1): removed from the partition once it is formed, no other one
+        formed in their place (windows.subregions(..., drop=...)). An id that
+        is the centre of no subregion is no error: `drop_absent` names it. When
+        every subregion is discarded, what needs them refuses ("No subregion is
+        left"). A change drops the inference kept, as set_excluded's does."""
+        if centers is None:
+            centers = ()
+        if isinstance(centers, (str, bytes)) or not hasattr(centers, "__iter__"):
+            raise SessionError("the discarded subregions must be an iterable of centre electrode "
+                               "ids, got %r" % (centers,))
+        centers = list(centers)
+        bad = [c for c in centers if isinstance(c, (bool, np.bool_))
+               or not isinstance(c, (int, np.integer))]
+        if bad:
+            raise SessionError("a discarded subregion is named by its centre electrode's id (an "
+                               "integer), got %s" % (bad[:10],))
+        new = frozenset(int(c) for c in centers)
+        if new != self._dropped:
+            self._dropped = new
+            self._cache = {}
+            self._kept = None
+
+    @property
+    def dropped(self):
+        """The centres set by set_dropped, those that are no centre included."""
+        return sorted(self._dropped)
+
+    @property
+    def drop_absent(self):
+        """The ids of `dropped` that are the centre of no subregion under the
+        current exclusion, sorted (the partition is formed when it was not)."""
+        return list(self._subs().drop_absent)
+
     def subregions(self):
         """[{"index", "center", "members", "mean_mfr", "center_mfr"}] under
-        the current exclusion (windows.subregions(..., exclude=...))."""
+        the current exclusion (windows.subregions(..., exclude=..., drop=...));
+        "index" numbers the subregions that are left."""
         return [{"index": j, "center": int(s.center), "members": [int(m) for m in s.members],
                  "mean_mfr": float(s.mean_mfr), "center_mfr": float(s.center_mfr)}
                 for j, s in enumerate(self._subs())]
@@ -450,7 +488,7 @@ class Session:
         out = self._summary(res, t0, t1, files)
         # block 76: the inference is kept (replacing the one before) only when it succeeded
         self._kept = {"arrays": res["arrays"], "json": res["json"], "span": [t0, t1],
-                      "excluded": self.excluded, "views": None}
+                      "excluded": self.excluded, "dropped": self.dropped, "views": None}
         rep.finish()
         return out
 
@@ -504,8 +542,8 @@ class Session:
         sample.batch_rows, which the session always uses: SPEC block 76),
         "excluded": [ids], "n": the number of windows}. An inference is kept
         from a successful infer() until the next successful one, or until
-        set_excluded changes the exclusion (a refused infer() leaves the one
-        kept as it was)."""
+        set_excluded or set_dropped changes what is left out (a refused infer()
+        leaves the one kept as it was)."""
         if self._kept is None:
             return None
         k, js = self._kept, self._kept["json"]
@@ -616,8 +654,8 @@ class Session:
         --seed and --out; it always cuts the whole recording with no
         electrode excluded and samples with the bundle's batch size, as the
         session does. So not_expressed names the span when it is not the
-        whole recording [0, duration_s], the excluded electrodes when there
-        are any, and an option whose value has no JSON form; nothing else.
+        whole recording [0, duration_s], the excluded electrodes and the
+        discarded subregions when there are any, and an option whose value has no JSON form; nothing else.
         SessionError when no inference is kept."""
         import json
         k = self._need_kept()
@@ -644,5 +682,8 @@ class Session:
         if k["excluded"]:
             not_expressed.append("excluded electrodes %s (the command excludes none)"
                                  % (k["excluded"],))
+        if k["dropped"]:
+            not_expressed.append("discarded subregions, by centre %s (the command discards none)"
+                                 % (k["dropped"],))
         return {"argv": argv, "line": shlex.join(argv), "covers": covers,
                 "not_expressed": not_expressed}

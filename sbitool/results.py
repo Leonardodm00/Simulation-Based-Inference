@@ -40,7 +40,13 @@ Notation used below
 The staleness rule (kit README "Staleness", on the file's values):
     (1) no record, or a damaged one                      -> not_run
     (2) a key k of params_now with canon(params_now[k]) != canon(record
-        params[k]), or k absent from the record          -> stale
+        params[k]), or k absent from the record, unless
+        canon(params_now[k]) is the empty list           -> stale
+        (a list-valued setting that is empty asks for nothing: a record
+        made before the key existed was computed as with the empty list.
+        The convention this makes: a setting added to a step after records
+        exist must be list-valued, with the empty list as "no effect"; the
+        absence of any other from a record stays a cause; block E1)
     (3) a name n of inputs_now with inputs_now[n] != record inputs[n], or n
         absent from the record                           -> stale
     (4) a needed step N that is not_run or stale (recursively), or with
@@ -668,6 +674,8 @@ def _state(project, layout, subject, step, params_now, inputs_now, needs, upstre
         for k in sorted(params_now):
             now = _canon(params_now[k], "params_now[%s]" % k)
             if k not in rec["params"]:
+                if now == "[]":     # rule (2): asks for nothing, as when the key did not exist
+                    continue
                 reasons.append("%s: not recorded, now %s" % (k, now))
                 continue
             was = _canon(rec["params"][k], "record params[%s]" % k)

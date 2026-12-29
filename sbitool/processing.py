@@ -19,8 +19,12 @@ Notation
     dt           w_size_s, the bin [s]; K the number of bins of a trace
     W            window_bins [bins]; window j = the bins [jW, (j + 1)W), j =
                  0 .. n_w - 1
-    S_1 .. S_C   the subregions, C = n_subsets, each of n_e =
-                 electrodes_per_subset electrodes
+    E_r, D_r     what the recording r leaves out (toolconfig.exclusions): the
+                 electrodes excluded by hand, before the partition, and the
+                 centres of the subregions discarded after it
+    S_1 .. S_C   the subregions, each of n_e = electrodes_per_subset electrodes:
+                 the partition's n_subsets without those whose centre is in D_r
+                 (C = n_subsets when D_r is empty)
     x_c[k]       the trace of S_c [spikes per bin per electrode], k = 0 .. K-1
     a, b         max_begin_isi_s, max_end_isi_s of the burst detector [s]
 
@@ -46,9 +50,11 @@ summaries' maps by electrode have the id as a string.
             int64; sub_members (C, n_e) int64; traces (C, K) float32, x_c[k];
             window_start (n_w,) int64 [bins]; window_bands (n_w, 2) float64 [s]
             summary: rec, counts ({status: electrodes}), C, n_none (electrodes
-            in no subregion), K, dt_s, W, n_windows, window_s, extraction
-            (Workbench.configuration), excluded_absent (ids of the project's
-            exclusion list this recording does not hold)
+            in none of the C subregions), K, dt_s, W, n_windows, window_s,
+            extraction (Workbench.configuration), excluded_absent (ids of the
+            project's exclusion list this recording does not hold), dropped
+            (the centres of the subregions removed), drop_absent (ids of D_r
+            that are the centre of no subregion of the partition)
     rates   electrodes (E_0,) int64; n, rate_hz [Hz], isi_cv, mean_isi_s [s]
             (E_0,) float64
             summary: rec
@@ -113,10 +119,13 @@ KEY_KDE = _P + "histograms.kde_factor"
 KEY_BEGIN_ISI = _P + "bursts.max_begin_isi_s"
 KEY_END_ISI = _P + "bursts.max_end_isi_s"
 BURST_KEYS = tuple(_P + "bursts." + k for k in BU.DEFAULTS)
+KEY_DROPPED = toolconfig.DROPPED_HERE
 WIN_KEYS = tuple(_X + k for k in ("mfr_threshold_hz", "mfr_max_hz", "n_subsets",
                                   "electrodes_per_subset")) + (
-    _P + "excluded_electrodes", _X + "w_size_s", _X + "gaussian_window_s", KEY_W)
+    toolconfig.EXCLUDED, toolconfig.EXCLUDED_HERE, KEY_DROPPED, _X + "w_size_s",
+    _X + "gaussian_window_s", KEY_W)
 _DETECTED = ("electrodes", "counts", "samples", "amplitude", "noise_level")   # adopt_detection's
+EARLY = ("raw", "filt", "ref", "det")   # what comes before the partition: no exclusion acts on it
 _NOT_RECORDED = CANCELLED_WHAT      # the same sentence for a refused step
 _NOT_SHOWN = "There is nothing to show for this recording."
 
@@ -169,7 +178,7 @@ def _settings_of(cfg, step):
     refused only for what it depends on. "win" and after: all; "raw", the raw
     view's first stage: none."""
     s = toolconfig.processing_settings(cfg)
-    if step not in ("raw", "filt", "ref", "det"):
+    if step not in EARLY:
         return s
     out = copy.deepcopy(WB.SETTINGS_DEFAULT)
     out["preprocessing"] = None if step == "raw" else s["preprocessing"]
@@ -226,6 +235,20 @@ def _regions(wb):
                             values={"made": made, "wanted": C, "electrodes": n_e})
 
 
+def _kept(subs, drop):
+    """(kept, drop_absent) of windows.kept_subregions for the partition `subs`
+    (Workbench.regions) and D_r = `drop`; "No subregion is left" when every one
+    is discarded."""
+    try:
+        return WIN.kept_subregions([s["center"] for s in subs], drop)
+    except WIN.NoSubregion as exc:
+        raise ProcessingRefused("No subregion is left",
+                                "all %d subregions are discarded" % len(subs),
+                                "No other subregion is formed in the place of a discarded one, so "
+                                "this recording has no window: keep at least one.",
+                                key=KEY_DROPPED, values={"subregions": len(subs)}) from exc
+
+
 def _dead_time(ms, fs_hz):
     """The refusal of a dead time of ms [ms] that is no sample at fs_hz [Hz]:
     the detection would test no sample (schema.validate_extraction, D-216)."""
@@ -274,7 +297,7 @@ def _config_problems(project, params, exc):
 # Each: fn(engine, ctx) -> (arrays, summary, files), ctx stepping.Context.
 
 def _filt(engine, ctx):
-    _wb, d, _absent = engine._prepared(ctx.subject, ctx.cfg, "filt")
+    _wb, d, _out = engine._prepared(ctx.subject, ctx.cfg, "filt")
     given = d["kind"] == "spikes"
     band = None if given else _step_of(d["settings"], "bandpass_filter")
     return {}, {"rec": ctx.subject, "kind": d["kind"], "given": given,
@@ -283,7 +306,7 @@ def _filt(engine, ctx):
 
 
 def _ref(engine, ctx):
-    wb, d, _absent = engine._prepared(ctx.subject, ctx.cfg, "ref")
+    wb, d, _out = engine._prepared(ctx.subject, ctx.cfg, "ref")
     given = d["kind"] == "spikes"
     ref = None if given else _step_of(d["settings"], "common_reference")
     return {}, {"rec": ctx.subject, "given": given,
@@ -293,7 +316,7 @@ def _ref(engine, ctx):
 
 
 def _det(engine, ctx):
-    wb, d, _absent = engine._prepared(ctx.subject, ctx.cfg, "det")
+    wb, d, _out = engine._prepared(ctx.subject, ctx.cfg, "det")
     given = d["kind"] == "spikes"
     detection = d["settings"]["detection"]
     if not given:
@@ -312,10 +335,12 @@ def _det(engine, ctx):
 
 
 def _win(engine, ctx):
-    wb, d, absent = engine._detected(ctx)
+    wb, d, out = engine._detected(ctx)
     st = wb.status()
     ids = d["electrodes"]
-    subs = _regions(wb)
+    formed = _regions(wb)
+    kept, drop_absent = _kept(formed, out["dropped"])       # before the traces are computed
+    subs = [formed[j] for j in kept]
     ctx.check()
     tr = wb.trace()
     ctx.check()
@@ -329,7 +354,9 @@ def _win(engine, ctx):
         "status": np.array([panels.STATUSES.index(st["status"][e]) for e in ids], dtype=np.int8),
         "rate_hz": _per_electrode(st["rate_hz"], ids),
         "sub_center": np.array([s["center"] for s in subs], dtype=np.int64),
-        "sub_members": members, "traces": tr["x"],
+        "sub_members": members,
+        # the traces are one row per subregion of the partition, each from its own electrodes
+        "traces": tr["x"][kept],
         "window_start": np.asarray(WIN._windows_of()(K, W), dtype=np.int64),
         "window_bands": bands["bands"]}
     return arrays, {
@@ -337,11 +364,13 @@ def _win(engine, ctx):
         "n_none": len(ids) - int(np.unique(members).size), "K": K,
         "dt_s": d["settings"]["extraction"]["w_size_s"], "W": W, "n_windows": bands["n"],
         "window_s": bands["window_s"], "extraction": WIN._jsonable(wb.configuration()),
-        "excluded_absent": absent}, ()
+        "excluded_absent": out["excluded_absent"],
+        "dropped": sorted({s["center"] for s in formed} - {s["center"] for s in subs}),
+        "drop_absent": drop_absent}, ()
 
 
 def _rates(engine, ctx):
-    wb, d, _absent = engine._detected(ctx)
+    wb, d, _out = engine._detected(ctx)
     st, ids = wb.statistics(), d["electrodes"]
     arrays = {"electrodes": np.array(ids, dtype=np.int64)}
     arrays.update((s, _per_electrode(st, ids, s)) for s in RATE_STATS)
@@ -349,7 +378,7 @@ def _rates(engine, ctx):
 
 
 def _bursts(engine, ctx):
-    wb, d, _absent = engine._detected(ctx)
+    wb, d, _out = engine._detected(ctx)
     ids = d["electrodes"]
     times = wb.bursts()
     ctx.check()
@@ -367,7 +396,7 @@ def _bursts(engine, ctx):
 
 
 def _stats(engine, ctx):
-    wb, _d, _absent = engine._detected(ctx)
+    wb, _d, _out = engine._detected(ctx)
     out = wb.boxes(STATS)["stats"]
     ids = sorted(out[STATS[0]]["rows"][0]["values"])
     box = {}
@@ -382,7 +411,7 @@ def _stats(engine, ctx):
 
 
 def _hist(engine, ctx):
-    wb, _d, _absent = engine._detected(ctx)
+    wb, _d, _out = engine._detected(ctx)
     out = wb.boxes(STATS)["stats"]
     rule, c = ctx.params[KEY_RULE], ctx.params[KEY_KDE]
     arrays, per = {}, {}
@@ -473,10 +502,11 @@ class Processing(object):
         return kept.wb
 
     def _prepared(self, subject, cfg, step="win"):
-        """(wb, wb.describe(), absent): the recording open with the
-        configuration's settings for `step` (_settings_of); `absent`: the
-        hand-excluded ids it does not hold, left out (the project has ONE list
-        for all its recordings)."""
+        """(wb, wb.describe(), out): the recording open with the
+        configuration's settings for `step` (_settings_of); `out`:
+        toolconfig.exclusions, what this recording leaves out. From "win" on the
+        workbench is given E_r; D_r is applied by _kept, on the partition (a
+        step before the partition is refused for neither)."""
         s = _settings_of(cfg, step)
         wb = self._open(subject)
         d = wb.describe()
@@ -484,9 +514,9 @@ class Processing(object):
             s["detection"] = copy.deepcopy(WB.SETTINGS_DEFAULT["detection"])
         elif sweep_samples(s["detection"]["exclude_sweep_ms"], d["fs_hz"]) < 1:
             raise _dead_time(s["detection"]["exclude_sweep_ms"], d["fs_hz"])
-        ids = set(d["electrodes"])
-        absent = [e for e in s["excluded"] if e not in ids]
-        s["excluded"] = [e for e in s["excluded"] if e in ids]
+        out = toolconfig.exclusions(cfg, subject, d["electrodes"])
+        if step not in EARLY:
+            s["excluded"] = out["excluded"]
         try:
             wb.set_settings(s)
         except WB.WorkbenchError:
@@ -496,7 +526,7 @@ class Processing(object):
                 raise
             wb = self._open(subject, fresh=True)
             wb.set_settings(s)
-        return wb, wb.describe(), absent
+        return wb, wb.describe(), out
 
     def _adopt(self, wb, d, det):
         """Puts the record `det` (results.read) in force in the workbench: the
@@ -563,20 +593,24 @@ class Processing(object):
                 self._prepared(subject, cfg, "filt")
             for step in ("ref", "det", "win"):
                 with _named(_STEP_NAME[step]):
-                    wb, d, _absent = self._prepared(subject, cfg, step)
+                    wb, d, left_out = self._prepared(subject, cfg, step)
             with _named(_STEP_NAME["win"]):
-                self._window_problems(wb, d, subject, cfg, found)
+                self._window_problems(wb, d, subject, cfg, left_out["dropped"], found, advice)
             self._bank_advice(wb, advice)
         except Refusal as exc:
             found.append(exc.as_problem())
         return found + out + advice
 
-    def _window_problems(self, wb, d, subject, cfg, found):
-        """Appends the refusals `win` would raise on this configuration."""
+    def _window_problems(self, wb, d, subject, cfg, drop, found, advice):
+        """Appends the refusals `win` would raise on this configuration to
+        `found`, and to `advice` the ids of D_r = `drop` that no longer name a
+        subregion (the partition is known when Detection is done)."""
         if stepping.states(self.layout, self.project, subject, cfg)["det"]["state"] == "done":
             self._adopt(wb, d, self.read(subject, "det"))
             try:
-                _regions(wb)
+                _made, absent = _kept(_regions(wb), drop)
+                if absent:
+                    advice.append(toolconfig.drop_absent_problem(absent))
             except ProcessingRefused as exc:
                 found.append(exc.as_problem())
         W = d["settings"]["W"]
@@ -614,15 +648,15 @@ class Processing(object):
         steps = {"filtered": ("filt",), "referenced": ("filt", "ref"),
                  None: ("filt", "ref")}.get(stage, ())
         with _named("Raw view", _NOT_SHOWN):
-            wb, d, _absent = self._prepared(subject, cfg, "raw")
+            wb, d, _out = self._prepared(subject, cfg, "raw")
         for step in steps:
             with _named(_STEP_NAME[step], _NOT_SHOWN):
-                wb, d, _absent = self._prepared(subject, cfg, step)
+                wb, d, _out = self._prepared(subject, cfg, step)
         detected = (d["kind"] == "raw" and d["settings"]["preprocessing"] == chain
                     and self.states(subject)["det"]["state"] == "done")
         if detected:
             with _named(_STEP_NAME["det"], _NOT_SHOWN):
-                wb, d, _absent = self._prepared(subject, cfg, "det")
+                wb, d, _out = self._prepared(subject, cfg, "det")
                 if d["detected"]["scope"] is None:
                     self._adopt(wb, d, self.read(subject, "det"))
         absent = stage in WB.STAGE_STEPS and WB.STAGE_STEPS[stage] is not None \
@@ -649,7 +683,7 @@ class Processing(object):
         simulations source labelled `simulations` (None: the project's first);
         {"source": None, "state": "none"} without such a source or file."""
         with _named("Compliance", _NOT_SHOWN):
-            wb, _d, _absent = self._prepared(subject, stepping.config(self.project))
+            wb, _d, _out = self._prepared(subject, stepping.config(self.project))
             label, c = self._compliance(wb, simulations)
             return dict(c, source=label)
 

@@ -94,7 +94,8 @@ NO_PARAMETERS = ("The neighbours' parameters need the model's evaluation (Networ
                  "Load results)")
 
 _P, _E = "processing.", "embeddings."
-K_EXCLUDED = _P + "excluded_electrodes"
+K_EXCLUDED = toolconfig.EXCLUDED
+K_EXCLUDED_HERE, K_DROPPED = toolconfig.EXCLUDED_HERE, toolconfig.DROPPED_HERE
 K_PERPLEXITY, K_TRUST = _E + "tsne.perplexity", _E + "tsne.trustworthiness_k"
 K_FACTORS, K_N_REF = _E + "gate.factors", _E + "gate.n_reference"
 K_N_NULL, K_ALPHA = _E + "gate.n_null", _E + "gate.alpha"
@@ -180,13 +181,18 @@ def _inputs(project, subject):
 
 
 # ------------------------------------------------------------------ the windows
-def _windows(entry, manifest, excluded):
+def _windows(entry, manifest, cfg):
     """The recording cut by the bundle's extraction: {"windows" (n, W) f4, "ids",
-    "T_rec" [s], "window_s" [s], "excluded", "excluded_absent"}.
+    "T_rec" [s], "window_s" [s], "excluded", "excluded_absent", "dropped",
+    "drop_absent"}.
 
-    excluded: the project's ids; those this recording holds are left out of
-    the partition (windows.subregions(exclude=...), as Session.set_excluded
-    does), the others are named in excluded_absent."""
+    entry: the project's listing of the recording r; cfg: the configuration in
+    force, from which toolconfig.exclusions gives what r leaves out: the
+    electrodes E_r ("excluded") before the partition, the subregions whose
+    centre is in D_r after it (windows.subregions(exclude=, drop=)).
+    excluded_absent: the ids of the project's list r does not hold; "dropped":
+    the centres of the subregions removed; drop_absent: the ids of D_r that are
+    no centre. ids["subregion"] numbers the subregions that are LEFT."""
     from sbitool import recordings
     from sbitool import windows as WIN
     W = int(manifest["W"])
@@ -194,17 +200,23 @@ def _windows(entry, manifest, excluded):
         r = WIN.from_file(manifest, entry["path"], entry["adapter"], dict(entry["options"]))
         rec, x, fs = r["recording"], r["x"], r["fs_ifr_hz"]
         win, ids = r["windows"], r["ids"]
-        held = set(int(e) for e in rec.spikes)
-        out = sorted(e for e in excluded if e in held)
-        if out:
+        left_out = toolconfig.exclusions(cfg, entry["subject"], rec.spikes)
+        out, drop, drop_absent = left_out["excluded"], left_out["dropped"], ()
+        if out or drop:
             ext = manifest["extraction"]
-            subs = WIN.subregions(rec, ext, exclude=out)
+            subs = WIN.subregions(rec, ext, exclude=out, drop=drop)
+            drop_absent = subs.drop_absent
             x, fs = WIN.traces(rec, subs, ext)
             win, ids = WIN.cut(x, W, fs)
     except WIN.NoWindow as exc:
         # from_file's message is the only place that gives K
         k = re.search(r"K = (\d+)", str(exc))
         raise _no_window(W, k.group(1) if k else "fewer") from exc
+    except WIN.NoSubregion as exc:
+        raise EmbeddingsRefused("No subregion is left", "every subregion is discarded",
+                                "No other subregion is formed in the place of a discarded one, so "
+                                "this recording has no window: keep at least one.",
+                                key=K_DROPPED) from exc
     except WIN.WindowsError as exc:
         raise EmbeddingsRefused("The recording does not fit the model", _first_line(exc),
                                 "The model's file says how a recording is cut into windows; "
@@ -217,7 +229,8 @@ def _windows(entry, manifest, excluded):
         raise _no_window(W, x.shape[1])
     return {"windows": win, "ids": ids, "T_rec": float(rec.duration_s),
             "window_s": W / float(fs), "excluded": out,
-            "excluded_absent": sorted(e for e in excluded if e not in held)}
+            "excluded_absent": left_out["excluded_absent"],
+            "dropped": sorted(set(drop) - set(drop_absent)), "drop_absent": list(drop_absent)}
 
 
 def _no_window(W, K):
@@ -306,7 +319,7 @@ def _compute_load(ctx):
     M = int(man["M"])
     rep = _reporter(ctx, "windows", "networks", "projections")
     rep.start("windows", total=1)
-    w = _windows(_entry(ctx.project, ctx.subject), man, ctx.params[K_EXCLUDED])
+    w = _windows(_entry(ctx.project, ctx.subject), man, ctx.cfg)
     rep.update(done=1)
     ctx.check()
     z_ref, z_rank, z_null = _sim_sets(b)
@@ -362,7 +375,8 @@ def _compute_load(ctx):
                "held_pca": _held(Y_pca, P), "held_contrast": _held(Y_con, P),
                "contrast_is_pca": ax["contrast_is_pca"], "trust": trust,
                "rank_sim": rank_sim, "rank_real": rank_real, "extraction": man["extraction"],
-               "excluded": w["excluded"], "excluded_absent": w["excluded_absent"]}
+               "excluded": w["excluded"], "excluded_absent": w["excluded_absent"],
+               "dropped": w["dropped"], "drop_absent": w["drop_absent"]}
     rep.finish()
     return arrays, summary, ()
 
@@ -640,7 +654,7 @@ _LOAD = ("embeddings", "load")
 LAYOUT = stepping.Layout(
     "embeddings", "Embeddings",
     (stepping.Step("load", "Embeddings and projections", (),
-                   (K_PERPLEXITY, K_TRUST, K_EXCLUDED)),
+                   (K_PERPLEXITY, K_TRUST, K_EXCLUDED, K_EXCLUDED_HERE, K_DROPPED)),
      stepping.Step("test", "Discrepancy test", (_LOAD,),
                    (K_FACTORS, K_N_REF, K_N_NULL, K_ALPHA)),
      stepping.Step("witness", "Witness", (_LOAD,), (K_FACTORS, K_N_REF, K_GRID)),
@@ -738,7 +752,9 @@ def problems(project, subject, params=None):
     """The problems of the current values (problems.problem dicts), no step run:
     the refusals known beforehand; the
     advices on the two nulls; one advice per processing key whose value is not
-    the bundle's (answer 16). `params` as `run` takes them."""
+    the bundle's (answer 16); the discarded subregions that no longer exist
+    (block E1), known from the record of `load` when it is done: no recording
+    is opened here. `params` as `run` takes them."""
     cfg = stepping.config(project, params)
     out, b, n_null = [], None, cfg[K_N_NULL]
     try:
@@ -758,6 +774,9 @@ def problems(project, subject, params=None):
                 check()
             except EmbeddingsRefused as exc:
                 out.append(exc.as_problem())
+        absent = done["summary"].get("drop_absent") if done else None
+        if absent and stepping.states(LAYOUT, project, subject, cfg)["load"]["state"] == "done":
+            out.append(toolconfig.drop_absent_problem(absent))
     if (n_null + 1) * cfg[K_ALPHA] < MIN_BEYOND - _COUNT_EPS:
         out.append(problem("Small null for the level", "fewer than 5 null values beyond the level",
                            "The p-value of a window near the level rests on few simulated "

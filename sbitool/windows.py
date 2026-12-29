@@ -34,6 +34,18 @@ class WindowsError(ValueError):
     names the two values that differ, or what is missing."""
 
 
+class NoSubregion(WindowsError):
+    """Every subregion of the partition is discarded (block E1)."""
+
+
+class Subregions(list):
+    """The list `subregions` returns, with what it could not drop.
+
+    drop_absent: the ids c of `drop` that are the centre of no subregion of
+    the partition, in increasing order (block E1); () without a `drop`."""
+    drop_absent = ()
+
+
 # ------------------------------------------------------------ the sources
 
 def _cse():
@@ -169,7 +181,32 @@ def _excluded_ids(recording, exclude):
     return out
 
 
-def subregions(recording, extraction, exclude=()):
+def kept_subregions(centers, drop):
+    """(kept, drop_absent) of a partition whose subregion j = 0 .. C - 1 has
+    the centre electrode centers[j] (the subregions share no electrode, so a
+    centre names one subregion), when those whose centre is in `drop` are
+    removed (block E1): kept, the indices j that stay, increasing;
+    drop_absent, the ids of `drop` that are no centre, increasing.
+    WindowsError for a `drop` that is no iterable of integers; NoSubregion
+    when nothing stays."""
+    if drop is None:
+        drop = ()
+    if isinstance(drop, (str, bytes)) or not hasattr(drop, "__iter__"):
+        raise WindowsError("drop must be an iterable of centre electrode ids, got %r" % (drop,))
+    drop = list(drop)
+    bad = [c for c in drop if isinstance(c, (bool, np.bool_))
+           or not isinstance(c, (int, np.integer))]
+    if bad:
+        raise WindowsError("drop must hold centre electrode ids (integers), got %s" % (bad[:10],))
+    centers, drop = [int(c) for c in centers], set(int(c) for c in drop)
+    kept = [j for j, c in enumerate(centers) if c not in drop]
+    if centers and not kept:
+        raise NoSubregion("No subregion is left: all %d subregions of the partition are discarded"
+                          % len(centers))
+    return kept, sorted(drop - set(centers))
+
+
+def subregions(recording, extraction, exclude=(), drop=()):
     """The extractor's Subregion objects for this recording
     (partition_subregions on grid_of's rows and columns and the
     electrodes' mean firing rates), keyed by the electrodes' linear index
@@ -187,7 +224,15 @@ def subregions(recording, extraction, exclude=()):
     extraction["mfr_max_hz"] (optional; block 63, D-214): with MFR_e = N_e /
     T_rec [Hz] the extractor's mean firing rate of electrode e over the whole
     recording, e is valid iff mfr_threshold_hz <= MFR_e <= mfr_max_hz; None
-    or absent: no upper end."""
+    or absent: no upper end.
+
+    drop: an iterable of centre electrode ids (block E1; D-337, D1). The
+    partition is formed as without it, C = n_subsets subregions, and THEN
+    every subregion whose centre is in `drop` is removed: no other one is
+    formed in its place, and the others keep their members and their order.
+    The result is a list (`Subregions`) whose attribute `drop_absent` names
+    the ids of `drop` that are the centre of no subregion, which is no
+    error. NoSubregion (a WindowsError) when none is left."""
     import dataclasses
     coords_id, key = _placement(recording, extraction)
     left_out = _excluded_ids(recording, exclude)
@@ -214,8 +259,12 @@ def subregions(recording, extraction, exclude=()):
     except cse.InsufficientElectrodesError as exc:
         raise WindowsError("the recording %r: the extractor refuses the partition: %s"
                            % (recording.name, exc)) from exc
-    return [dataclasses.replace(s, center=id_of[int(s.center)],
+    subs = [dataclasses.replace(s, center=id_of[int(s.center)],
                                 members=tuple(id_of[int(m)] for m in s.members)) for s in subs]
+    kept, absent = kept_subregions([s.center for s in subs], drop)
+    out = Subregions(subs[j] for j in kept)
+    out.drop_absent = tuple(absent)
+    return out
 
 
 def traces(recording, subs, extraction):
