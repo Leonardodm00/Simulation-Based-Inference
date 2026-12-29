@@ -15924,6 +15924,14 @@ Tests: `describe` on a project never run, on the tests' real bundle's run folder
 
 Files: `sbitool/pipeline_run.py` (new), `sbitool/server.py` and `sbitool/server_project.py` (the engine's registration only), `sbitool/tests/test_smoke_tool_pipeline_run.py` (new).
 
+[corrected 2026-12-29, `[orchestrator]`, on the implementer's first report (branch `wip/block-e5` at 3af8d7a: the seven functions built; its suite 9 of 10 in the default mode and 10 of 10 with a real local chain, 65 s on the tiny project, stopped and resumed) `[reported]`]
+- **The evaluation is part of a local run.** `run.run`'s chain ends at the best fit, and `sbitool.export` needs the evaluation's samples and metrics, so a local run could not be loaded when it ended. Ruled: `start(project, route='local', until='evaluation', cores=None)` with `until` in ('dry', 'chain', 'evaluation'); after the chain the same detached run launches the pipeline's own evaluation entry point through the local runner; `describe` shows the evaluation as one more stage. `run.py` is not changed. The evaluation's configuration is written by the tool where the tool holds what it needs; where it does not, its absence is a Problem that prevents the evaluation stage only.
+- **A run can hold several models**: `load(project, folder, model=None)`; `describe` lists `models: [{name, evaluated, bundle}]`; None takes the first evaluated one and names the others.
+- `test_smoke_tool_server_project.py` gains the `pipeline` row of its table of arguments (that row only).
+- Confirmed as built: `start` is a server job that ends once the sequencer ticks, and the page polls `describe`; `stop` lets a running job finish and deletes what waits (an array with waiting elements whole); `load` is a run-class job; Network diagnostics reads the training and search records from the bundle. A detached run is found again through an exclusive lock on `logs/pipeline/running.json` held by the run's process, and the pipeline's own lock is read too.
+- For block 55, not this block: `python3 -m sbitool run --local` makes a new spool for each call, and job numbers restart at 1, so a run resumed from the command line can match another job `[found by reading, not reproduced]`; the engine uses one spool per project. A run started from the command line is not resumed from the tool, or the reverse, until this is mended.
+- For the pipeline chat (the tool cannot show them; it does not add them to `hpc/**`): the current epoch of a running training (today only in the job log and the checkpoint); the time per epoch; the number of simulations of a recorded data set.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
