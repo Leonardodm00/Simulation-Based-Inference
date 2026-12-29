@@ -1316,10 +1316,10 @@ def _seconds_per_call(bundle, digest, z, cand_u, points):
     of CPU time (/ 2 = 446.4); at 500 points 88.2 and 176.1 (88.1); at 10 points 6.5 and 10.5
     (5.3). So a call of few points, which leaves threads idle part of the time, is underestimated,
     by a factor of at most the number of threads: expected (not measured) to matter more on a
-    machine with many. A loaded machine can still enter: torch's threads busy-wait for one another,
-    and that is CPU time (a run of 6-point calls beside other work took about 155 ms a call, elapsed
-    and CPU alike, against 6.5 idle for 10 points); the least of the calls is kept for that. What
-    other threads of this process compute meanwhile enters too."""
+    machine with many. A loaded machine can still enter: one sampling run beside other work
+    took about 155 ms a call of 6 points, in elapsed and in CPU time alike, against 10 ms idle (why
+    was not established); the least of the calls is kept for that. What other threads of this
+    process compute meanwhile enters too."""
     import torch
     n, threads = z.shape[1], torch.get_num_threads()
     key = (digest, n, points, threads)

@@ -1123,8 +1123,11 @@ def test_t89r_at_a_draw():
 def test_t89s_real_node():
     """Block E3 on the real flows, about 5 minutes, only with SBITOOL_REAL_NODES=1: the node of the
     project's 8 windows, and the same node with every window repeated 8 times (J -> 8 J: 64
-    windows, an extrapolation, not data). These short chains do not mix, and the last digits of the
-    flows differ from process to process: the counts are printed, only their order is asserted."""
+    windows, an extrapolation, not data). These short chains do not mix, so their draws
+    depend on where each chain starts, and that depends on the ORDER of the node's two recordings:
+    nodes.py sorts them by the digest of their files, and scipy's savemat writes the time into the
+    header of each .mat file of this suite's project. So a run gives one of two results; the counts
+    are printed, only their order is asserted."""
     if os.environ.get("SBITOOL_REAL_NODES", "").strip() != "1":
         raise unittest.SkipTest("set SBITOOL_REAL_NODES=1 (about 5 minutes)")
     prj = clone("t89s")
