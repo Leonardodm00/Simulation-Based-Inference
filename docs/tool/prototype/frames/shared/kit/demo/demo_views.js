@@ -5,7 +5,7 @@ kitLayout = function (kit) { var L = viewsLayout0(kit), by = {};
   L.panels.forEach(function (p) { by[p.id] = p; });
   L.views = { stages: [
     { id: 'prep', name: 'Preprocessing', steps: ['summaries'], intro: 'Summarises the recording: the intervals between its events, and their rate over time.', check: 'tools', next: 'an',
-      guide: 'Look at the probe and at the event rate. Exclude the electrodes that should not enter the analysis, then run the analysis.' },
+      guide: 'Look at the probe and the event rate.' },
     { id: 'an', name: 'Analysis', steps: ['embedding', 'predictive'], intro: 'Places every window in a space of a few dimensions, and checks the model against the recording.', check: 'space', next: null }] };
   var act = L.probe.actions[0]; act.sets = 'excluded'; act.then = 'The electrodes left are used by the next run of Preprocessing.';
   by.probe.tools = [{ id: 'exclude', sets: 'excluded', label: 'Exclude the selected', title: act.title, dis: act.dis, do: act.do, then: act.then },

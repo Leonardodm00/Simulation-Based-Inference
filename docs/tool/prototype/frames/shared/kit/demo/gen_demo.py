@@ -26,3 +26,6 @@ print('written', kit_build.build('Kit demo, the pages\u2019 needs', [HERE + 'dem
 props2 = dict(props, phase={"editor": "enum", "options": ["auto", "settings", "results"], "default": "auto"})
 tours2 = json.load(open(HERE + 'demo_views.tours.json', encoding='utf8'))
 print('written', kit_build.build('Kit demo, two views', [HERE + 'demo_layout.js', HERE + 'demo_views.js'], data, os.path.join(OUT, 'KitDemoViews.dc.html'), tours=tours2, props=props2))
+# (2026-12-29, README (18)) the board with one, three and four stages; without tutorials
+for n in (1, 3, 4):
+    print('written', kit_build.build('Kit demo, %d stage%s' % (n, 's' if n > 1 else ''), [HERE + 'demo_layout.js', HERE + 'demo_stages.js'], dict(data, stagesDemo=n), os.path.join(OUT, 'KitDemoStages%d.dc.html' % n), tours={'frame': 'KitDemoStages%d' % n, 'data': tours2['data'], 'tours': []}, props=props2))
