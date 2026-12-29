@@ -905,6 +905,28 @@ def with_subject(project, key, ids, subject):
     return held
 
 
+def rename_label(project, old, new):
+    """Rewrites the subjects "<old>/<name>" of every by_recording key as "<new>/<name>" in
+    the configuration file, for a recordings source whose label is renamed: the lists go with
+    their recordings. The label is the whole part before the "/": "a" is not "ab". Returns None,
+    nothing written, without a file or when no subject has the label; else what the file held
+    before ({key: value}, as `stored`), which `write` puts back when the rename fails later.
+    A list already kept under a new subject (of a removed source of that label) gives way to
+    the renamed recording's. ConfigRefused for a file that cannot be read."""
+    before = stored(project)
+    after = dict(before)
+    for k in [k for k in before if k in _BY_KEY and _BY_KEY[k]["kind"] == BY_RECORDING]:
+        held = normalise(k, before[k])
+        moved = {s: held.pop(s) for s in list(held) if s.split("/")[0] == old}
+        if moved:
+            held.update(("%s/%s" % (new, s.split("/")[1]), ids) for s, ids in moved.items())
+            after[k] = held
+    if after == before:
+        return None
+    write(project, after)
+    return before
+
+
 def exclusions(cfg, subject, held):
     """What the recording r = `subject` leaves out of its partition: the ONE place where
     the sets E_r and D_r are formed (block E1; D-337, D1).

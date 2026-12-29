@@ -412,6 +412,77 @@ def test_t80f_rename_dirs():
     print("[T80f] moved %d folders; refused: %s" % (len(made), exc.line))
 
 
+def test_te1_rename():
+    """block E1: the lists of a recording (its excluded electrodes E_r, its discarded subregions
+    D_r) go with it when its source is renamed: the same sets, every step still done; a label
+    that begins like the renamed one is not touched; a rename that fails changes nothing; a
+    source of simulations with the same label moves no list; a removed source keeps its lists."""
+    from unittest import mock
+    from sbitool import processing as PR, project as P, toolconfig as T
+    from sbitool.tests import test_smoke_tool_processing as TP
+    _need_extractor()
+    H, D = T.EXCLUDED_HERE, T.DROPPED_HERE
+    try:
+        prj = TP._project("te1ren", (("a", "rec_A"), ("ab", "rec_B")))
+        prj.add_source("simulations", _tmpdir("te1sim"), label="a")
+        eng = PR.Processing(prj)
+        TP._run_all(eng, "a/rec_A")
+        center = int(eng.read("a/rec_A", "win")["arrays"]["sub_center"][0])
+        gone = next(e for e in range(8) if e != center)
+        # "b/rec_A": the list of a source that was removed
+        T.set_value(prj, H, {"a/rec_A": [gone], "ab/rec_B": [1], "b/rec_A": [7]})
+        T.set_value(prj, D, {"ab/rec_B": [2]})
+        TP._run_all(eng, "a/rec_A", TP.ORDER[3:])
+        c2 = [int(c) for c in eng.read("a/rec_A", "win")["arrays"]["sub_center"]]
+        T.set_value(prj, D, {"a/rec_A": [c2[0]], "ab/rec_B": [2]})
+        TP._run_all(eng, "a/rec_A", TP.ORDER[3:])
+
+        def sets(subject):
+            return T.exclusions(T.read(prj), subject, range(8))
+
+        def states(subject):
+            return {v["state"] for v in PR.Processing(prj).states(subject).values()}
+        mine, other, was = sets("a/rec_A"), sets("ab/rec_B"), T.stored(prj)
+        assert (mine["excluded"], mine["dropped"]) == ([gone], [c2[0]]), mine
+        assert states("a/rec_A") == {"done"}
+        path = prj.path_for(*T.CONFIG_FILE)
+        with open(path, "rb") as f:
+            raw = f.read()
+        save = P.Project._save
+
+        def failing(self, value, title):
+            assert "b/rec_A" in T.stored(prj)[D], "the lists had not moved when it failed"
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(P.Project, "_save", failing):
+            try:
+                prj.rename_source("recordings", "a", "b")
+                raise AssertionError("the save did not fail")
+            except OSError:
+                pass
+        assert P.Project._save is save
+        with open(path, "rb") as f:
+            assert f.read() == raw and T.stored(prj) == was
+        assert sets("a/rec_A") == mine and states("a/rec_A") == {"done"}
+        prj.rename_source("simulations", "a", "s")
+        assert T.stored(prj) == was
+        prj.rename_source("recordings", "a", "b")
+        assert T.stored(prj)[H] == {"b/rec_A": [gone], "ab/rec_B": [1]}
+        assert T.stored(prj)[D] == {"b/rec_A": [c2[0]], "ab/rec_B": [2]}
+        assert sets("b/rec_A") == mine and sets("ab/rec_B") == other
+        assert sets("a/rec_A")["excluded"] == [] and states("b/rec_A") == {"done"}
+        prj.rename_source("recordings", "b", "a")
+        prj.rename_source("recordings", "ab", "a b")
+        assert sets("a/rec_A") == mine and sets("a b/rec_B") == other
+        was = T.stored(prj)
+        prj.remove_source("recordings", "a")            # its records and its lists are kept
+        assert T.stored(prj) == was
+    finally:
+        for d in TP._TMP:
+            shutil.rmtree(d, ignore_errors=True)
+    print("[TE1] a -> b: E_r %s and D_r %s with the recording, its eight steps done; 'ab' as it "
+          "was; a failed rename leaves the file's bytes" % (mine["excluded"], mine["dropped"]))
+
+
 def test_t80g_path_for():
     pj, _ = _new("t80g")
     for part in ("..", ".", "a/b", "a\\b", "/abs", "", "a\0b", "C:x"):
@@ -553,6 +624,7 @@ CHECKS = [("test_t80a_roundtrip", test_t80a_roundtrip),
           ("test_t80d_sources", test_t80d_sources),
           ("test_t80e_source_gone", test_t80e_source_gone),
           ("test_t80f_rename_dirs", test_t80f_rename_dirs),
+          ("test_te1_rename", test_te1_rename),
           ("test_t80g_path_for", test_t80g_path_for),
           ("test_t80h_nothing_outside", test_t80h_nothing_outside),
           ("test_t80i_list_folders", test_t80i_list_folders),
