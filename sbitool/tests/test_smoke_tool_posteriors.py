@@ -11,6 +11,8 @@ What the tests override
       counts its evaluations. The fixture's flows take about 0.05 to 0.1 s per call here and the
       shortest run makes about 7600; block 84's own suite tests the sampler on NodeDensity's rules.
       Check g starts the sampler on the real flows and cancels it.
+    - in test_te2_regions `windows` cuts 3 subregions of 2 electrodes instead of the fixture's 2 of
+      4, smoothed over 0.2 s instead of 0.3 s (`three`).
     - poststruct.GROUP is 2 there (6 chains = 3 groups); chains 4 to 6 (default 10), warm-up 25
       (300), draws per chain 50 to 100 (400), candidates 5 (20), grid 16 or 60 (50), conditioning
       draws 5 to 7 (500), bins 10 (25); inference.ppc_draws 40 (100: above the bundle's n_post).
@@ -56,6 +58,13 @@ Checks
                           of 45 pairs unresolved over the prior's range, 0 over the draws'
     test_t89t_sentences   (block E3) no grid above the largest one is printed; numbers with %g; the
                           time of a call
+    test_te2_regions      (block E2) `windows` on a partition of 3 subregions: nothing listed, one
+                          left out, one discarded, both lists; state, n_windows, n_span; the ids
+                          that are no centre; the refusal; the recording's own electrodes, against
+                          Processing's partition
+    test_te2_states       (block E2) a recording's lists make that recording's steps stale only; a
+                          record written before the block is done while the lists are empty
+    test_te2_nodes        (block E2) a node on a removed subregion, and one on a kept one
     test_t89n_coarse      (ruling P15) sci/coarse's node code gives the same best vector and J_n on
                           the same windows and draws. SKIP unless SCI_COARSE=<a checkout of it>
 
@@ -274,8 +283,8 @@ def test_t89e_windows():
     for k in ("subregion", "window_idx", "t_start_s"):
         assert bits(a[k], ids[k]) and a[k].tolist() == ref[k]
     assert q["per_subregion"] == ref["per_subregion"]
-    assert q["subregions"] == [{k: v[k] for k in ("index", "center", "members")}
-                               for v in s.subregions()]
+    assert [{k: v[k] for k in ("index", "center", "members")} for v in q["subregions"]] == \
+        [{k: v[k] for k in ("index", "center", "members")} for v in s.subregions()]
     assert (q["T_rec"], q["window_s"]) == (s.describe()["recording"]["duration_s"],
                                            s.describe()["window_s"])
     differ = {d["key"]: (d["project"], d["bundle"]) for d in q["extraction_differs"]}
@@ -1316,7 +1325,245 @@ def test_t89n_coarse():
         assert np.array_equal(f["u"], a["best_u"].astype(np.float32))
 
 
-CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_t89")]
+# ------------------------------------------------------------------ TE2
+class three(object):
+    """The bundle's extraction with 3 subregions of 2 electrodes instead of its 2 of 4, for the
+    engine and for the session (which reads the bundle itself): a recording from which one, two or
+    all subregions can be removed. The step `windows` runs no network, so nothing else reads it."""
+
+    def __enter__(self):
+        from sbitool import session
+        c = ctx()
+        self.ext = ext = dict(c.b.manifest["extraction"], n_subsets=3, electrodes_per_subset=2,
+                                   gaussian_window_s=0.2)      # 0.3 is beyond Processing's range
+
+        class Session(session.Session):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                self._extraction = ext
+        self.Session = Session
+        fake = types.SimpleNamespace(manifest=dict(c.b.manifest, extraction=ext), path=c.model)
+        self.all = [mock.patch.object(session, "Session", Session),
+                    mock.patch.object(PO, "_bundle", lambda project: fake)]
+        for m in self.all:
+            m.start()
+        return self
+
+    def __exit__(self, *_a):
+        for m in reversed(self.all):
+            m.stop()
+
+
+def _windows(prj, subject=A1, **over):
+    PO.run(prj, subject, "windows", {getattr(PO, k): v for k, v in over.items()})
+    r = PO.read(prj, subject, "windows")
+    return r, r["arrays"], r["summary"]
+
+
+OLD_FIELDS = ("rec", "n", "n_sub", "per_subregion", "T_rec", "window_s", "fs_ifr_hz", "W", "span_s",
+              "span_clipped", "excluded", "excluded_absent", "extraction_differs")
+
+
+def test_te2_regions():
+    from sbitool import processing
+    from sbitool import windows as WIN
+    from sbitool.embeddings import model_values
+    c, prj, w = ctx(), clone("te2"), None
+    with three() as t:
+        r0, a0, q0 = _windows(prj)
+        # nothing listed: the record of before the block, from the session and windows.cut alone
+        s = t.Session(c.model, os.path.join(c.data, "A1"), "ptrain", c.options)
+        subs, tr, w = s.subregions(), s.traces(), q0["window_s"]
+        x, ids = WIN.cut(tr["x"], q0["W"], tr["fs_ifr_hz"])
+        assert set(a0) == {"x", "trace"} | set(ids)
+        assert bits(a0["x"], x) and bits(a0["trace"], tr["x"]) and all(bits(a0[k], ids[k])
+                                                                       for k in ids)
+        T_rec = s.describe()["recording"]["duration_s"]
+        old = {"rec": A1, "n": 6, "n_sub": 3, "per_subregion": [2, 2, 2], "T_rec": T_rec,
+               "window_s": s.describe()["window_s"], "fs_ifr_hz": tr["fs_ifr_hz"],
+               "W": c.b.manifest["W"], "span_s": [0.0, T_rec], "span_clipped": False,
+               "excluded": [], "excluded_absent": []}
+        assert {k: q0[k] for k in old} == old and set(OLD_FIELDS) <= set(q0)
+        assert [{k: v[k] for k in ("index", "center", "members")} for v in q0["subregions"]] == \
+            [{k: v[k] for k in ("index", "center", "members")} for v in subs]
+        assert [(v["state"], v["n_windows"]) for v in q0["subregions"]] == [("fed", 2)] * 3
+        assert q0["n_span"] == 6 and all(q0[k] == [] for k in (
+            "discarded", "discarded_absent", "left_out", "left_out_absent"))
+        same(r0, _windows(prj, K_LEFT_OUT={}, K_DISCARDED={}, K_EXCLUDED_HERE={})[0])
+        cen = [v["center"] for v in subs]
+        none, = [e for e in range(1, 10) if e not in {m for v in subs for m in v["members"]}][:1]
+
+        def check(a, q, gone, states, D=(), L=()):
+            """The windows are the old ones without those of the subregions `gone`."""
+            keep = ~np.isin(a0["subregion"], gone)
+            assert all(bits(a[k], a0[k][keep]) for k in ("x", "subregion", "window_idx",
+                                                         "t_start_s")), (gone, q)
+            assert set(a["subregion"].tolist()) == set(range(3)) - set(gone)
+            assert bits(a["trace"], a0["trace"]), "the traces are the whole partition's"
+            n = [0 if j in gone else 2 for j in range(3)]
+            assert (q["n"], q["n_span"], q["n_sub"], q["per_subregion"]) == (sum(n), 6, 3, n), q
+            assert [v["n_windows"] for v in q["subregions"]] == n
+            assert [v["state"] for v in q["subregions"]] == states, q["subregions"]
+            assert [(v["index"], v["center"], v["members"]) for v in q["subregions"]] == \
+                [(v["index"], v["center"], v["members"]) for v in q0["subregions"]]
+            assert (q["discarded"], q["left_out"]) == (sorted(D), sorted(L)), q
+            assert q["partition_of"] == q0["partition_of"]
+            assert {k: q[k] for k in OLD_FIELDS if k not in ("n", "per_subregion")} == \
+                {k: q0[k] for k in OLD_FIELDS if k not in ("n", "per_subregion")}
+        F, LO, DI = "fed", "left_out", "discarded"
+        for j in range(3):
+            st = [F] * 3
+            st[j] = LO
+            r, a, q = _windows(prj, K_LEFT_OUT={A1: [cen[j]], A2: [cen[0], cen[1], cen[2]]})
+            check(a, q, [j], st, L=[cen[j]])
+            assert r["params"][PO.K_LEFT_OUT] == [cen[j]], "its own recording's list only"
+            st[j] = DI
+            r, a, q = _windows(prj, K_DISCARDED={A1: [cen[j]]})
+            check(a, q, [j], st, D=[cen[j]])
+        _r, a, q = _windows(prj, K_DISCARDED={A1: [cen[0]]}, K_LEFT_OUT={A1: [cen[2]]})
+        check(a, q, [0, 2], [DI, F, LO], [cen[0]], [cen[2]])
+        _r, a, q = _windows(prj, K_DISCARDED={A1: [cen[1]]}, K_LEFT_OUT={A1: [cen[1], cen[2]]})
+        check(a, q, [1, 2], [F, DI, LO], [cen[1]], [cen[1], cen[2]])
+        # with a span: n_span counts what is whole in it before the removal
+        _r, a, q = _windows(prj, K_START=w, K_LEFT_OUT={A1: [cen[0]]})
+        assert (q["n"], q["n_span"], q["per_subregion"]) == (2, 3, [0, 1, 1])
+        assert a["window_idx"].tolist() == [1, 1] and a["subregion"].tolist() == [1, 2]
+        # a listed id that is the centre of no subregion: advice, by list; nothing is removed for it
+        TC.set_value(prj, PO.K_DISCARDED, {A1: [none]})
+        TC.set_value(prj, PO.K_LEFT_OUT, {A1: [cen[1], none, 77]})
+        _r, a, q = _windows(prj)
+        check(a, q, [1], [F, LO, F], [], [cen[1]])
+        assert (q["discarded_absent"], q["left_out_absent"]) == ([none], [none, 77])
+
+        def advice(params=None):
+            return [(p["name"], p["line"], p["key"], p["severity"]) for p in
+                    PO.problems(prj, A1, params) if "no longer exists" in p["name"]]
+        told = [("A discarded subregion no longer exists", "no subregion has the centre %d" % none,
+                 PO.K_DISCARDED, "advise"), ("A subregion left out no longer exists",
+                 "no subregion has the centre %d, 77" % none, PO.K_LEFT_OUT, "advise")]
+        assert advice() == told, advice()
+        assert "Remove it from the list" in [p for p in PO.problems(prj, A1)
+                                             if p["key"] == PO.K_LEFT_OUT][0]["what"]
+        assert advice({PO.K_LEFT_OUT: {A1: [cen[1]]}}) == [], "of a record that is out of date"
+        _windows(prj, K_LEFT_OUT={A1: [none]})
+        assert advice({PO.K_LEFT_OUT: {A1: [none]}})[0] == told[0]
+        TC.set_value(prj, PO.K_DISCARDED, {})
+        TC.set_value(prj, PO.K_LEFT_OUT, {})
+        # nothing left: refused before a trace is computed, the key that of the last list
+        for D, L, key, line in (
+                (cen, [], PO.K_DISCARDED, "all 3 subregions are discarded"),
+                (cen, cen, PO.K_DISCARDED, "all 3 subregions are discarded"),
+                ([], cen, PO.K_LEFT_OUT, "all 3 subregions are left out"),
+                (cen[:1], cen[1:], PO.K_LEFT_OUT, "all 3 subregions are discarded or left out")):
+            with mock.patch.object(t.Session, "traces", lambda self: 1 / 0):
+                exc = refused(lambda: _windows(prj, K_DISCARDED={A1: D}, K_LEFT_OUT={A1: L}),
+                              "No subregion is left", line)
+            assert exc.key == key and exc.values == {"subregions": 3}, (exc.key, exc.values)
+        # E_r: the recording's own list too; the partition is then Processing's for that recording
+        own = {PO.K_EXCLUDED: [none, 77], PO.K_EXCLUDED_HERE: {A1: [cen[0]], A2: [cen[1]]}}
+        r, a, q = _windows(prj, K_EXCLUDED=own[PO.K_EXCLUDED],
+                           K_EXCLUDED_HERE=own[PO.K_EXCLUDED_HERE])
+        assert (q["excluded"], q["excluded_absent"]) == (sorted([none, cen[0]]), [77])
+        assert q["partition_of"] != q0["partition_of"] and r["params"][PO.K_EXCLUDED_HERE] == \
+            [cen[0]]
+        same_as = dict(own, **model_values({"extraction": t.ext, "W": q["W"]}))
+        for step in ("filt", "ref", "det", "win"):
+            processing.run(prj, A1, step, same_as)
+        p = processing.read(prj, A1, "win")["arrays"]
+        got = [v["center"] for v in q["subregions"]]
+        assert p["sub_center"].tolist() == got != cen, (got, cen)
+        assert p["sub_members"].tolist() == [v["members"] for v in q["subregions"]]
+        assert bits(p["traces"], a["trace"])
+        exc = refused(lambda: _windows(prj, K_EXCLUDED_HERE={A1: [99]}), PO.NAME_RECORDING)
+        assert "99" in exc.line
+    print("[TE2] centres %s: each left out, then discarded, then two at once: the other "
+          "subregions' windows bit for bit under their old index; %s with %d excluded, as in "
+          "Processing" % (cen, got, cen[0]))
+
+
+def _as_before_e2(prj, subject):
+    """The record `windows` written again as before block E2: none of the three lists per
+    recording among its parameters, none of the summary's new fields."""
+    r = R.read(prj, "posteriors", subject, "windows")
+    params = {k: v for k, v in r["params"].items()
+              if k not in (PO.K_EXCLUDED_HERE, PO.K_DISCARDED, PO.K_LEFT_OUT)}
+    s = {k: r["summary"][k] for k in OLD_FIELDS}
+    s["subregions"] = [{k: q[k] for k in ("index", "center", "members")}
+                       for q in r["summary"]["subregions"]]
+    assert set(params) == {PO.K_START, PO.K_END, PO.K_EXCLUDED}
+    R.write(prj, "posteriors", subject, "windows", r["arrays"], s, params, r["inputs"],
+            r["needs"], "local", r["timing"])
+
+
+def test_te2_states():
+    prj = clone("te2s")
+
+    def st(subject):
+        return [PO.states(prj, subject, {PO.K_BINS: 10})[k]["state"] for k in
+                ("windows", "draws", "gate", "summaries")]
+    done, stale = ["done"] * 4, ["stale"] * 4
+    for k in (PO.K_EXCLUDED_HERE, PO.K_DISCARDED, PO.K_LEFT_OUT):
+        TC.set_value(prj, k, {A1: [6]})
+        assert (st(A1), st(A2)) == (stale, done), (k, st(A1), st(A2))
+        TC.set_value(prj, k, {A1: [6], A2: [2]})
+        assert (st(A1), st(A2)) == (stale, stale), k
+        TC.set_value(prj, k, {})
+        assert (st(A1), st(A2)) == (done, done), k
+    # a project of before the block: its record is done, no advice, and what follows runs on it
+    _as_before_e2(prj, A1)
+    assert PO.state(prj, A1, "windows")["state"] == "done"
+    for step in ("draws", "gate", "summaries"):
+        PO.run(prj, A1, step, {PO.K_BINS: 10})
+        same(PO.read(prj, A1, step), dict(PO.read(ctx().prj, A1, step),
+                                          needs=PO.read(prj, A1, step)["needs"]))
+    assert st(A1) == done
+    assert not [p for p in PO.problems(prj, A1) if "no longer exists" in p["name"]]
+    TC.set_value(prj, PO.K_LEFT_OUT, {A2: [2]})
+    assert st(A1) == done
+    TC.set_value(prj, PO.K_LEFT_OUT, {A1: [6]})
+    assert PO.state(prj, A1, "windows") == {"state": "stale", "reasons": [
+        "%s: not recorded, now [6]" % PO.K_LEFT_OUT]}
+
+
+def test_te2_nodes():
+    """A node on a removed subregion, and one on a subregion that is kept."""
+    prj, p = clone("te2n"), {PO.K_FLAGGED: False, PO.K_CANDIDATES: 5}
+    c0 = PO.read(prj, A1, "windows")["summary"]["subregions"][0]["center"]
+    N.save_hierarchy(prj, {"schema": N.HIERARCHY_SCHEMA, "default_level": "well", "levels": [
+        {"name": "mix", "nodes": {"m": [A1 + ":0", A2 + ":0"]}}]})
+    first, second = ("node:region:%s:%d" % (A1, j) for j in (0, 1))
+
+    def node(spec):
+        PO.run(prj, spec, "node", p)
+        r = PO.read(prj, spec, "node")
+        return r["summary"], r["arrays"]
+    s0, a0 = node(second)
+    d0 = PO.read(prj, A1, "draws")["arrays"]
+    for k in (PO.K_LEFT_OUT, PO.K_DISCARDED):
+        TC.set_value(prj, PO.K_LEFT_OUT, {})
+        TC.set_value(prj, PO.K_DISCARDED, {})
+        TC.set_value(prj, k, {A1: [c0]})
+        for step in ("windows", "draws", "gate", "summaries"):
+            PO.run(prj, A1, step)
+        d = PO.read(prj, A1, "draws")["arrays"]
+        assert d["subregion"].tolist() == [1, 1] and d["z"].shape[1] == 2
+        s, a = node(second)
+        assert (s["id"], s["n_used"], s["absent"]) == (s0["id"], 2, []) and s0["n_used"] == 2
+        for name in ("subregion", "window_idx", "t_start_s"):
+            assert bits(a[name], a0[name]), name
+        assert np.abs(a["z"] - a0["z"]).max() <= 1e-5 * np.abs(a0["z"]).max(), "other windows"
+        refused(lambda: node(first), "The node", "Node: empty")
+        s, a = node("node:mix:m")
+        assert [(q["subject"], q["subregion"]) for q in s["absent"]] == [(A1, 0)], s["absent"]
+        assert s["n_used"] == 2 and {s["subjects"][i] for i in a["used_subject"]} == {A2}
+        s, a = node(WELL)
+        assert (s["n_used"], s["absent"], set(a["subregion"].tolist())) == (2, [], {1})
+    print("[TE2] subregion 0 of A1 removed: node:region 1 has the same windows; their draws equal "
+          "to those before: %s; embeddings bit for bit: %s" % (
+              np.array_equal(d["draws"], d0["draws"][2:]), bits(d["z"], d0["z"][:, 2:])))
+
+
+CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith(("test_t89", "test_te2"))]
 
 
 def main():

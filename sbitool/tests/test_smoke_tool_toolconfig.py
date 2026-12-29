@@ -86,6 +86,8 @@ DEPARTURES = {
         {"row": True, "fields": (), "decision": "D-337 (D1), block E1"},
     "processing.excluded_subregions_by_recording":
         {"row": True, "fields": (), "decision": "D-337 (D1), block E1"},
+    "inference.left_out_subregions_by_recording":
+        {"row": True, "fields": (), "decision": "D-337 (D2), block E2"},
     "processing.extraction.mfr_max_hz":
         {"row": False, "fields": (), "decision": "plan part C, schema.EXTRACTION_OPTIONAL_KEYS: "
                                                   "kit 0 stored None"},
@@ -267,7 +269,7 @@ def test_t81a_rows():
         assert T.keys(s), s
     assert T.keys() == [r["key"] for r in T.KEYS]
     counts = {s: len(T.keys(s)) for s in T.SECTIONS}
-    assert counts == {"processing": 25, "dynamics": 10, "diagnostics": 13, "inference": 17,
+    assert counts == {"processing": 25, "dynamics": 10, "diagnostics": 13, "inference": 18,
                       "embeddings": 10}, counts
     # the frame's burst defaults equal the detector's (bursts.DEFAULTS)
     d = T.defaults("processing")
@@ -1014,19 +1016,19 @@ def test_t81g_contract():
     n = sum(len(fr["params"]) for fr in F.values())
     lacking = {r["key"] for r in T.KEYS} - seen
     later = {k for k, d in DEPARTURES.items() if d["row"]}
-    assert n == len(seen) and lacking <= later and len(T.KEYS) == 75 and len(later) == 11, lacking
+    assert n == len(seen) and lacking <= later and len(T.KEYS) == 76 and len(later) == 12, lacking
     # every row has an id, and no two of a layout the same one (block 96b, E-a)
     ids = [(r["layout"], r["param_id"]) for r in T.KEYS]
-    assert None not in {i for _l, i in ids} and len(set(ids)) == 75
+    assert None not in {i for _l, i in ids} and len(set(ids)) == 76
 
 
 # ------------------------------------------------------------------ TE1
 def test_te1_by_recording():
     """block E1: the kind by_recording (its stored form, its refusals), one recording's list
     set beside the others', exclusions' E_r and D_r, the kit's rows, a file without the keys."""
-    E, H, D = T.EXCLUDED, T.EXCLUDED_HERE, T.DROPPED_HERE
+    E, H, D, L = T.EXCLUDED, T.EXCLUDED_HERE, T.DROPPED_HERE, T.LEFT_OUT_HERE
     A, B, C = "b1/r A", "b1/r2", "b2/r A"
-    for k in (H, D):
+    for k in (H, D, L):
         assert T.normalise(k, {A: ["7", 2, 2], B: []}) == {A: [2, 7]} and T.defaults()[k] == {}
         for bad in ([1], None, 3, {A: 3}, {A: [-1]}, {A: [1.5]}, {"noslash": [1]}, {"a/b/c": [1]},
                     {"/x": [1]}, {"x/": [1]}, {5: [1]}):
@@ -1047,6 +1049,8 @@ def test_te1_by_recording():
     assert T.exclusions(T.defaults(), A, held) == {"excluded": [], "excluded_absent": [],
                                                    "dropped": []}
     assert T.processing_settings(cfg)["excluded"] == [3, 77]
+    # Posteriors' own list (block E2) is in neither set: Processing and Embeddings do not read it
+    assert T.exclusions(dict(cfg, **{L: {A: [6]}}), A, held) == T.exclusions(cfg, A, held)
     # one recording's list, the others' untouched, in the file's two mappings
     root = _tmpdir("te1")
     try:
@@ -1060,6 +1064,14 @@ def test_te1_by_recording():
             data = json.load(f)
         assert data["processing"] == {"excluded_electrodes_by_recording": {A: [1], B: [2]},
                                       "excluded_subregions_by_recording": {C: [4]}}, data
+        # block E2's row, in its own section; a renamed source keeps it too
+        T.set_value(P, L, T.with_subject(P, L, [7, 5], A))
+        before = T.rename_label(P, "b1", "b9")
+        assert T.stored(P)[L] == {"b9/r A": [5, 7]} and before[L] == {A: [5, 7]}
+        T.write(P, before)
+        with open(os.path.join(root, "config", "sbitool.json")) as f:
+            assert json.load(f)["inference"] == {"left_out_subregions_by_recording": {A: [5, 7]}}
+        assert T.reset(P, L)[L] == {}
         assert T.read(P)[H] == {A: [1], B: [2]} and T.reset(P, H)[H] == {}
         # a file of before the block: loads, the mappings empty, its values as they were
         old = {"schema": T.CONFIG_SCHEMA, "processing": {"excluded_electrodes": [3],
@@ -1074,6 +1086,8 @@ def test_te1_by_recording():
     rows = {q["id"]: q for q in T.params_for_kit("processing")}
     for i, k in (("excluded_here", H), ("dropped_here", D)):
         assert (rows[i]["key"], rows[i]["kind"], rows[i]["default"]) == (k, "ids", []), rows[i]
+    r, = [q for q in T.params_for_kit("inference") if q["id"] == "left_out_here"]
+    assert (r["key"], r["kind"], r["default"]) == (L, "ids", []), r
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items())
