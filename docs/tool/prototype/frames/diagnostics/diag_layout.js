@@ -131,8 +131,8 @@ function kitLayout(kit) {
       { id: 'rep_correct', name: 'Finite-draw correction', unit: '', kind: 'bool', default: true, key: 'diagnostics.replicate.correct_mc' }]),
     // GD6: the run's checklist, in the chain's order (what a step returns: the form at the top)
     steps: [
-      // filled by one of its two actions, never by Run (the card "Held-out simulations")
-      { id: 'heldout', group: 'data', name: 'Held-out simulations', short: 'Held-out set', needs: [], params: [], route: 'both', ms: 1200, unavailable: function () { return filling() ? 'It is being filled now.' : 'Load the evaluation or compute it from simulations, on the card \u201cHeld-out simulations\u201d.'; },
+      // filled by one of the two actions of its card, never by Run: the board shows the card's rows in this step (`card`, the kit's README (18))
+      { id: 'heldout', group: 'data', name: 'Held-out simulations', short: 'Held-out set', needs: [], params: [], route: 'both', ms: 1200, card: 'heldout', unavailable: function () { return filling() ? 'It is being filled now.' : 'Load the evaluation, or compute it from simulations.'; },
         line: function (S) { return S.results.heldout ? sourceOf(S.results.heldout) : null; } },
       { id: 'coverage', group: 'npe', name: 'Expected coverage', short: 'Expected coverage', needs: ['heldout'], params: ['split', 'draws', 'cov_level'], route: 'both', ms: 900 },
       { id: 'sbc', group: 'npe', name: 'SBC', short: 'SBC', needs: ['heldout'], params: ['split', 'draws', 'sbc_bins', 'sbc_level', 'sbc_family'], route: 'both', ms: 1100 },
@@ -147,6 +147,15 @@ function kitLayout(kit) {
       { id: 'replicate', group: 'encoder', name: 'Replicate consistency', short: 'Replicates', needs: ['heldout'], params: ['split', 'draws', 'rep_correct'], route: 'both', ms: 700,
         unavailable: never('replicate') }],
     stepGroups: [{ id: 'data', name: 'Data', links: [] }, { id: 'npe', name: 'NPE', links: [] }, { id: 'encoder', name: 'Encoder', links: [] }],
+    // the two views (SPEC, wave V, block V2; the kit's README (16) to (18)): Settings is the kit's board, Results holds the panels.
+    // The encoder's stage needs the held-out set only: its lock does not wait for the NPE's
+    views: { stages: [
+      { id: 'data', name: 'Held-out set', steps: ['heldout'], check: 'overview', next: 'npe', guide: 'Nothing to see yet: run the checks.',
+        intro: 'The simulations every check is computed on, kept out of the training. Load the evaluation of the model, or sample the model on simulations of the project.' },
+      { id: 'npe', name: 'NPE', steps: ['coverage', 'sbc', 'tarp', 'recovery', 'contraction', 'local', 'logprob'], check: 'calibration', next: 'enc',
+        intro: 'Checks the posteriors against the true parameters: whether they are as wide as they should be, in the right place, and how much they learn from the data.' },
+      { id: 'enc', name: 'Encoder', steps: ['spectrum', 'embedding', 'info', 'replicate'], check: 'encoder', next: null,
+        intro: 'Checks what the encoder keeps of a window: whether its output has collapsed, and which parameters it carries.' }] },
     // the list "Parameters": the model's parameters, the one in focus selected (a row's click); its value the SBC gap
     popovers: [{ id: 'paramlist', title: 'Parameter in focus', width: 280, blocks: [{ kind: 'text', text: function (S) { return S.pname(chosen(S)) + ' in focus'; } },
       { kind: 'list', rows: function (S) { var R = S.results.sbc; return pars().map(function (q, k) { var one = R && R.per && R.per[k], out = one && one.out;
@@ -154,10 +163,10 @@ function kitLayout(kit) {
     // the NPE / Encoder grouping: presets and the panels' order (GD2: no heading with text)
     presets: [
       { id: 'overview', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'spectrum', s3: 'sbcgrid', s4: 'recovery' } },
-      { id: 'calibration', title: 'NPE: calibration', min: 1, arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'tarp', s3: 'sbcgrid', s4: 'sbc' } },
+      { id: 'calibration', title: 'NPE: calibration', arrangement: 'side2-two', slots: { s1: 'coverage', s2: 'tarp', s3: 'sbcgrid', s4: 'sbc' } },
       { id: 'accuracy', title: 'NPE: accuracy', min: 1, arrangement: 'two-columns', slots: { s1: 'recovery', s2: 'contraction' } },
       { id: 'networks', title: 'NPE: networks and local', min: 2, arrangement: 'side2-two', slots: { s1: 'logprob', s2: 'trials', s3: 'curves', s4: 'local' } },
-      { id: 'encoder', title: 'Encoder', min: 1, arrangement: 'two-columns', slots: { s1: 'spectrum', s2: 'embedding' }, dims: { embedding: 2 } },
+      { id: 'encoder', title: 'Encoder', arrangement: 'two-columns', slots: { s1: 'spectrum', s2: 'embedding' }, dims: { embedding: 2 } },
       { id: 'encoder-all', title: 'Encoder in full', min: 2, arrangement: 'side2-two', slots: { s1: 'spectrum', s2: 'info', s3: 'embedding', s4: 'replicate' }, dims: { embedding: 3 } }],
     // the application takes from these only `why` and `fixes`, for the engine's problem of the same id ("<name>:<key>");
     // `found` is then the engine's list, each with the numbers its line names
@@ -203,7 +212,7 @@ function kitLayout(kit) {
             'Click a plot to select its parameter: the one-parameter SBC and the recovery panels follow it.', 'It checks each parameter alone: wrong correlations pass, and so does a posterior that ignores the data (it equals the prior and is calibrated).'],
           estimator: 'Mid-rank fractions (the pipeline jitters them for its KS test); the shape is named by the pipeline\u2019s rule on their mean and spread.', code: 'hpc/npe_diagnostics.py simulation_based_calibration', keys: 'sbc: per[k].D, out, fam, shape; diff, eps, eps_family',
           sources: SRC_SBC } },
-      { id: 'sbc', title: 'SBC, one parameter', shape: 'wide', min: 1, step: 'sbc', params: ['sbc_bins', 'sbc_level'],
+      { id: 'sbc', title: 'SBC, one parameter', shape: 'wide', step: 'sbc', params: ['sbc_bins', 'sbc_level'],
         tools: [LIST_TOOL],
         legend: function (S) { return [{ name: 'counts within the band', color: S.C.accent, form: 'band' }, { name: 'outside', color: DR.flagged(S), form: 'band' }, { name: pct(S.results.sbc.level) + ' band', color: S.C.muted, form: 'band' }]; },
         status: function (S) { var q = S.results.sbc.per[chosen(S)]; return q.out ? { kind: 'flag', reason: 'Flagged: ' + S.pname(chosen(S)) + '\u2019s ranks leave the band: ' + (q.shape || UNDEF) + '.' } : { kind: 'ok', reason: S.pname(chosen(S)) + '\u2019s ranks stay inside the band.' }; },
@@ -213,7 +222,7 @@ function kitLayout(kit) {
           read: ['Good: bars within the grey band, the curve within its band.', 'U-shaped bars: too narrow. Bars heaped in the middle: too broad. Bars rising to one side: biased (heaped at the low ranks, the posterior sits above the truth).', 'The bins change the histogram\u2019s noise, not the test on the right.'],
           estimator: 'Bin of rank r: the whole part of r B / (S + 1); the bins\u2019 probabilities are counted exactly, so they differ a little when S + 1 is not a multiple of B.', code: 'hpc/npe_diagnostics.py simulation_based_calibration', keys: 'sbc: counts, lo, hi, bin_prob, diff, eps',
           sources: SRC_SBC } },
-      { id: 'tarp', title: 'TARP coverage', shape: 'free', min: 1, step: 'tarp', params: ['split', 'draws', 'tarp_level'],
+      { id: 'tarp', title: 'TARP coverage', shape: 'free', step: 'tarp', params: ['split', 'draws', 'tarp_level'],
         legend: function (S) { return [{ name: 'ensemble', color: S.C.ink, form: 'line' }, { name: pct(S.results.tarp.level) + ' band', color: S.C.muted, form: 'band' }]; },
         status: function (S) { var T = S.results.tarp, R = T.random;
           return R.inside ? { kind: 'ok', reason: 'The curve follows the diagonal (largest gap ' + f(R.dev, 2) + ', band \u00b1' + f(T.eps, 2) + ').' } : { kind: 'flag', reason: 'Flagged: the curve leaves the band (largest gap ' + f(R.dev, 2) + ').' }; },
@@ -228,7 +237,7 @@ function kitLayout(kit) {
           sources: [{ tag: 'kb', text: 'Lemos et al. 2023, Sampling-based accuracy testing of posterior estimators for general inference, ICML, sec. 3, 4.1, 4.3, Fig. 2, 4-5.' }, { tag: 'docs', text: 'hpc/npe_diagnostics.py tarp (its docstring on reference points that depend on the observation).' }, { tag: 'own', text: 'Check run for this tool (docs/tool/briefs/tarp_dimension_check.py): Gaussian posteriors of half, equal and twice the true width, with 1 to 23 parameters and three widths relative to the range of the reference points.' }] } },
       { id: 'recovery', title: 'Parameter recovery', shape: 'square', step: 'recovery', params: ['split', 'draws'],
         tools: [LIST_TOOL],
-        legend: function (S) { return [{ name: 'posterior median', color: S.C.accent, form: 'dot' }, { name: '80 % interval', color: S.C.muted, form: 'line' }, { name: 'median equal to the truth', color: S.C.ink, form: 'line' }]; },
+        legend: function (S) { return [{ name: 'posterior median', color: S.C.accent, form: 'dot' }, { name: '80 % interval', color: S.C.muted, form: 'line' }, { name: 'median = truth', color: S.C.ink, form: 'line' }]; },
         status: function (S) { var R = S.results.recovery, k = chosen(S), b = R.bias[k]; return Math.abs(b) >= 0.15 ? { kind: 'flag', reason: 'Flagged: ' + S.pname(k) + '\u2019s medians are off by ' + f(b, 2) + ' prior sd on average.' } : { kind: 'ok', reason: S.pname(k) + ': medians off by ' + f(b, 2) + ' prior sd on average.' }; },
         draw: function (ctx, r, S, Dr) { return recoveryPlot(ctx, r, S, Dr, S.results.recovery, chosen(S)); },
         info: { result: function (S) { var R = S.results.recovery, k = chosen(S), b = R.bias[k]; return S.pname(k) + ': the 80 % intervals hold ' + pct((R.inside || [])[k]) + ' of the true values (80 % expected); the medians are off by ' + (b >= 0 ? '+' : '') + f(b, 2) + ' prior sd on average' + (Math.abs(b) >= 0.15 ? ' (biased ' + (b > 0 ? 'upward' : 'downward') + ').' : '.'); },
@@ -237,7 +246,7 @@ function kitLayout(kit) {
           estimator: 'numpy.quantile, linear, of the ensemble\u2019s draws; the values shown in the parameter\u2019s range.', code: 'sbitool/diagnostics.py, step recovery', keys: 'recovery: q10, q50, q90, theta, inside, bias, rmse',
           sources: [{ tag: 'kb', text: 'Deistler et al. 2025, Simulation-based inference: a practical guide (preprint), Fig. 8-10.', doi: '10.48550/arXiv.2508.12939' }, { tag: 'own', text: 'The layout of this panel.' }] } },
       { id: 'contraction', title: 'Contraction per parameter', shape: 'free', min: 1, step: 'contraction', params: ['con_thr'],
-        legend: function (S) { return [{ name: 'informed', color: S.C.accent, form: 'dot' }, { name: 'below ' + f(S.results.contraction.thr, 2), color: S.C.muted, form: 'dot' }, { name: '10th to 90th percentile over the observations', color: S.C.accent, form: 'line' }]; },
+        legend: function (S) { return [{ name: 'informed', color: S.C.accent, form: 'dot' }, { name: 'below ' + f(S.results.contraction.thr, 2), color: S.C.muted, form: 'dot' }, { name: '10th to 90th percentile', color: S.C.accent, form: 'line' }]; },
         status: function (S) { var R = S.results.contraction; return { kind: 'ok', reason: f(R.n, 0) + ' of ' + R.c.length + ' parameters informed (contraction at least ' + f(R.thr, 2) + ').' }; },
         draw: function (ctx, r, S, Dr) { var R = S.results.contraction, ord = R.c.map(function (c, k) { return k; }).sort(function (a, b) { return R.c[b] - R.c[a]; });
           return Dr.intervals(ctx, r, S, { rows: ord.map(function (k) { return { id: 'par:' + k, name: S.pname(k), lo: Math.max(-0.2, R.p10[k]), mid: R.c[k], hi: Math.min(1, R.p90[k]), color: R.c[k] >= R.thr ? S.C.accent : S.C.muted }; }), x: { lo: -0.2, hi: 1, name: 'contraction', unit: '' }, ref: { v: R.thr } }); },
@@ -278,7 +287,7 @@ function kitLayout(kit) {
           estimator: 'Read from the model file; nothing is recomputed.', code: 'the model file, training/member_<k>.json', keys: 'epoch, npe, val_npe', sources: [WHY_RUN] } },
       { id: 'trials', title: 'Search trials', shape: 'free', min: 2,
         get availText() { return kit.data.search ? 'Read from the model file (the record of its search); nothing is recomputed.' : 'This model file holds no record of a search.'; },
-        legend: function (S) { return [{ name: 'trial', color: S.C.muted, form: 'dot' }, { name: 'the trial the networks were refitted from', color: S.C.accent, form: 'dot' }]; },
+        legend: function (S) { return [{ name: 'trial', color: S.C.muted, form: 'dot' }, { name: 'refitted trial', color: S.C.accent, form: 'dot' }]; },
         status: function (S) { var T = modelPart('search', S); return { kind: 'ok', reason: T.chosen == null ? T.rows.length + ' trials; the file does not say which one was refitted.' : 'The networks were refitted from ' + T.chosen + ', one of ' + T.rows.length + '.' }; },
         draw: function (ctx, r, S, Dr) { return trialsPlot(ctx, r, S, Dr, modelPart('search', S)); },
         info: { result: function (S) { var T = modelPart('search', S), c = T.rows.filter(function (q) { return q.id === T.chosen; })[0]; return T.rows.length + ' trials' + (function (k) { return k ? ', ' + k + ' without a loss' : ''; })(T.rows.filter(function (q) { return !num(q.nll); }).length) + '; ' + (c ? 'the networks were refitted from ' + c.id + ' (held-out loss ' + f(c.nll, 1) + ' nats per observation).' : 'the file does not say which one the networks were refitted from.'); },
@@ -339,16 +348,46 @@ function kitLayout(kit) {
         formal: ['An evaluation brings the test split. For a bank, the model\u2019s own split is made again: when it is the bank the networks were trained on, only its test split is used; for any other bank every simulation is used, and nothing here can prove that the networks were not trained on it.'] },
       rows: function (S) { var R = S.results.heldout, banks = kit.data.simulations || [], bank = kept('bank', (banks[0] || {}).v), perNet = kept('rows', 2), a = ['load', 'compute'].map(actionOf), on = filling(), bad = a.map(function (q) { return q.problem; }).filter(Boolean)[0], none = !kit.data.model;
         var why = on ? 'It is being filled' : none ? 'Choose the model file of this project first' : '';
-        return (R ? [{ name: 'From', text: sourceOf(R) }, { name: 'Networks', text: f(R.N, 0) + ', ' + (R.pairs === R.N ? 'each with two windows' : R.pairs ? f(R.pairs, 0) + ' of them with two windows' : 'one window each') }, { name: 'Draws', text: f(R.nPost, 0) + ' for each window, by ' + f(R.M, 0) + ' networks' }, { name: 'Held out', text: R.heldoutBy === 'another bank' ? 'another bank: not proved to be unseen in training' : 'the test split of the model\u2019s training' }] : [{ name: 'From', text: 'nothing yet' }])
+        return (R ? [{ name: 'From', text: sourceOf(R) }, { name: 'Networks', text: f(R.N, 0) + ', ' + (R.pairs === R.N ? 'each with two windows' : R.pairs ? f(R.pairs, 0) + ' of them with two windows' : 'one window each') }, { name: 'Draws', text: f(R.nPost, 0) + ' per window, from ' + f(R.M, 0) + ' networks' }, { name: 'Held out', text: R.heldoutBy === 'another bank' ? 'another bank, not proved unseen' : 'the test split' }] : [{ name: 'From', text: 'nothing yet' }])
           .concat(bad ? [{ name: 'Refused', text: bad.name + ': ' + bad.line + '. ' + (bad.what || '') }] : [], [{ buttons: [{ id: 'load', label: 'Load the evaluation', dis: !!why, title: why || 'Choose the evaluation\u2019s folder \u201csamples\u201d', do: function () { fill('load', {}); } }] }],
             banks.length ? [{ id: 'bank', name: 'Simulations', list: true, options: banks, value: bank, set: function (v) { keep('bank', v); } },
               { id: 'rows', name: 'Windows per network', options: [{ v: 1, label: '1', title: 'One window of each network: no replicate check' }, { v: 2, label: '2' }, { v: null, label: 'All' }], value: perNet, set: function (v) { keep('rows', v); } }] : [],
             [{ buttons: [{ id: 'compute', label: 'Compute from simulations', dis: !!why || !banks.length, title: why || (banks.length ? 'Samples the model on ' + bank : 'This project has no source of simulations'), do: function () { fill('compute', { bank: bank, rows: perNet }); } }] }]); } }],
-    tourDo: { runLocal: function (k, c) { c._runGo(); },
+    tourDo: { loadSet: function () { fill('load', {}); }, runNpe: function (k, c) { c._runStage('npe'); }, runEnc: function (k, c) { c._runStage('enc'); },
       pickBiased: function (k) { k.select(['par:2'], 'set'); } },
-    tourOk: { ran: function (S) { return 'coverage' in S.results && !!S.ran.coverage && S.ran.coverage.ex === S.example; }, /* run on the example now shown */
+    tourOk: { filled: function (S) { return 'heldout' in S.results; }, ranNpe: function (S) { return fresh(S, 'npe'); }, ranEnc: function (S) { return fresh(S, 'enc'); },
       par2: function (S) { return !!(S.sel && S.sel['par:2']); } }
   };
+  // a stage has run, on the example now shown (the application has no example): what this held-out set can never serve does not count
+  function fresh(S, id) { return L.views.stages.filter(function (g) { return g.id === id; })[0].steps.every(function (q) { var w = S.ran[q], st = L.steps.filter(function (x) { return x.id === q; })[0];
+    return q in S.results ? !(w && w.ex && w.ex !== S.example) : !!(st.unavailable && st.unavailable(S)); }); }
+  // ---------------------------------------------------------------- Settings: what the kit's board reads of a step and a parameter
+  // (README (17)): an icon (a line path on 20 x 20), one sentence, the values in few words, a short name
+  function band(id) { return function (P) { return { t: pct(frac(P[id])) + ' band', ids: [id] }; }; }
+  function above(id) { return function (P) { return { t: 'above ' + f(P[id], 2), ids: [id] }; }; }
+  function brief() { var a = [].slice.call(arguments); return function (P) { return a.map(function (q) { return q(P); }); }; }
+  var BOARD = {
+    heldout: { icon: 'M3.5 6.5L10 3l6.5 3.5L10 10z M3.5 10l6.5 3.5 6.5-3.5 M3.5 13.5L10 17l6.5-3.5', about: 'Holds simulations the networks have not seen, with their true parameters and the posterior draws of each.',
+      brief: function () { var R = kit.state().results.heldout; return R ? [{ t: R.source === 'bank' ? R.label : 'evaluation', ids: [] }, { t: f(R.N, 0) + ' networks', ids: [] }] : []; } },
+    coverage: { icon: 'M3 3v14h14 M5 15L16.5 3.5 M5 15c5 .5 3.5-8.5 11.5-11.5', about: 'Counts how often the credible regions hold the true parameters.',
+      brief: brief(function (P) { return { t: P.split + ' split', ids: ['split'] }; }, function (P) { return { t: P.draws + ' draws', ids: ['draws'] }; }, band('cov_level')) },
+    sbc: { icon: 'M3 16.5h14 M4.6 16.5V8.5h2.6v8 M8.7 16.5V7h2.6v9.5 M12.8 16.5V9h2.6v7.5', about: 'Ranks each true parameter among the posterior\u2019s draws, which should spread evenly.',
+      brief: brief(function (P) { return { t: P.sbc_bins + ' bins', ids: ['sbc_bins'] }; }, band('sbc_level'), function (P) { return { t: pct(frac(P.sbc_family)) + ' family', ids: ['sbc_family'] }; }) },
+    tarp: { icon: 'M9 5a6 6 0 1 0 .01 0z M9 9.5a1.5 1.5 0 1 0 .01 0z M13.5 6.5L17 3', about: 'Checks the coverage from the draws alone, by their distance to random points.', brief: brief(band('tarp_level')) },
+    recovery: { icon: 'M3 3v14h14 M6 13.2a1 1 0 1 0 .01 0z M8.8 10.8a1 1 0 1 0 .01 0z M11 7.6a1 1 0 1 0 .01 0z M14.5 4.6a1 1 0 1 0 .01 0z', about: 'Compares the posterior medians with the true values, one parameter at a time.', brief: brief() },
+    contraction: { icon: 'M2.5 16.5c4.5 0 4-4.5 7.5-4.5s3 4.5 7.5 4.5 M6.5 16.5c2.2 0 2-13 3.5-13s1.3 13 3.5 13', about: 'Measures how much narrower than the prior the posterior is.', brief: brief(above('con_thr')) },
+    local: { icon: 'M8.5 3a5.5 5.5 0 1 0 .01 0z M12.5 12.5L17 17 M6.2 8.5h4.6', about: 'Checks the coverage near single simulations instead of on average.',
+      brief: brief(function (P) { return { t: P.lct_k + ' neighbours', ids: ['lct_k'] }; }, band('lct_level')) },
+    logprob: { icon: 'M3 3v14h14 M4.5 15c6.5 0 4-10.5 12-10.5', about: 'Scores the probability each network gives to the true parameters.', brief: brief() },
+    spectrum: { icon: 'M3 17h14 M4.8 17V4 M8.3 17V9 M11.8 17v-4.5 M15.3 17v-2', about: 'Counts the directions the encoder\u2019s output uses.',
+      brief: brief(function (P) { return { t: pct(frac(P.var_frac)) + ' variance', ids: ['var_frac'] }; }) },
+    embedding: { icon: 'M5.5 5a1.3 1.3 0 1 0 .01 0z M8.5 8a1.3 1.3 0 1 0 .01 0z M4.5 10a1.3 1.3 0 1 0 .01 0z M14 9.5a1.3 1.3 0 1 0 .01 0z M12 13a1.3 1.3 0 1 0 .01 0z M15.5 13.5a1.3 1.3 0 1 0 .01 0z', about: 'Places every held-out simulation in the main directions of the encoder\u2019s output.', brief: brief() },
+    info: { icon: 'M9 11l7-7 M12 4h4v4 M9 11L4 7.5 M9 11l-1.5 6', about: 'Counts the combinations of parameters that the encoder\u2019s output informs.', brief: brief(above('info_thr')) },
+    replicate: { icon: 'M7.4 5a5 5 0 1 0 .01 0z M12.6 5a5 5 0 1 0 .01 0z', about: 'Compares the posteriors of two windows of one simulated network.',
+      brief: brief(function (P) { return { t: P.rep_correct ? 'corrected' : 'not corrected', ids: ['rep_correct'] }; }) } };
+  var SHORT = { split: 'Split', draws: 'Draws', cov_level: 'Coverage band', sbc_bins: 'Rank bins', sbc_level: 'SBC band', sbc_family: 'Family band', tarp_level: 'TARP band', con_thr: 'Informed above', lct_k: 'Neighbours', lct_level: 'Local band', var_frac: 'Variance share', info_thr: 'Direction above', rep_correct: 'Correction' };
+  L.steps.forEach(function (s) { Object.assign(s, BOARD[s.id]); });
+  L.params.forEach(function (q) { q.short = SHORT[q.id]; });
   // ---------------------------------------------------------------- the held-out set: its words and its two actions
   function sourceOf(R) { return R.source === 'bank' ? 'simulations \u201c' + R.label + '\u201d' : 'the model\u2019s evaluation'; }
   var OWN = { kept: {}, act: {} };                         // without a host: what the card keeps, how its action stands
@@ -468,9 +507,8 @@ function kitLayout(kit) {
     function show() { kit.patch({ running: { step: 'heldout', subject: '_', frac: k / 12, note: id === 'load' ? 'reading the arrays' : 'sampling the model', elapsed: k * 0.15, cancel: function () { clearTimeout(timer); A.running = false; kit.patch({ jobEnded: true }); } } }); }
     function tick() { k++; if (k < 12) { show(); timer = setTimeout(tick, 150); return; } A.running = false; SIM.put(SIM.heldout(id === 'compute' ? 'bank' : 'evaluation', given)); }
     show(); timer = setTimeout(tick, 150); };
-  // the frame opens on a project whose evaluation was loaded: put in once the page stands, as the application does
+  // a project whose evaluation was loaded before (the check's page; the frame itself opens with nothing computed)
   L.opened = function () { SIM.put(SIM.heldout('evaluation', {})); };
-  Promise.resolve().then(function () { if (!('heldout' in kit.state().results)) L.opened(); });
   L.steps.slice(1).forEach(function (s) { s.compute = function (P, data, R, ex) { var v = SIM[s.id](P, ex, R); v.digest = JSON.stringify([s.id, ex].concat(s.params.map(function (q) { return P[q]; }), (s.needs || []).map(function (q) { return R[q].digest; }))); return v; }; });
   // what a page takes from the model file and the held-out set
   function cardOf() { var PJ = kit.project, C = PJ.model.card, rows = [], layer = 0, push = function () { Array.prototype.forEach.call(arguments, function (q) { q.min = layer; rows.push(q); }); };
@@ -589,7 +627,7 @@ function kitLayout(kit) {
   }
   function trialsPlot(ctx, r, S, Dr, T) {
     var known = T.rows.map(function (q) { return q.nll; }).filter(num), lo = Math.min.apply(null, known), hi = Math.max.apply(null, known), pad = (hi - lo) * 0.06, p = Dr.plot(r), n = T.rows.length;
-    var A = Dr.axes(ctx, p, { x: { lo: 0.5, hi: n + 0.5, name: 'trial, in the order of the names', unit: '' }, y: { lo: lo - pad, hi: hi + pad, name: 'held-out loss', unit: 'nats per observation' } }, S), hits = [];
+    var A = Dr.axes(ctx, p, { x: { lo: 0.5, hi: n + 0.5, name: 'trial', unit: '' }, y: { lo: lo - pad, hi: hi + pad, name: 'held-out loss', unit: 'nats per observation' } }, S), hits = [];
     T.rows.forEach(function (q, i) { if (!num(q.nll)) { var x0 = A.sx(i + 1), y0 = p.y + p.h; line(ctx, [[x0, y0 - 8], [x0, y0]], S.C.muted, 1.5); hits.push({ x0: x0 - 4, x1: x0 + 4, y0: y0 - 10, y1: y0, id: 'trial' + q.id, text: q.id + ': no loss (' + q.status + ')' }); return; } var v = q.nll, x = A.sx(i + 1), y = A.sy(v), refit = q.id === T.chosen; dot(ctx, x, y, refit ? 4.2 : 2.4, refit ? S.C.accent : S.C.muted, refit ? 1 : 0.8); hits.push({ x0: x - 4, x1: x + 4, y0: y - 4, y1: y + 4, id: 'trial' + q.id, text: q.id + ': ' + f(v, 2) + (refit ? ' (refitted)' : '') }); });
     return hits;
   }
