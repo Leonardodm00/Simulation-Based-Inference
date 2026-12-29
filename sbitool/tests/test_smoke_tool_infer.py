@@ -114,7 +114,8 @@ def evaluation_threads():
     """torch at the number of threads the fixture's evaluation sampled with (its provenance holds
     it), the number before restored: a comparison of bits holds only at equal numbers. On some CPUs
     one convolution of the encoder gives other last bits with 1 thread than with 2 (D-325), and
-    the fixture leaves this thread at 1: ev_rec_metrics.compute with one worker limits its caller."""
+    the fixture leaves this thread at 1: ev_rec_metrics.compute with one worker limits its
+    caller."""
     import torch
     T41 = _t41()
     _ctx()
