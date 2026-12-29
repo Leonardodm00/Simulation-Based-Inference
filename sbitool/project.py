@@ -807,6 +807,7 @@ class Project(object):
             moves.append((d, dst))
         done = []
         levels = False      # config/hierarchy.json rewritten (a user level naming the label)
+        lists = None        # config/sbitool.json as it was, when a recording's lists moved
         try:
             for a, b in moves:
                 os.rename(a, b)
@@ -814,6 +815,8 @@ class Project(object):
             if kind == "recordings":
                 from sbitool import nodes       # here: nodes imports this module
                 levels = nodes.rename_label(self, old, new)
+                from sbitool import toolconfig
+                lists = toolconfig.rename_label(self, old, new)     # the exclusions (block E1)
                 from sbitool import exporting   # here: exporting imports this module
                 exporting.rename_label_in(data, old, new)   # the Summary's and the sets' batches
             data["data"][kind][i]["label"] = new
@@ -821,6 +824,8 @@ class Project(object):
         except BaseException:
             if levels:
                 nodes.rename_label(self, new, old)
+            if lists is not None:
+                toolconfig.write(self, lists)
             for a, b in reversed(done):
                 os.rename(b, a)
             raise

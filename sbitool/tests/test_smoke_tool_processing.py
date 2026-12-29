@@ -32,6 +32,12 @@ Checks
     test_t86g_advice        the dead time under one sample: one named refusal, from problems
                             and from Detection; the windows' advice; compliance against a
                             simulations source
+    test_te1_exclusions     block E1: a recording's own electrodes and discarded subregions, in
+                            the records and in problems; empty lists give the same bits
+    test_te1_stale          block E1: a list of one recording leaves another one's steps done
+    test_te1_old            block E1: records without the two keys are done with empty lists
+    test_te1_dynamics       block E1: Neuronal dynamics' view of Processing's steps with a
+                            recording's own list in force: done, and done after another's changes
     test_t86h_adopt         det computed in another project is loaded and used: win and
                             stats run with the detection patched to raise
     test_t86i_cancel        cancel before and after detect writes no record; nothing is
@@ -198,7 +204,8 @@ def test_layout():
             ("win", "Subregions and windows", "det",
              {X + k for k in ("mfr_threshold_hz", "mfr_max_hz", "n_subsets",
                               "electrodes_per_subset", "w_size_s", "gaussian_window_s")}
-             | {"processing.excluded_electrodes", "processing.windows.window_bins"}),
+             | {"processing.excluded_electrodes", T.EXCLUDED_HERE, T.DROPPED_HERE,
+                "processing.windows.window_bins"}),
             ("rates", "Map", "win", set()), ("bursts", "Bursts", "win", set(five)),
             ("stats", "Statistics", "win", set(five)),
             ("hist", "Histograms", "win", {"processing.histograms.bins",
@@ -592,6 +599,166 @@ def test_t86g_advice():
     assert PR.problems(trains, "trains/trains_C", params=par) == []     # nothing to detect
     print("[T86g] the dead time under one sample refused once, by name; the windows' advice; "
           "compliance: none, known, by label")
+
+
+def test_te1_exclusions():
+    _need(True)
+    prj = _project("te1")
+    A, Bs, eng = "batch1/rec_A", "batch1/rec_B", PR.Processing(prj)
+    base = _run_all(eng, A)
+    base_b = _run_all(eng, Bs, ORDER[:4])["win"]
+    w0 = base["win"]
+    assert (w0["summary"]["C"], w0["summary"]["dropped"], w0["summary"]["drop_absent"]) == (2, [], [])
+    # the mappings written, empty: the same bits, in every record
+    for k in (T.EXCLUDED_HERE, T.DROPPED_HERE):
+        T.set_value(prj, k, {})
+    again = _run_all(eng, A)
+    for s in ORDER:
+        _same(again[s]["arrays"], base[s]["arrays"], s)
+        assert again[s]["summary"] == base[s]["summary"], s
+    # one subregion discarded: the other one's rows bit for bit, nothing in its place
+    c0, c1 = w0["arrays"]["sub_center"].tolist()
+    T.set_value(prj, T.DROPPED_HERE, {A: [c0]})
+    assert eng.problems(A) == []
+    w = _run_all(eng, A, ("win",))["win"]
+    want = dict(w0["arrays"])
+    for k in ("sub_center", "sub_members", "traces"):
+        want[k] = w0["arrays"][k][1:]
+    _same(w["arrays"], want, "win")
+    s = w["summary"]
+    assert (s["C"], s["dropped"], s["drop_absent"], s["n_none"]) == (1, [c0], [], 5), s
+    assert {k: v for k, v in s.items() if k not in ("C", "dropped", "n_none")} == \
+        {k: v for k, v in w0["summary"].items() if k not in ("C", "dropped", "n_none")}
+    # a centre that is none: advice, no error; every subregion discarded: refused, both ways
+    none = next(e for e in range(8) if e not in (c0, c1))
+    T.set_value(prj, T.DROPPED_HERE, {A: [c0, none]})
+    p, = eng.problems(A)
+    assert (p["severity"], p["name"], p["key"]) == (
+        "advise", "A discarded subregion no longer exists", T.DROPPED_HERE), p
+    assert str(none) in p["line"] and "Remove it from the list" in p["what"], p
+    assert _run_all(eng, A, ("win",))["win"]["summary"]["drop_absent"] == [none]
+    exc = _raised(PR.ProcessingRefused, lambda: eng.run(A, "win", params={
+        T.DROPPED_HERE: {A: [c0, c1]}}), "No subregion is left", "all 2 subregions are discarded",
+        T.DROPPED_HERE)
+    assert eng.problems(A, params={T.DROPPED_HERE: {A: [c0, c1]}}) == [exc.as_problem()]
+    # E_r = the project's list, kept to what r holds, with r's own; the other recording has its own
+    T.set_value(prj, T.DROPPED_HERE, {})
+    T.set_value(prj, T.EXCLUDED, [6, 77])
+    T.set_value(prj, T.EXCLUDED_HERE, {A: [1]})
+    rec, ext, _bu = _reference(T.read(prj))
+    w = _run_all(eng, A, ("win",))["win"]
+    tr = panels.trace(rec, ext, excluded=[1, 6])
+    assert w["arrays"]["traces"].tobytes() == tr["x"].tobytes()
+    assert w["arrays"]["sub_center"].tolist() == [r["center"] for r in tr["regions"]]
+    hand = panels.STATUSES.index("hand")
+    assert np.flatnonzero(w["arrays"]["status"] == hand).tolist() == [1, 6]
+    assert w["summary"]["excluded_absent"] == [77]
+    wb = _run_all(eng, Bs, ("win",))["win"]
+    assert np.flatnonzero(wb["arrays"]["status"] == hand).tolist() == [6], "rec_A's list reached rec_B"
+    # rec_A's own list alone: rec_B as it was, bit for bit
+    T.set_value(prj, T.EXCLUDED, [])
+    _same(_run_all(eng, Bs, ("win",))["win"]["arrays"], base_b["arrays"], "rec_B")
+    # an id of its OWN list that the recording does not hold: refused by name
+    exc = _raised(PR.ProcessingRefused, lambda: eng.run(A, "win", params={
+        T.EXCLUDED_HERE: {A: [99]}}), "Subregions and windows")
+    assert "99" in exc.line, exc.line
+    print("[TE1] empty lists: 8 records bit for bit; centre %d discarded: the other subregion bit "
+          "for bit; an absent centre is advice; all: refused; E_r per recording" % c0)
+
+
+def test_te1_stale():
+    _need(True)
+    prj = _project("te1s")
+    A, Bs, eng = "batch1/rec_A", "batch1/rec_B", PR.Processing(prj)
+    for s in (A, Bs):
+        _run_all(eng, s)
+
+    def stale(subj):
+        return [s for s, v in eng.states(subj).items() if v["state"] != "done"]
+    after = ["win", "rates", "bursts", "stats", "hist"]
+    for k in (T.EXCLUDED_HERE, T.DROPPED_HERE):
+        T.set_value(prj, k, {A: [0]})
+        assert stale(A) == after and stale(Bs) == [], (k, stale(A), stale(Bs))
+        T.set_value(prj, k, {A: [0], Bs: [1]})
+        assert stale(A) == after and stale(Bs) == after, k
+        T.set_value(prj, k, {})
+        assert stale(A) == [] and stale(Bs) == [], k
+    T.set_value(prj, T.EXCLUDED_HERE, {A: [6]})
+    assert _run_all(eng, A, ("win",))["win"]["params"][T.EXCLUDED_HERE] == [6]
+    assert stale(A) == after[1:] and stale(Bs) == []
+    T.set_value(prj, T.EXCLUDED_HERE, {})           # removed again: not "done" with [6]
+    assert stale(A) == after
+    print("[TE1] rec_A's lists make rec_A's five steps stale and leave rec_B's eight done")
+
+
+def test_te1_old():
+    _need(True)
+    from sbitool import dyn_engine as DY
+    prj = _project("te1o", settings=dict(SETTINGS, **{"processing.excluded_electrodes": [6],
+                                                      "dynamics.span.end_s": 4.0}))
+    A, eng = "batch1/rec_A", PR.Processing(prj)
+    _run_all(eng, A)
+    path = eng.read(A, "win")["path"]
+    with open(path) as f:
+        text = f.read()
+    rec = json.loads(text)
+    for k in (T.EXCLUDED_HERE, T.DROPPED_HERE):
+        assert rec["params"].pop(k) == []       # win.json as it was written before the block
+    with open(path, "w") as f:
+        json.dump(rec, f)
+    for s in ORDER[4:]:                         # what was run on that record
+        eng.run(A, s)
+    DY.run(prj, A, "rates")
+
+    def states():
+        return ([v["state"] for v in eng.states(A).values()], DY.states(prj, A)["rates"]["state"])
+    assert T.stored(prj).keys().isdisjoint((T.EXCLUDED_HERE, T.DROPPED_HERE))
+    assert states() == (["done"] * 8, "done"), eng.states(A)
+    T.set_value(prj, T.EXCLUDED_HERE, {"batch1/rec_B": [1]})
+    assert states() == (["done"] * 8, "done")
+    T.set_value(prj, T.EXCLUDED_HERE, {A: [1]})
+    st = eng.states(A)
+    assert st["win"] == {"state": "stale", "reasons": [
+        "%s: not recorded, now [1]" % T.EXCLUDED_HERE]}, st["win"]
+    assert states() == (["done"] * 3 + ["stale"] * 5, "stale")
+    print("[TE1] win without the two keys: eight steps and Neuronal dynamics done; stale once "
+          "rec_A has a list of its own")
+
+
+def test_te1_dynamics():
+    _need(True)
+    from sbitool import dyn_engine as DY
+    prj = _project("te1d", settings=dict(SETTINGS, **{"dynamics.span.end_s": 4.0}))
+    A, Bs, eng = "batch1/rec_A", "batch1/rec_B", PR.Processing(prj)
+    _run_all(eng, A)
+    DY.run(prj, A, "rates")
+    x0 = DY.read(prj, A, "rates")
+    T.set_value(prj, T.EXCLUDED_HERE, {A: [6]})
+    assert DY.states(prj, A)["rates"]["state"] == "stale"
+    assert [p["name"] for p in DY.problems(prj, A)][0] == DY.NAME_OLD_PROCESSING
+    _run_all(eng, A, ORDER[3:])
+    center = int(eng.read(A, "win")["arrays"]["sub_center"][0])
+    T.set_value(prj, T.DROPPED_HERE, {A: [center]})
+    _run_all(eng, A, ORDER[3:])
+    for s in ("rates", "pca"):
+        DY.run(prj, A, s)                       # refused if Processing looked out of date from here
+
+    def fine():
+        return ({v["state"] for v in DY.states(prj, A).values()},
+                [p for p in DY.problems(prj, A) if p["severity"] == "refuse"],
+                {v["state"] for v in DY.overview(prj, A)["processing"].values()})
+    assert fine() == ({"done"}, [], {"done"}), fine()
+    # its electrodes are those of status "ok": E_r acts on them, a discarded subregion does not
+    r = DY.read(prj, A, "rates")
+    assert x0["summary"]["n_active"] - 1 == r["summary"]["n_active"] == 7
+    assert 6 not in r["arrays"]["electrodes"].tolist()
+    assert len(DY.overview(prj, A)["subregions"]["center"]) == 1
+    for k in (T.EXCLUDED_HERE, T.DROPPED_HERE):
+        T.set_value(prj, k, dict(T.read(prj)[k], **{Bs: [2]}))
+        assert fine() == ({"done"}, [], {"done"}), (k, fine())
+    print("[TE1] Neuronal dynamics: Processing done with rec_A's lists in force, and after rec_B's "
+          "changed; 7 active electrodes of 8 (one excluded, none for the discarded subregion %d)"
+          % center)
 
 
 def test_t86h_adopt():

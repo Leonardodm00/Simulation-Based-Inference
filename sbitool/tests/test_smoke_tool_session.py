@@ -385,6 +385,48 @@ def test_t49c_exclusion():
           % (len(valid), need, len(cases), len(ex), msg[:90]))
 
 
+def test_te1_dropped():
+    """TE1 (SPEC block E1): the discarded subregions of a session, by their centres."""
+    from sbitool import windows
+    c = _case()
+    S = _session()
+    base, base_x = S.subregions(), S.traces()["x"]
+    win, ids, fs, C = _block44(c)
+    assert S.dropped == [] and S.drop_absent == [] and C == len(base) >= 2
+    none = next(e for e in c["rec"].spikes if e not in [s["center"] for s in base])
+    S.set_dropped([base[0]["center"], none])
+    assert S.dropped == sorted([base[0]["center"], none]) and S.drop_absent == [none]
+    got = S.subregions()
+    assert got == [dict(s, index=j) for j, s in enumerate(base[1:])], got
+    assert _bits_equal(S.traces()["x"], base_x[1:])
+    keep = ids["subregion"] != 0
+    assert _bits_equal(S._cut()[0], win[keep]) and S.windows()["n"] == int(keep.sum())
+    # with an exclusion: the partition is the exclusion's, the discarding acts on it
+    ex = [base[1]["center"]]
+    S.set_excluded(ex)
+    part = _as_dicts(windows.subregions(c["rec"], c["ext"], exclude=ex))
+    S.set_dropped([part[-1]["center"]])
+    assert S.subregions() == part[:-1] and S.drop_absent == []
+    # an inference kept names what was discarded, and a change drops it
+    M = int(S._bundle.manifest["M"])
+    S.infer(n_post=M)
+    ne = S.reproduce()["not_expressed"]
+    assert len(ne) == 2 and ne[1].startswith("discarded subregions, by centre %s"
+                                             % [part[-1]["center"]]), ne
+    S.set_dropped([part[-1]["center"]])
+    assert S.inferred() is not None
+    S.set_dropped(None)
+    assert S.inferred() is None and S.subregions() == part
+    S.set_excluded(())
+    assert S.subregions() == base and _bits_equal(S.traces()["x"], base_x)
+    S.set_dropped([s["center"] for s in base])
+    _refused(lambda: S.subregions(), ["No subregion is left"])
+    for bad in (5, "12", [True], [1.0]):
+        _refused(lambda: S.set_dropped(bad), ["discarded subregion"])
+    print("[TE1] %d subregions, one discarded: the others and their windows bit for bit; with an "
+          "exclusion; named by reproduce(); all: refused" % C)
+
+
 # ------------------------------------------------------------ T49d
 
 def _block44(c, exclude=()):
@@ -928,6 +970,7 @@ def test_t76d_batch():
 CHECKS = [("test_t49a_describe", test_t49a_describe),
           ("test_t49b_statistics", test_t49b_statistics),
           ("test_t49c_exclusion", test_t49c_exclusion),
+          ("test_te1_dropped", test_te1_dropped),
           ("test_t49d_windows", test_t49d_windows),
           ("test_t49e_record", test_t49e_record),
           ("test_t49f_progress", test_t49f_progress),
