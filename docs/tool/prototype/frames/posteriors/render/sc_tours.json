@@ -135,11 +135,6 @@
    "wait": 900
   },
   {
-   "click": "tour:tour-do",
-   "waitMax": 60000,
-   "wait": 2500
-  },
-  {
    "name": "tour-regions-2",
    "screenshot": true,
    "audit": true,
@@ -225,11 +220,6 @@
    "audit": true,
    "click": "tour:tour-next",
    "wait": 900
-  },
-  {
-   "click": "tour:tour-do",
-   "waitMax": 60000,
-   "wait": 600
   },
   {
    "name": "tour-read-5",

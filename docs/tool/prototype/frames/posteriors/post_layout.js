@@ -318,7 +318,7 @@ function kitLayout(kit) {
   function electrodeStates(S) { var out = {}, W = S.results && S.results.windows; subs(S).forEach(function (q) { q.members.forEach(function (e) { out[e] = q.state; }); }); [].forEach.call((W && W.excluded) || [], function (e) { out[e] = 'excluded'; }); return out; }
   // the subregions whose electrodes are all selected
   function picked(S) { return subs(S).filter(function (q) { return [].every.call(q.members, function (e) { return !!(S.sel || {})['e' + e]; }); }); }
-  function pickedText(S) { var g = picked(S); return g.length ? g.map(subName).join(', ') + ' selected' : null; }
+  function pickedText(S) { var g = picked(S); return g.length ? g.map(subName).join(', ') : null; }
   function pick(k, q, e) { k.select(q ? [].map.call(q.members, function (m) { return 'e' + m; }) : [], e && e.shiftKey ? 'add' : e && e.altKey ? 'remove' : 'set'); }
   function outNow(S) { return S.params.left_out_here || []; }
   function canLeave(S) { return picked(S).filter(function (q) { return q.state !== 'discarded' && outNow(S).indexOf(q.center) < 0; }); }
@@ -387,7 +387,7 @@ function kitLayout(kit) {
     presets: [
       { id: 'verdict', title: 'Overview', arrangement: 'side2-two', slots: { s1: 'misspec', s2: 'window1', s3: 'marginals', s4: 'windows' } },
       { id: 'regions', title: 'Regions and windows', arrangement: 'side-main', slots: { s1: 'subs', s2: 'strip' } },
-      { id: 'structure', title: 'Structure', arrangement: 'side-two', slots: { s1: 'corr', s2: 'pairs', s3: 'sloppy' } },
+      { id: 'structure', title: 'Structure', arrangement: 'side-two', slots: { s1: 'corr', s2: 'pairs', s3: 'sloppy' }, sizes: { g1: [0.6, 0.4] } },
       { id: 'conditional', title: 'Conditionals', min: 1, arrangement: 'side-main', slots: { s1: 'ccorr', s2: 'cond' } },
       { id: 'predictive', title: 'Predictive check', arrangement: 'main-strip', slots: { s1: 'ppc', s2: 'windows' } },
       { id: 'ensemble', title: 'Ensemble and calibration', min: 2, arrangement: 'two-columns', slots: { s1: 'members', s2: 'local' } }],
@@ -426,7 +426,7 @@ function kitLayout(kit) {
       // -------------------------------------------------------------- the subregions on the probe, each in its state (the record `windows`)
       { id: 'subs', title: 'Subregions', shape: 'free', step: 'windows', params: ['left_out_here'],
         tools: [{ id: 'regions', icon: 'regions', label: 'Regions', opens: 'regions' }, LEAVE_OUT, PUT_BACK],
-        count: function (S) { return pickedText(S) || (full(subs(S)) ? inState(S, 'fed').length + ' of ' + subs(S).length + ' fed' : null); },
+        count: function (S) { return pickedText(S); },   // the states are counted in the legend
         // a click selects the subregion of the electrode under the pointer (Shift adds, Alt removes, beside the subregions clears)
         selects: true, click: function (id, k, e) { var j = subs(k.state()).filter(function (q) { return q.members.indexOf(+String(id).slice(1)) >= 0; })[0]; pick(k, j, e); },
         legend: function (S) { return ['fed', 'left_out', 'discarded'].map(function (v) { return { name: inState(S, v).length + ' ' + STATES[v].name, color: S.C[STATES[v].color], form: 'line', n: inState(S, v).length }; }).filter(function (q) { return q.n; }).concat(S.results.windows.excluded.length ? [{ name: S.results.windows.excluded.length + ' ' + (S.results.windows.excluded.length === 1 ? 'electrode' : 'electrodes') + ' excluded', color: S.C[STATES.excluded.color], form: 'line' }] : []); },
@@ -640,7 +640,7 @@ function kitLayout(kit) {
           var bx = r.x + lw + 6, bw = r.w - lw - 6, gh = r.h / 2;
           [[ks, 'stiffest direction v'], [kl, 'sloppiest direction v']].forEach(function (q, gi) { var v = R.vec(q[0]), pb = Dr.plot({ x: bx, y: r.y + gi * gh, w: bw, h: gh }, { top: 22, bottom: 30, left: 38 }), every = Math.max(1, Math.ceil(56 / (pb.w / P)));
             var labels = []; for (var j = 0; j < P; j += every) labels.push({ v: j + 0.5, t: S.pname(j) });
-            var Ab = Dr.axes(ctx, pb, { x: { lo: 0, hi: P, name: q[1] + (q[0] + 1) + ' (variance ' + vals[q[0]].toExponential(1) + '), by parameter', unit: '', labels: labels.length >= 3 ? labels : [{ v: 0.5, t: S.pname(0) }, { v: P / 2, t: S.pname(Math.floor(P / 2)) }, { v: P - 0.5, t: S.pname(P - 1) }] }, y: { lo: -1, hi: 1, name: 'component', unit: '', ticks: [-1, 0, 1] } }, S);
+            var Ab = Dr.axes(ctx, pb, { x: { lo: 0, hi: P, name: q[1].replace(' direction', '') + (q[0] + 1) + ', variance ' + vals[q[0]].toExponential(1), unit: '', labels: labels.length >= 3 ? labels : [{ v: 0.5, t: S.pname(0) }, { v: P / 2, t: S.pname(Math.floor(P / 2)) }, { v: P - 0.5, t: S.pname(P - 1) }] }, y: { lo: -1, hi: 1, name: 'component', unit: '', ticks: [-1, 0, 1] } }, S);
             v.forEach(function (c, j) { var x0 = Ab.sx(j) + 1, x1 = Ab.sx(j + 1) - 1, y0 = Ab.sy(0), y1 = Ab.sy(c); ctx.save(); ctx.fillStyle = C.accent; ctx.globalAlpha = Math.abs(c) >= 0.3 ? 0.9 : 0.4; ctx.fillRect(x0, Math.min(y0, y1), Math.max(1, x1 - x0), Math.abs(y1 - y0)); ctx.restore();
               hits.push({ x0: x0, x1: x1, y0: pb.y, y1: pb.y + pb.h, id: 'c' + gi + ':' + j, text: q[1] + (q[0] + 1) + ': ' + S.pname(j) + ' ' + (c < 0 ? '\u2212' : '+') + FMT.num(Math.abs(c), 2) }); }); });
           return hits; },

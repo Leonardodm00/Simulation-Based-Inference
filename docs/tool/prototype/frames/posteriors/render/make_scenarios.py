@@ -125,7 +125,7 @@ def tours_scenario():
     for t in json.load(open(os.path.join(HERE, '..', 'posteriors.tours.json')))['tours']:
         st += [{'eval': "%s.setState({page:'tours'})" % I, 'wait': 300}, S('tour-%s-1' % t['id'], click='tour:tour-start-' + t['id'], wait=900)]
         for k in range(1, len(t['steps'])):
-            if t['steps'][k - 1].get('action'):
+            if t['steps'][k - 1].get('expect') and not (t['id'] == 'regions' and k == 1):   # the windows are cut already there: nothing to do
                 st.append({'click': 'tour:tour-do', 'waitMax': 60000, 'wait': {'runWin': 2500, 'runEval': 8000, 'runNode': 13000}.get(t['steps'][k - 1]['action'], 600)})
             st.append(S('tour-%s-%d' % (t['id'], k + 1), click='tour:tour-next', wait=900))
         st += [{'click': 'tour:tour-end'}, {'eval': "%s.setState({route:'local'})" % I, 'wait': 300}]
