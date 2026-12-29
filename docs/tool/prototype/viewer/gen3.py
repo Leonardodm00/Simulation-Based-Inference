@@ -1324,10 +1324,8 @@ const layPalette = (AVAIL[ls] || []).map((k) => { const inn = lcur.indexOf(k) >=
 const dropZone = (ev) => { ev.preventDefault(); const d = this._dragKey; this._dragKey = null; if (d) place(d, null); };
 const layOpen = !!s.layoutOpen;
 // the numbers of the simulated data, as names and values (block V5: the sentence is behind the step's information)
-const simNums = syn ? [['Parameter vectors', nfmt(SY.sim_theta)], ['Wells each', '' + SY.wells_per_donor], ['Window', SY.T_win + ' s'], ['Windows', nfmt(SY.sim_windows)]].map((q) => ({ l: q[0], v: q[1] })) : [];
-// the values the job steps state, each with its explanation (the simulated arm's counts have no id: see the report)
-const jobEx = (({ sim: [['Window length', 'window_bins']], search: [['Initial points', 'n_initial_points'], ['Rounds', 'gp_rounds'], ['Trials per round', 'trials_per_round']],
-  train: [['Networks', 'members']] })[stage] || []).map((q) => ({ label: q[0], id: q[1], ex: this._ex(q[1]), aria: 'Explain: ' + this._plain(q[0]) }));
+const simNums = syn ? [['Parameter vectors', nfmt(SY.sim_theta)], ['Wells each', '' + SY.wells_per_donor], ['Window', SY.T_win + ' s'], ['Windows', nfmt(SY.sim_windows)]].map((q) => ({ l: q[0], v: q[1] })) : [{ l: 'Window', v: SRC.win }];
+simNums.forEach((q) => { q.exOn = q.l === 'Window'; q.id = 'window_bins'; q.ex = this._ex('window_bins'); q.aria = 'Explain: window length'; });
 const stepUi = big ? 'none' : 'flex';
 const d = (k, v) => shown(k) ? v : 'none';
 const nWin = syn ? coh.windows : Math.floor((s1 - s0) / 2.56) * 4;
@@ -1620,8 +1618,8 @@ const canLoad = !plOn && (route === 'cluster' ? !!plJob : route === 'local' && p
 const plLoad = (i) => () => { if (!canLoad) return; const q = SRCH[i || 0]; setPl({ model: plMade(q) }); };
 const plStateWord = { 'not run': STN.notrun, running: STN.running, done: STN.done, failed: STN.failed };
 const LANES = [['data', 'Data', 'data'], ['search', 'Search', 'sfind'], ['train', 'Training', 'train'], ['eval', 'Evaluation', 'sdry']];
-const plRows = plStages.map((q, i) => ({ lane: GRAPH[i][1], label: GRAPH[i][2], state: q.state, word: q.detail === 'starting' ? 'Starting' : plStateWord[q.state], jobs: q.jobs_total ? nfmt(q.jobs_done) + ' / ' + nfmt(q.jobs_total) : '', detail: q.detail === 'starting' || q.state === 'done' ? '' : q.detail,
-  detailOn: !(q.detail === 'starting' || q.state === 'done') && !!q.detail, w: q.state === 'running' ? 600 : 400, o: q.state === 'not run' ? 0.72 : 1, tour: 'pl-stage-' + i, tip: GRAPH[i][2] + ': ' + plStateWord[q.state] + (q.detail ? ': ' + q.detail : ''),
+const plRows = plStages.map((q, i) => ({ lane: GRAPH[i][1], label: GRAPH[i][2], state: q.state, word: q.detail === 'starting' ? 'Starting' : plStateWord[q.state], jobs: q.jobs_total && !(GRAPH[i][1] === 'search' && q.state !== 'done') ? nfmt(q.jobs_done) + ' / ' + nfmt(q.jobs_total) : '', detail: q.detail === 'starting' || q.state === 'done' ? '' : q.detail,
+  detailOn: !(q.detail === 'starting' || q.state === 'done') && !!q.detail, w: q.state === 'running' ? 600 : 400, tour: 'pl-stage-' + i, tip: GRAPH[i][2] + ': ' + plStateWord[q.state] + (q.detail ? ': ' + q.detail : ''),
   setMark: this._stMark('pl-' + i, { 'not run': 'todo', running: 'running', done: 'done', failed: 'failed' }[q.state], q.detail) }));
 const laneSt = (k) => { const L = plRows.filter((q) => q.lane === k); return !L.length ? 'todo' : L.some((q) => q.state === 'failed') ? 'attn' : L.every((q) => q.state === 'done') ? 'done' : 'todo'; };
 const plLanes = LANES.map((q) => ({ label: q[1], icon: ICON[q[2]], tour: 'pl-lane-' + q[0], rows: plRows.filter((x) => x.lane === q[0]), count: plRows.filter((x) => x.lane === q[0] && x.state === 'done').length + ' of ' + plRows.filter((x) => x.lane === q[0]).length })).filter((q) => q.rows.length);
@@ -1996,7 +1994,7 @@ const entry = (id, q, main) => { const n = ENTN[id], ok = q[0] !== 'blocked' && 
   return { id, name: n[0], href: n[1], hrefSet: n[1] + '#settings', hrefRes: n[1] + '#results', icon: ICON[n[2]], code: q[0], word: q[2], why: q[4], ok, no: !ok, main: ok && main, quiet: ok && !main, setOk: ok, resOk: res, resNo: !res, resTip: ok ? 'Nothing computed yet' : q[4],
     openAria: 'Open ' + n[0], setAria: n[0] + ': settings', resAria: n[0] + ': results', tour: 'ent-' + id, tSet: 'ent-' + id + '-settings', tRes: 'ent-' + id + '-results', tOpen: 'ent-' + id + '-open', o: ok ? 1 : 0.72,
     setMark: this._stMark('ent-' + id, q[1] === 'notrun' ? 'todo' : q[1] === 'flagged' ? 'attn' : q[1], q[4]), info: this._infoFn('ent-' + id, n[0], INFO_ENT[id], id === 'proc' ? { link: ['How preprocessing works', 'Preprocess.dc.html'] } : null) }; };
-const entries = (ids) => { const L = ids.map((id) => [id, E_[entKey[id]]]), open = L.filter((q) => q[1][0] !== 'blocked' && !(q[0] === 'diag' && !modelReady)), first = open.filter((q) => q[1][0] !== 'done')[0] || open[0]; return L.map((q) => entry(q[0], q[1], !!first && q[0] === first[0])); };
+const entries = (ids) => { const L = ids.map((id) => [id, E_[entKey[id]]]), open = L.filter((q) => q[1][0] !== 'blocked' && !(q[0] === 'diag' && !modelReady)), first = open.filter((q) => q[1][0] !== 'done' && q[1][1] !== 'waiting')[0] || open[0]; return L.map((q) => entry(q[0], q[1], !!first && q[0] === first[0])); };
 const INFO_ENT = { proc: 'Cleans the voltage, finds the spikes of each electrode and forms the regions and the windows the model reads. Look at its results first: the electrodes and regions left out there do not enter the analyses.',
   dyn: 'Turns the spikes of each electrode into a firing rate and follows the activity of the whole recording along a few directions. It needs a processed recording, not a model.',
   emb: 'Where the recording\u2019s windows fall among the simulated ones, as the encoder sees them.', post: 'The parameters that explain each window, and the whole recording. The regions and the windows fed to the networks are checked there before anything is computed.',
@@ -2242,7 +2240,7 @@ const out = {
   routes: [['local', 'This computer', 'sroute'], ['cluster', 'The cluster', 'scluster']]
     .map((q) => ({ label: q[1], icon: ICON[q[2]], bd: route === q[0] ? 'var(--accent)' : 'var(--line)', mark: route === q[0] ? 'var(--accent)' : 'transparent', pressed: route === q[0] ? 'true' : 'false', tour: 'route-' + q[0],
       pick: () => this.setState({ route: q[0] }) })),
-  pl, simNums, simNumsOn: simNums.length > 0, entProc, entRes, entBuild, dCl, dFile, dEv, evNums, evGroups: EVR, clNums: [num('Cores in total', String(cl.max_cores)), num('Trials at once', String(cl.conc)), num('Queue', cl.queue)],
+  pl, simNums, entProc, entRes, entBuild, dCl, dFile, dEv, evNums, evGroups: EVR, clNums: [num('Cores in total', String(cl.max_cores)), num('Trials at once', String(cl.conc)), num('Queue', cl.queue)],
   clRows, clFolders, clProbs, setClProbs: this._setClProbsFn(), clOk: !clProbs.length, clBad: clProbs.length > 0, clJson, copy, copyLabel: s.copied ? 'Copied' : 'Copy',
   copyDis: clProbs.length ? 'true' : 'false', copyO: clProbs.length ? 0.45 : 1,
   // Processing: the folder's recordings, one selected at a time
@@ -2252,7 +2250,7 @@ const out = {
   exDraws: this._ex('n_post_draws'), exSpan: this._ex('recording_span'), exExcl: this._ex('excluded_electrodes'),
   exclText: excl.length ? excl.map((e) => e + 1).join(', ') : 'none', exclude: () => { const x = ((this.state || {}).excl || []).slice(); if (x.indexOf(sel) < 0) x.push(sel); this.setState({ excl: x }); },
   resetExcl: () => this.setState({ excl: [] }),
-  jobEx, srcLabel: SRC.label, srcModel: SRC.model, srcRec: SRC.rec, recTitle: SRC.recTitle, dSyn, dDemo, sv: SRC,
+  srcLabel: SRC.label, srcModel: SRC.model, srcRec: SRC.rec, recTitle: SRC.recTitle, dSyn, dDemo, sv: SRC,
   winBins: nfmt(WIN) + ' bins', introSteps: stageDefs.length + (stageDefs.length === 1 ? ' step. Choose it to open it; it then stays at the top as a dot.' : ' steps. Choose one to open it; the steps then stay at the top as dots.'),
   sources: [['demo', 'Example', 'every name and number a placeholder'], ['synth', SY.label, 'the synthetic project']].map((q) => {
     const on = (q[0] === 'synth') === syn; return { label: q[1], desc: q[2], mark: on ? 'var(--accent)' : 'transparent', weight: on ? 600 : 400,
@@ -3302,7 +3300,7 @@ def interactive(pal):
              '<div data-tour="{{ ln.tour }}" style="min-width: 0; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--ground); display: flex; flex-direction: column; gap: 2px">'
              '<div style="display: flex; align-items: center; gap: 8px; min-height: 28px"><svg aria-hidden="true" viewBox="0 0 20 20" style="flex: none; width: 18px; height: 18px; color: var(--accent)"><path d="{{ ln.icon }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
              '<span style="flex: 1 1 auto; font-size: 14px; font-weight: 600">{{ ln.label }}</span><span style="font-size: 12px; color: var(--muted)">{{ ln.count }}</span></div>'
-             '<sc-for list="{{ ln.rows }}" as="lr" hint-placeholder-count="3"><div data-tour="{{ lr.tour }}" data-stage-state="{{ lr.state }}" title="{{ lr.tip }}" style="display: flex; flex-direction: column; padding: 3px 0; opacity: {{ lr.o }}">'
+             '<sc-for list="{{ ln.rows }}" as="lr" hint-placeholder-count="3"><div data-tour="{{ lr.tour }}" data-stage-state="{{ lr.state }}" title="{{ lr.tip }}" style="display: flex; flex-direction: column; padding: 3px 0">'
              '<div style="display: flex; align-items: center; gap: 6px; font-size: 13px"><span ref="{{ lr.setMark }}" class="kt-tokens" style="flex: none; display: inline-flex"></span><span style="flex: 1 1 auto; min-width: 0; font-weight: {{ lr.w }}; overflow-wrap: anywhere">{{ lr.label }}</span>'
              '<span style="flex: none; font-size: 12px; color: var(--muted)">{{ lr.word }}</span><span style="flex: none; font-family: ' + G.MONO + '; font-size: 12px">{{ lr.jobs }}</span></div>'
              '<sc-if value="{{ lr.detailOn }}" hint-placeholder-val="{{ false }}"><span data-role="stage-detail" style="padding-left: 30px; font-size: 12px; line-height: 1.4; color: var(--muted)">{{ lr.detail }}</span></sc-if></div></sc-for></div></sc-for></div>')
@@ -3327,12 +3325,11 @@ def interactive(pal):
              # on this computer: Start or Stop, the stages, then the model
              '<sc-if value="{{ routeLocal }}" hint-placeholder-val="{{ true }}"><div data-tour="pl-local" style="display: flex; flex-direction: column; gap: 12px">'
              '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px"><span role="status" aria-live="polite" style="flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px"><span ref="{{ pl.setWord }}" class="kt-tokens" style="flex: none; display: inline-flex"></span>'
-             '<span style="font-weight: 600">{{ pl.word }}</span><span style="color: var(--muted); font-size: 13px">{{ pl.when }}</span></span>'
+             '<span data-param="run_stage_full" style="display: inline-flex; align-items: center; gap: 2px; font-weight: 600">{{ pl.word }}' + ibtn("ex.run_stage_full", "Explain: the whole run", "run_stage_full") + '</span><span style="color: var(--muted); font-size: 13px">{{ pl.when }}</span></span>'
              '<span data-param="run_stage_dry" style="display: inline-flex; align-items: center; gap: 2px">' + abtn("{{ pl.dryLabel }}", "pl.dry", "pl.dryB", "pl-dry") + ibtn("ex.run_stage_dry", "Explain: the dry run", "run_stage_dry") + '</span>'
-             '<span data-param="run_stage_full" style="display: inline-flex; align-items: center; gap: 2px">'
              '<sc-if value="{{ pl.startOn }}" hint-placeholder-val="{{ true }}">' + abtn("Start", "pl.start", "pl.startB", "pl-start", primary=True) + '</sc-if>'
              '<sc-if value="{{ pl.on }}" hint-placeholder-val="{{ false }}">' + text_button("Stop", "pl.stop", tour="pl-stop") + '</sc-if>'
-             '<sc-if value="{{ pl.loadOn }}" hint-placeholder-val="{{ false }}">' + text_button("Load results", "pl.load", primary=True, tour="pl-load") + '</sc-if>' + ibtn("ex.run_stage_full", "Explain: the whole run", "run_stage_full") + '</span></div>'
+             '<sc-if value="{{ pl.loadOn }}" hint-placeholder-val="{{ false }}">' + text_button("Load results", "pl.load", primary=True, tour="pl-load") + '</sc-if>' + '</div>'
              + model_back + '<sc-if value="{{ pl.lanesOn }}" hint-placeholder-val="{{ true }}">' + lanes + '</sc-if></div></sc-if>'
              # the cluster: the folder, Write the job, A job for the cluster, Load results, the model; the submission's settings, the file
              '<sc-if value="{{ routeCluster }}" hint-placeholder-val="{{ true }}"><div data-tour="pl-cluster" style="display: flex; flex-direction: column; gap: 14px">'
@@ -3372,10 +3369,9 @@ def interactive(pal):
              + '</section>')
     job = ('<section data-tour="job" style="order: {{ oJob }}; display: {{ dJob }}; flex-direction: column; gap: 10px; padding: 8px 0 20px; border-bottom: 1px solid var(--line)">'
            + stephead("{{ jobTitle }}", "infoSim")
-           + '<sc-if value="{{ simNumsOn }}" hint-placeholder-val="{{ true }}"><div data-tour="sim-nums">' + nums("simNums", "sn") + '</div></sc-if>'
-           '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px"><sc-for list="{{ jobEx }}" as="je" hint-placeholder-count="3">'
-           '<span data-param="{{ je.id }}" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted)">{{ je.label }}'
-           + ibtn("je.ex", "{{ je.aria }}", "{{ je.id }}") + '</span></sc-for></div>'           # the folder of the simulations is named here (D-232: no Load step)
+           + '<div data-tour="sim-nums" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px"><sc-for list="{{ simNums }}" as="sn" hint-placeholder-count="4"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted)">{{ sn.l }}'
+           '<span style="font-family: ' + G.MONO + '; font-size: 14px; color: var(--ink)">{{ sn.v }}</span><sc-if value="{{ sn.exOn }}" hint-placeholder-val="{{ false }}"><span data-param="{{ sn.id }}" style="display: inline-flex">' + ibtn("sn.ex", "{{ sn.aria }}", "{{ sn.id }}") + '</span></sc-if></span></sc-for></div>'
+           # the folder of the simulations is named here (D-232: no Load step)
            + '<sc-if value="{{ simFileOn }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px">'
            + srclist("srcSims", "Simulations", "sfold", exid="data_folder_simulations")
            + '</div></sc-if></section>')
