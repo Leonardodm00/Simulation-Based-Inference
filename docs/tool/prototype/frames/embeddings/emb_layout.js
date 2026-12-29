@@ -196,7 +196,7 @@ function kitLayout(kit) {
     // selects the window (one selection with the map, the path and the navigator); above it, the chosen window's nearest
     // simulations (after the step "Nearest simulations") and a button that draws them on the map
     popovers: [{ id: 'near', title: 'Windows and their nearest simulations', width: 300, blocks: [
-      { kind: 'text', text: function (S) { if (!hasNear(S) || !loaded(S)) return 'nearest simulations: run \u201cNearest simulations\u201d'; var N = S.results.nbrs, j = chosen(S);
+      { kind: 'text', text: function (S) { if (!hasNear(S) || !loaded(S)) return 'nearest simulations: not computed yet'; var N = S.results.nbrs, j = chosen(S);
           return wshort(loaded(S).win[j]) + ': simulations ' + N.nn[j].map(function (q) { return q[0] + 1; }).join(', ') + '; nearest ' + f(N.nn[j][0][1] / N.ref, 2) + ' \u00d7 the reference'; } },
       { kind: 'actions', buttons: [{ id: 'show', label: 'Show them on the map', do: function (kit) { kit.setView('map', 'nbrs', true); }, dis: function (S) { return !hasNear(S) || !!(S.views.map && S.views.map.nbrs); }, title: 'Draw the nearest simulations of the chosen window on the map' }] },
       { kind: 'list', rows: function (S) { var E = loaded(S), T = S.results.test; return !E ? [] : E.win.map(function (w, j) { var id = wid(S.subject, j);
@@ -285,7 +285,7 @@ function kitLayout(kit) {
       { id: 'path', title: 'Path in time', shape: 'wide', feeds: ['load', 'test'], dim: 2, nav: 'full', selects: true,
         count: function (S) { var p = pre(S.subject), n = Object.keys(S.sel).filter(function (q) { return q.indexOf(p) === 0; }).length; return n ? n + ' selected' : null; },
         more: [{ id: 'space', name: 'Projection', options: SPACES(true), default: 'pca' }, { id: 'sub', name: 'Subregion', list: true, default: 0, options: function (S0) { var E = loaded(S0); return !E ? [] : [{ v: 'all', label: 'All' }].concat(subs(E).map(function (c) { return { v: c, label: sub(c) }; })); } }],
-        legend: function (S) { return flagGroups(S).concat(pathSubs(S).map(function (c) { return { name: sub(c) + ', in time order', color: S.C.subregion(c + 1), form: 'line' }; })); },
+        legend: function (S) { return flagGroups(S).concat(pathSubs(S).map(function (c) { return { name: sub(c), color: S.C.subregion(c + 1), form: 'line' }; })); },
         view: function (S) { var k = kOf(S, S.view.space), E = loaded(S), sp = spaceOf(S, k), T = S.results.test, shown = pathSubs(S), pts = points(S, own(S, k), function (j) { return flagOf(S, j) ? 1 : 0; }).filter(function (q, j) { return shown.indexOf(E.win[j].c) >= 0; });
           return { key: ['path', S.subject, E.digest, k, T ? T.digest : '', shown.join()].join(':'), comps: compsOf(k), held: full(sp.held), pts: pts, groups: flagGroups(S), density: null, tail: 3 * (kit.data.windowS || 0),
             paths: shown.map(function (c) { var js = E.win.filter(function (w) { return w.c === c; }).sort(function (a, b) { return a.k - b.k; }); return { c: js.map(function (w) { return sp.real[w.w]; }), t: js.map(function (w) { return (w.t0 + w.t1) / 2; }), name: sub(c), color: S.C.subregion(c + 1), marker: js.length > 1 }; }) }; },
@@ -341,7 +341,7 @@ function kitLayout(kit) {
   // (README (17)): an icon (a line path on 20 x 20), one sentence, the values in few words, a short name
   var BOARD = {
     load: { icon: 'M3.5 3v13.5H17 M7.6 11.6a1.1 1.1 0 1 0 .01 0z M10.4 7.6a1.1 1.1 0 1 0 .01 0z M13.4 9.6a1.1 1.1 0 1 0 .01 0z M14.6 4.4a1.1 1.1 0 1 0 .01 0z', about: 'Encodes the windows and places them among the simulations.',
-      brief: function (P) { return [{ t: 'perplexity ' + P.perplexity, ids: ['perplexity'] }, { t: 'k ' + P.trust_k, ids: ['trust_k'] }]; } },
+      brief: function (P) { return [{ t: 'perplexity ' + P.perplexity, ids: ['perplexity'] }, { t: P.trust_k + ' neighbours', ids: ['trust_k'] }]; } },
     test: { icon: 'M2.5 15.5c3.6 0 3.4-10.5 6-10.5s2.4 10.5 6 10.5h3 M14 4v11.5', about: 'Tests whether each window is as near the reference simulations as a new simulation is.',
       brief: function (P) { return [{ t: 'level ' + P.alpha, ids: ['alpha'] }, { t: P.n_null + ' null', ids: ['n_null'] }, { t: P.n_ref + ' reference', ids: ['n_ref'] }]; } },
     witness: { icon: 'M7.4 5a5 5 0 1 0 .01 0z M12.6 5a5 5 0 1 0 .01 0z', about: 'Shows where simulations crowd and the recording does not, and the reverse.',
@@ -349,7 +349,7 @@ function kitLayout(kit) {
     nullmap: { icon: 'M3 3h14v14H3z M10 5.8a4.2 4.2 0 1 0 .01 0z M10 8.5a1.5 1.5 0 1 0 .01 0z', about: 'Measures the witness against what simulations alone produce.',
       brief: function (P) { return [{ t: P.B + ' draws', ids: ['B'] }, { t: FM.level(P.level), ids: ['level'] }]; } },
     nbrs: { icon: 'M10 8.2a1.8 1.8 0 1 0 .01 0z M8.7 8.8L5.8 6 M11.4 8.8l3-3.2 M10.3 11.8l.9 3 M4.8 3.9a1.1 1.1 0 1 0 .01 0z M15.4 3.5a1.1 1.1 0 1 0 .01 0z M11.6 14.9a1.1 1.1 0 1 0 .01 0z', about: 'Finds the simulations closest to each window.',
-      brief: function (P) { return [{ t: P.k_nn + ' a window', ids: ['k_nn'] }]; } } };
+      brief: function (P) { return [{ t: P.k_nn + ' per window', ids: ['k_nn'] }]; } } };
   var SHORT = { perplexity: 'Perplexity', trust_k: 'Trust neighbours', factors: 'Bandwidths', n_ref: 'Reference', n_null: 'Null size', alpha: 'Test level', grid: 'Grid', B: 'Null draws', level: 'Family-wise level', k_nn: 'Neighbours' };
   L.steps.forEach(function (s) { Object.assign(s, BOARD[s.id]); });
   L.params.forEach(function (q) { q.short = SHORT[q.id]; });
