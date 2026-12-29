@@ -16013,6 +16013,8 @@ Files: `sbitool/posteriors.py` (the step `recording`, `problems`, the docstrings
 6. [added 2026-12-29, block V4] In 'Computed with', a stage that is not run, or waits for an earlier one, shows the hollow 'not run' mark; the warning mark is for a failed step or a problem that prevents the run.
 Checks as block 107's point 6, on the frames that exist.
 
+**Block 107c (kit; after 107b, a second kit id; three findings of block V3's implementer on kit 43662d2):** 7. `kit_check.views`: a stage whose steps are all unavailable (Posteriors' held predictive check, which is also cluster-only) is asserted as disabled or passed over, and the job part is skipped for it. 8. `kit_check.host`, H2: the panel whose values popover is opened is first PLACED (a preset that holds it), since the first panel that has the parameter need not be in the opening preset. 9. `kit_core._rbar`: the guide line's 'Go to <next>' passes over a next stage none of whose steps is available, as the Board's main button does. Until it is merged, block V3's check runs the kit's `views` with `ppc` made available and `host` from the preset `regions`, each marked '107c' in a comment.
+
 ### Wave V, blocks V1 to V4: the four other analyses in two views (D-327 to D-330, D-337; frames only, on `wave-v`)
 
 Common to the four `[the kit's README sections 16 to 18 are the interface; read on 2026-12-29 at kit id 43662d2]`:
