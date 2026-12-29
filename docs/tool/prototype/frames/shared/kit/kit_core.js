@@ -1210,7 +1210,8 @@ _stageState(g) { var self = this, W = this._ranWith(), L = g.steps.map(function 
   t = (last.route === 'hpc' ? 'loaded' : 'computed') + (last.when ? ' ' + this._whenText(last.when) : '') + (last.route === 'hpc' ? ', from a job on the cluster' : ', on this computer');
   if (done.length < can.length) return { k: 'part', t: done.length + ' of ' + can.length + ' steps ' + t };
   return { k: 'done', t: t.charAt(0).toUpperCase() + t.slice(1) }; }
-_stageMark(k) { var C = this._C(), m = { done: 'ok', part: 'ok', computing: 'computing', failed: 'failed', stale: 'stale', off: 'needs', notrun: 'notrun' }[k]; return { icon: KIT_STATES[m].icon, col: k === 'off' ? C.muted : k === 'part' ? C.muted : this._stCol(m) }; }
+// a stage that waits, or whose steps cannot run, is not run: the hollow mark, its reason in the tooltip; a warning is for what went wrong (block 107b)
+_stageMark(k) { var C = this._C(), m = { done: 'ok', part: 'ok', computing: 'computing', failed: 'failed', stale: 'stale', off: 'notrun', notrun: 'notrun' }[k]; return { icon: KIT_STATES[m].icon, col: k === 'off' ? C.muted : k === 'part' ? C.muted : this._stCol(m) }; }
 // what a stage's run performs: the ticked steps; by default those not run or out of date. A step of the same stage that a ticked
 // one needs is ticked with it; a step of an earlier stage is waited for
 _stagePlan(g) { var self = this, s = this._st(), here = this._sRoute(g), ch = {}, forced = {}, on;

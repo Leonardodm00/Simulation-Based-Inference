@@ -746,7 +746,7 @@ and told to the host in `view` (H7); a `phase` inside `view` is not used at open
 - Cancel is there for every run, simulated ones too.
 - With a host: `writeJob`, `loadResults`, `cancelLine`, `stored`, `step.line` and the group's note (K-g) stand in the stage.
 
-**Results.** The Run card and the Run panel are not there: "Computed with" has a line per stage (state icon, name, time; the rest in its tooltip), which leads to
+**Results.** The Run card and the Run panel are not there: "Computed with" has a line per stage (state icon, name, time; the rest in its tooltip; a stage that waits for another has the hollow "not run" mark), which leads to
 its settings. The sliders button lists the values the picture was computed with (`S.ran`), each with "Change in Settings". A panel whose `step` has no result says
 so in its place, with "Go to Settings" (a panel with `feeds` still draws its data). Results older than the settings: a bar with a count, "Change settings" and
 "Put the settings back"; what changed, and a tool's `then`, stand behind its info button (`bar-info`, `bar-list`). [corrected 2026-12-29: before, written out on the bar]
