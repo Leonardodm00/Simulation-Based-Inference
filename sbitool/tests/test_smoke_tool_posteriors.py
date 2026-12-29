@@ -62,7 +62,7 @@ Run
         Prints a PASS / FAIL / ERROR / SKIP table, then the full message of every failure. Exit 1
         if any check failed or errored. REC_FIXTURE=<dir> reuses a kept fixture tree.
 
-Not run here: a real bundle, a real recording, the cluster, a full-length sample on real flows.
+Not run here: a real recording, the cluster, a full-length sample on real flows (T89s: a short one).
 
 Pure ASCII, LF only.
 """
@@ -902,7 +902,8 @@ def test_t89k_refusals():
         assert set(r["needs"]) == {"posteriors:node", "posteriors:sample"}
         refused(lambda: PO.run(prj, WELL, "cond", SHORT, cancel=lambda: True), "Cancelled",
                 "Conditional distributions: cancelled")
-        with mock.patch.object(Cheap, "SD", 0.05):      # SD 0.025 in u, the grid's step 0.067
+        # SD 0.01 in u over the 4 windows; the grid's step is a 15th of the candidates' range
+        with mock.patch.object(Cheap, "SD", 0.02):
             q = PO.run(prj, WELL, "cond", SHORT)["summary"]
         assert q["n_unresolved"] == q["n_pairs"] == 45
         assert q["grid_exceeds"] or 16 < q["grid_needed"] <= 200, q
@@ -1062,7 +1063,7 @@ def test_t89r_at_a_draw():
         PO.run(prj, WELL, "cond", p)
         PO.run(prj, WELL, "ccorr", p)
         c, cc = PO.read(prj, WELL, "cond"), PO.read(prj, WELL, "ccorr")
-        j = int(CO.condition_indices(S, 5, c["inputs"] and s["params"][PO.K_SEED])[0])
+        j = int(CO.condition_indices(S, 5, s["params"][PO.K_SEED])[0])
         assert c["summary"]["draw"] == j == cc["arrays"]["condition"][0] and j != 0
         assert (c["params"][PO.K_POINT], c["params"][PO.K_DRAW]) == ("draw", None)
         assert bits(c["arrays"]["u_star"], U[j].astype(np.float64))
@@ -1106,7 +1107,40 @@ def test_t89r_at_a_draw():
         PO.run(prj, WELL, "cond", dict(p, **{PO.K_POINT: "best", PO.K_DRAW: 0}))
         _as_before_e3(prj, "cond")
         why = PO.state(prj, WELL, "cond", p)["reasons"]
-        assert [w.split(":")[0] for w in why] == [PO.K_DRAW, PO.K_POINT, "the grid"], why
+        assert [w.split(":")[0] for w in why] == [PO.K_DRAW, PO.K_POINT, "posteriors",
+                                                     "the grid"], why      # it needs `sample` now
+
+
+def test_t89s_real_node():
+    """Block E3 on the real flows: the node of the project's 8 windows, and the same node with every
+    window repeated 8 times (J -> 8 J: 64 windows, an extrapolation, not data)."""
+    prj = clone("t89s")
+    p = dict(SHORT, **{PO.K_POINT: "draw", PO.K_GRID: 50})
+    spec, real = "node:batch:b", PS.NodeDensity
+
+    class Repeated(real):
+        def log_joint(self, U):
+            return 8 * real.log_joint(self, U)
+    for density, windows in ((real, 8), (Repeated, 64)):
+        with mock.patch.object(PS, "NodeDensity", density), usable():
+            for step in ("node", "sample", "cond"):
+                PO.run(prj, spec, step, p)
+            n, s, c = (PO.read(prj, spec, k) for k in ("node", "sample", "cond"))
+            d = density(PO._models(ctx().b), n["arrays"]["z"])
+            d.offset = n["summary"]["J_best"]
+            before = CO.distributions(d, c["arrays"]["u_star"], 50)     # over the prior's range
+        q, J = c["summary"], s["arrays"]["log_joint"]
+        was = int((~CO.resolved(before["narrow_two"])).sum())
+        print("[T89s] %d windows, G = 50, at draw %d: %d of %d pairs unresolved over the draws' "
+              "range, %d over the prior's; J there %.1f nats, at the best vector %.1f, median draw "
+              "%.1f" % (windows, q["draw"], q["n_unresolved"], q["n_pairs"], was, q["J_at_point"],
+                        n["summary"]["J_best"], np.median(J)))
+        assert q["n_pairs"] == 45 and abs(q["J_at_point"] - J[q["draw"]]) < TOL_J * windows
+        assert bits(c["arrays"]["limits"], PS.limits(s["arrays"]["u"]))
+        if windows == 8:
+            assert q["n_unresolved"] == 0, q
+        else:       # 43 of 45 over the prior's range on 2026-12-23, at the density's maximum
+            assert q["n_unresolved"] < min(was, 43), (q, was)
 
 
 def test_t89t_sentences():
@@ -1157,9 +1191,10 @@ def test_t89t_sentences():
     fake = types.SimpleNamespace(process_time=lambda: clock[0])
     z = np.zeros((2, 4, 3), dtype=np.float32)
     with mock.patch.object(PS, "NodeDensity", Slow), mock.patch.object(PO, "time", fake), \
-            mock.patch.object(PO, "_models", lambda b: []), mock.patch.dict(PO._TIMED, clear=True):
+            mock.patch.object(PO, "_models", lambda b: []), mock.patch.dict(PO._TIMED, clear=True), \
+            mock.patch.object(torch, "get_num_threads", lambda: 4):
         sec, _when, threads = PO._seconds_per_call(None, "x", z, np.zeros((2, 10)), 2)
-    assert threads == torch.get_num_threads() and sec == 2.0 / threads, (sec, threads)
+    assert (sec, threads) == (2.0 / 4, 4), (sec, threads)
 
 
 # ------------------------------------------------------------------ T89n

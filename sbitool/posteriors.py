@@ -1245,8 +1245,8 @@ def problems(project, subject, params=None):
         else:
             for d in _extraction_differs(cfg, b.manifest):
                 advise("Processing differs from the model", "%s: %s here, %s in the model"
-                       % (d["key"], _shown(d["project"]), _shown(d["bundle"])), "The windows are cut with the "
-                       "model's value, not with Processing's.", d["key"], "report")
+                       % (d["key"], _shown(d["project"]), _shown(d["bundle"])), "The windows are "
+                       "cut with the model's value, not with Processing's.", d["key"], "report")
         g = summary("gate")
         if g is not None and g["verdict"] == "above":
             advise("Many windows are flagged", "%d of %d windows" % (g["n_flagged"], g["n"]),
