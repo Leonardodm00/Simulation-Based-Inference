@@ -1,9 +1,10 @@
 /* host.test.mjs -- the host (web/host/kit_host.js) and the arrays' cache on a stand-in server, without a browser
- * (specs/SPEC.md block 96, T96c to T96h, T96j's calls; block 96b, H-a to H-i). Run: node host.test.mjs. One PASS or FAIL line per check.
+ * (specs/SPEC.md block 96, T96c to T96h, T96j's calls; block 96b, H-a to H-i; block G0, points 1 to 7). Run: node host.test.mjs. One PASS or FAIL line per check.
  * Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
 import { createKitHost, createStillHost, newStore, progressOf, kitProblem, recordingColours, kitProject, visiblePanels, SEND_AFTER_MS, LIVE_AFTER_MS, BUSY_AGAIN_MS, WATCH_MS, PICTURE } from '../host/kit_host.js';
+import { readAddress, addressOf } from '../host/address.js';
 import { ArrayCache, readRecord, typed } from '../host/records.js';
 import { problemOf } from '../api.js';
 import { unexpected } from './page_drive.mjs';
@@ -462,6 +463,96 @@ await check('a layout\u2019s fixes read the numbers of the engine\u2019s line', 
   L.problems = function (S, found) { return found.map(function (q) { return { id: q.id, fixes: [{ label: 'Use ' + q.values.made, patch: { level: q.values.made } }] }; }); };
   o.h.layout(L, o.kit); assert.deepEqual(L.problems({})[0].fixes, [{ label: 'Use 2', patch: { level: 2 } }]);
   return 'without reading the line';
+});
+// ---- block G0: two views
+await check('G0-1 the address', function () {
+  const R = [['', null, null], ['#/', null, null], ['#/t', 't', null], ['#/t/', 't', null], ['#/t/settings', 't', 'settings'], ['#/t/results', 't', 'results'], ['#/t/Results', 't', null], ['#/t/other', 't', null], ['#/t/results/x', 't', 'results'], ['#settings', null, null]];
+  R.forEach(function (q) { assert.deepEqual(readAddress(q[0]), { route: q[1], view: q[2] }, q[0]); });
+  assert.deepEqual([addressOf(null, 'results'), addressOf('t', null), addressOf('t', 'results')], ['#/', '#/t', '#/t/results']);
+  return R.length + ' addresses; an unknown third part is no view';
+});
+await check('G0-1, G0-7 the view: the address\u2019s at opening, told when it is switched, kept with the page\u2019s state', async function () {
+  const W = world(), o = await open(W); assert.ok(!('phase' in o.h.initial())); const told = []; o.h.onView = function (v) { told.push(v); };
+  const view = { arr: 'one', slots: {}, phase: 'results', opened: { 'b/r1|s': '12' } };
+  o.h.changed('view', { arr: 'one', slots: {} }); o.h.changed('view', view); o.h.changed('view', Object.assign({}, view, { more: {} })); o.h.changed('view', Object.assign({}, view, { phase: 'settings' })); o.h.changed('view', view);
+  assert.deepEqual(told, ['results', 'settings', 'results']);
+  // the address changed by hand while the page stands: it turns, once
+  W.S = { phase: 'settings' }; o.patches.length = 0; o.h.showView('settings'); o.h.showView('results'); assert.deepEqual(o.patches, [{ phase: 'results' }]);
+  // left: the last view is kept, the address is no longer this page's
+  o.h.dispose(); o.h.changed('view', Object.assign({}, view, { phase: 'settings', opened: {} })); assert.equal(told.length, 3); assert.deepEqual(o.h.store.view.t.opened, {});
+  o.h.store.view.t = view; W.store = o.h.store; const p = await open(W); p.h.view = 'settings';
+  assert.deepEqual([p.h.initial().phase, p.h.initial().view], ['settings', view]); p.h.dispose();
+  return 'what `opened` holds is the kit\u2019s; the host stores it';
+});
+await check('G0-2 the states are known before the kit asks', async function () {
+  const W = world({ states: { a: 'stale', b: 'not_run' } }); W.records.a = rec('a', {});
+  const h = await createKitHost({ api: W.api, layout: 't', adapt: ADAPT, store: newStore(W.api), names: {} });
+  assert.deepEqual([h.state('a', 'b/r1'), h.state('b').state], [{ state: 'stale', reasons: [] }, 'not_run']); h.dispose();
+  return 'createKitHost ends with them';
+});
+await check('G0-4 computed with: the record\u2019s values, place and end, whoever ran it', async function () {
+  const end = '2026-12-30T10:00:07Z', later = '2026-12-30T10:00:09Z', W = world({ states: { a: 'done', b: 'done' } });
+  W.records.a = rec('a', { 't.level': 0.9 }, { route: 'hpc', timing: { finished_utc: end } }); W.records.b = rec('b', {});
+  const o = await open(W), ran = function (s) { return o.patches.filter(function (p) { return p.ran && p.ran['b/r1'][s]; }).at(-1).ran['b/r1'][s]; };
+  assert.deepEqual([ran('a'), ran('b')], [{ params: { level: 0.9 }, route: 'hpc', at: Date.parse(end) }, { params: {}, route: 'local' }]);
+  const c = o.run('a'); await tick(); W.records.a = rec('a', { 't.level': 0.5 }, { timing: { finished_utc: later } }); o.patches.length = 0; W.jobs[W.last].ok({ state: 'done' });
+  await c.p; assert.ok(!o.patches.some(function (p) { return p.ran; })); await tick();
+  assert.deepEqual(ran('a'), { params: { level: 0.5 }, route: 'local', at: Date.parse(later) }); o.h.dispose();
+  return 'after a run of the page\u2019s own too, once the kit has its result; a record without a time gives none';
+});
+// a list kept for each recording: the server's own forms (server_project.ConfigEngine, block E1)
+const LIST = 't.out_by_recording';
+function listed(over) {
+  const W = world(over), rows = W.rows, A = W.answers, held = function () { return W.stored[LIST] || {}; };
+  W.rows = function (T) { return rows(T).concat([row('out', 't.out', { kind: 'ids', default: [], range: null, step: null }), row('out_here', LIST, { kind: 'ids', default: [], range: null, step: null })]); };
+  const values = function (a) { const o = {}; W.rows(W.T).forEach(function (r) { o[r.key] = r.key === LIST ? (held()[a.subject] || []).slice() : r.key in W.stored ? W.stored[r.key] : r.default; }); return o; };
+  A['config.params'] = function (a) { return W.rows(a.subject ? W.T : null); }; A['config.values'] = values;
+  A['config.set_value'] = function (a) { if (a.key === LIST) { if (a.value.indexOf(99) >= 0) throw refusal('Configuration', '99 is no electrode', LIST); const m = Object.assign({}, held()); delete m[a.subject]; if (a.value.length) m[a.subject] = a.value; W.stored[LIST] = m; } else W.stored[a.key] = a.value; return values(a); };
+  A['config.reset'] = function (a) { const m = Object.assign({}, held()); delete m[a.subject]; if (a.key === LIST && Object.keys(m).length) W.stored[LIST] = m; else delete W.stored[a.key]; return values(a); };
+  return W;
+}
+const OUT = { perRecording: { out: { key: LIST, plain: 'This recording\u2019s own.' } } };
+const withOut = function () { const L = layoutOf(); L.params.push({ id: 'out', name: 'Left out', kind: 'ids', key: 't.out', explain: { plain: 'One for all.', formal: 'X' } }); return L; };
+await check('G0-5 a list kept for each recording', async function () {
+  const W = listed({ T: 60 }); W.stored[LIST] = { 'b/r1': [3, 1], 'b/r2': [7] }; const o = await open(W, OUT); o.h.errors.length = 0; const L = o.h.layout(withOut(), o.kit), q = L.params.filter(function (r) { return r.id === 'out'; })[0];
+  assert.deepEqual([q.key, q.explain, q.default, o.h.initial().params.out, o.h.stored[LIST]], [LIST, { plain: 'This recording\u2019s own.', formal: 'X' }, [], [3, 1], [3, 1]]);
+  assert.deepEqual([o.h.errors, o.h.unlisted], [[], ['t.quiet', 'out_project']]);      // the project's own list gives way: listed by its key
+  // its own entry alone; the others stay
+  let p = o.h.setParam('out', [1]); await o.h._flush(); await p; assert.deepEqual([W.stored[LIST], named(W, 'config.set_value').at(-1)], [{ 'b/r2': [7], 'b/r1': [1] }, { key: LIST, subject: 'b/r1', node: null, value: [1] }]);
+  // a tool's refusal goes back to the kit, which puts the last value in again
+  p = o.h.setParam('out', [1, 99]); p.catch(function () {}); await o.h._flush(); await assert.rejects(p, { line: '99 is no electrode', id: 'out' }); assert.deepEqual([o.h.stored[LIST], o.h.initial().params.out], [[1], [1]]);
+  // a run and a job take the file's list, whatever the page shows on its way to another recording
+  const c = o.run('a', { level: 0.5, top: 0, end: 60, 't.quiet': 3, out: [55] }); await tick(); assert.deepEqual(named(W, 'start t.run')[0].params[LIST], [1]); W.jobs[W.last].ok({ state: 'cancelled' }); await c.p.catch(function () {});
+  // emptied: no entry, and nothing of the user's own
+  p = o.h.setParam('out', []); await o.h._flush(); await p; assert.deepEqual([W.stored[LIST], LIST in o.h.stored, o.h.initial().params.out], [{ 'b/r2': [7] }, false, []]);
+  await o.h.reset(['out']); assert.deepEqual(W.stored[LIST], { 'b/r2': [7] });
+  // what the record holds reads under the frame's name
+  W.states.a = 'done'; W.records.a = rec('a', { [LIST]: [4] }); await o.h._load('a'); assert.deepEqual(o.h._ran('a').params, { out: [4] });
+  o.h.dispose(); return 'shown, written, reset, sent with a run and read back as this recording\u2019s';
+});
+await check('G0-5 another recording: its own list at once; a change belongs to the one it was made for', async function () {
+  const W = listed({ T: 60 }); W.stored[LIST] = { 'b/r1': [3], 'b/r2': [7] }; const o = await open(W, OUT); o.h.layout(withOut(), o.kit); o.patches.length = 0;
+  const p = o.h.setParam('out', [3, 4]), prep = W.api.start; let ready; W.api.start = async function (e, m, a) { if (m === 'prepare') { await new Promise(function (r) { ready = r; }); } return prep(e, m, a); };
+  o.h.changed('subj', 'b/r2');                       // before the change was sent
+  await p; assert.deepEqual(W.stored[LIST], { 'b/r2': [7], 'b/r1': [3, 4] });
+  await assert.rejects(o.h.setParam('out', [3, 4, 5]), { name: 'Another recording', id: 'out' });
+  await sleep(20); assert.ok(ready); assert.deepEqual(o.patches.filter(function (q) { return q.params; }).map(function (q) { return q.params.out; }), [[7]]);      // its file is still being hashed
+  ready(); await o.h._turning; assert.deepEqual([o.h.initial().params.out, o.h.stored[LIST]], [[7], [7]]);
+  const r = o.h.setParam('out', [8]); await o.h._flush(); await r; assert.deepEqual(W.stored[LIST], { 'b/r1': [3, 4], 'b/r2': [8] });
+  // two switches: the first one's answer does not land on the second
+  W.api.start = prep; const slow = deferred(), call = W.api.call; let n = 0; W.api.call = async function (e, m, a) { const v = await call(e, m, a); if (m === 'values' && a.subject === 'b/r1' && !n++) await slow.p; return v; };
+  o.h.changed('subj', 'b/r1'); await sleep(10); o.h.changed('subj', 'b/r2'); await sleep(20); slow.ok(); await o.h._turning; await tick(); assert.deepEqual(o.h.values[LIST], [8]);
+  o.h.dispose(); return 'sent under the old name; refused on the way; the last switch wins';
+});
+await check('G0-5 what the adapter names must be there; the frame\u2019s word for none is kept', async function () {
+  const W = listed(), o = await open(W, { perRecording: { gone: LIST } }); assert.ok(o.h.errors.some(function (e) { return e === 'the layout has no parameter "gone" to keep for each recording'; })); o.h.dispose();
+  const V = world(), q = await open(V), L = layoutOf(); L.params[1].options = [{ v: 0, label: 'No limit' }, { v: 5, label: '5' }]; q.h.layout(L, q.kit); assert.deepEqual(L.params[1].options, [{ v: 0, label: 'No limit' }]); q.h.dispose();
+  return 'told as an error of the page';
+});
+await check('nothing is asked for a picture while the page shows Settings', async function () {
+  const W = world({ S: { phase: 'settings' } }); W.answers['t.look'] = function () { return 1; }; const o = await open(W, { live: { look: { engine: 't', method: 'look', args: function () { return {}; }, panels: ['p'], after: 0 }, all: { engine: 't', method: 'look', args: function () { return { all: 1 }; }, after: 0 } } });
+  o.h._compare(); await sleep(20); assert.deepEqual(named(W, 't.look'), [{ all: 1 }]); W.S = { phase: 'results' }; o.h._compare(); await sleep(20); assert.deepEqual(named(W, 't.look').at(-1), {}); o.h.dispose();
+  return 'asked when Results is shown; what belongs to no panel, always';
 });
 await check('the console\u2019s errors against the refusals a driver names', function () {
   const m = function (t, u, y) { return { type: y || 'error', text: t, url: 'http://127.0.0.1:1' + u }; }, F = 'Failed to load resource: the server responded with a status of ';

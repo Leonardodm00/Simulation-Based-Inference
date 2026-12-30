@@ -15,7 +15,7 @@ Checks
                            the frames' files read and not changed; --check fails
                            on a changed kit file; two frames' generators give the
                            same bytes before and after a build
-    test_t96b_node         host.test.mjs (T96c to T96h on a stand-in server) and
+    test_t96b_node         host.test.mjs (T96c to T96h, and block G0's points 1 to 7, on a stand-in server) and
                            figures.test.mjs; the kit's own check of the demo with
                            and without a host
     test_t96c_rows         the 76 rows of the configuration against the five
@@ -26,7 +26,8 @@ Checks
     test_t96j_browser      Processing end to end in headless Chrome over a real
                            project with the Processing suite's raw recording
                            (host_check.mjs): the shell's table, a run, a reload
-                           during it, Cancel, a refusal, the pictures of an export
+                           during it, Cancel, a refusal, a step that fails, the address of
+                           each view, the pictures of an export
                            ... and, since block 96b, what depends on the page's
                            state (`processing.view`, a job of the lane "show"):
                            asked again for another span, refused while Processing
@@ -96,8 +97,7 @@ BANK = {"w_size": 0.02, "W": 32}         # a bank's sidecar: the values of the p
 _TMP = []
 # the rows whose controls come with blocks 98 (2) and 101 (6): until then the host tells them as `unlisted`
 # excluded_here, dropped_here: block E1 (2026-12-29), the exclusions of one recording; their controls come with wave G
-# left_out_here: block E2 (2026-12-29), the subregions of one recording left out of the posterior; its control comes with wave G
-LATER = {"excluded_here", "dropped_here", "left_out_here", "raw_filter_order", "raw_reference_by", "node_exclude_flagged",
+LATER = {"excluded_here", "dropped_here", "raw_filter_order", "raw_reference_by", "node_exclude_flagged",
          "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
 # Processing's records in the value forms of its frame's layout (block 98, commit A: the head of proc_layout.js and the
@@ -254,6 +254,16 @@ for (const k of process.argv.slice(1)) { const s = parsePage(readFileSync('%s/' 
   console.log(k, typeof C, told, bare); }""" % (WEB, d)] + list(BP.LAYOUTS))
         assert r.returncode == 0, r.stderr[-2000:]
         assert r.stdout.split("\n")[:-1] == ["%s function 4 ReferenceError" % k for k in BP.LAYOUTS]
+    # a link that opens a view (block G0, point 1): each becomes that view's address, one that names no view is refused
+    links = ' '.join('href="%s%s"' % (e["file"], v) for e in names["layouts"] for v in ("", "#settings", "#results"))
+    want = ' '.join('href="#/%s%s"' % (e["id"], v) for e in names["layouts"] for v in ("", "/settings", "/results"))
+    assert BP.readdress(links + ' href="Main.dc.html"', "f") == want + ' href="#/"'
+    for bad in ("Processing.dc.html#result", "Processing.dc.html#", "Main.dc.html#results", "Other.dc.html"):
+        try:
+            BP.readdress("a %s b" % bad, "f")
+        except AssertionError:
+            continue
+        raise AssertionError("accepted %r" % bad)
     # an illustrative part goes, an unpaired mark is refused
     cut = "a\n  // @illustrative the generator\n  x();\n  // @end\nb\n"
     assert BP.strip(cut, "f") == "a\nb\n"
@@ -452,6 +462,10 @@ def _drive(root, detections=4):
     out, n, real = os.path.join(shots, "observed.json"), [0], WB.Workbench.detect
 
     def held(*a, **k):
+        fail = os.path.join(work, "hold", "fail")
+        if os.path.exists(fail):
+            os.remove(fail)
+            raise RuntimeError("the detection fails, as the driver asked")
         n[0] += 1
         if n[0] <= detections:
             i, end = n[0], time.time() + WAIT_S
@@ -501,8 +515,8 @@ def _drive(root, detections=4):
 
 def _as_own(q, what):
     """A run the page did not start is shown as one it did: no notice, no Problem (H10)."""
-    assert q["cancel"] and q["runDisabled"] is True and q["mine"] == 0 and not q["notice"] \
-        and "running" in q["det"], (what, q)
+    assert q["cancel"] and q["button"] == "Cancel" and q["mine"] == 0 and not q["notice"] \
+        and q["det"] == "kt-bdci run", (what, q)
     assert not [p for p in q["problems"] if p[0] == "A run is in progress"], (what, q["problems"])
     assert q["other"]["of"] == {"step": "det", "subj": RAW, "action": None} \
         and q["running"] == {"step": "det", "action": None, "subject": RAW, "own": False} and q["other"]["elapsed"] > 0, (what, q)
@@ -554,29 +568,43 @@ def test_t96j_browser():
     q = s["again"]
     _as_own(q, "at opening, to be cancelled")
     assert "SpikeInterface's detection is one call" in q["line"], q["line"]
-    assert not q["after"]["cancel"] and not q["after"]["runDisabled"] and q["after"]["other"] is None, q
+    assert not q["after"]["cancel"] and q["after"]["button"] == "Run again" and q["after"]["other"] is None, q
     # a run of another tab, seen by this page, its records on this page when it has ended
     q = s["second"]
     _as_own(q, "from another tab")
     q = q["after"]
     assert not q["cancel"] and q["other"] is None and q["mine"] == 0 and q["status"] == "8 of 8", q
     assert q["digests"] == q["records"] and len(q["records"]) == 8, q
-    # opened with every step done: a dot for each, all counted (H13)
+    # opened with every step done: each filled, all counted (H13)
     q = s["loaded"]
-    assert set(q["states"].values()) == {"done"} and q["status"] == "8 of 8" and len(q["dots"]) == 8 \
-        and len(q["steps"]) == 8 and all("done" in x[1].lower() for x in q["steps"]), q
-    # the routes' lines
-    names = ("This computer: ", "The HPC: ")
-    with open(os.path.join(WEB, "host", "kit_host.js"), encoding="ascii") as f:
-        words = re.findall(r"^  (?:local|hpc): '([^']+)',?$", f.read(), re.M)
-    assert s["routes"] == [n + x for n, x in zip(names, words)] and len(words) == 2, s["routes"]
+    assert set(q["states"].values()) == {"done"} and q["status"] == "8 of 8" and [x[0] for x in q["steps"]] == list(TP.ORDER) \
+        and all(x[1:] == ["kt-bdci done", "Done"] for x in q["steps"]), q
+    # the view: the records' at opening (G0-2), then the address's; an address is written in place, and followed (G0-1)
+    assert (s["openedIn"]["hash"], s["openedIn"]["view"]) == ("#/processing", "settings"), s["openedIn"]
+    assert (s["reloadedIn"]["hash"], s["reloadedIn"]["view"]) == ("#/processing", "results"), s["reloadedIn"]
+    assert (s["againIn"]["hash"], s["againIn"]["view"]) == ("#/processing/settings", "settings"), s["againIn"]
+    x = s["address"]
+    for k in ("settings", "results", "byHand", "back"):
+        v = "results" if k == "results" else "settings"
+        assert (x[k]["hash"], x[k]["view"]) == ("#/processing/" + v, v), (k, x[k])
+    assert x["results"]["entries"] == x["settings"]["entries"] and x["byHand"]["same"], x
+    assert (x["unknown"]["hash"], x["unknown"]["view"], x["unknown"]["line"], x["unknown"]["errors"]) == (
+        "#/processing/nothing", "results", None, 0), x["unknown"]
+    # a stage's run (G0-3): its button, the lock, a step that fails
+    assert s["running"]["stage"]["main"] == "Cancel" and "Computing" in s["running"]["stage"]["state"], s["running"]
+    q = s["between"]
+    assert q["pre"]["main"] == "Open the results" and not q["an"]["locked"] and q["an"]["main"] == "Run analysis", q
+    q = s["failed"]
+    assert (q["states"]["det"], q["states"]["win"], q["status"]) == ("stale", "stale", "2 of 8") and q["stage"]["main"] == "Run again" \
+        and [x[1] for x in q["steps"][:4]] == ["kt-bdci done", "kt-bdci done", "kt-bdci warn", "kt-bdci stale"] \
+        and "as the driver asked" in q["stage"]["state"] and q["an"]["locked"], q
     # the user's own values: marked, taken back one by one, a default that does not fit refused in its row
     o = s["own"]
-    assert not o["before"]["button"] and o["before"]["hidden"] == "hidden", o["before"]
-    assert o["set"]["button"] and "Your own value" in o["set"]["title"] and o["set"]["dot"] == "kt-dot", o["set"]
+    assert not o["before"]["button"] and o["before"]["dot"] == "kt-bdd", o["before"]
+    assert o["set"]["button"] and "Your own value" in o["set"]["title"] and o["set"]["dot"] == "kt-bdd on", o["set"]
     assert o["refused"]["value"] == "0.6" and o["refused"]["button"] and o["refused"]["err"], o["refused"]
-    assert o["equal"]["dot"] == "kt-dot kt-own" and o["equal"]["button"] and o["equal"]["value"] == "0.3"
-    assert not o["after"]["button"] and o["after"]["hidden"] == "hidden" and o["after"]["value"] == "0.3"
+    assert "equal to the default" in o["equal"]["title"] and o["equal"]["button"] and o["equal"]["value"] == "0.3"
+    assert not o["after"]["button"] and o["after"]["dot"] == "kt-bdd" and o["after"]["value"] == "0.3"
     assert s["found"]["det"] == "done"
     # the engine's refusal as the kit's Problem
     p = [x for x in s["problem"]["list"] if x["severity"] == "refuse"]
@@ -663,6 +691,8 @@ def test_t96j_browser():
         f.write(BP.build("processing", PROOF))
     r = _node([os.path.join(TESTS, "host_kit_check.mjs"), page, rec, os.path.join(KIT, "kit_check.js")])
     assert r.returncode == 0 and re.search(r"ALL PASS (\d+) of \1 checks", r.stdout), r.stdout[-3000:] + r.stderr[-2000:]
+    said = re.search(r"host (\d+), pageNeeds (\d+), views (\d+)", r.stdout)      # G0-8
+    assert said and int(said.group(3)) > 500, r.stdout[-600:]
     print("[T96j] kit_check on the built page: %s" % "; ".join(r.stdout.strip().splitlines()[-2:]))
     # no other host, no error of the page
     away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}

@@ -2,37 +2,34 @@
  "frame": "Processing",
  "data": "The recordings of the open project.",
  "tours": [
-  {
-   "id": "first",
-   "title": "A first run",
-   "about": "Run the preprocessing and the analyses, and read one result.",
-   "minutes": 2,
-   "steps": [
-    {"target": "card-run", "title": "The Run card", "text": "Everything Processing computes starts here: the route, Run, the progress and the problems. The steps are filtering, referencing, detection, the subregions and windows, then the four analyses."},
-    {"target": "run-open", "title": "What the run performs", "text": "The checklist shows each step in the chain's order and the parameters it will use. A step that needs another checks it too."},
-    {"target": "run-go", "title": "Run", "text": "Run computes the checked steps on this computer. While it runs, every panel that will change shows the spiral.", "action": "runLocal", "expect": "ran"},
-    {"target": "info-raster", "title": "The information", "text": "Each panel's i opens what the result says, what the picture is, how to read it and its sources."}
-   ]
-  },
-  {
-   "id": "params",
-   "title": "Parameters before the run",
-   "about": "Change the detection threshold and see the panels go stale.",
-   "minutes": 2,
-   "steps": [
-    {"target": "params-raster", "title": "The panel's parameters", "text": "The sliders button lists every parameter behind the picture, its default and the configuration key it is written to."},
-    {"target": "rail-config", "title": "The configuration", "text": "Every choice goes into the processing section of the project's configuration file, shown here as it stands."}
-   ]
-  },
-  {
-   "id": "hpc",
-   "title": "On the HPC",
-   "about": "Write the job for the cluster and load its results back.",
-   "minutes": 1,
-   "steps": [
-    {"target": "route-hpc", "title": "The route", "text": "On the HPC, Run writes the job into a folder of the project; nothing runs here, and the results appear when they are loaded back."},
-    {"target": "run-open", "title": "The job", "text": "The Run panel shows the job and its folder. Copy the folder to the cluster, submit the job there, then choose Load results."}
-   ]
-  }
+  {"id": "first", "title": "A first run", "about": "Run the preprocessing, look at it, then run the analysis.", "minutes": 3, "steps": [
+    {"target": "view-switch", "title": "Two views", "text": "Settings is where every parameter is chosen and a run is started. Results is for looking. Nothing switches by itself.", "open": {"phase": "settings"}},
+    {"target": "stage-head-pre", "title": "Two stages", "text": "The preprocessing comes first, the analysis second. The line joins their steps and fills as they are computed; the lock opens when the analysis can run.", "open": {"phase": "settings"}},
+    {"target": "stage-steps-pre", "title": "What will run", "text": "The steps that will run are ticked here. A step that is done is not ticked.", "open": {"phase": "settings"}},
+    {"target": "stage-foot-pre", "title": "Run the preprocessing", "text": "The filled button is always the next thing to do. Here it runs the steps on this computer, one after the other.", "action": "runPre", "expect": "pre", "open": {"phase": "settings"}},
+    {"target": "panel-probe", "title": "Look at the electrodes", "text": "Each cell is an electrode; its colour is its mean firing rate. The outline says whether it is analysed or left out.", "open": {"phase": "results", "preset": "check"}},
+    {"target": "panel-trace", "title": "Look at the subregions", "text": "One line for each subregion: how many spikes its electrodes fire over time.", "open": {"phase": "results", "preset": "check"}},
+    {"target": "change-settings-an", "title": "On to the analysis", "text": "This leads to the settings of the analysis.", "open": {"phase": "results", "preset": "check"}},
+    {"target": "stage-foot-an", "title": "Run the analysis", "text": "Press Run analysis. It uses the electrodes that were kept.", "action": "runAn", "expect": "an", "open": {"phase": "settings"}},
+    {"target": "info-map", "title": "Read a result", "text": "Each panel's i says what the result is, how to read it and where it comes from.", "open": {"phase": "results", "preset": "activity"}}
+  ]},
+  {"id": "exclude", "title": "Leave something out", "about": "Exclude electrodes or a subregion on the pictures.", "minutes": 2, "steps": [
+    {"target": "stage-foot-pre", "title": "The preprocessing first", "text": "There is something to choose from once the preprocessing has run.", "action": "runPre", "expect": "pre", "open": {"phase": "settings"}},
+    {"target": "panel-trace", "title": "Choose a subregion", "text": "Click its line, or its name in Regions. Its electrodes are then selected on the probe too.", "action": "pickRegion", "expect": "region", "open": {"phase": "results", "preset": "check"}},
+    {"target": "tool-trace-exclude-region", "title": "Exclude the subregion", "text": "Its electrodes join the electrodes excluded by hand. The subregions are formed again at the next run, from the electrodes that are left.", "open": {"phase": "results", "preset": "check"}},
+    {"target": "tool-probe-exclude", "title": "Exclude electrodes", "text": "The same for single electrodes: click them on the probe, or drag a rectangle with Shift.", "open": {"phase": "results", "preset": "check"}},
+    {"target": "par-excluded_electrodes", "title": "Where it is written", "text": "The electrodes excluded by hand are a setting like the others, kept for each recording by itself. The preprocessing has to run again to use them.", "open": {"phase": "settings", "param": "excluded_electrodes"}}
+  ]},
+  {"id": "params", "title": "The settings", "about": "Read, change and restore a setting.", "minutes": 2, "steps": [
+    {"target": "par-detect_threshold", "title": "One setting", "text": "A step opens on its settings. Type a value, press minus or plus, or take a suggested one. The i explains it and gives its default and its range.", "open": {"phase": "settings", "param": "detect_threshold"}},
+    {"target": "set-top", "title": "What differs", "text": "When a setting differs from its default, a count appears at the right. It lists the changes and resets them.", "open": {"phase": "settings"}},
+    {"target": "params-raster", "title": "Computed with", "text": "In Results this button lists the values a picture was computed with. Each leads back to its setting.", "open": {"phase": "results", "preset": "overview"}},
+    {"target": "rail-config", "title": "The configuration", "text": "Every setting is written to the processing section of the project's configuration file, shown here as it stands."}
+  ]},
+  {"id": "hpc", "title": "On the cluster", "about": "Write the job for the cluster and load its results back.", "minutes": 1, "steps": [
+    {"target": "set-where", "title": "Where", "text": "A job for the cluster runs the same steps with the same settings. Nothing runs here.", "open": {"phase": "settings"}},
+    {"target": "stage-foot-pre", "title": "Write the job", "text": "The job is written into a folder of the project. Copy that folder to the cluster and submit the job there.", "open": {"phase": "settings", "route": "hpc"}},
+    {"target": "stage-foot-pre", "title": "Load the results", "text": "When the job has ended and its folder is back, Load results reads its results from there.", "open": {"phase": "settings", "route": "hpc"}}
+  ]}
  ]
 }

@@ -10,10 +10,15 @@
  *                    array of the records away in turn
  *   mode "problems"  each of `problems` {name, set, fix, back}: set through the page, the engine's problem with the layout's
  *                    fixes, the fix taken
+ *   mode "own"       what is left out of one recording (block G0, points 4 to 6): `subject` with every record, `other` with a list
+ *                    of its own; the frame's tools press, the server writes and refuses, the stage runs again. The project's file is
+ *                    read by the caller; `out` gets what the page showed at each point
+ *   mode "cluster"   the job of `steps` written, its folder told to the caller, who runs it (`hold`/job, `hold`/job-done), its results loaded
+ *   mode "record"    what the page holds after a whole run, for host_kit_check.mjs
  * One PASS or FAIL line per check. Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8')), K = createRequire(import.meta.url)(cfg.kitCheck);
@@ -39,8 +44,8 @@ function plain(v) {
 
 const adapt = adapterOf(readFileSync(cfg.page, 'utf8')), store = newStore(api);
 store.subj = cfg.subject;
-const host = await createKitHost({ api: api, layout: 'processing', adapt: adapt, store: store, names: { processing: 'Processing' } });
-const F = K.load(cfg.page, { host: host }), c = F.mk({}), KEY = cfg.subject;
+const host = await createKitHost({ api: api, layout: 'processing', adapt: adapt, store: store, names: { processing: 'Processing' }, pick: async function (o) { return o.start; } });
+const F = K.load(cfg.page, { host: host }), c = F.mk(cfg.mode === 'own' ? { phase: null } : {}), KEY = cfg.subject;
 F.render(c);
 await sleep(50);                                                       // the host reads the saved results after the page stands
 const saved = Object.keys(host.states[KEY]).filter(function (s) { return host.states[KEY][s] && host.states[KEY][s].state !== 'not_run'; });
@@ -92,7 +97,7 @@ if (cfg.mode === 'panels') {
   await check('every panel in the four layers', async function () {
     let n = 0;
     for (const more of MORE) for (const layer of ['guided', 'standard', 'expert', 'author']) { c.setState({ layer: layer, more: more }); F.render(c); host._compare(); await quietView(); panels().forEach(function (p) { const s = shown(p); if (more === MORE[0]) out[p.id] = [s.drawn, s.none || s.wait, s.status]; n++; }); }
-    c.setState({ more: {} }); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); assert.deepEqual(host.errors.filter(function (e) { return !/the layout has no parameter/.test(e); }), []);
+    c.setState({ more: {} }); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); assert.deepEqual(host.errors, []);
     return n + ' drawings';
   });
   await check('each array of the records away in turn', async function () {
@@ -133,6 +138,48 @@ if (cfg.mode === 'problems') {
     return p.line + ' -> ' + fix.label;
   });
   writeFileSync(cfg.out, JSON.stringify(out));
+}
+if (cfg.mode === 'own') {
+  const o = {}, P = function () { return c._params().excluded_electrodes; }, tool = function (p, id) { const a = c._actVals(c._P(p)).filter(function (t) { return t.tour === 'tool-' + p + '-' + id; })[0]; assert.ok(a && !a.dis, p + ' ' + id); a.run(); };
+  const stored = function () { return api.call('config', 'stored', {}).then(function (v) { return v['processing.excluded_electrodes_by_recording'] || {}; }); }, st = function (u) { const r = {}; host.steps.forEach(function (q) { const a = host.state(q.id, u); r[q.id] = a && a.state; }); return r; };
+  const settled = async function () { await host._flush(); await host._refresh(); F.render(c); }, rested = function () { return until(function () { return !c._running() && !host._turning && !Object.keys(host.runs).length; }, 'the page at rest'); };
+  await check('the view at opening is the records\u2019', function () { assert.deepEqual([c._phase(), c._st().phase], ['results', undefined]); return 'every step has a record'; });
+  await check('computed with, from the records', async function () { const w = c._ranWith(); o.ran = {}; saved.forEach(function (q) { o.ran[q] = { at: w[q].at, route: w[q].route, params: w[q].params }; }); o.opened = P().slice(); return saved.length + ' steps'; });
+  await check('an electrode left out on the probe', async function () {
+    c.kitSetPhase('results'); c.kitSelect(['e' + cfg.electrode], 'set'); F.render(c); tool('probe', 'exclude'); assert.deepEqual(P(), [cfg.electrode]);      // at once
+    await settled(); o.file1 = await stored(); o.states1 = st(); const b = c._rbar(); assert.equal(b.kind, 'old'); o.bar = [b.text, b.list]; o.reasons = host.state('win').reasons; assert.deepEqual(Object.keys(b.back), ['excluded_electrodes']);
+    return b.text + ': ' + b.list[0];
+  });
+  await check('a value that the server refuses goes back, with its line', async function () {
+    const before = P().slice(); c._mayset = { sets: ['excluded_electrodes'] }; c._setParam('excluded_electrodes', [cfg.electrode, -1]); c._mayset = null; assert.deepEqual(P(), [cfg.electrode, -1]); await settled(); await sleep(20);
+    assert.deepEqual(P(), before); o.line = c._st().numErr.excluded_electrodes; assert.ok(o.line); assert.deepEqual(await stored(), o.file1); return o.line;
+  });
+  await check('the subregion under the pointer, run again', async function () {
+    c._runStage('pre'); assert.ok(c._running(), c._stageWhy(c._stage('pre'), c._stagePlan(c._stage('pre')), c._problems())); o.ranSteps = c._running().steps; await rested(); await settled(); await sleep(50); o.states2 = st(); o.fail = c._st().runFail || {};
+    const W = c._results().win; o.status = W.status; o.subs = W.subs.map(function (q) { return [q.center, q.members]; }); o.given = [W.dropped, W.dropAbsent]; o.at = c._ranWith().win.at; assert.ok(!c._rbar() || c._rbar().stage === 'an');
+    c.kitSetPhase('results'); c.kitSelect(W.subs[0].members.slice(0).map(function (e) { return 'e' + e; }), 'set'); F.render(c); tool('trace', 'exclude-region'); await settled(); o.file2 = await stored(); o.list2 = P().slice(); return 'the steps ' + o.ranSteps;
+  });
+  await check('another recording has its own', async function () {
+    c.setState({ subj: cfg.other }); await rested(); await settled(); o.other = { list: P().slice(), states: st(cfg.other), own: host.stored['processing.excluded_electrodes_by_recording'] };
+    c.kitSetPhase('results'); tool('probe', 'unexclude'); await settled(); o.file3 = await stored(); o.other.after = [P().slice(), c._stored(c._par('excluded_electrodes'))];
+    c.setState({ subj: KEY }); await rested(); await settled(); o.back = P().slice(); return JSON.stringify(o.file3);
+  });
+  await check('reset', async function () { c.kitSetPhase('settings'); c._resetParams(['excluded_electrodes']); await until(function () { return !('processing.excluded_electrodes_by_recording' in host.stored); }, 'the reset'); await settled(); o.file4 = await stored(); assert.deepEqual(P(), []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); return 'its list is empty'; });
+  writeFileSync(cfg.out, JSON.stringify(o));
+}
+
+if (cfg.mode === 'cluster') await check('a stage for the cluster', async function () {
+  const job = await host.writeJob(cfg.steps); writeFileSync(cfg.hold + '/job', job.folder); await until(function () { return existsSync(cfg.hold + '/job-done'); }, 'the job run');
+  const got = await host.loadResults(cfg.steps); await sleep(20); const w = c._ranWith(), o = { job: job, line: got.line, states: {}, ran: {}, has: Object.keys(c._results()) }; host.steps.forEach(function (q) { o.states[q.id] = host.state(q.id).state; o.ran[q.id] = w[q.id] ? [w[q.id].route, w[q.id].at] : null; });
+  c.kitSetPhase('settings'); o.stage = c._stageState(c._stage('an')).t; o.withs = c.renderVals().withStages.map(function (x) { return x.text; }); writeFileSync(cfg.out, JSON.stringify(o)); return job.id;
+});
+
+if (cfg.mode === 'record') {
+  shown(c._P('raster')); host._compare(); await quietView();
+  const flat = function (v) { return JSON.parse(JSON.stringify(v, function (k, x) { return ArrayBuffer.isView(x) ? Array.from(x) : x; })); }, KEEP = ['kind', 'range', 'step', 'stepOnly', 'default', 'unit', 'none_at', 'fixed', 'options', 'key'];
+  writeFileSync(cfg.out, JSON.stringify(flat({ subject: KEY, data: { subjects: D.subjects, rec: D.rec, activity: D.activity, metaRows: D.metaRows, view: D.view, compliance: D.compliance }, project: host.project, results: c._results(),
+    params: c._L().params.map(function (q) { const r = { id: q.id }; KEEP.forEach(function (k) { if (q[k] !== undefined) r[k] = q[k]; }); return r; }) })));
+  console.log('PASS processing/record: written');
 }
 host.dispose();
 process.exit(failed ? 1 : 0);

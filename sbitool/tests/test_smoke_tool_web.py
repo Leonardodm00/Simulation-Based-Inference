@@ -83,7 +83,8 @@ _TMP = []
 
 FILES = ["index.html", "runtime.js", "api.js", "data.js", "shell.js", "shell.css",
          # block 96
-         "host/kit_host.js", "host/records.js", "host/figures.js", "host/folders.js"]
+         "host/kit_host.js", "host/records.js", "host/figures.js", "host/folders.js",
+         "host/address.js"]              # block G0
 SHARED = {"palettes.json": "shared", "panels.json": "shared", "arrangements.json": "shared",
           "meta_labels.json": "shared", "names.json": "shared", "explain.json": "texts"}
 FONTS = {"lato-latin-400-normal.woff2": "LICENSE-Lato.txt",
