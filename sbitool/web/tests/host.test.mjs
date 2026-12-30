@@ -89,6 +89,8 @@ await check('problems', function () {
   assert.equal(kitProblem({ severity: 'report', name: 'N', line: 'l', what: 'w', key: null }, {}).severity, 'advice');
   assert.ok(!('cause' in kitProblem({ severity: 'refuse', name: 'N', line: 'l', what: 'w', key: 'no.row' }, {})));
   assert.deepEqual(kitProblem({ severity: 'refuse', name: 'N', line: '2 of 9', what: 'w', key: null, values: { made: 2, wanted: 9 } }, {}).values, { made: 2, wanted: 9 });
+  assert.equal(kitProblem({ severity: 'refuse', name: 'N', line: 'l', what: 'w', key: null, step: 'b' }, {}).step, 'b');   // SPEC 107e, item 35
+  assert.ok(!('step' in kitProblem({ severity: 'refuse', name: 'N', line: 'l', what: 'w', key: null }, {})));
   assert.deepEqual(problemOf({ status: 400, error: 'l', problem: { name: 'N', line: '2 of 9', what: 'w', key: 'k', values: { made: 2 } } }), { name: 'N', line: '2 of 9', what: 'w', key: 'k', values: { made: 2 } });
   assert.ok(!('values' in problemOf({ status: 400, error: 'l', problem: { name: 'N', line: 'l', what: 'w', key: null } })));
   return 'refuse, advise and report; a key without a row links nothing; the numbers of a line are kept';
@@ -144,6 +146,18 @@ await check('a parameter: one queue, the last value, a refusal, reset', async fu
   await o.h.reset(['level', 'top']);
   assert.deepEqual(W.stored, {});
   return 'an unsent value refused, not accepted; 95 refused; two resets in the order that fits';
+});
+await check('T96h2, a run that makes a duration known: the kit is given the span\u2019s end as it now reads', async function () {
+  const W = world({ T: null }), o = await open(W);
+  assert.equal(o.h.initial().params.end, null);                 // no record yet: the duration is not known, the end reads as none
+  const c = o.run('a', { level: 0.5, top: 0, end: null, 't.quiet': 3 });
+  await tick();
+  W.T = 60; W.states = { a: 'done', b: 'not_run' }; W.records.a = rec('a', { 't.level': 0.5, 't.end': null, 't.top': null });
+  o.patches.length = 0; W.jobs[W.last].ok({ state: 'done' });
+  await c.p; await tick();
+  const told = o.patches.filter(function (q) { return q.params; }).map(function (q) { return q.params.end; });
+  assert.ok(told.length > 0 && told[told.length - 1] === 60, 'the kit was told ' + JSON.stringify(told));
+  return 'after the run the row reads 60, not none';
 });
 await check('T96h, a run: parameters, progress, result', async function () {
   const W = world({ T: 60 }), o = await open(W), c = o.run('a', { level: 0.9, top: 0, end: 60, 't.quiet': 3 });
