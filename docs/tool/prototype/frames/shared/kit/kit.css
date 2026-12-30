@@ -514,7 +514,10 @@ button.kt-bde:hover{text-decoration:underline;text-underline-offset:3px}
 .kt-bdst.mini .kt-bdv{flex:0 50 auto;min-width:0}
 .kt-bdst.mini .kt-bdv>span{padding-right:14px;mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
 @container lane (max-width:440px){.kt-bdst.mini .kt-bdv{display:none}.kt-bdft{flex-wrap:wrap;align-content:flex-start;gap:4px 8px}.kt-bdft::after{content:"";flex-basis:100%;order:4}.kt-bdk,.kt-bdgo.kt-bdqt,.kt-bdsay{order:5}.kt-bdq{flex:1 1 0;min-width:90px}.kt-bdn{position:absolute;left:68px;top:29px;max-width:calc(100% - 80px);margin:0;font-size:11.5px;line-height:14px}}
-@container lane (max-width:360px){.kt-bdh h2{font-size:17px}.kt-bdo>div{padding-left:60px}.kt-bdq{flex:1 0 calc(100% - 40px)}.kt-bdpar>.kt-bdi{order:1}.kt-bdm,.kt-bdg,.kt-bdid{order:2}.kt-bdy,.kt-bde{order:3}.kt-bdm,.kt-bdid{margin-left:-6px}.kt-bdid{padding-left:9px;min-width:0}.kt-bdg{flex-wrap:wrap}.kt-bdy>div{justify-content:flex-start;padding-right:0}.kt-bde{text-align:left}.kt-bdpar{padding-bottom:6px}}
+/* a value too long to stand beside its name in this lane: under it, as in a narrow one */
+.kt-bdpar.long .kt-bdq{flex:1 0 calc(100% - 40px)}.kt-bdpar.long>.kt-bdi{order:1}.kt-bdpar.long .kt-bdm,.kt-bdpar.long .kt-bdg{order:2;margin-left:auto;margin-right:36px}.kt-bdpar.long .kt-bdy,.kt-bdpar.long .kt-bde{order:3}
+@container lane (max-width:360px){.kt-bdh h2{font-size:17px}}
+@container lane (max-width:400px){.kt-bdo>div{padding-left:60px}.kt-bdq{flex:1 0 calc(100% - 40px)}.kt-bdpar>.kt-bdi{order:1}.kt-bdm,.kt-bdg,.kt-bdid{order:2}.kt-bdy,.kt-bde{order:3}.kt-bdm,.kt-bdid,.kt-bdpar.long .kt-bdm{margin-left:-6px}.kt-bdpar.long .kt-bdg{margin:0}.kt-bdid{padding-left:9px;min-width:0}.kt-bdg{flex-wrap:wrap}.kt-bdy>div{justify-content:flex-start;padding-right:0}.kt-bde{text-align:left}.kt-bdpar{padding-bottom:6px}}
 /* a narrow page: the lanes one under the other, nothing drawn between them */
 @container page (max-width:900px){.kt-bdin.kt-bdin{width:min(560px,100% - 40px)}.kt-bdin .kt-bdl{grid-template-columns:minmax(0,1fr);row-gap:0}.kt-bdla ~ .kt-bdla{margin-top:60px}.kt-bdsg{display:none}}
 /* no motion: also what ::before, ::after and the clip paths draw */

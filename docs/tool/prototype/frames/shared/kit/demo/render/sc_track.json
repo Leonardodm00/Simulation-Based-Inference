@@ -27,15 +27,15 @@
    "name": "running",
    "screenshot": true,
    "audit": true,
-   "wait": 250,
-   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};c._runStage(V[Math.min(1,V.length-1)].id);return 1})()"
+   "wait": 700,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage(V[Math.min(1,V.length-1)].id);setTimeout(function(){var r=c._running();c._compute(r.steps[0],'local',c._runSubj);c.setState({running:Object.assign({},r,r.steps.length>1?{i:1,frac:0.6}:{frac:0.6})})},60);return 1})()"
   },
   {
    "name": "all",
    "screenshot": true,
    "audit": true,
    "wait": 900,
-   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};if(c._running())c._runCancel();all(9);return 1})()"
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};c._hostExtra=null;c.setState({running:null});all(9);return 1})()"
   },
   {
    "name": "stale",

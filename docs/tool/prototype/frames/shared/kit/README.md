@@ -806,7 +806,8 @@ switch, the Results view and `sets` tools are those of (16).
   and by the guide line of Results (block 107c).
 - **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
   others here.
-- In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
+- In a lane under 440 px the stage's quiet buttons stand under its main one; at 400 px or less a setting's control stands under its name [corrected 2026-12-30: 360 before; between the two its info button fell on a line of its own]. A value too long for
+  the lane stands under its name in any lane.
 - An open step takes only the height that leaves its stage's button in the view; beyond it its settings scroll inside [corrected 2026-12-29, item 17: how the other rows give it room is in (20);
   before, the button stood over the rows]. Its settings are never fewer than fit in 110 px, or the rows scroll.
 
