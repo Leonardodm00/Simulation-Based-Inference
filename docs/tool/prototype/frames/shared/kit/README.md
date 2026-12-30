@@ -900,3 +900,8 @@ holds, nothing changes. A card's button that needs something selected in a pictu
 
 `<frame>#settings` and `<frame>#results` open a layout with two views in that view. At opening the order is: the generator's prop `phase`, the fragment, then the rule of (16) (Results when a step has a result, else
 Settings). What was saved ("My arrangement", a host's `view`) decides nothing at opening, as before. Any other fragment is ignored. It is read once: the switch, a tour or a host changes the view afterwards as ever.
+
+## Added 2026-12-30 (25): a popover of a page's parts stands at its button (block 107c, item 30)
+
+`kitPopover` (and `kitInfoButton`) measures its own height once it is drawn: it stands 4 px under its button where it fits, else 4 px above it, held by its lower edge, so that a text that changes in it does not
+move it away. Before, one opened above was placed by the largest height it could have. Its largest height is the room of the side it stands on.
