@@ -6,6 +6,11 @@
  * curves only). A statistic that does not exist stays null, a list keeps its NaN; what a record does not hold (an array not
  * asked for, a summary field of a later version) is null, and the layout says what is missing.
  *
+ * The two views (block G3) ask nothing more of it. The first stage has no run: its step names the card, the stage's button is the
+ * card's first ("Load the evaluation") while the step is empty, and "Done" once it is filled; both buttons are the `actions` below,
+ * which the host shows as that step's run, with its Cancel. They run on this computer whatever route is chosen: the step cannot
+ * be part of a job, so there is no `job` here. In Results the card is read from the step's record (source, label, N, nDrawn, pairs).
+ *
  * Pure ASCII, LF only. */
 var kitAdapt = (function () {
   var OLD = null;                                     // in the place of a field that an older record does not have
