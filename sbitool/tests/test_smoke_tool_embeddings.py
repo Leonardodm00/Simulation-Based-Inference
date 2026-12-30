@@ -40,7 +40,10 @@ Checks
     test_t90h_infer       `load`'s z is infer.run's on the same windows bit for bit, on block
                           41's fixture bundle and a ptrain folder, without and with an
                           excluded electrode. SKIP without the training environment or the
-                          Sbi-extractor
+                          Sbi-extractor. (block E7) With and without a discarded subregion every
+                          array of the five records is the one that the rule before the block
+                          gives, bit for bit, except `subregion`: the index before the removal;
+                          `centres`; a load record written before the block
     test_t90i_refusals    each refusal's name and line; the problems; stale after the model's
                           file changes; n_reference 400 with N_ref = 90; the verdict
 
@@ -181,7 +184,8 @@ def toy_windows(manifest, path, adapter, options):
     ids = {"subregion": sub, "window_idx": idx, "t_start_s": idx * D * 0.02}
     rec = types.SimpleNamespace(duration_s=1.5, spikes={e: None for e in range(144)})
     return {"recording": rec, "x": np.zeros((N_SUB, N_WIN * D), np.float32), "fs_ifr_hz": 50.0,
-            "windows": x.astype(np.float32), "ids": ids}
+            "windows": x.astype(np.float32), "ids": ids,
+            "subregions": [types.SimpleNamespace(center=10 * j) for j in range(N_SUB)]}
 
 
 def toys(bundle=None, from_file=toy_windows):
@@ -613,7 +617,10 @@ def _own_exclusions(prj, b, rec, ext, base, T45):
     z = infer.run(b, win[keep], log=lambda *a: None)["arrays"]["z"]
     got = E.read(prj, subj, "load")
     assert got["arrays"]["z"].tobytes() == z.tobytes()
-    assert np.array_equal(got["arrays"]["subregion"], ids["subregion"][keep] - 1)
+    assert np.array_equal(got["arrays"]["subregion"], ids["subregion"][keep])
+    assert set(got["arrays"]["subregion"].tolist()) == set(range(1, T45.NSUB)), "the index before"
+    assert (s["subregion"], s["centres"]) == (list(range(1, T45.NSUB)), centers[1:]), s
+    _as_before_e7(prj, subj, gone, centers)
     assert (s["excluded"], s["dropped"], s["drop_absent"]) == ([e], [gone], [none]), s
     assert (s["n"], s["R"]) == ((T45.NSUB - 1) * T45.N_PER, T45.NSUB - 1)
     assert (got["params"][E.K_EXCLUDED_HERE], got["params"][E.K_DROPPED]) == \
@@ -631,6 +638,85 @@ def _own_exclusions(prj, b, rec, ext, base, T45):
             "No subregion is left")
     TC.set_value(prj, E.K_DROPPED, {subj: [gone]})
     assert E.states(prj, subj)["load"]["state"] == "stale" and told() == []
+
+
+def _windows_before_e7(entry, manifest, cfg):
+    """embeddings._windows as it was before block E7: the partition formed again without the
+    discarded subregions, whose windows are numbered by the subregions that are left."""
+    from sbitool import toolconfig as TC
+    r = WIN.from_file(manifest, entry["path"], entry["adapter"], dict(entry["options"]))
+    rec, ext = r["recording"], manifest["extraction"]
+    q = TC.exclusions(cfg, entry["subject"], rec.spikes)
+    subs = WIN.subregions(rec, ext, exclude=q["excluded"], drop=q["dropped"])
+    x, fs = WIN.traces(rec, subs, ext)
+    win, ids = WIN.cut(x, int(manifest["W"]), fs)
+    return {"windows": win, "ids": ids, "T_rec": float(rec.duration_s),
+            "window_s": int(manifest["W"]) / float(fs), "excluded": q["excluded"],
+            "excluded_absent": q["excluded_absent"],
+            "dropped": sorted(set(q["dropped"]) - set(subs.drop_absent)),
+            "drop_absent": list(subs.drop_absent), "subregion": None, "centres": None}
+
+
+def _as_before_e7(prj, subj, gone, centers):
+    """block E7: the records of the five steps by the rule before it and by the engine's."""
+    from sbitool import toolconfig as TC
+    was = TC.read(prj)[E.K_DROPPED]
+    steps = ("load", "test", "witness", "nullmap", "nbrs")
+    for k, v in ((E.K_GRID, 12), (E.K_DRAWS, 50), (E.K_NEIGHBOURS, 2)):
+        TC.set_value(prj, k, v)
+
+    def runs(order=steps):
+        for s in order:
+            E.run(prj, subj, s)
+        return {s: E.read(prj, subj, s) for s in order}
+    for drop, kept in (([], list(range(len(centers)))), ([gone], list(range(1, len(centers))))):
+        TC.set_value(prj, E.K_DROPPED, {subj: drop})
+        for groups in ("one", "subregions"):
+            with mock.patch.object(E, "NULLMAP_GROUPS", groups):
+                with mock.patch.object(E, "_windows", _windows_before_e7):
+                    old = runs()
+                new = runs()
+            n = 0
+            for s in steps:
+                a, b = old[s]["arrays"], new[s]["arrays"]
+                assert set(a) == set(b), s
+                for k in a:
+                    if (s, k) == ("load", "subregion") and drop:
+                        assert np.array_equal(b[k], a[k] + 1) and b[k].dtype == a[k].dtype
+                        continue
+                    assert a[k].dtype == b[k].dtype and a[k].tobytes() == b[k].tobytes(), (s, k)
+                    n += 1
+                u, v = (dict(q[s]["summary"]) for q in (old, new))
+                if s == "load":
+                    assert (v.pop("subregion"), v.pop("centres")) == (
+                        kept, [centers[j] for j in kept])
+                    del u["subregion"], u["centres"]
+                if s == "nullmap" and groups == "subregions":
+                    assert v.pop("centres") == [centers[j] for j in kept] and \
+                        u.pop("centres") is None
+                    for sp in E.SPACES:
+                        assert [q.pop("subregion") for q in v[sp]["subregions"]] == kept
+                        assert [q.pop("subregion") for q in u[sp]["subregions"]] == \
+                            list(range(len(kept)))
+                assert u == v, (s, u, v)
+            print("[TE7] discarded %s, groups %s: %d arrays of the five records bit for bit; "
+                  "subregions %s, centres %s" % (drop, groups, n, kept,
+                                                 new["load"]["summary"]["centres"]))
+    # a load record written before the block: done, read, and what follows runs on it
+    r = R.read(prj, "embeddings", subj, "load")
+    s = {k: v for k, v in r["summary"].items() if k not in ("subregion", "centres")}
+    R.write(prj, "embeddings", subj, "load", r["arrays"], s, r["params"], r["inputs"], r["needs"],
+            "local", r["timing"])
+    assert E.states(prj, subj)["load"]["state"] == "done"
+    assert "centres" not in E.read(prj, subj, "load")["summary"]
+    with mock.patch.object(E, "NULLMAP_GROUPS", "subregions"):
+        again = runs(steps[1:])
+    assert again["nullmap"]["summary"]["centres"] is None
+    for s in steps[1:]:
+        a, b = again[s]["arrays"], new[s]["arrays"]
+        assert set(a) == set(b) and all(a[k].tobytes() == b[k].tobytes() for k in a), s
+    TC.set_value(prj, E.K_DROPPED, was)
+    E.run(prj, subj, "load")
 
 
 # ------------------------------------------------------------------ T90i
