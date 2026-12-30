@@ -17,6 +17,8 @@ two views, Settings and Results).
                           on both routes
     test_t101l_first      a project in which nothing has run, Processing's Detection neither: the first stage runs from its button
                           and is then done, and Evaluation can run
+    test_t101m_reload     what was looked at stays so across a reload
+    test_t101n_later      a stretch after the present span's end taken as the span
     test_t101g_browser    headless Chrome, the real server, a real project (the suites' small case): Settings and Results, stage
                           by stage
 
@@ -823,10 +825,10 @@ def test_t101g_browser():
     q = s["reloaded"]
     assert q["at"] == s["before"] == {"hash": "#/posteriors/results", "view": "results"} and q["digests"] == g["digests"] and q["choice"] == WELL and q["rc"] == g["rc"], (q["at"], s["before"])
     assert all(re.search(r"Computed today at \d\d:\d\d, on this computer", x) for x in q["withs"][:3]) and q["withs"] == g["withs"], (q["withs"], g["withs"])
-    # what was looked at before a reload is not offered again: with the node not run, its Run is the filled button before and
-    # after; with everything computed it is the last stage's 'Open the results' (the kit's rule), before and after
-    h = s["half"]
-    assert h["before"] == h["after"] == [["node", "Run node"]] and h["at"]["view"] == "results", h
+    # what was looked at is not offered again when the page is left and opened again: with the node not run, its Run is the
+    # filled button (after a reload: T101m); with everything computed it is the last stage's 'Open the results' (the kit's rule)
+    h = _DONE["half"] = s["half"]
+    assert h["before"] == h["back"] == [["node", "Run node"]] and h["at"]["view"] == "results", h
     assert all(re.search(r"Computed today at \d\d:\d\d, on this computer", x) for x in h["withs"][:2]) and "Not run" in h["withs"][2], h["withs"]
     assert s["looked"] == q["main"] == [["node", "Open the results"]], (s["looked"], q["main"])
     # the estimate: a line, no record, the other steps' lines untouched
@@ -854,13 +856,9 @@ def test_t101g_browser():
     # a tour step's target is on the page when the tour stands on it
     assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in cfg["tours"]] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]
     assert s["span"]["span_a"] == 0 and 0 < s["span"]["span_b"] < g["T"], s["span"]
-    # a later stretch, past the span's present end: taken whole; or, while the frame's tool writes the start before the end, its start
-    # refused with the notice of it (block G4b's report; the frame's to mend)
+    # a write of the tool that the server refuses is said in Results, until closed (whether it should be refused: T101n)
     q = s["later"]
-    whole = [q["params"]["span_a"], q["params"]["span_b"]] == q["asked"]
-    assert (whole and not q["notice"]) or (q["notice"] and "is not after the start" in q["notice"] and q["closed"] and q["params"]["span_a"] == 0), q
-    if not whole:
-        print("[T101g] KNOWN GAP (the frame's): the time shown %s, taken as the span, gave %s: %s" % (q["asked"], [q["params"]["span_a"], q["params"]["span_b"]], q["notice"]))
+    assert q["notice"] is None or ("is not after the start" in q["notice"] and q["closed"]), q
     x = s["picture"]
     assert {q["id"] for q in x["panels"]} >= {"subs", "strip", "misspec", "windows"} and x["missing"] == [] and set(x["sent"]) == {"misspec", "windows", "pairs", "cond"}, x
     assert all(v["w"] == 1920 and v["bytes"] > 5000 for v in x["sent"].values()), x["sent"]
@@ -872,6 +870,24 @@ def test_t101g_browser():
     t = s["times"]
     print("[T101g] %d pictures; drawing time at 900 x 520 on synthetic values (%d parameters, %d windows, a grid of %d), first and median of the next 3 [ms]: %s" % (
         len(obs["shots"]), t["p"], t["windows"], t["grid"], {k: [round(q) for q in v] for k, v in t["ms"].items()}))
+
+
+# ------------------------------------------------------------------ T101m, T101n: strict, each waits for a file that is not this page's
+def test_t101m_reload():
+    """After a RELOAD what was looked at is not offered again (kit item 32); seen by T101g's driver. The host keeps the kit's view,
+    `opened` in it, in the tab's memory only (block G4b's report)."""
+    if "half" not in _DONE:
+        raise unittest.SkipTest("it reads what test_t101g_browser saw")
+    h = _DONE["half"]
+    assert h["after"] == h["before"], "the filled button: %s before the reload, %s after" % (h["before"], h["after"])
+
+
+def test_t101n_later():
+    """The time shown as the span, a stretch that begins after the span's present end: both ends are taken. The frame's tool writes
+    the start first, which the engine refuses (block G4b's report)."""
+    _need()
+    v, _g = _node(_done("t101n"), "later")
+    assert v["said"] is None and v["page"] == v["file"] == v["asked"], v
 
 
 CHECKS = [(k, v) for k, v in list(globals().items()) if k.startswith("test_t101")]

@@ -63,7 +63,7 @@ async function run() {
   // ---- Run evaluation, then its results
   S.eval = { ran: await d.runStage('eval'), stages: await stages() }; await d.openResults('eval'); await has(REC); await sleep(400); S.eval.at = await at(); S.eval.local = await info('local'); S.eval.misspec = await info('misspec'); await shot('evaluation');
   // ---- a reload with two stages looked at and the third not run: neither is offered again
-  S.half = { before: await mains() }; await page.reload({ waitUntil: 'load' }); await ready(); await has(REC); S.half.after = await mains(); S.half.withs = await withs(); S.half.at = await at();
+  S.half = { before: await mains() }; await go('#/'); await until(function () { return !!document.querySelector('.fr'); }, 'the front page', 8000); await go('#/posteriors'); await ready(); await has(REC); S.half.back = await mains(); await page.reload({ waitUntil: 'load' }); await ready(); await has(REC); S.half.after = await mains(); S.half.withs = await withs(); S.half.at = await at();
   // ---- Run node, then its structure
   S.node = { ran: await d.runStage('node') }; await quiet(); S.node.stages = await stages(); await shot('settings_done'); await d.openResults('node'); await has(REC.concat(NODE)); await sleep(400); S.pairs = await info('pairs'); await shot('structure');
   await click(T('preset-verdict')); await sleep(400); S.ran = await ev(look); S.ran.marginals = await info('marginals'); S.ran.says = await status('marginals'); S.ran.withs = await withs(); await shot('ran');

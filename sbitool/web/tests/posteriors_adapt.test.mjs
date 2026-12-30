@@ -16,6 +16,7 @@
  *   mode "first"     the first stage of a project in which nothing has run, from its button
  *   mode "notice"    a tool of Results whose write the server refuses (kit item 33): the value put back, the notice, Close
  *   mode "span"      the tool "Use the time shown as the span"
+ *   mode "later"     the same tool with a stretch that begins after the span's present end
  *   mode "empty"     every subregion left out: the Problem before the run, the stage it stands at, its fix taken
  *   mode "refused"   the stage run although no record tells that nothing is left: what the run answers
  *   mode "cluster"   the job of `steps` written, its folder told to the caller, who runs it (`hold`/job, `hold`/job-done), loaded
@@ -205,6 +206,12 @@ if (cfg.mode === 'refused') await check('nothing left, known at the run alone', 
 if (cfg.mode === 'notice') await check('a refused write of a tool', async function () {
   c.kitSetPhase('results', { preset: 'regions' }); c._P('strip').click('r1', c._kitApi(), {}); F.render(c); tool('strip', 'leave-out').run(); const at = out_().slice(); await settled(); await sleep(30);
   let v = F.render(c); const o = { at: at, back: out_().slice(), file: await stored(KEYL), shown: v.rendered.has('refused-bar'), text: v.v.barText, go: v.v.barGo, phase: c._phase() }; v.v.barGoTo(); v = F.render(c); o.closed = !v.rendered.has('refused-bar'); writeFileSync(cfg.out, JSON.stringify(o)); return o.text;
+});
+
+if (cfg.mode === 'later') await check('a later stretch as the span', async function () {
+  const tw = c._results().windows.tw, two = function (x) { return Math.round(x * 100) / 100; }, o = { asked: [two(tw + 0.1), two(2 * tw + 0.2)] }; c.kitSetPhase('results', { preset: 'regions' });
+  for (const t of [[0, two(tw + 0.01)], o.asked]) { c.kitSetTime(t[0], t[1]); F.render(c); tool('strip', 'span').run(); await settled(); await sleep(30); }
+  const b = c._rbar(); o.said = b && b.kind === 'no' ? b.text : null; o.page = [c._params().span_a, c._params().span_b]; o.file = [await stored('inference.span.start_s'), await stored('inference.span.end_s')]; writeFileSync(cfg.out, JSON.stringify(o)); return JSON.stringify(o);
 });
 
 if (cfg.mode === 'cluster') await check('a stage for the cluster', async function () {
