@@ -20,9 +20,21 @@
  *   states(subject)     {step: 'done', 'stale', 'not_run' or null} as the host tells the page
  *   settled(want, what, subject)
  *                       the steps of `want` are in those states (up to 90 s: a process's first detection compiles)
- *   quiet()             no run of the page is on its way
+ *   quiet()             no run of the page is on its way (in either view)
  *   live(id, args)      the live data `id` of the page's adapter is there for arguments that hold what `args` names
- *   row(id)             a parameter's row: {value, err, focus}, or null
+ *   row(id)             a parameter's row: {value, err, focus}, or null. In a layout with two views the step that holds the
+ *                       parameter is opened first, in Settings (a row that stands open is only read)
+ *   typeRow(id, v)      v typed into that row's field, then Enter
+ * for a layout with two views (specs/SPEC.md block G0; the board of the kit's README (17) to (27))
+ *   view()              'settings' or 'results', the view on the page
+ *   toView(v)           the switch pressed, unless it is there; the view and the address have followed
+ *   openStep(id)        Settings, that step open in its lane
+ *   stage(id)           {state: its node's words ("Not run", "Out of date: ..."), locked, main: the label of its button or null},
+ *                       read in Settings
+ *   press(id)           the stage's button pressed, whatever it does
+ *   runStage(id)        the stage's button pressed, which must be a run ("Run ...", "Run again"), and every step of it settled:
+ *                       done, failed or left out, nothing of it running. -> {step: 'done', 'stale' or 'not_run'}
+ *   openResults(stage)  "Open the results" of that stage pressed; Results stands
  *   end()               Chrome closed
  * unexpected(list, expected)
  *                       the errors of a console (obs.console, or a part of it) that `expected` does not name. Chrome writes one
@@ -85,12 +97,13 @@ export async function launch(cfg, obs) {
   // (15) 1). A test that reads a Problem's explanation or takes one of its fixes opens the row first: `match` (a text of
   // the row's heading) opens that row and leaves it open; without it each row is opened in turn. Returns the list's text
   // after each opening, joined by a line break.
+  // In a layout with two views the list stands in the popover of a stage's badge ("badge-<stage>"), which the caller opens.
   d.openProblems = async function (match) {
-    const ROWS = '[data-tour="problems"] .kt-prh', n = await d.ev(function (s) { return document.querySelectorAll(s).length; }, ROWS), out = [];
+    const BOX = '[data-tour="problems"],[data-tour="set-pop"]', ROWS = '[data-tour="problems"] .kt-prh,[data-tour="set-pop"] .kt-prh', n = await d.ev(function (s) { return document.querySelectorAll(s).length; }, ROWS), out = [];
     for (let i = 0; i < n; i++) {
       const did = await d.ev(function (s, i, m) { const b = document.querySelectorAll(s)[i]; if (!b || (m && b.textContent.indexOf(m) < 0)) return false; if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true; }, ROWS, i, match || '');
       if (!did) continue;
-      await sleep(200); out.push(await d.text('[data-tour="problems"]'));
+      await sleep(200); out.push(await d.text(BOX));
     }
     return out.join('\n');
   };
@@ -106,11 +119,56 @@ export async function launch(cfg, obs) {
   d.settled = function (want, what, subject) {
     return d.until(function (s, w) { const h = __app.shell.host(); return !!h && Object.keys(w).every(function (k) { const a = h.state(k, s); return a && a.state === w[k]; }); }, what, RUN_MS, subject, want);
   };
-  d.quiet = function () { return d.until(function (sel) { return !document.querySelector(sel); }, 'the page at rest', 20000, tour('run-cancel')); };
+  // the kit's Cancel, on the Run card of one view or on a stage's button of the other, and the host's own runs, which Results shows without a button
+  const CANCEL = '[data-tour="run-cancel"],[data-tour^="cancel-"]:not([data-tour="cancel-line"])';
+  d.quiet = function () { return d.until(function (sel) { const h = __app.shell.host(); return !document.querySelector(sel) && !!h && !Object.keys(h.runs).length; }, 'the page at rest', 20000, CANCEL); };
   d.live = function (id, args) {
     return d.until(function (i, w) { const q = __app.shell.host().data.host.live[i]; return !q.waiting && q.args && Object.keys(w || {}).every(function (k) { return JSON.stringify(q.args[k]) === JSON.stringify(w[k]); }); }, 'the live data "' + id + '"', RUN_MS, id, args);
   };
-  d.row = function (id) { return d.ev(function (i) { const r = document.getElementById('kt-par-' + i), e = r && r.querySelector('.kt-perr'), n = r && r.querySelector('.kt-num'); return r ? { value: n ? n.value : null, err: e ? e.textContent.trim() : null, focus: r.contains(document.activeElement) } : null; }, id); };
+  // in a layout with two views: the step whose settings hold the parameter's row, opened
+  const rowOpen = async function (id) {
+    if (await d.view() === null) return;
+    await d.toView('settings');
+    const step = await d.ev(function (i) { const r = document.getElementById('kt-par-' + i), t = r && r.closest('[data-step]'); return t ? t.getAttribute('data-step') : null; }, id);
+    if (step !== null) await d.openStep(step);
+  };
+  d.row = async function (id) {
+    await rowOpen(id);
+    return d.ev(function (i) { const r = document.getElementById('kt-par-' + i), e = r && r.querySelector('.kt-perr, .kt-bde.hard[role="alert"]'), n = r && r.querySelector('.kt-num, .kt-bdf'); return r ? { value: n ? n.value : null, err: e ? e.textContent.trim() : null, focus: r.contains(document.activeElement) } : null; }, id);
+  };
+  d.typeRow = async function (id, v) { await rowOpen(id); await d.typeIn('#kt-par-' + id + ' .kt-num, #kt-par-' + id + ' .kt-bdf', v); };
+  // ---- two views
+  d.view = function () { return d.ev(function () { const b = document.querySelector('[data-tour="view-switch"] [aria-checked="true"]'); return b ? b.id.replace('phase-', '') : null; }); };
+  d.toView = async function (v) {
+    if (await d.view() !== v) await d.click(tour('phase-' + v));
+    await d.until(function (w) { return !!document.querySelector('[data-tour="phase-' + w + '"][aria-checked="true"]') && !!document.querySelector('[data-tour="settings-view"]') === (w === 'settings'); }, 'the view ' + v, WAIT_MS, v);
+    await d.until(function (w) { const m = /^#\/[a-z]+\/(settings|results)$/.exec(location.hash); return !m || m[1] === w; }, 'the address of ' + v, WAIT_MS, v);
+  };
+  d.openStep = async function (id) {
+    await d.toView('settings');
+    const open = function (s) { const e = document.querySelector('[data-step="' + s + '"]'); return !!e && e.classList.contains('open'); };
+    if (!await d.ev(open, id)) await d.click(tour('row-' + id));
+    await d.until(open, 'the step ' + id + ' open', WAIT_MS, id); await sleep(300);      // it slides open in 220 ms
+  };
+  d.stage = async function (id) {
+    await d.toView('settings');
+    return d.ev(function (g) {
+      const h = document.querySelector('[data-tour="stage-head-' + g + '"]'), f = document.querySelector('[data-tour="stage-foot-' + g + '"] .kt-bdgo'), k = h && h.querySelector('.kt-bdlk');
+      return h ? { state: h.querySelector('.kt-bdnd').getAttribute('aria-label').replace(/^Stage \d+: /, ''), locked: !!k && !k.classList.contains('free'), main: f ? f.textContent.trim() : null } : null;
+    }, id);
+  };
+  d.press = async function (id) { await d.toView('settings'); await d.click(tour('stage-foot-' + id) + ' .kt-bdgo'); };
+  d.runStage = async function (id) {
+    const q = await d.stage(id);
+    if (!await d.ev(function (g) { return !!document.querySelector('[data-tour="run-' + g + '"]'); }, id)) throw new Error('the button of ' + id + ' does not run it: ' + JSON.stringify(q));
+    await d.press(id); await sleep(60);                             // the button says Cancel by now
+    return d.until(function (g) {
+      const h = __app.shell.host(), foot = document.querySelector('[data-tour="stage-foot-' + g + '"] .kt-bdgo'), out = {}; if (!h || !foot || /^(Cancel|Computing)$/.test(foot.textContent.trim())) return null;
+      const s = h.L.views.stages.filter(function (x) { return x.id === g; })[0].steps; s.forEach(function (x) { out[x] = (h.state(x) || { state: null }).state; });
+      return s.every(function (x) { return out[x] !== null && !h.runs[h._key() + ' ' + x]; }) ? out : null;
+    }, 'the stage ' + id + ' settled', RUN_MS, id);
+  };
+  d.openResults = async function (id) { await d.toView('settings'); await d.click(tour('open-results-' + id)); await d.toView('results'); };
   d.end = async function () { try { await browser.close(); } catch (e) { obs.closeError = String(e); } };
   return d;
 }

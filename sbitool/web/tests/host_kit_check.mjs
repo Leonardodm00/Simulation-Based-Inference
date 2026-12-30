@@ -1,4 +1,5 @@
-/* host_kit_check.mjs -- the kit's own checks `host` (H1 to H13) and `pageNeeds` (K-a to K-h) on a page as build_pages.py
+/* host_kit_check.mjs -- the kit's own checks `host` (H1 to H13), `pageNeeds` (K-a to K-h) and `views` (the two views, the
+ * board; block G0, point 8) on a page as build_pages.py
  * built it, with what the real server put on it (specs/SPEC.md block 96d, item 6).
  *
  * Run: node host_kit_check.mjs PAGE.html RECORDED.json KIT_CHECK.js
@@ -40,5 +41,6 @@ rmSync(dir, { recursive: true });
 await K.host(F);
 const nHost = F.n;
 K.pageNeeds(F);
-console.log('host ' + nHost + ', pageNeeds ' + (F.n - nHost));
+const nNeeds = F.n - nHost, nViews = await K.views(F);
+console.log('host ' + nHost + ', pageNeeds ' + nNeeds + ', views ' + nViews);
 process.exit(K.report(F));

@@ -1043,6 +1043,7 @@ class Host {
   /** The page turns to a view that its address now names. */
   showView(view) {
     const S = this.kit && !this.gone ? this.kit.state() : null;
+    this.view = view;
     if (S && S.phase && S.phase !== view) this._patch({ phase: view });
   }
   _change(subj) { return this._turn(this._other(subj)); }

@@ -5,7 +5,7 @@
  * Run: node host_check.mjs CONFIG.json
  *   CONFIG: {base, token, outdir, out, chrome, userDataDir, puppeteerDir, top (a folder for projects), recordings,
  *            sourceOptions, settings, hold (a folder: "inside-<n>" is written by the server when the n-th detection has
- *            started, "go-<n>" by this script to let it end), audit (the render harness's audit.js, or null)}
+ *            started, "go-<n>" by this script to let it end; "fail" by this script: the next detection fails), audit (the render harness's audit.js, or null)}
  *   Needs puppeteer-core (the render harness's node_modules).
  * Pure ASCII, LF only. */
 
@@ -21,13 +21,14 @@ const settled = function (want, what) { return d.settled(want, what, SUBJ); };
 async function hold(n) { const end = Date.now() + 20000; while (!existsSync(join(cfg.hold, 'inside-' + n))) { if (Date.now() > end) throw new Error('detection ' + n + ' did not start'); await sleep(20); } }
 function go(n) { writeFileSync(join(cfg.hold, 'go-' + n), 'go\n'); }
 
-// how a run is shown: the kit's own way, whoever started it
-const shown = function () { return ev(function (T) { const q = function (t) { return document.querySelector('[data-tour="' + t + '"]'); }, h = __app.shell.host(), t = q('run-stepper'), n = q('notice'), S = h.kit.state();
-  return { cancel: !!q('run-cancel'), runDisabled: q('run-go').disabled, stepper: t && t.textContent.trim(), det: q('stp-det') && q('stp-det').className, notice: n && n.textContent, problems: h.L.problems(S).map(function (p) { return [p.name, p.line, p.severity]; }),
-    other: h.other && { of: h.other.of, elapsed: h.other.run && h.other.run.elapsed }, dots: Array.from(document.querySelectorAll('[data-tour="status-stepper"] i')).map(function (i) { return i.className; }), status: q('status-run').textContent.trim(), mine: h._mine.size, running: h.data.host.running }; }); };
+// how a run is shown: the kit's own way, whoever started it (in Settings)
+const shown = async function () { await d.toView('settings'); return ev(function () { const q = function (t) { return document.querySelector('[data-tour="' + t + '"]'); }, h = __app.shell.host(), n = q('notice'), S = h.kit.state(), circle = function (e) { return e.querySelector('.kt-bdci'); };
+  return { cancel: !!q('cancel-pre') || !!q('cancel-an'), button: document.querySelector('[data-tour="stage-foot-pre"] .kt-bdgo').textContent.trim(), det: circle(document.querySelector('[data-step="det"]')).className, notice: n && n.textContent, problems: h.L.problems(S).map(function (p) { return [p.name, p.line, p.severity]; }),
+    other: h.other && { of: h.other.of, elapsed: h.other.run && h.other.run.elapsed }, steps: Array.from(document.querySelectorAll('[data-step]')).map(function (e) { return [e.getAttribute('data-step'), circle(e).className, circle(e).title]; }), status: q('status-run').textContent.trim(), mine: h._mine.size, running: h.data.host.running }; }); };
 const line = function () { return until(function (s) { const e = document.querySelector(s); return e && e.textContent.trim(); }, 'the line after Cancel', 8000, T('cancel-line')); };
 const gone = function (t, what) { return until(function (s) { return !document.querySelector(s); }, what, 15000, T(t)); };
-const own = function (id) { return ev(function (i) { const r = document.getElementById('kt-par-' + i), b = document.querySelector('[data-tour="par-default-' + i + '"]'), e = r.querySelector('.kt-perr'), d = r.querySelector('.kt-dot'); return { button: !!b, dot: d && d.className, title: d && d.title, hidden: d && getComputedStyle(d).visibility, value: r.querySelector('.kt-num').value, err: e && e.textContent.trim() }; }, id); };
+const own = async function (id) { await d.row(id); return ev(function (i) { const r = document.getElementById('kt-par-' + i), b = document.querySelector('[data-tour="par-default-' + i + '"]'), e = r.querySelector('.kt-bde.hard[role="alert"]'), t = r.querySelector('.kt-bdd'); return { button: !!b, dot: t.className, title: t.title, value: r.querySelector('.kt-bdf').value, err: e && e.textContent.trim() }; }, id); };
+const at = function () { return ev(function () { return { hash: location.hash, entries: history.length, view: __app.shell.host() && __app.shell.host().kit.state().phase }; }); };
 
 async function run() {
   const S = obs.steps;
@@ -69,6 +70,7 @@ async function run() {
   await openPage('#/processing');
   await ready();
   await settled({ filt: 'not_run', det: 'not_run', hist: 'not_run' }, 'the states');
+  S.openedIn = await at();
   S.opened = await ev(function (s) {
     const h = __app.shell.host(), L = h.L;
     return { subjects: L.topbar.subject.options, n_subsets: L.params.filter(function (q) { return q.id === 'n_subsets'; })[0], values: h.values, params: h.initial().params, listed: L.params.filter(function (q) { return q.id === q.key; }).map(function (q) { return q.key; }), errors: h.errors, unlisted: h.unlisted, bar: !!document.querySelector('.top'),
@@ -77,51 +79,50 @@ async function run() {
   await shot('opened');
 
   // ---- a parameter goes to the file; a refused one comes back into its row
-  await click(T('run-open'));
-  await typeIn('#kt-par-detect_threshold .kt-num', 6);
+  await d.typeRow('detect_threshold', 6);
   await until(function () { return __app.shell.host().stored['processing.extraction.detection.detect_threshold'] === 6; }, 'the threshold stored');
-  await typeIn('#kt-par-burst_max_begin_isi_s .kt-num', 0.5);       // above b = 0.3: in the row's range, refused by the server
-  await until(function () { const r = document.getElementById('kt-par-burst_max_begin_isi_s'); return !!(r && r.querySelector('.kt-perr')); }, 'the refusal in its row');
+  await d.typeRow('burst_max_begin_isi_s', 0.5);       // above b = 0.3: in the row's range, refused by the server
+  await until(function () { const r = document.getElementById('kt-par-burst_max_begin_isi_s'); return !!(r && r.querySelector('.kt-bde.hard[role="alert"]')); }, 'the refusal in its row');
   S.refused = await row('burst_max_begin_isi_s');
   S.stored = await ev(function () { return __app.shell.api.call('config', 'stored', {}); });
-  // the routes' lines; the user's own values and the way back: a default that does not fit beside another own value is refused
-  S.routes = await ev(function () { return Array.from(document.querySelectorAll('p.kt-note')).filter(function (p) { return p.querySelector('b'); }).map(function (p) { return p.textContent.trim(); }); });
+  // the user's own values and the way back: a default that does not fit beside another own value is refused
   const A = 'burst_max_begin_isi_s', B = 'burst_max_end_isi_s', held = function (id, want) { return until(function (k, w) { const s = __app.shell.host().stored; return (k in s ? s[k] : null) === w; }, id + ' ' + want, 8000, 'processing.bursts.' + id.slice(6), want); };
   S.own = { before: await own(B) };
-  await typeIn('#kt-par-' + B + ' .kt-num', 0.6); await held(B, 0.6);
-  await typeIn('#kt-par-' + A + ' .kt-num', 0.5); await held(A, 0.5);
+  await d.typeRow(B, 0.6); await held(B, 0.6);
+  await d.typeRow(A, 0.5); await held(A, 0.5);
   S.own.set = await own(B);
   await click(T('par-default-' + B));
-  await until(function (i) { const r = document.getElementById('kt-par-' + i); return !!r.querySelector('.kt-perr') && r.querySelector('.kt-num').value === '0.6'; }, 'the refused reset in its row', 8000, B);
+  await until(function (i) { const r = document.getElementById('kt-par-' + i); return !!r.querySelector('.kt-bde.hard[role="alert"]') && r.querySelector('.kt-bdf').value === '0.6'; }, 'the refused reset in its row', 8000, B);
   S.own.refused = await own(B);
   await shot('own');
   await click(T('par-default-' + A)); await held(A, null);
   await click(T('par-default-' + B)); await held(B, null);
-  await typeIn('#kt-par-' + B + ' .kt-num', 0.31); await held(B, 0.31); await typeIn('#kt-par-' + B + ' .kt-num', 0.3); await held(B, 0.3);      // the user's own, equal to the default
+  await d.typeRow(B, 0.31); await held(B, 0.31); await d.typeRow(B, 0.3); await held(B, 0.3);      // the user's own, equal to the default
   S.own.equal = await own(B);
   await click(T('par-default-' + B)); await held(B, null);
   await gone('par-default-' + B, 'the reset gone with the own value');
   S.own.after = await own(B);
   await shot('refused');
-  await typeIn('#kt-par-detect_threshold .kt-num', 5);
+  await d.typeRow('detect_threshold', 5);
   await until(function () { return __app.shell.host().stored['processing.extraction.detection.detect_threshold'] === 5; }, 'the threshold back');
   // an engine's refusal of the whole: nine subregions of three electrodes on eight
-  await typeIn('#kt-par-n_subsets .kt-num', 9);
+  await d.typeRow('n_subsets', 9);
   await until(function () { const h = __app.shell.host(); return h.stored['processing.extraction.n_subsets'] === 9; }, 'nine subregions stored');
-  await click(T('run-close'));
 
-  // ---- Run: the steps before the detection, then the detection held inside; the page loaded again meanwhile
-  await click(T('run-go'));
+  // ---- Run the first stage: the steps before the detection, then the detection held inside; the page loaded again meanwhile
+  await d.press('pre');
   await hold(1);
-  await until(function (s) { return !!document.querySelector(s); }, 'Cancel', 8000, T('run-cancel'));
+  await until(function (s) { return !!document.querySelector(s); }, 'Cancel', 8000, T('cancel-pre'));
   await settled({ filt: 'done', ref: 'done' }, 'the first two steps');
   await sleep(500);
-  S.running = { steps: await states(), stepper: await text(T('run-stepper')), run: await ev(function (h) { return __app.shell.host()._mine.size; }) };
+  S.running = { steps: await states(), stage: await d.stage('pre'), run: await ev(function (h) { return __app.shell.host()._mine.size; }) };
   await shot('running');
   await page.reload({ waitUntil: 'load' });
   await ready();
   await settled({ filt: 'done', ref: 'done' }, 'the states after the reload');
-  await until(function (s) { return !!document.querySelector(s); }, 'the run shown again', 8000, T('run-cancel'));
+  S.reloadedIn = await at();                                          // no view in the address, and two steps have a record
+  await d.toView('settings');
+  await until(function (s) { return !!document.querySelector(s); }, 'the run shown again', 8000, T('cancel-pre'));
   S.reloaded = Object.assign({ states: await states() }, await shown());
   await shot('reloaded');
   go(1);
@@ -131,18 +132,21 @@ async function run() {
   S.found = await states();
   // ---- the engine's own refusal as the kit's Problem
   await until(function () { return __app.shell.host().L.problems(__app.shell.host().kit.state()).some(function (q) { return q.severity === 'refuse'; }); }, 'the refusal');
-  S.problem = { list: await ev(function () { return __app.shell.host().L.problems(__app.shell.host().kit.state()); }), runDisabled: await ev(function (s) { return document.querySelector(s).disabled; }, T('run-go')) };
-  await click(T('run-open'));
-  await until(function (s) { return !!document.querySelector(s); }, 'the problems in the Run panel', 8000, T('problems'));
-  S.problem.text = await text(T('problems'));
+  S.problem = { list: await ev(function () { return __app.shell.host().L.problems(__app.shell.host().kit.state()); }), runDisabled: await ev(function (s) { return document.querySelector(s).getAttribute('aria-disabled') === 'true'; }, T('stage-foot-pre') + ' .kt-bdgo') };
+  await click(T('badge-pre'));
+  await until(function (s) { return !!document.querySelector(s); }, 'the problems of the stage', 8000, T('set-pop') + ' .kt-prh');
+  S.problem.text = await text(T('set-pop'));
   await shot('problem');
-  await typeIn('#kt-par-n_subsets .kt-num', 2);
+  await click(T('set-pop-close'));
+  await d.typeRow('n_subsets', 2);
   await until(function () { const h = __app.shell.host(); return h.stored['processing.extraction.n_subsets'] === 2 && !h.L.problems(h.kit.state()).some(function (q) { return q.severity === 'refuse'; }); }, 'the refusal gone');
-  await click(T('run-close'));
   // ---- the rest of the chain
-  await click(T('run-go'));
+  await d.runStage('pre');
+  S.between = { pre: await d.stage('pre'), an: await d.stage('an') };
+  await d.runStage('an');
   await settled({ win: 'done', rates: 'done', bursts: 'done', stats: 'done', hist: 'done' }, 'the whole chain');
   await quiet();
+  await d.openResults('an');
   // every electrode, filtered: the voltage the raster panel draws is asked for as the page stands
   await ev(function (s) { const k = __app.shell.host().kit; k.setTime(0, 4); k.setView('raster', 'stage', 'filtered'); k.select(k.data.rec[s].ids.map(function (e) { return 'e' + e; }), 'set'); }, SUBJ);
   await sleep(600);
@@ -172,34 +176,37 @@ async function run() {
   await sleep(400);
 
   // ---- a changed parameter makes the record stale; Cancel says what the server says
-  await click(T('params-raster'));                                   // the Run panel lists the chosen steps' only
-  await typeIn('#kt-par-detect_threshold .kt-num', 7);
+  await d.typeRow('detect_threshold', 7);
   await settled({ det: 'stale', win: 'stale' }, 'stale after a change');
-  await click(T('pop-close'));
-  await click(T('run-go'));
+  await d.press('pre');
   await hold(2);
-  await click(T('run-cancel'));
+  await sleep(450);                                                  // a press just after the start does not cancel
+  await click(T('cancel-pre'));
   await until(function (s) { return !!document.querySelector(s); }, 'the line after Cancel', 8000, T('cancel-line'));
+  S.cancelled = { line: await text(T('cancel-line')), det: (await states()).det };
+  await shot('cancelled');
+  await d.toView('results');
   await ev(function () { __app.shell.host().kit.setTime(1, 3); });       // Processing runs: refused, the last answer stays
   await until(function () { const q = __app.shell.host().data.host.live.view; return !q.waiting && !!q.problem; }, 'the live data refused', 8000);
   S.live.busy = await ev(seen);
-  S.cancelled = { line: await text(T('cancel-line')), det: (await states()).det };
-  await shot('cancelled');
+  await d.toView('settings');
   go(2);
   await until(function (s) { return !document.querySelector(s); }, 'the line gone', 15000, T('cancel-line'));
   await settled({ det: 'stale' }, 'the detection as it was');
   S.cancelled.after = await states();
+  await d.toView('results');
   await d.live('view', { t0: 1, t1: 3 });
   S.live.after = await ev(seen);
   // the page loaded again during a run, and the run cancelled from there
-  await click(T('run-go'));
+  await d.press('pre');
   await hold(3);
   await page.reload({ waitUntil: 'load' });
   await ready();
-  await until(function (s) { return !!document.querySelector(s); }, 'Cancel after the reload', 8000, T('run-cancel'));
+  S.againIn = await at();
+  await until(function (s) { return !!document.querySelector(s); }, 'Cancel after the reload', 8000, T('cancel-pre'));
   S.again = await shown();
   await shot('again');
-  await click(T('run-cancel'));
+  await click(T('cancel-pre'));
   S.again.line = await line();
   go(3);
   await gone('cancel-line', 'the line gone after the reload');
@@ -208,16 +215,23 @@ async function run() {
   // another tab runs the chain: this page sees it, follows it, and has its results
   const second = await d.browser.newPage();
   await second.goto(cfg.base + '/?token=' + encodeURIComponent(cfg.token) + '#/processing', { waitUntil: 'load' });
-  await second.waitForSelector(T('run-go'), { timeout: 30000 });
-  await second.waitForFunction(function (s) { const b = document.querySelector(s), h = __app.shell.host(); return h && !b.disabled && h.state('det', h.subj) && h.state('det', h.subj).state === 'stale'; }, { timeout: 30000 }, T('run-go'));
+  await second.waitForSelector(T('phase-settings'), { timeout: 30000 });
+  await second.$eval(T('phase-settings'), function (e) { e.click(); });
+  const press2 = async function (stage, step) {                          // its button, once its step is seen out of date
+    await second.waitForFunction(function (s, x) { const b = document.querySelector(s), h = __app.shell.host(); return h && b && b.getAttribute('aria-disabled') === 'false' && h.state(x, h.subj) && h.state(x, h.subj).state === 'stale'; }, { timeout: 60000 }, T('run-' + stage), step);
+    await second.$eval(T('run-' + stage), function (e) { e.click(); });
+  };
   const t0 = Date.now();
-  await second.$eval(T('run-go'), function (e) { e.click(); });
+  await press2('pre', 'det');
   await hold(4);
   await page.bringToFront();
-  await until(function (s) { return !!document.querySelector(s); }, 'the other tab\'s run', 8000, T('run-cancel'));
+  await until(function (s) { return !!document.querySelector(s); }, 'the other tab\'s run', 8000, T('cancel-pre'));
   S.second = Object.assign({ ms: Date.now() - t0 }, await shown());
   await shot('second_tab');
   go(4);
+  await second.bringToFront();
+  await press2('an', 'hist');
+  await page.bringToFront();
   await settled({ det: 'done', win: 'done', rates: 'done', bursts: 'done', stats: 'done', hist: 'done' }, 'the other tab\'s chain');
   await quiet();
   const both = function () { return ev(async function (s) {              // the digests of the results on the page, and of the records
@@ -229,11 +243,14 @@ async function run() {
   for (const end = Date.now() + 15000; JSON.stringify(got.digests) !== JSON.stringify(got.records) && Date.now() < end; got = await both()) await sleep(200);
   S.second.after = Object.assign(got, await shown());
   await second.close();
-  await click(T('params-raster'));
-  await typeIn('#kt-par-detect_threshold .kt-num', 5);
+  await d.typeRow('detect_threshold', 5);
   await settled({ det: 'stale', win: 'stale' }, 'stale with the first value again');
-  await click(T('pop-close'));
-  await click(T('run-go'));
+  // ---- a step that fails stops its stage and is shown on its row; the steps after it never start
+  writeFileSync(join(cfg.hold, 'fail'), 'fail\n');
+  await d.runStage('pre');
+  S.failed = Object.assign({ states: await states(), stage: await d.stage('pre'), an: await d.stage('an') }, await shown());
+  await shot('failed_step');
+  await d.runStage('pre'); await d.runStage('an');
   await settled({ det: 'done', win: 'done', rates: 'done', bursts: 'done', stats: 'done', hist: 'done' }, 'the chain with the first value');
   await quiet();
   // a page opened when every step is done
@@ -241,7 +258,20 @@ async function run() {
   await ready();
   await until(function () { return !!__app.shell.host().kit.state().results.hist; }, 'every result after a reload');
   await sleep(300);
-  S.loaded = Object.assign({ states: await states(), steps: await ev(function () { return Array.from(document.querySelectorAll('[data-tour="run-stepper"] [data-tour^="stp-"]')).map(function (e) { return [e.getAttribute('data-tour'), e.className, e.getAttribute('aria-label')]; }); }) }, await shown());
+  S.loadedIn = await at();
+  S.loaded = Object.assign({ states: await states() }, await shown());
+  // ---- the address: written in place when the view is switched, followed when it is changed by hand
+  S.address = { settings: await at() };
+  await ev(function () { window.__same = __app.shell.host(); });
+  await d.toView('results'); S.address.results = await at();
+  await openPage('#/processing/settings'); await until(function () { return !!document.querySelector('[data-tour="settings-view"]'); }, 'the view of the changed address');
+  S.address.byHand = Object.assign({ same: await ev(function () { return window.__same === __app.shell.host(); }) }, await at());
+  await openPage('#/'); await until(function (s) { return !!document.querySelector(s); }, 'the front page between', 15000, '.fr');
+  await page.goBack(); await ready(); S.address.back = await at();
+  await openPage('#/'); await until(function (s) { return !!document.querySelector(s); }, 'the front page between', 15000, '.fr');
+  await openPage('#/processing/nothing'); await ready(); S.address.unknown = Object.assign({ line: await text(T('app-line')), errors: await ev(function () { return __app.errors.length; }) }, await at());
+  await d.toView('results');
+  await until(function () { return !!__app.shell.host().kit.state().results.hist; }, 'every result');
   await ev(function () { __app.shell.host().kit.setTime(1, 3); });
   await sleep(400);
 
