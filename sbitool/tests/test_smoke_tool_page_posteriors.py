@@ -823,8 +823,12 @@ def test_t101g_browser():
     q = s["reloaded"]
     assert q["at"] == s["before"] == {"hash": "#/posteriors/results", "view": "results"} and q["digests"] == g["digests"] and q["choice"] == WELL and q["rc"] == g["rc"], (q["at"], s["before"])
     assert all(re.search(r"Computed today at \d\d:\d\d, on this computer", x) for x in q["withs"][:3]) and q["withs"] == g["withs"], (q["withs"], g["withs"])
-    # what was looked at before the reload is not offered again: no stage's filled button is 'Open the results'
-    assert s["looked"] == s["reloaded"]["main"] and "Open the results" not in [x[1] for x in q["main"]], (s["looked"], q["main"])
+    # what was looked at before a reload is not offered again: with the node not run, its Run is the filled button before and
+    # after; with everything computed it is the last stage's 'Open the results' (the kit's rule), before and after
+    h = s["half"]
+    assert h["before"] == h["after"] == [["node", "Run node"]] and h["at"]["view"] == "results", h
+    assert all(re.search(r"Computed today at \d\d:\d\d, on this computer", x) for x in h["withs"][:2]) and "Not run" in h["withs"][2], h["withs"]
+    assert s["looked"] == q["main"] == [["node", "Open the results"]], (s["looked"], q["main"])
     # the estimate: a line, no record, the other steps' lines untouched
     c = s["cost"]
     assert c["value"]["problem"] is None and c["value"]["value"]["seconds"] > 0 and "Expected on this computer: about" in c["line"] and "Expected" not in c["other"], c

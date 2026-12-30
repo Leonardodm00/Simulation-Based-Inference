@@ -42,6 +42,7 @@ async function run() {
   const members = function (j) { return ev(function (i) { const h = __app.shell.host(); h.kit.select(h.kit.state().results.windows.subregions[i].members.map(function (e) { return 'e' + e; }), 'set'); }, j); };
   const choose = async function (u) { await ev(function (v) { const s = document.querySelector('[data-tour="subject"] select, select[data-tour="subject"]') || document.querySelector('.kt select'); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }, u);
     await until(function (v) { const h = __app.shell.host(); return h.kit.state().subject === v && !h._turning && h.state('windows', v); }, 'the recording ' + u, 20000, u); await sleep(400); };
+  const mains = async function () { await d.toView('settings'); await sleep(300); const m = await ev(function () { return Array.from(document.querySelectorAll('.kt-bdgo.main')).map(function (b) { return [b.closest('[data-tour^="stage-foot-"]').getAttribute('data-tour').replace('stage-foot-', ''), b.textContent.trim()]; }); }); await d.toView('results'); return m; };
   const LEFT = 'inference.left_out_subregions_by_recording', BINS = 'inference.summaries.bins';
   await page.goto(cfg.base + '/?token=' + encodeURIComponent(cfg.token) + '#/posteriors', { waitUntil: 'load' });
   await ready();
@@ -61,6 +62,8 @@ async function run() {
   await d.toView('results'); await click(T('preset-regions')); await has(['windows']); await members(1); await sleep(200); await click(T('tool-strip-put-back')); await until(function (k) { const h = __app.shell.host(); return !(h.stored[k] || []).length && !h._queue.size && !h._sending; }, 'the list empty', 15000, LEFT); await settled({ windows: 'stale' }, 'out of date again', SUBJ); S.out.cleared = (await file())[LEFT] || {}; await d.runStage('win');
   // ---- Run evaluation, then its results
   S.eval = { ran: await d.runStage('eval'), stages: await stages() }; await d.openResults('eval'); await has(REC); await sleep(400); S.eval.at = await at(); S.eval.local = await info('local'); S.eval.misspec = await info('misspec'); await shot('evaluation');
+  // ---- a reload with two stages looked at and the third not run: neither is offered again
+  S.half = { before: await mains() }; await page.reload({ waitUntil: 'load' }); await ready(); await has(REC); S.half.after = await mains(); S.half.withs = await withs(); S.half.at = await at();
   // ---- Run node, then its structure
   S.node = { ran: await d.runStage('node') }; await quiet(); S.node.stages = await stages(); await shot('settings_done'); await d.openResults('node'); await has(REC.concat(NODE)); await sleep(400); S.pairs = await info('pairs'); await shot('structure');
   await click(T('preset-verdict')); await sleep(400); S.ran = await ev(look); S.ran.marginals = await info('marginals'); S.ran.says = await status('marginals'); S.ran.withs = await withs(); await shot('ran');
@@ -68,7 +71,6 @@ async function run() {
   await click(T('preset-ensemble')); await sleep(400); await shot('ensemble');
   await click(T('preset-predictive')); await sleep(300); S.ppc = await status('ppc'); await shot('predictive'); await click(T('preset-verdict')); await sleep(300);
   // ---- a reload keeps the view and the results
-  const mains = async function () { await d.toView('settings'); await sleep(300); const m = await ev(function () { return Array.from(document.querySelectorAll('.kt-bdgo.main')).map(function (b) { return [b.closest('[data-tour^="stage-foot-"]').getAttribute('data-tour').replace('stage-foot-', ''), b.textContent.trim()]; }); }); await d.toView('results'); return m; };
   S.looked = await mains(); S.before = await at(); await page.reload({ waitUntil: 'load' }); await ready(); await has(REC.concat(NODE)); S.reloaded = Object.assign(await ev(look), { at: await at(), withs: await withs(), main: await mains() });
   // ---- the time of a step, asked for in the stage's list of steps: a line, no record
   await d.toView('settings'); await click(T('stage-steps-node')); await sleep(200);
