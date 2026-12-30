@@ -1,6 +1,6 @@
 {
  "frame": "Embeddings.dc.html",
- "data": "The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings of 4 subregions with 10 and 6 windows each, an embedding of 32 numbers); the synthetic project's embeddings exist only on the cluster.",
+ "data": "The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings: 4 subregions with 10 windows each, and 3 with 6, one more discarded and one electrode left out in Processing; an embedding of 32 numbers); the synthetic project's embeddings exist only on the cluster.",
  "tours": [
   {
    "id": "read",
@@ -195,7 +195,7 @@
      "title": "Run the comparison",
      "text": {
       "guided": "Then the second.",
-      "standard": "Then the second: its test flags the windows.",
+      "standard": "Then the second: its test says which windows, if any, are flagged.",
       "expert": "The count of flagged windows is no verdict; the test says how many a calibrated check would flag.",
       "author": "The count of flagged windows is no verdict; the test says how many a calibrated check would flag."
      },

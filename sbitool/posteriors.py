@@ -339,6 +339,16 @@ def _kept(centers, discarded, left_out):
                                 values={"subregions": len(centers)}) from exc
 
 
+def _probe(s):
+    """(probe, why_none) of the Session `s`: its `grid` as plain JSON and None, or None and the
+    reason in one line."""
+    from sbitool import session, windows
+    try:
+        return windows._jsonable(s.grid()), None
+    except session.SessionError as exc:
+        return None, _first_line(exc)
+
+
 def _compute_windows(ctx):
     """The windows given to the encoder and the NPE; no network is run here.
 
@@ -357,6 +367,13 @@ def _compute_windows(ctx):
     discarded_absent, left_out_absent those that are not; partition_of: the digest of E_r and the
     bundle's extraction (what the partition of r is formed with): two records of r with one digest
     number the same subregions.
+
+    `probe`: where EVERY electrode of r is (members of subregions, of none, and E_r), panels.grid's
+    {"rows", "cols": int, the numbers of rows and columns; "pitch_um": float [um] between two
+    neighbouring rows or columns, None when not known; "cell": {"<electrode id>": [row, column]},
+    0-based, the row along y and the column along x, in units of the pitch}; None when r has no
+    such place, `probe_why_none` then the reason in one line (None otherwise). A record written
+    before block E7 has neither key.
 
     t_b = min(`inference.span.end_s`, T_rec), T_rec the recording's duration [s] (None: T_rec):
     one span serves the whole project, so an end beyond a shorter recording is clipped, not
@@ -416,6 +433,7 @@ def _compute_windows(ctx):
     arrays = {"x": x[keep], "trace": np.asarray(tr["x"], dtype=np.float32)}
     arrays.update((k, ids[k][keep]) for k in session.WINDOW_KEYS)
     per = np.bincount(arrays["subregion"], minlength=len(subs)).tolist()
+    probe, why_none = _probe(s)
     summary = {"rec": ctx.subject, "n": int(keep.sum()), "n_span": int(whole.sum()),
                "n_sub": len(subs), "per_subregion": per,
                "T_rec": T_rec, "window_s": window_s, "fs_ifr_hz": fs, "W": W, "span_s": [a, e],
@@ -431,6 +449,7 @@ def _compute_windows(ctx):
                                    state=DISCARDED if q["center"] in discarded else
                                    LEFT_OUT if q["center"] in left_out else FED,
                                    n_windows=per[q["index"]]) for q in subs],
+               "probe": probe, "probe_why_none": why_none,
                "extraction_differs": _extraction_differs(ctx.cfg, b.manifest)}
     rep.finish()
     return arrays, summary, ()
@@ -1287,10 +1306,59 @@ def _absent_subregions(project, subject, cfg, s):
     return out
 
 
+# what an extraction fixes the partition with, beside the recording and E_r
+_PARTITION = ("n_subsets", "electrodes_per_subset", "mfr_threshold_hz", "mfr_max_hz")
+_DETECTION = ("detection", "preprocessing")
+
+
+def _known_centres(project, subject, manifest, now):
+    """The centres c_j of the recording's partition as a run of `windows` would form it now, from
+    the records alone, or None when none tells: no recording is opened here. `now`: the step's
+    parameters in force. The record `windows`, or else Processing's `win` (its subregions kept and
+    those discarded), if it was made from the same recording and E_r and with what the bundle's
+    extraction fixes the partition with; D_r, L_r and the span do not change it."""
+    inputs, ext = _recording_inputs(project, subject), manifest["extraction"]
+
+    def same(rec, names):
+        return rec is not None and all(rec["inputs"].get(n) == inputs[n] for n in names) and all(
+            rec["params"].get(k, []) == now[k] for k in (K_EXCLUDED, K_EXCLUDED_HERE))
+    rec = R.read_record(project, LAYOUT_ID, subject, "windows")
+    if same(rec, ("source", "model")):
+        return [q["center"] for q in rec["summary"]["subregions"]]
+    rec = R.read(project, "processing", subject, "win")
+    if not same(rec, ("source",)):
+        return None
+    # a recording of spike trains has no detection there, and the bundle's is not applied to it
+    theirs = rec["summary"]["extraction"]
+    names = _PARTITION + (_DETECTION if theirs.get("detection") is not None else ())
+    if any((theirs.get(k) or None) != (ext.get(k) or None) for k in names):
+        return None
+    return rec["arrays"]["sub_center"].tolist() + rec["summary"].get("dropped", [])
+
+
+def _none_left(project, subject, cfg, manifest):
+    """[the refusal "No subregion is left"] that a run of `windows` would raise with D_r and L_r as
+    they are now, `_kept`'s own with step "windows"; [] when it would not, or when no record tells
+    the partition (`_known_centres`): the run then refuses by itself."""
+    now = stepping.step_params(_step("windows"), cfg, subject)
+    if not (now[K_DISCARDED] or now[K_LEFT_OUT]):
+        return []
+    centres = _known_centres(project, subject, manifest, now)
+    if not centres:
+        return []
+    try:
+        _kept(centres, now[K_DISCARDED], now[K_LEFT_OUT])
+    except PosteriorsRefused as exc:
+        return [problem(exc.name, exc.line, exc.what, key=exc.key, values=exc.values,
+                        step="windows")]
+    return []
+
+
 def problems(project, subject, params=None):
     """[problems.problem] of the values in force, without running a step: what a run would refuse
     ("refuse"), what the existing records advise ("advise"), and the Processing settings that
-    differ from the model's extraction ("report": never applied). Of a recording also the centres
+    differ from the model's extraction ("report": never applied). Of a recording also "No subregion
+    is left" when its records tell the partition ("refuse", of the step `windows`), the centres
     listed in D_r and L_r that are no longer the centre of a subregion, known from its record
     `windows` when that is done ("advise"), and what `local` lacks in Network diagnostics
     ("advise": it stops that step alone, never the others)."""
@@ -1308,8 +1376,9 @@ def problems(project, subject, params=None):
         rec = R.read_record(project, LAYOUT_ID, subject, step)
         return None if rec is None else rec["summary"]
 
-    def advise(name, line, what, key=None, severity="advise", values=None):
-        out.append(problem(name, line, what, key=key, severity=severity, values=values))
+    def advise(name, line, what, key=None, severity="advise", values=None, step=None):
+        out.append(problem(name, line, what, key=key, severity=severity, values=values,
+                           step=step))
 
     if node is None:
         if b.manifest.get("extraction") is None:
@@ -1320,6 +1389,7 @@ def problems(project, subject, params=None):
                 advise("Processing differs from the model", "%s: %s here, %s in the model"
                        % (d["key"], _shown(d["project"]), _shown(d["bundle"])), "The windows are "
                        "cut with the model's value, not with Processing's.", d["key"], "report")
+            out += _none_left(project, subject, cfg, b.manifest)
         out += _absent_subregions(project, subject, cfg, summary("windows"))
         g = summary("gate")
         if g is not None and g["verdict"] == "above":
@@ -1331,14 +1401,15 @@ def problems(project, subject, params=None):
         if line is not None:
             advise(NAME_NO_LOCAL, line, "It compares the model with simulations held out from its "
                    "training: Network diagnostics loads or computes them, and its Expected "
-                   "coverage gives their credibility levels. The other steps do not need them.")
+                   "coverage gives their credibility levels. The other steps do not need them.",
+                   step="local")
         return out
     try:
         _group_calls(b, cfg)
     except PosteriorsRefused as exc:
         out.append(exc.as_problem())
     for line in _member_reasons(project, node, cfg):
-        advise(_step("node").name, line, "Run that step first.", severity="refuse")
+        advise(_step("node").name, line, "Run that step first.", severity="refuse", step="node")
     s = summary("sample")
     if s is not None:
         if not s["mixed"]:

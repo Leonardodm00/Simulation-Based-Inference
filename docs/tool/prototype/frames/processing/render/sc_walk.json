@@ -339,10 +339,32 @@
    "key": "Escape"
   },
   {
+   "name": "check-discarded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-trace-drop-region",
+   "wait": 600
+  },
+  {
+   "name": "check-taken-back",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-trace-take-back",
+   "wait": 500
+  },
+  {
+   "click": "tour:tool-trace-drop-region",
+   "wait": 300
+  },
+  {
+   "eval": "window.__dc.inst.kitSelect(['e148'],'set')",
+   "wait": 300
+  },
+  {
    "name": "check-excluded",
    "screenshot": true,
    "audit": true,
-   "click": "tour:tool-trace-exclude-region",
+   "click": "tour:tool-probe-exclude",
    "wait": 600
   },
   {
@@ -376,7 +398,7 @@
    "name": "set-excluded-row",
    "screenshot": true,
    "audit": true,
-   "eval": "window.__dc.inst.kitSetPhase('settings',{param:'excluded_electrodes'})",
+   "eval": "window.__dc.inst.kitSetPhase('settings',{param:'dropped_here'})",
    "wait": 500
   },
   {
@@ -395,7 +417,18 @@
    "wait": 2500
   },
   {
-   "eval": "window.__dc.inst._setParam('excluded_electrodes',[])"
+   "name": "check-again-regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-trace-regions",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('excluded_here',[]);c._setParam('dropped_here',[]);return 1})()",
+   "wait": 200
   },
   {
    "name": "bar-back",
@@ -405,7 +438,8 @@
    "wait": 500
   },
   {
-   "eval": "window.__dc.inst._setParam('excluded_electrodes',[])"
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('excluded_here',[]);c._setParam('dropped_here',[]);return 1})()",
+   "wait": 200
   },
   {
    "eval": "window.__dc.inst.kitSetPhase('settings',{})",

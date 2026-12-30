@@ -11,7 +11,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 
 | File | What it is |
 |---|---|
-| `emb_data.py` | The seeded script (seed 20261201): the embeddings (d = 32; 800 held-out simulations; `culture_01`, 4 subregions x 10 windows, the open recording; `culture_02`, 4 x 6), for each recording with the simulations alone the projections (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)) and the other recording on the linear axes, the witness's own plane, the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. `--pipeline` compares that reference with the pipeline's own functions (relative 1e-9). Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
+| `emb_data.py` | The seeded script (seed 20261201): the embeddings (d = 32; 800 held-out simulations; `culture_01`, 4 subregions x 10 windows, the open recording; `culture_02`, 3 x 6: its partition's first subregion is discarded and one electrode left out), for each recording with the simulations alone the projections (PCA, the contrast axes, t-SNE at perplexity 10, 20, 30, 40, 50 (the parameter accepts only these: `stepOnly`)) and the other recording on the linear axes, the witness's own plane, the model read from the kit's shared `placeholder_model.json` (23 parameters, GD11), for four examples; and the REFERENCE of every number at the default parameters, computed in Python. `--pipeline` compares that reference with the pipeline's own functions (relative 1e-9). Writes `data/emb_data.json` and `data/emb_ref.json` under the output folder. |
 | `emb_layout.js` | `kitLayout(kit)`: seven panels (Map, Discrepancy test, Effective rank, Path in time, Nearest simulations, Witness, Null-referenced map), ten parameters under `embeddings.*`, five run steps; in marked blocks the illustrative computations, with the pipeline's estimators. |
 | `gen_emb.py` | Calls `kit_build.build` and writes `Embeddings.dc.html`. |
 | `make_tours.py` | Writes `embeddings.tours.json`, `embeddings.md` and their copies in `../tours/`; with `--page` the application's tours instead (`sbitool/web/pages/src/embeddings/tours.json`). |
@@ -31,6 +31,19 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
 - Each step has `icon`, `about` and `brief`, each parameter `short` (`BOARD` and `SHORT` in `emb_layout.js`).
 - No stage has a `guide`: nothing has to be done on the pictures before going on. No tool declares `sets`: nothing is discarded here.
 - The parameters, their keys and their defaults are unchanged.
+
+## What Processing has set aside (SPEC, block V4b; 2026-12-30)
+
+- A subregion is named and coloured by its index in the recording's partition BEFORE any removal (`win[].c`, the engine's `subregion`;
+  colour `S.C.subregion(c + 1)`, as in Posteriors): with S1 discarded the others are S2, S3 and S4 everywhere (path, map, list, navigator).
+- The value of `load` holds three lists of electrodes: `centres` (the centre of each subregion that is left, in the order of the indices),
+  `dropped` (the centres of those discarded) and `excluded` (the electrodes left out). The data file holds them, and `subregion` per window,
+  under these names (`meta.recs`).
+- The card "Map", which stands beside every preset, opens with the row "Windows: 3 of 4 subregions, 1 electrode left out"; the row is not
+  there when nothing is set aside. Which subregion was discarded stands in the information of Map and of Path in time.
+- Both are set in Processing: there is no control here, and no link, because the kit has no 'Change in Processing'.
+- "Subregion" of the path: where the one chosen is not in the recording shown, the first that is left stands in for it, in the list too.
+- `culture_01` is whole; `culture_02` has its first subregion discarded and one electrode left out.
 
 ## The drawings and the illustrative data (SPEC, blocks 98 to 102, C1 to C8; commit A of block 102, 2026-12-22)
 
@@ -67,7 +80,7 @@ The ids of the two advices are
 
 One visible change per line; [default]: built on the first option of a question the user has not answered.
 
-- The recordings have subregions (4 x 10 and 4 x 6 windows; 51.2 and 30.72 s): names "window 3 of S2", the strip's height the largest
+- The recordings have subregions (4 x 10 and 4 x 6 windows [corrected 2026-12-30: 3 x 6, see 'What Processing has set aside']; 51.2 and 30.72 s): names "window 3 of S2", the strip's height the largest
   distance over the subregions at each time.
 - Each recording is projected with the simulations alone.
 - The kernel's bandwidths are multiples of the median distance among the reference embeddings alone (they pooled every row).

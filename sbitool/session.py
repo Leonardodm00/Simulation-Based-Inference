@@ -293,6 +293,15 @@ class Session:
                "preprocessing_applied": copy.deepcopy(self._preprocessing_applied)}
         return _jsonable(out)
 
+    def grid(self):
+        """panels.grid of the recording (block E7): {"rows", "cols", "pitch_um",
+        "cell": {electrode id: [row, column]}}, every electrode of the recording,
+        excluded or not. SessionError when it has no place on a grid."""
+        try:
+            return panels.grid(self._recording)
+        except panels.PanelsError as exc:
+            raise SessionError(_one_line(exc)) from exc
+
     def spikes(self, t0=None, t1=None, electrodes=None):
         """{electrode id: [spike times, s, sorted]} with t0 <= t < t1."""
         t0, t1 = self._span(t0, t1)

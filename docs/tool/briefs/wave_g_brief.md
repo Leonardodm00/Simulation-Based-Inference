@@ -13,7 +13,7 @@ Each analysis is designed as a self-contained frame (`docs/tool/prototype/frames
 5. The kit's README (`frames/shared/kit/README.md`), sections (13) and (16) to the end, for what the kit asks of a host.
 
 ## What G0's implementer listed for you
-1. Make your own frames folder for the suites: `/home/claude/work/g0/make_frames.sh <your worktree> /home/claude/work/gateX1 <a NEW folder under /home/claude/work/<your block>/>`; give it to the suites as `SBITOOL_FRAMES_BUILD`.
+1. Make your own frames folder for the suites: `/home/claude/work/g0/make_frames.sh <your worktree> /home/claude/work/gateX1 <a NEW folder under /home/claude/work/<your block>/>`; give it to the suites as `SBITOOL_FRAMES_BUILD`. Run the script WITHOUT `flock`: it takes `/tmp/heavy.lock` itself for each generator, and under an outer `flock` it waits on itself for ever while holding the lock against everybody (this happened on 2026-12-30). If a run was interrupted, give it another new folder.
 2. Rebuild the page's tours with the layout's `make_tours.py --page`; correct the counts and action names in the build test.
 3. Bring the adapter to the frame's present steps and data.
 4. A setting kept per recording: `perRecording: {<frame's id>: <configuration key>}` in the adapter; take its id out of the suite's list of rows without a control.

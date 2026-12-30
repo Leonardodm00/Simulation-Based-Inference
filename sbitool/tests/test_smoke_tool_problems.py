@@ -19,6 +19,14 @@ def main():
     ok("TP1 problem dict", p == {"severity": "refuse", "name": "No recording",
                                  "line": "batch1/a", "what": "The file is missing.",
                                  "key": "a.b"})
+    q = problem("Node", "a: Posterior draws not run", "Run that step first.", step="node")
+    ok("TP1b a problem names its step only when one is given (block 107e, item 35)",
+       q["step"] == "node" and q["key"] is None and "step" not in p)
+    try:
+        problem("n", "l", "w", step="")
+        ok("TP1c an empty step refused", False)
+    except ValueError:
+        ok("TP1c an empty step refused", True)
     try:
         problem("n", "l", "w", severity="fatal")
         ok("TP2 unknown severity refused", False)
