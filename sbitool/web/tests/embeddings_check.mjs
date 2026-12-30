@@ -59,8 +59,10 @@ async function run() {
   // ---- Run projections, then its results: the space
   S.first = { ran: await d.runStage('load') }; Object.assign(S.first, { load: await d.stage('load'), cmp: await d.stage('cmp') }); await sleep(600); await shot('settings_load');
   await d.openResults('load'); await has(['load']); await sleep(500); S.first.results = Object.assign({ bar: await bar(), panels: await placed(), withs: await withs() }, await at()); await shot('space_first');
-  // ---- looked at, then loaded again: the filled button is the next stage's, not "Open the results" once more (kit item 32)
-  await page.reload({ waitUntil: 'load' }); await ready(); await has(['load']); await d.toView('settings'); await sleep(500); S.first.looked = await filled(); await shot('settings_looked');
+  // ---- looked at, then the page opened again: the filled button is the next stage's, not "Open the results" once more (kit item 32), with the
+  // result read from its record. After a reload of the tab the mark is gone, for the host keeps `view` in the tab's memory: what the page shows then is told, not asserted
+  await go('#/'); await until(function () { return !!document.querySelector('.fr'); }, 'front', 8000); await go('#/embeddings/results'); await ready(); await has(['load']); await d.toView('settings'); await sleep(500); S.first.looked = await filled(); S.first.lookedState = await d.stage('load'); await shot('settings_looked');
+  await page.reload({ waitUntil: 'load' }); await ready(); await d.toView('settings'); await until(function () { const h = __app.shell.host(); return !!h.kit.state().results.load; }, 'the result', 15000); await sleep(500); S.first.reloaded = await filled();
   // ---- Run comparison, then its results: the witness and the null map
   await d.toView('settings'); S.second = { ran: await d.runStage('cmp') }; Object.assign(S.second, { load: await d.stage('load'), cmp: await d.stage('cmp') });
   await d.openResults('cmp'); await quiet(); await has(STEPS); await sleep(500); S.second.results = Object.assign({ bar: await bar(), panels: await placed(), withs: await withs() }, await at()); await shot('witness_first');

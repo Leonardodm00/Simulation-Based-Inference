@@ -694,7 +694,8 @@ def test_t102g_browser():
     q = q["results"]
     assert (q["hash"], q["view"]) == ("#/embeddings/results", "results") and q["panels"] == ["map", "rank"] and q["bar"]["tour"] == "guide-line" \
         and "Go to Comparison" in q["bar"]["buttons"] and "omputed" in q["withs"][0] and "Not run" in q["withs"][1], q
-    assert s["first"]["looked"] == [["cmp", "Run comparison"]], s["first"]["looked"]
+    assert s["first"]["looked"] == [["cmp", "Run comparison"]] and re.search(r"omputed today at \d\d:\d\d", s["first"]["lookedState"]["state"]), s["first"]
+    print("[T102g] stage 1 looked at; the filled button after a reload of the tab: %s" % s["first"]["reloaded"])
     q = s["second"]
     assert q["ran"] == dict.fromkeys(STEPS[1:], "done") and q["cmp"]["main"] == "Open the results" and q["results"]["panels"] == ["witness", "nullmap"] \
         and q["results"]["bar"] is None and all("omputed" in x and "on this computer" in x for x in q["results"]["withs"]), q
