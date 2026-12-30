@@ -238,6 +238,9 @@ need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure A
   // each form of the count, from the values alone
   const E = c._results().load, say = q => { const S = c._S(); return L.cards[0].rows(Object.assign({}, S, { results: Object.assign({}, S.results, { load: Object.assign({}, E, q) }) })).filter(x => x.text).map(x => x.text).join('|'); };
   [[{ dropped: [], excluded: [] }, ''], [{ dropped: null, excluded: null }, ''], [{ dropped: undefined, excluded: undefined, centres: undefined }, ''], [{ dropped: [] }, '1 electrode left out'], [{ dropped: [], excluded: [3, 4] }, '2 electrodes left out'], [{ excluded: [] }, '3 of 4 subregions'], [{ centres: [9], dropped: [1, 2, 3], excluded: [7, 8] }, '1 of 4 subregions, 2 electrodes left out'], [{ centres: null, excluded: [] }, '1 subregion discarded']].forEach(q => need(say(q[0]) === q[1], 'V4b: ' + JSON.stringify(q[0]) + ' reads \'' + q[1] + '\': ' + say(q[0])));
+  // block G5b's finding: a record without centres (written before block E7) never says that the others keep their numbers
+  { const S = c._S('path'), old = Object.assign({}, S, { results: Object.assign({}, S.results, { load: Object.assign({}, E, { centres: null }) }) }), t = L.panels.find(p => p.id === 'path').info.result(old);
+    need(/Discarded in Processing: 1 subregion; run Projections again to see the others under their own numbers\./.test(t) && !/keep their numbers/.test(t), 'V4b: a record without centres says nothing of the numbers kept: ' + t.slice(-160)); }
   need(!(c._cbErr || []).length, 'V4b: no callback error ' + (c._cbErr || [])[0]); }
 // no sentence of the page's tours states a fact of these data: they are built from the frame's (make_tours.py)
 { const T = JSON.parse(require('child_process').execFileSync('python3', ['-B', '-c', 'import json, make_tours; print(json.dumps(make_tours.page_tours()))'], { cwd: __dirname, encoding: 'utf8' })), n = [];
