@@ -179,6 +179,8 @@ def test_t101a_build():
     with mock.patch("builtins.print"):
         assert BP.main(["--check", "posteriors"]) == 0
     assert "@illustrative" not in text and ".dc.html" not in text
+    # this recording's list, declared (the host would find it by its row's kind and its equal id: no behaviour differs without it)
+    assert "perRecording: { left_out_here: '%s' }" % PO.K_LEFT_OUT in text
     for name in ("windowDraws", "mixture(", "cond2", "postCore", "nodeDraws", "FRAME_HOST = {", "problemsHere", "COSTS",
                  "placeholder_model", "g_AMPA", "DIV21", "illustrative generator"):
         assert name not in text, name
