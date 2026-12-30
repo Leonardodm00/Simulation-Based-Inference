@@ -16,7 +16,10 @@ Notation
     m         the network shown, MEMBER = 0; M the ensemble's networks
     d         the embedding's size; every z a row of R^d
     n         the recording's windows, j = 1..n; z_j the embedding of window j
-    g(j)      the subregion of window j; R the subregions with a window
+    g(j)      the subregion of window j: its index 0 .. C - 1 in the recording's
+              partition of C subregions BEFORE any is discarded, the number that
+              Processing and Posteriors give it (blocks E2, E7); R the subregions
+              with a window
     Z_real    (n, d) the rows z_j of network m
     Z_ref, Z_rank, Z_null   (N_ref, d), (N_rank, d), (N_null, d): network m's
               rows of the model file's gate sets, whose simulated networks are
@@ -184,30 +187,37 @@ def _inputs(project, subject):
 def _windows(entry, manifest, cfg):
     """The recording cut by the bundle's extraction: {"windows" (n, W) f4, "ids",
     "T_rec" [s], "window_s" [s], "excluded", "excluded_absent", "dropped",
-    "drop_absent"}.
+    "drop_absent", "subregion", "centres"}.
 
     entry: the project's listing of the recording r; cfg: the configuration in
     force, from which toolconfig.exclusions gives what r leaves out: the
-    electrodes E_r ("excluded") before the partition, the subregions whose
-    centre is in D_r after it (windows.subregions(exclude=, drop=)).
+    electrodes E_r ("excluded") before the partition (windows.subregions(exclude=)),
+    the windows of the subregions whose centre is in D_r after it, as Posteriors
+    removes them (windows.kept_subregions on the partition's centres, block E2).
     excluded_absent: the ids of the project's list r does not hold; "dropped":
     the centres of the subregions removed; drop_absent: the ids of D_r that are
-    no centre. ids["subregion"] numbers the subregions that are LEFT."""
+    no centre. ids["subregion"] is j, the subregion's index in the partition before
+    the removal (block E7); "subregion" and "centres", two lists of one length, the
+    indices j of the subregions kept, increasing, and the ids of their centre
+    electrodes."""
     from sbitool import recordings
     from sbitool import windows as WIN
     W = int(manifest["W"])
     try:
         r = WIN.from_file(manifest, entry["path"], entry["adapter"], dict(entry["options"]))
         rec, x, fs = r["recording"], r["x"], r["fs_ifr_hz"]
-        win, ids = r["windows"], r["ids"]
+        win, ids, subs = r["windows"], r["ids"], r["subregions"]
         left_out = toolconfig.exclusions(cfg, entry["subject"], rec.spikes)
-        out, drop, drop_absent = left_out["excluded"], left_out["dropped"], ()
-        if out or drop:
+        out, drop = left_out["excluded"], left_out["dropped"]
+        if out:
             ext = manifest["extraction"]
-            subs = WIN.subregions(rec, ext, exclude=out, drop=drop)
-            drop_absent = subs.drop_absent
+            subs = WIN.subregions(rec, ext, exclude=out)
             x, fs = WIN.traces(rec, subs, ext)
             win, ids = WIN.cut(x, W, fs)
+        centres = [int(s.center) for s in subs]
+        kept, drop_absent = WIN.kept_subregions(centres, drop)
+        keep = np.isin(ids["subregion"], kept)
+        win, ids = win[keep], {k: v[keep] for k, v in ids.items()}
     except WIN.NoWindow as exc:
         # from_file's message is the only place that gives K
         k = re.search(r"K = (\d+)", str(exc))
@@ -230,7 +240,8 @@ def _windows(entry, manifest, cfg):
     return {"windows": win, "ids": ids, "T_rec": float(rec.duration_s),
             "window_s": W / float(fs), "excluded": out,
             "excluded_absent": left_out["excluded_absent"],
-            "dropped": sorted(set(drop) - set(drop_absent)), "drop_absent": list(drop_absent)}
+            "dropped": sorted(set(drop) - set(drop_absent)), "drop_absent": drop_absent,
+            "subregion": kept, "centres": [centres[j] for j in kept]}
 
 
 def _no_window(W, K):
@@ -311,7 +322,15 @@ def _reporter(ctx, *stages):
 
 def _compute_load(ctx):
     """The windows, their embeddings by every network, the projections of
-    network MEMBER's with the simulations, the effective ranks."""
+    network MEMBER's with the simulations, the effective ranks.
+
+    The array `subregion` (n,) i8 is g(j). In the summary, `subregion` (a list of R
+    integers, increasing) the indices g of the subregions kept and `centres` (a list
+    of R electrode ids) their centres: centres[i] is that of subregion[i]. The
+    partition had R + len(`dropped`) subregions. A record written before block E7
+    has neither list, and its array numbers the subregions that were LEFT: the same
+    numbers when its `dropped` is empty, others when not. It stays done; no step
+    here reads more of the array than which windows share a subregion."""
     from sbitool import bundle as bundle_mod
     from sbitool import model
     b = _bundle(ctx.project)
@@ -376,7 +395,8 @@ def _compute_load(ctx):
                "contrast_is_pca": ax["contrast_is_pca"], "trust": trust,
                "rank_sim": rank_sim, "rank_real": rank_real, "extraction": man["extraction"],
                "excluded": w["excluded"], "excluded_absent": w["excluded_absent"],
-               "dropped": w["dropped"], "drop_absent": w["drop_absent"]}
+               "dropped": w["dropped"], "drop_absent": w["drop_absent"],
+               "subregion": w["subregion"], "centres": w["centres"]}
     rep.finish()
     return arrays, summary, ()
 
@@ -587,7 +607,9 @@ def _compute_nullmap(ctx):
     family-wise thresholds of max(-g) and max(g) at witness.level; n_neg, n_pos the
     cells with obs < -t_neg, obs > t_pos; subregions: each group's mean value over
     the window choices and its flag, value < -point_t_neg; with the recording as one
-    group a single entry, whose `subregion` is None. No verdict is taken from the map:
+    group a single entry, whose `subregion` is None; with its subregions as groups
+    `subregion` is g and the summary has `centres`, the `load` record's (None from a
+    record written before block E7). No verdict is taken from the map:
     its plane is fitted on the recording too, so well-specified recordings have marked
     cells more often than 1 - level (see NULLMAP_GROUPS)."""
     rep = _reporter(ctx, "maps")
@@ -624,7 +646,10 @@ def _compute_nullmap(ctx):
                                              zip(f["group_names"], f["group_v"],
                                                  f["group_flag"])]}
             rep.update(advance=1)
-        return arrays, dict(spaces, rec=ctx.subject, member=MEMBER, groups=NULLMAP_GROUPS), pngs
+        summary = dict(spaces, rec=ctx.subject, member=MEMBER, groups=NULLMAP_GROUPS)
+        if not one:
+            summary["centres"] = ctx.need("embeddings", "load")["summary"].get("centres")
+        return arrays, summary, pngs
 
     out = _with_figures(ctx, draw)
     rep.finish()

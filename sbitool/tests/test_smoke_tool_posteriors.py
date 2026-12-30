@@ -65,6 +65,13 @@ Checks
     test_te2_states       (block E2) a recording's lists make that recording's steps stale only; a
                           record written before the block is done while the lists are empty
     test_te2_nodes        (block E2) a node on a removed subregion, and one on a kept one
+    test_te7_foreseen     (block E7) problems() gives the refusal "No subregion is left" that the
+                          run gives, word for word, of the step `windows`, from the record
+                          `windows` or Processing's `win`, no recording opened; nothing
+                          where no record tells
+    test_te7_probe        (block E7) the record's `probe` = panels.grid of the recording, excluded
+                          electrodes too; positions alone; no lattice: None and the reason; a record
+                          written before the block
     test_t89n_coarse      (ruling P15) sci/coarse's node code gives the same best vector and J_n on
                           the same windows and draws. SKIP unless SCI_COARSE=<a checkout of it>
 
@@ -79,6 +86,7 @@ Not run here: a real recording, the cluster, a full-length sample on real flows 
 Pure ASCII, LF only.
 """
 
+import dataclasses
 import math
 import os
 import shutil
@@ -1529,6 +1537,118 @@ def test_te2_states():
         "%s: not recorded, now [6]" % PO.K_LEFT_OUT]}
 
 
+def _foreseen(prj, params=None):
+    """problems()' refusals named "No subregion is left", no recording being opened."""
+    from sbitool import recordings, session
+    with mock.patch.object(session, "Session", lambda *a, **k: 1 / 0), \
+            mock.patch.object(recordings, "read", lambda *a, **k: 1 / 0):
+        return [p for p in PO.problems(prj, A1, params) if p["name"] == "No subregion is left"]
+
+
+def test_te7_foreseen():
+    from sbitool import processing
+    from sbitool.embeddings import model_values
+    prj = clone("te7")
+    with three() as t:
+        _r, _a, q0 = _windows(prj)
+        cen = [v["center"] for v in q0["subregions"]]
+
+        def values(D=(), L=(), who=A1):
+            return {PO.K_DISCARDED: {who: list(D)}, PO.K_LEFT_OUT: {who: list(L)}}
+
+        def refusals():
+            """Every way to remove all: foreseen as the run refuses it."""
+            for D, L, key in ((cen, [], PO.K_DISCARDED), (cen, cen, PO.K_DISCARDED),
+                              ([], cen, PO.K_LEFT_OUT), (cen[:1], cen[1:], PO.K_LEFT_OUT),
+                              (cen[1:], cen[:2] + [77], PO.K_LEFT_OUT)):
+                p = values(D, L)
+                exc = refused(lambda: PO.run(prj, A1, "windows", p), "No subregion is left")
+                assert _foreseen(prj, p) == [dict(exc.as_problem(), step="windows")], (D, L)
+                assert (exc.key, exc.as_problem()["severity"]) == (key, "refuse")
+        refusals()
+        for p in (None, values(cen[:1], cen[:2]), values(cen, cen, A2), values([77], [78, 79, 80])):
+            assert _foreseen(prj, p) == [], p
+        # the file's lists too, and the span does not matter
+        TC.set_value(prj, PO.K_LEFT_OUT, {A1: cen})
+        assert len(_foreseen(prj)) == len(_foreseen(prj, {PO.K_START: q0["window_s"]})) == 1
+        TC.set_value(prj, PO.K_LEFT_OUT, {})
+        # other electrodes excluded: the record's partition is not the one a run would form
+        assert _foreseen(prj, dict(values(cen), **{PO.K_EXCLUDED_HERE: {A1: [cen[0]]}})) == []
+        assert _foreseen(prj, dict(values(cen), **{PO.K_EXCLUDED: [cen[0]]})) == []
+        # a record written before block E2 names the centres as well
+        _as_before_e2(prj, A1)
+        refusals()
+        # no record `windows`: nothing tells; then Processing's, one subregion discarded in it
+        for ext in ("json", "npz"):
+            os.remove(os.path.join(R.record_dir(prj, "posteriors", A1), "windows." + ext))
+        assert _foreseen(prj, values(cen)) == []
+        same_as = model_values({"extraction": t.ext, "W": q0["W"]})
+        for step in ("filt", "ref", "det", "win"):
+            processing.run(prj, A1, step, dict(same_as, **{PO.K_DISCARDED: {A1: cen[1:2]}}))
+        assert PO.read(prj, A1, "windows") is None
+        refusals()
+        assert _foreseen(prj, values(cen[:2])) == []
+        # Processing's partition is another than the model's
+        processing.run(prj, A1, "win", dict(same_as, **{
+            "processing.extraction.n_subsets": 2}))
+        two = processing.read(prj, A1, "win")["arrays"]["sub_center"].tolist()
+        assert _foreseen(prj, values(two + cen)) == []
+
+
+def test_te7_probe():
+    from sbitool import panels, session
+    c, prj = ctx(), clone("te7p")
+    s = session.Session(c.model, os.path.join(c.data, "A1"), "ptrain", c.options)
+    rec, ids = s._recording, {q["id"] for q in s.describe()["recording"]["electrodes"]}
+    out = sorted(ids)[:1]
+    r, _a, q = _windows(prj, K_EXCLUDED=out)
+    g = panels.grid(rec)
+    assert q["excluded"] == out and q["probe_why_none"] is None
+    assert q["probe"] == {"rows": g["rows"], "cols": g["cols"], "pitch_um": g["pitch_um"],
+                          "cell": {str(e): rc for e, rc in g["cell"].items()}}
+    assert {int(e) for e in q["probe"]["cell"]} == ids > {m for v in q["subregions"]
+                                                         for m in v["members"]}
+    W, B = c.options["grid_width"], c.options["index_base"]
+    assert all(q["probe"]["cell"][str(e)] == list(divmod(e - B, W)) for e in ids)
+    assert (q["probe"]["cols"], q["probe"]["pitch_um"]) == (W, c.options["pitch_um"])
+    pitch = float(c.options["pitch_um"])
+
+    def placed(shift):
+        """The session on the same recording with positions [um] in the place of its grid, one
+        electrode moved by `shift` um: within the extractor's tolerance (1 um), not panels'."""
+        class Session(session.Session):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                pos = {e: (cc * pitch, rr * pitch) for e, (rr, cc) in g["cell"].items()}
+                e = max(pos)
+                pos[e] = (pos[e][0] + shift, pos[e][1])
+                self._recording = dataclasses.replace(self._recording, grid=None,
+                                                      positions_um=pos)
+        with mock.patch.object(session, "Session", Session):
+            return _windows(prj, K_EXCLUDED=out)
+    r1, _a, q1 = placed(0.0)
+    assert q1["probe"]["cell"] == {str(e): [rc[0] - min(v[0] for v in g["cell"].values()),
+                                            rc[1] - min(v[1] for v in g["cell"].values())]
+                                   for e, rc in g["cell"].items()}
+    assert q1["probe"]["pitch_um"] == pitch and q1["probe_why_none"] is None
+    r2, _a, q2 = placed(0.5)
+    assert q2["probe"] is None and "its positions are not a lattice" in q2["probe_why_none"] and \
+        "\n" not in q2["probe_why_none"], q2["probe_why_none"]
+    assert all(bits(r["arrays"][k], x["arrays"][k]) for x in (r1, r2) for k in r["arrays"])
+    # a record written before the block: done, without the two fields, and what follows runs on it
+    _windows(prj)
+    r = R.read(prj, "posteriors", A1, "windows")
+    R.write(prj, "posteriors", A1, "windows", r["arrays"], {
+        k: v for k, v in r["summary"].items() if not k.startswith("probe")}, r["params"],
+        r["inputs"], r["needs"], "local", r["timing"])
+    assert PO.state(prj, A1, "windows")["state"] == "done"
+    assert not {"probe", "probe_why_none"} & set(PO.read(prj, A1, "windows")["summary"])
+    PO.run(prj, A1, "draws")
+    assert PO.state(prj, A1, "draws")["state"] == "done"
+    print("[TE7] %d electrodes on %d x %d, pitch %g um; no lattice: %s"
+          % (len(ids), g["rows"], g["cols"], pitch, q2["probe_why_none"]))
+
+
 def test_te2_nodes():
     """A node on a removed subregion, and one on a subregion that is kept."""
     prj, p = clone("te2n"), {PO.K_FLAGGED: False, PO.K_CANDIDATES: 5}
@@ -1567,7 +1687,8 @@ def test_te2_nodes():
               np.array_equal(d["draws"], d0["draws"][2:]), bits(d["z"], d0["z"][:, 2:])))
 
 
-CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith(("test_t89", "test_te2"))]
+CHECKS = [(n, f) for n, f in sorted(globals().items())
+          if n.startswith(("test_t89", "test_te2", "test_te7"))]
 
 
 def main():
