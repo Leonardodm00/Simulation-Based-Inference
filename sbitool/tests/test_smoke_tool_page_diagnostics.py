@@ -561,6 +561,7 @@ def test_t100g_browser():
     obs, base, said, tours = _drive(prj, folder, second)
     s = obs["steps"]
     # a new project: Settings; the first stage's button is the card's, the two others wait for it
+    # (the refusal stands on every stage: G3's finding 3, the engine's problem names no step yet)
     q = s["empty"]
     assert q["errors"] == [] and (q["hash"], q["view"]) == ("#/diagnostics", "settings") and [
         "No held-out arrays", "refuse", "load the evaluation or give a held-out bank"] in q["problems"], q
@@ -601,10 +602,12 @@ def test_t100g_browser():
     assert len(s["flags"]) == 3 and all("lagged" in x[1] for x in s["flags"]), s["flags"]
     assert "below the diagonal" in s["why"] and "too narrow" in s["info"], (s["why"], s["info"])
     assert s["ranEnc"] == dict(dict.fromkeys(enc, "done"), replicate="not_run") and s["enc"]["main"] == ["Open the results"], s["enc"]
-    # a loaded evaluation is the engine's route "hpc" (diagnostics.load_evaluation): it was computed on the cluster
+    # G3's finding 2, carried to an engine block: a loaded evaluation has the engine's route "hpc" (diagnostics.load_evaluation),
+    # so the words are these for a folder of this computer too; they are the present text, not the wanted one
     def made(withs):
-        return len(withs) == 3 and withs[0].startswith("Held-out set: Loaded, from a job on the cluster") and all(
-            w.startswith("%s: Computed" % n) and "on this computer" in w for n, w in zip(("NPE", "Encoder"), withs[1:]))
+        return len(withs) == 3 and all(re.match(r"%s today at \d\d:\d\d, %s\." % x, w) for x, w in zip(
+            (("Held-out set: Loaded", "from a job on the cluster"), ("NPE: Computed", "on this computer"),
+             ("Encoder: Computed", "on this computer")), withs))
     assert (s["encResults"]["view"], s["encResults"]["preset"]) == ("results", "encoder") and made(
         s["encResults"]["withs"]), s["encResults"]
     # every panel is in a preset; every one is drawn but the replicate check, which one window per network cannot serve
@@ -630,6 +633,18 @@ def test_t100g_browser():
     assert (b["hash"], b["view"]) == ("#/diagnostics/results", "results") and len(b["pictures"]) == 4 and sorted(
         a["pictures"]) == sorted(b["pictures"]) and sorted(a["results"]) == sorted(b["results"]), (a, b)
     assert made(b["withs"]), b["withs"]
+
+    def clock(ran, stage):                      # the end of the newest record of a stage, as the page writes it
+        return time.strftime("%H:%M", time.localtime(max(ran[k][1] for k in stage if k in ran) / 1000.0))
+    stages = (STEPS[:1], npe, enc)
+    assert b["times"] == [clock(s["ran"], g) for g in stages], (b["times"], s["ran"])
+    q = s["looked"]                             # the NPE's results were looked at, the encoder's checks not run
+    assert q["times"] == [clock(q["ran"], g) for g in stages[:2]] + [None] and q["timesBefore"][0] == q["times"][0], q
+    assert q["before"] == q["back"] == ["Run encoder"], q
+    # G3b's finding, the HOST's: what was looked at (`opened`) is told to the host in `view`, which keeps it in this tab's memory
+    # (kit_host.js newStore), so a reload of the browser loses it and "Open the results" is the main button again. Wanted, once
+    # the host keeps it: ["Run encoder"], as after the front page
+    assert q["reloaded"] == ["Open the results"], q
     assert set(s["ran"]) == set(STEPS[:-1])
     for k in STEPS[:-1]:
         rec = R.read(prj, "diagnostics", None, k)
@@ -641,6 +656,8 @@ def test_t100g_browser():
     assert q["tour"] == "changed-bar" and q["text"] == "1 setting changed" and "Put the settings back" in q["buttons"] and (
         s["putBack"] is None or s["putBack"]["tour"] != "changed-bar"), (q, s["putBack"])
     assert s["bins"] == 16 and want["sbc"]["B"] == 16
+    assert "prevents the run" in s["splitText"] and "cannot be written" not in s["splitText"], s["splitText"]
+    assert "cannot be written" in s["splitCluster"] and "prevents the run" not in s["splitCluster"], s["splitCluster"]
     assert "the evaluation holds the report split only" in s["splitText"] and "Use the test split" in s["splitText"], s["splitText"]
     assert s["splitFixed"] == "test" and [p for p in s["split"]["problems"] if p[1] == "refuse"], s["split"]["problems"]
     assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in tours] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]

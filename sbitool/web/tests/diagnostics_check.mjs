@@ -28,12 +28,15 @@ const now = function () { return d.ev(function () {
   const h = __app.shell.host(), K = h.kit.state(), txt = function (e) { return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, q = function (s) { return document.querySelector(s); }, qa = function (s) { return Array.from(document.querySelectorAll(s)); };
   return { hash: location.hash, view: K.phase, errors: h.errors, results: Object.keys(K.results), problems: h.L.problems(K).map(function (p) { return [p.name, p.severity, p.line]; }), pictures: qa('.kt canvas[aria-label]').map(function (c) { return c.getAttribute('aria-label'); }),
     main: qa('[data-tour="settings-view"] .kt-bdgo.main').map(txt), card: txt(q('[data-tour="card-heldout"]')), cardButtons: qa('[data-tour="card-heldout"] button').map(txt), withs: qa('[data-tour^="change-settings-"]').map(function (b) { return b.getAttribute('aria-label'); }),
+    times: qa('[data-tour^="with-stage-"]').map(function (e) { const m = /(\d\d:\d\d)$/.exec(txt(e)); return m ? m[1] : null; }),
     preset: h.store.view.diagnostics && h.store.view.diagnostics.preset, bar: (function (b) { return b && { tour: b.getAttribute('data-tour'), text: txt(b.querySelector('.kt-rbt')), buttons: Array.from(b.querySelectorAll('.kt-btn')).map(txt) }; })(q('[data-tour="changed-bar"], [data-tour="guide-line"]')) }; }); };
 // the board: every stage, and the step that holds the card
-const board = async function () { const o = await now(); o.stages = { data: await d.stage('data'), npe: await d.stage('npe'), enc: await d.stage('enc') };
+const board = async function () { await d.toView('settings'); const o = await now(); o.stages = { data: await d.stage('data'), npe: await d.stage('npe'), enc: await d.stage('enc') };
   o.circles = await d.ev(function () { const c = {}; document.querySelectorAll('[data-step]').forEach(function (e) { c[e.getAttribute('data-step')] = [e.querySelector('.kt-bdci').className.replace('kt-bdci ', ''), document.querySelector('[data-tour="row-' + e.getAttribute('data-step') + '"]').getAttribute('aria-label')]; }); return c; }); return o; };
 // the step that the card fills, open: its rows and its buttons
 const holder = async function () { await d.openStep('heldout'); return d.ev(function () { const e = document.querySelector('[data-step="heldout"]'); return { text: e.textContent.replace(/\s+/g, ' ').trim(), buttons: Array.from(e.querySelectorAll('[data-tour^="cardbtn-"]')).map(function (b) { return [b.getAttribute('data-tour'), b.disabled]; }) }; }); };
+// {step: [where it ran, when it ended in ms]} as the host gives it to the page
+const ranOf = function () { return d.ev(function () { const r = __app.shell.host().kit.state().ran, o = {}; Object.keys(r).forEach(function (k) { o[k] = [r[k].route, r[k].at]; }); return o; }); };
 const statuses = function (ids) { return d.ev(function (k) { return k.map(function (p) { const e = document.querySelector('[data-tour="status-' + p + '"]'); return [p, e && (e.getAttribute('aria-label') || e.title)]; }); }, ids); };
 const preset = async function (id) { await d.toView('results'); await d.click(T('preset-' + id)); await sleep(400); };
 const audit = async function (name) { let found = null; await d.shot(name);
@@ -74,6 +77,11 @@ async function first() {
   await d.openResults('npe'); await arrived(NPE); await sleep(400); S.npeResults = await now(); S.flags = await statuses(['coverage', 'tarp', 'sbcgrid']); await d.shot('results_npe');
   await d.click(T('status-coverage')); await sleep(200); S.why = await d.text('.kt-pop'); await d.page.keyboard.press('Escape');
   await d.click(T('info-coverage')); await sleep(200); S.info = await d.text(T('info-result')); await d.page.keyboard.press('Escape');
+  // ---- results looked at stay looked at: back from the front page (the tab's store), and after a reload; the times are the records'
+  S.looked = { before: (await board()).main }; await d.toView('results'); S.looked.timesBefore = (await now()).times;
+  await d.go('#/'); await d.until(function (s) { return !!document.querySelector(s); }, 'the front page', 8000, '.fr'); await d.go('#/diagnostics/settings'); await d.ready(); await arrived(NPE); await sleep(400); S.looked.back = (await board()).main;
+  await d.page.reload({ waitUntil: 'load' }); await d.ready(); await d.settled(all(NPE, 'done'), 'after a reload'); await arrived(NPE); await sleep(400); S.looked.reloaded = (await board()).main;
+  await d.toView('results'); await sleep(200); S.looked.times = (await now()).times; S.looked.ran = await ranOf();
   S.ranEnc = await d.runStage('enc'); await d.quiet(); await sleep(400); S.enc = await board(); await d.shot('settings_enc');
   await d.openResults('enc'); await arrived(CHECKS); await sleep(400); S.encResults = await now(); await d.shot('results_enc');
   // ---- every preset, in the layer that has them all
@@ -87,14 +95,15 @@ async function first() {
   await d.click(T('rail-model')); await sleep(300); S.model = await d.text(T('page-model')); await d.shot('model'); await d.click(T('sheet-close'));
   // ---- a reload: the same view, the results, what they were computed with
   await preset('overview'); S.before = await now(); await d.page.reload({ waitUntil: 'load' }); await d.ready(); await d.settled(all(CHECKS, 'done'), 'after a reload'); await arrived(CHECKS); await sleep(600);
-  S.again = await now(); S.ran = await d.ev(function () { const r = __app.shell.host().kit.state().ran, o = {}; Object.keys(r).forEach(function (k) { o[k] = [r[k].route, r[k].at]; }); return o; }); await d.shot('reloaded'); S.againStages = (await board()).stages;
+  S.again = await now(); S.ran = await ranOf(); await d.shot('reloaded'); S.againStages = (await board()).stages;
   // ---- one parameter: only its step is out of date; Results say so; put back; changed again and run
   await d.typeRow('sbc_bins', 16); await held(BINS, 16); await d.settled({ sbc: 'stale', coverage: 'done', local: 'done', heldout: 'done' }, 'SBC alone out of date'); S.stale = await d.states(); S.staleBoard = await board();
   await d.toView('results'); await sleep(300); S.staleBar = (await now()).bar; await d.shot('results_stale'); await d.click(T('bar-back')); await held(BINS, 10); await d.settled({ sbc: 'done' }, 'as it was'); await sleep(200); S.putBack = (await now()).bar;
   await d.typeRow('sbc_bins', 16); await held(BINS, 16); await d.settled({ sbc: 'stale' }, 'out of date'); await d.runStage('npe'); await d.quiet(); S.bins = await d.ev(function () { return __app.shell.host().kit.state().results.sbc.B; });
   // ---- the split that the evaluation cannot serve: the refusal, its fix
   await d.row('split'); await d.click(T('opt-split-1')); await held('diagnostics.heldout.set', 'calibration'); await refusal(true); await sleep(300);
-  S.split = await board(); await d.click(T('badge-npe')); await d.until(function (s) { return !!document.querySelector(s); }, 'the problems', 8000, T('set-pop')); S.splitText = await d.openProblems('Held-out set'); await d.shot('problem');
+  S.split = await board(); const problems = async function (route) { await d.click(T('route-' + route)); await sleep(200); await d.click(T('badge-npe')); await d.until(function (s) { return !!document.querySelector(s); }, 'the problems', 8000, T('set-pop')); const t = await d.openProblems('Held-out set'); await d.shot('problem_' + route); return t; };
+  S.splitCluster = await problems('hpc'); await d.click(T('set-pop-close')); S.splitText = await problems('local');
   await d.ev(function () { Array.from(document.querySelectorAll('button')).filter(function (q) { return q.textContent.trim() === 'Use the test split'; })[0].click(); }); await refusal(false); await d.settled(all(CHECKS, 'done'), 'the fix taken'); S.splitFixed = (await file())['diagnostics.heldout.set'];
   await d.ev(function (s) { const b = document.querySelector(s); if (b) b.click(); }, T('set-pop-close'));
   // ---- the tour: what each step points at is there, in the view and the preset the step opens
