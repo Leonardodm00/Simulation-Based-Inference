@@ -40,7 +40,7 @@ TOURS = [
          st('view-switch', 'Two views', 'Settings is where every parameter is chosen and a run is started. Results is for looking. Nothing switches by itself.', open_=SET),
          st('stage-head-win', 'Four stages', 'First the windows, then what each says, then a group of them together. The predictive check is not available yet.', open_=SET),
          st('stage-foot-win', 'Cut the windows', 'The filled button is always the next thing to do. This one runs no network.', 'runWin', 'win', SET),
-         st('panel-subs', 'Check the subregions', 'The outline of an electrode says whether its subregion is fed to the networks. One was discarded in Processing.', open_=REG),
+         st('panel-subs', 'Check the subregions', 'The outline of an electrode says whether its subregion is fed to the networks. A subregion discarded in Processing is drawn faint.', open_=REG),
          st('panel-strip', 'Check the windows', 'The bands are the windows that will be used, between the two limits of the span.', open_=REG),
          st('change-settings-eval', 'Go on', 'When they are right, go on to the evaluation.', open_=REG),
          st('stage-foot-eval', 'Evaluate', 'It checks the windows, then draws the posterior of each.', 'runEval', 'eval', SET),

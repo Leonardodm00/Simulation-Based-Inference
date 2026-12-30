@@ -22,7 +22,7 @@ Check the regions and the windows, evaluate them, then ask for the posterior of 
 1. **Two views.** Settings is where every parameter is chosen and a run is started. Results is for looking. Nothing switches by itself.
 2. **Four stages.** First the windows, then what each says, then a group of them together. The predictive check is not available yet.
 3. **Cut the windows.** The filled button is always the next thing to do. This one runs no network.
-4. **Check the subregions.** The outline of an electrode says whether its subregion is fed to the networks. One was discarded in Processing.
+4. **Check the subregions.** The outline of an electrode says whether its subregion is fed to the networks. A subregion discarded in Processing is drawn faint.
 5. **Check the windows.** The bands are the windows that will be used, between the two limits of the span.
 6. **Go on.** When they are right, go on to the evaluation.
 7. **Evaluate.** It checks the windows, then draws the posterior of each.

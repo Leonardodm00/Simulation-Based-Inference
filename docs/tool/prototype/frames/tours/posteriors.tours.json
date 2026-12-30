@@ -37,7 +37,7 @@
     {
      "target": "panel-subs",
      "title": "Check the subregions",
-     "text": "The outline of an electrode says whether its subregion is fed to the networks. One was discarded in Processing.",
+     "text": "The outline of an electrode says whether its subregion is fed to the networks. A subregion discarded in Processing is drawn faint.",
      "open": {
       "phase": "results",
       "preset": "regions"
