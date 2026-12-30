@@ -87,7 +87,7 @@ const LS = fs.readFileSync(__dirname + '/proc_layout.js', 'utf8');
 const KP = fs.readFileSync(__dirname + '/../shared/kit/kit_probe.js', 'utf8');
 need(/cs \* 0\.168/.test(KP) && !/setLineDash/.test(LS) && /probe: \{ electrodes:/.test(LS) && !/function drawProbe/.test(LS), 'V12.1 / GD9 / D-244: the probe is the kit\'s component (region dots at 0.8 of 0.21 cs); no dash pattern in the layout');
 // V8.2 / GD6: the steps' groups and the link, the route's job
-need(L0.steps.map(s => s.group).join() === 'pre,pre,pre,pre,an,an,an,an' && !L0.topbar.links && L0.stepGroups.every(g => !g.links) && F.code.indexOf('Dynamics.dc.html') >= 0, 'V12.2 / U6: the steps in two groups; Neuronal dynamics reached through the kit\'s Layouts menu, no link of the layout\'s own');
+need(L0.steps.map(s => s.group).join() === 'pre,pre,pre,pre,an,an,an,an' && !L0.topbar.links && L0.stepGroups.every(g => !g.links) && F.code.indexOf('Diagnostics.dc.html') >= 0, 'V12.2 / U6: the steps in two groups; the other layouts reached through the kit\'s Layouts menu, no link of the layout\'s own');
 need(L0.steps.map(s => s.name).join('|') === 'Filtering|Referencing|Detection|Subregions and windows|Map|Bursts|Statistics|Histograms', 'V8.2: the checklist in the chain\'s order');
 const job = L0.job(['filt', 'det'], c._S()); need(/submits nothing/.test(job.text) && /sbi_export/.test(job.text) && /pipeline\.py submit/.test(job.text), 'V8.2: the job reuses the front page\'s cluster fields and says the frame submits nothing');
 // GD7: the keys: every one in the processing section

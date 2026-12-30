@@ -11,7 +11,7 @@ seven FOLDERS:
         project.json   the labelled sources, the model, the route, the settings
         config/        the tool's configuration (block 81)
         processed/     per label: processed recordings
-        analysis/      per label: Processing and Neuronal dynamics records
+        analysis/      per label: Processing records
         results/       per layout, per label: Posteriors and Embeddings records
         exports/       exported sets (block 94)
         jobs/          jobs written for the cluster
@@ -65,7 +65,7 @@ PROJECT_FILE = "project.json"
 FOLDERS = ("config", "processed", "analysis", "results", "exports", "jobs", "logs")
 FOLDER_ROLES = {"config": "the tool's configuration (config/sbitool.json)",
                 "processed": "per source label: processed recordings",
-                "analysis": "per source label: Processing and Neuronal dynamics results",
+                "analysis": "per source label: Processing results",
                 "results": "per layout, per source label: Posteriors and Embeddings results",
                 "exports": "exported sets",
                 "jobs": "jobs written for the cluster",

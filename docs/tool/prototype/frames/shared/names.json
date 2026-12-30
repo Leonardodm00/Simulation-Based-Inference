@@ -61,11 +61,6 @@
    "file": "Processing.dc.html"
   },
   {
-   "id": "dynamics",
-   "name": "Neuronal dynamics",
-   "file": "Dynamics.dc.html"
-  },
-  {
    "id": "diagnostics",
    "name": "Network diagnostics",
    "file": "Diagnostics.dc.html"

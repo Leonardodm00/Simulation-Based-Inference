@@ -30,7 +30,7 @@ import { createStillHost, newStore, NO_RECORDING, PICTURE } from './kit_host.js'
 
 export const SIZE = PICTURE;
 export const SCALE = 2;
-const LAYOUTS = ['processing', 'dynamics', 'diagnostics', 'posteriors', 'embeddings'];
+const LAYOUTS = ['processing', 'diagnostics', 'posteriors', 'embeddings'];
 const NOTE_H = 22, NOTE_FONT = '12px Lato, sans-serif', NOTE_X = 10;      // CSS px: the line under a picture that lacks something
 const FONTS = ['400 12px Lato', '700 12px Lato', '400 12px "JetBrains Mono"'];
 

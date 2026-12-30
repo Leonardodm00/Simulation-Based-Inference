@@ -36,8 +36,6 @@ Checks
                             the records and in problems; empty lists give the same bits
     test_te1_stale          block E1: a list of one recording leaves another one's steps done
     test_te1_old            block E1: records without the two keys are done with empty lists
-    test_te1_dynamics       block E1: Neuronal dynamics' view of Processing's steps with a
-                            recording's own list in force: done, and done after another's changes
     test_t86h_adopt         det computed in another project is loaded and used: win and
                             stats run with the detection patched to raise
     test_t86i_cancel        cancel before and after detect writes no record; nothing is
@@ -693,9 +691,7 @@ def test_te1_stale():
 
 def test_te1_old():
     _need(True)
-    from sbitool import dyn_engine as DY
-    prj = _project("te1o", settings=dict(SETTINGS, **{"processing.excluded_electrodes": [6],
-                                                      "dynamics.span.end_s": 4.0}))
+    prj = _project("te1o", settings=dict(SETTINGS, **{"processing.excluded_electrodes": [6]}))
     A, eng = "batch1/rec_A", PR.Processing(prj)
     _run_all(eng, A)
     path = eng.read(A, "win")["path"]
@@ -708,57 +704,20 @@ def test_te1_old():
         json.dump(rec, f)
     for s in ORDER[4:]:                         # what was run on that record
         eng.run(A, s)
-    DY.run(prj, A, "rates")
 
     def states():
-        return ([v["state"] for v in eng.states(A).values()], DY.states(prj, A)["rates"]["state"])
+        return [v["state"] for v in eng.states(A).values()]
     assert T.stored(prj).keys().isdisjoint((T.EXCLUDED_HERE, T.DROPPED_HERE))
-    assert states() == (["done"] * 8, "done"), eng.states(A)
+    assert states() == ["done"] * 8, eng.states(A)
     T.set_value(prj, T.EXCLUDED_HERE, {"batch1/rec_B": [1]})
-    assert states() == (["done"] * 8, "done")
+    assert states() == ["done"] * 8
     T.set_value(prj, T.EXCLUDED_HERE, {A: [1]})
     st = eng.states(A)
     assert st["win"] == {"state": "stale", "reasons": [
         "%s: not recorded, now [1]" % T.EXCLUDED_HERE]}, st["win"]
-    assert states() == (["done"] * 3 + ["stale"] * 5, "stale")
-    print("[TE1] win without the two keys: eight steps and Neuronal dynamics done; stale once "
-          "rec_A has a list of its own")
-
-
-def test_te1_dynamics():
-    _need(True)
-    from sbitool import dyn_engine as DY
-    prj = _project("te1d", settings=dict(SETTINGS, **{"dynamics.span.end_s": 4.0}))
-    A, Bs, eng = "batch1/rec_A", "batch1/rec_B", PR.Processing(prj)
-    _run_all(eng, A)
-    DY.run(prj, A, "rates")
-    x0 = DY.read(prj, A, "rates")
-    T.set_value(prj, T.EXCLUDED_HERE, {A: [6]})
-    assert DY.states(prj, A)["rates"]["state"] == "stale"
-    assert [p["name"] for p in DY.problems(prj, A)][0] == DY.NAME_OLD_PROCESSING
-    _run_all(eng, A, ORDER[3:])
-    center = int(eng.read(A, "win")["arrays"]["sub_center"][0])
-    T.set_value(prj, T.DROPPED_HERE, {A: [center]})
-    _run_all(eng, A, ORDER[3:])
-    for s in ("rates", "pca"):
-        DY.run(prj, A, s)                       # refused if Processing looked out of date from here
-
-    def fine():
-        return ({v["state"] for v in DY.states(prj, A).values()},
-                [p for p in DY.problems(prj, A) if p["severity"] == "refuse"],
-                {v["state"] for v in DY.overview(prj, A)["processing"].values()})
-    assert fine() == ({"done"}, [], {"done"}), fine()
-    # its electrodes are those of status "ok": E_r acts on them, a discarded subregion does not
-    r = DY.read(prj, A, "rates")
-    assert x0["summary"]["n_active"] - 1 == r["summary"]["n_active"] == 7
-    assert 6 not in r["arrays"]["electrodes"].tolist()
-    assert len(DY.overview(prj, A)["subregions"]["center"]) == 1
-    for k in (T.EXCLUDED_HERE, T.DROPPED_HERE):
-        T.set_value(prj, k, dict(T.read(prj)[k], **{Bs: [2]}))
-        assert fine() == ({"done"}, [], {"done"}), (k, fine())
-    print("[TE1] Neuronal dynamics: Processing done with rec_A's lists in force, and after rec_B's "
-          "changed; 7 active electrodes of 8 (one excluded, none for the discarded subregion %d)"
-          % center)
+    assert states() == ["done"] * 3 + ["stale"] * 5
+    print("[TE1] win without the two keys: eight steps done; stale once rec_A has a list of its "
+          "own")
 
 
 def test_t86h_adopt():

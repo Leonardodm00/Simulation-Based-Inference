@@ -359,8 +359,8 @@ def _compute_windows(ctx):
     number the same subregions.
 
     t_b = min(`inference.span.end_s`, T_rec), T_rec the recording's duration [s] (None: T_rec):
-    one span serves the whole project, so an end beyond a shorter recording is clipped, as
-    Neuronal dynamics does, not refused. The summary holds the span as used, `span_s`, and
+    one span serves the whole project, so an end beyond a shorter recording is clipped, not
+    refused. The summary holds the span as used, `span_s`, and
     `span_clipped`. The record's params hold the key's value, not the clipped one: changing the
     end between two values that are both beyond T_rec makes this record stale although the same
     windows would come out (accepted: results.state compares the values)."""
