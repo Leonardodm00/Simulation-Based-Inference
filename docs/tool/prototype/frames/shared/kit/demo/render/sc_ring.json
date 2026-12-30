@@ -1,0 +1,104 @@
+{
+ "frame": "KitDemoStages3",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "wait": "idle"
+  },
+  {
+   "name": "tour-0",
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:true,tour:{id:'ring',i:0}});return 1})()"
+  },
+  {
+   "name": "measure-ring-0",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"card-with\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:0'})})()"
+  },
+  {
+   "name": "tour-1",
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:true,tour:{id:'ring',i:1}});return 1})()"
+  },
+  {
+   "name": "measure-ring-1",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"stage-foot-enc\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:1'})})()"
+  },
+  {
+   "name": "tour-2",
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:true,tour:{id:'ring',i:2}});return 1})()"
+  },
+  {
+   "name": "measure-ring-2",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"card-with\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:2'})})()"
+  },
+  {
+   "name": "tour-3",
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:true,tour:{id:'ring',i:3}});return 1})()"
+  },
+  {
+   "name": "measure-ring-3",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"stage-foot-net\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:3'})})()"
+  },
+  {
+   "name": "tour-0-still",
+   "wait": 150,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:false,tour:{id:'ring',i:0}});return 1})()"
+  },
+  {
+   "name": "measure-ring-0-still",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"card-with\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:0-still'})})()"
+  },
+  {
+   "name": "tour-1-still",
+   "wait": 150,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:false,tour:{id:'ring',i:1}});return 1})()"
+  },
+  {
+   "name": "measure-ring-1-still",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"stage-foot-enc\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:1-still'})})()"
+  },
+  {
+   "name": "tour-2-still",
+   "wait": 150,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:false,tour:{id:'ring',i:2}});return 1})()"
+  },
+  {
+   "name": "measure-ring-2-still",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"card-with\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:2-still'})})()"
+  },
+  {
+   "name": "tour-3-still",
+   "wait": 150,
+   "eval": "(function(){var c=window.__dc.inst;c._opened=null;c.setState({motion:false,tour:{id:'ring',i:3}});return 1})()"
+  },
+  {
+   "name": "measure-ring-3-still",
+   "wait": 100,
+   "screenshot": true,
+   "eval": "(function(){function R(q){var e=document.querySelector(q);if(!e)return null;var b=e.getBoundingClientRect();return [b.left,b.top,b.width,b.height]}return JSON.stringify({target:R('[data-tour=\"stage-foot-net\"]'),ring:R('.kt-ring'),coach:R('.kt-coach'),scrollLeft:0,exact:true,step:'ring:3-still'})})()"
+  }
+ ]
+}
