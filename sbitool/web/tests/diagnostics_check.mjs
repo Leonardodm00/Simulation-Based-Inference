@@ -81,7 +81,8 @@ async function first() {
   for (const p of await d.ev(function () { return __app.shell.host().L.presets.map(function (q) { return q.id; }); })) { await preset(p); await arrived(CHECKS); await d.until(function () { const h = __app.shell.host(), v = h.store.view.diagnostics.slots, R = h.kit.state().results; return Object.keys(v).every(function (k) { return v[k] !== 'recovery' || R.recovery.q50; }); }, 'the arrays'); await sleep(300); await d.shot('preset_' + p); const q = await now(); S.presets[p] = { pictures: q.pictures, preset: q.preset }; }
   await preset('encoder'); await d.ev(function () { __app.shell.host().kit.setView('embedding', 'by', 'param'); }); await d.until(function () { return !!__app.shell.host().kit.state().results.heldout.theta; }, 'the true parameters'); await sleep(400); await d.shot('by_param');
   // a parameter chosen in the overview: the recovery follows
-  await preset('overview'); await d.until(function () { return !!__app.shell.host().kit.state().results.recovery.q50; }, 'the medians'); await d.ev(function () { __app.shell.host().kit.select(['par:2'], 'set'); }); await sleep(300); S.focus = (await now()).pictures; await d.shot('focus'); await d.ev(function () { __app.shell.host().kit.select([], 'set'); });
+  await preset('overview'); await d.until(function () { return !!__app.shell.host().kit.state().results.recovery.q50; }, 'the medians'); const told = async function () { await d.click(T('info-recovery')); await sleep(200); const t = await d.text(T('info-result')); await d.page.keyboard.press('Escape'); return t; };
+  S.unfocused = await told(); await d.ev(function () { __app.shell.host().kit.select(['par:2'], 'set'); }); await sleep(300); S.focus = await told(); await d.shot('focus'); await d.ev(function () { __app.shell.host().kit.select([], 'set'); });
   await preset('encoder'); await d.until(function () { return !!__app.shell.host().kit.state().results.heldout.theta; }, 'the true parameters'); S.values = await values();
   await d.click(T('rail-model')); await sleep(300); S.model = await d.text(T('page-model')); await d.shot('model'); await d.click(T('sheet-close'));
   // ---- a reload: the same view, the results, what they were computed with
@@ -115,7 +116,7 @@ async function first() {
     } catch (q) { throw q instanceof Error ? q : new Error('the export: ' + JSON.stringify(q)); }   // a refusal is a plain object
   });
   // ---- palettes and sizes, in both views
-  S.looks = [];
+  S.looks = []; await d.ev(function () { __app.shell.host().kit.patch({ layer: 'author' }); }); await sleep(300);      // the reload took the project's own layer
   for (const [pal, sizes] of [['forest', [[1440, 900]]], ['teal', [[1440, 900]]], ['olive', [[1440, 900]]], ['rose', [[1440, 900], [1100, 760], [1750, 1245]]]]) {
     await d.ev(function (p) { __app.shell.host().kit.patch({ pal: p }); }, pal);
     for (const z of sizes) {

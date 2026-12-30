@@ -601,8 +601,12 @@ def test_t100g_browser():
     assert len(s["flags"]) == 3 and all("lagged" in x[1] for x in s["flags"]), s["flags"]
     assert "below the diagonal" in s["why"] and "too narrow" in s["info"], (s["why"], s["info"])
     assert s["ranEnc"] == dict(dict.fromkeys(enc, "done"), replicate="not_run") and s["enc"]["main"] == ["Open the results"], s["enc"]
-    assert (s["encResults"]["view"], s["encResults"]["preset"]) == ("results", "encoder") and all(
-        "omputed" in w and "on this computer" in w for w in s["encResults"]["withs"]), s["encResults"]
+    # a loaded evaluation is the engine's route "hpc" (diagnostics.load_evaluation): it was computed on the cluster
+    def made(withs):
+        return len(withs) == 3 and withs[0].startswith("Held-out set: Loaded, from a job on the cluster") and all(
+            w.startswith("%s: Computed" % n) and "on this computer" in w for n, w in zip(("NPE", "Encoder"), withs[1:]))
+    assert (s["encResults"]["view"], s["encResults"]["preset"]) == ("results", "encoder") and made(
+        s["encResults"]["withs"]), s["encResults"]
     # every panel is in a preset; every one is drawn but the replicate check, which one window per network cannot serve
     with open(os.path.join(FRAME, "diag_layout.js"), encoding="ascii") as f:
         presets = re.findall(r"\{ id: '([\w-]+)', title: '[^']+',(?: min: \d,)? arrangement:", f.read())
@@ -611,7 +615,7 @@ def test_t100g_browser():
         none = [p for p in q["pictures"] if "No replicate pairs: one row per simulated network." in p]
         assert q["preset"] == k and len(none) == (k == "encoder-all") and not [
             p for p in q["pictures"] if "Nothing to draw" in p or "ot run" in p], (k, q)
-    assert any("par_2" in p for p in s["focus"]), s["focus"]
+    assert "par_2" in s["focus"] and "par_2" not in s["unfocused"], (s["focus"], s["unfocused"])
     prj = PR.open(prj.folder)
     want, got = _wanted(prj), s["values"]       # sbc was run again with 16 bins since: its counts are T100d's
     for a, b in ((got["ens"], want["coverage"]["ens"]), (got["ecp"], want["tarp"]["random"]["ecp"]),
@@ -623,13 +627,13 @@ def test_t100g_browser():
     assert "A test" in s["model"] and "Network 5" in s["model"], s["model"][:300]
     # after a reload: the same view and pictures, what they were computed with from the records
     a, b = s["before"], s["again"]
-    assert (b["hash"], b["view"], b["preset"]) == ("#/diagnostics/results", "results", "overview") and sorted(
+    assert (b["hash"], b["view"]) == ("#/diagnostics/results", "results") and len(b["pictures"]) == 4 and sorted(
         a["pictures"]) == sorted(b["pictures"]) and sorted(a["results"]) == sorted(b["results"]), (a, b)
-    assert len(b["withs"]) == 3 and all("omputed" in w and "on this computer" in w for w in b["withs"]), b["withs"]
+    assert made(b["withs"]), b["withs"]
     assert set(s["ran"]) == set(STEPS[:-1])
     for k in STEPS[:-1]:
         rec = R.read(prj, "diagnostics", None, k)
-        assert s["ran"][k][0] == rec["route"] == "local" and (k == "sbc" or s["ran"][k][1] == _utc_ms(rec)), (k, s["ran"][k])
+        assert s["ran"][k][0] == rec["route"] == ("hpc" if k == "heldout" else "local") and (k == "sbc" or s["ran"][k][1] == _utc_ms(rec)), (k, s["ran"][k])
     # one setting: its own step alone
     assert [k for k, v in s["stale"].items() if v == "stale"] == ["sbc"] and s["staleBoard"]["main"] == ["Run again"] \
         and s["staleBoard"]["stages"]["npe"]["main"] == "Run again" and s["staleBoard"]["circles"]["sbc"][0] == "stale", s["staleBoard"]
