@@ -25,7 +25,12 @@ Checks
                          Detection, after all; no regular grid; each array of the records away in turn
     test_t98f_problems   the engine's refusals and its advice as Problems, with the layout's fixes;
                          each fix removes its problem
-    test_t98g_browser    headless Chrome (processing_check.mjs)
+    test_t98h_own        block G0: what is left out of one recording, from the frame's tools to the file, the run, the record
+                         and the other recording; a refusal; what a result was computed with
+    test_t98j_cluster    block G0: one stage's job written by the host, run by the job's own command, its results loaded
+    test_t98i_kit        the kit's own checks (the seam, what pages need, the two views) on the page with its adapter's values
+    test_t98g_browser    headless Chrome (processing_check.mjs): Settings and Results, stage by stage; the cluster, whose tasks
+                         this suite runs with the job's own command
 
 Run
     PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 SBIX_CLONE=<clone> SBITOOL_TEST_LOCK=/tmp/heavy.lock \\
@@ -35,7 +40,7 @@ Run
 
 Not run here: a recording of real size through the engine (the drawing time is measured on
 synthetic values of that size), the burst thresholds out of order (the server refuses that value in
-its row; the frame's check has the fix), the cluster, a browser other than Chrome.
+its row; the frame's check has the fix), a real cluster, a browser other than Chrome.
 
 Pure ASCII, LF only.
 """
@@ -83,7 +88,7 @@ import build_pages as BP  # noqa: E402
 
 SEED = 20261223                 # every random number of this file derives from it
 X, TOKEN = "processing.extraction.", "t98"
-RAW, TEXT, FREE, TRAINS, SPARSE = "batch1/rec_A", "more/text_ids", "more/no_grid", "trains/trains_C", "few/sparse"
+RAW, OTHER, TEXT, FREE, TRAINS, SPARSE = "batch1/rec_A", "batch1/rec_B", "more/text_ids", "more/no_grid", "trains/trains_C", "few/sparse"
 B64_FORMS = (10 ** 9, S.B64_MAX, 1000)      # nothing by reference; as shipped; nearly all by reference
 BANK = {"w_size": 0.02, "W": 32, "latent_spec": {"n_e": 3}, "provenance": {"extraction": {
     "gaussian_window_s": 0.04, "mfr_threshold_hz": 0.1, "rate_rule": "recorded, not applied"}}}
@@ -424,6 +429,66 @@ def test_t98f_problems():
     print("[T98f] %s" % "; ".join(ln.split(": ", 1)[1] for ln in lines))
 
 
+# ------------------------------------------------------------------ T98j
+def _cluster_file(prj, hold):
+    """The project's cluster (this computer's folders), and what stands in for it: once the driver has written the folder of a
+    job into hold/job, every task of it is run by the job's own command (`steps task`), then hold/job-done says so."""
+    from sbitool import jobs as J
+    J.save_cluster(prj, {
+        "schema": J.CLUSTER_SCHEMA, "name": "here", "sbi_dir": _REPO, "sbix_dir": os.environ.get("SBIX_CLONE"), "env": "sbi_env",
+        "queue": "q", "max_running": 2, "roadmap_stage": None,
+        "resources": {k: {"ncpus": 2, "mem": "4gb", "walltime": "01:00:00", "rounds": 1} for k in J.KINDS},
+        "paths": {"model": None, "simulations": {}, "recordings": {"batch1": TP._data(), "trains": TP._data(), "more": _more(), "few": _more()}}})
+    said = []
+
+    def run():
+        while not os.path.exists(os.path.join(hold, "job")):
+            if os.path.exists(os.path.join(hold, "stop")):
+                return
+            time.sleep(0.1)
+        time.sleep(0.2)
+        with open(os.path.join(hold, "job")) as f:
+            folder = f.read().strip()
+        plan = J.read_plan(folder)
+        for st in plan["stages"]:
+            for k in range(len(st["tasks"])):
+                r = subprocess.run([sys.executable, "-m", "sbitool", "steps", "task", "--job", folder, "--stage", st["name"], "--task", str(k)],
+                                   cwd=_REPO, capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                said.append((st["name"], r.returncode, (r.stdout + r.stderr)[-1500:]))
+        said.append(plan)
+        with open(os.path.join(hold, "job-done"), "w"):
+            pass
+    t = threading.Thread(target=run)
+    t.start()
+    return t, said
+
+
+def test_t98j_cluster():
+    """Block G0, point 3: one stage for the cluster, through the page's host and the real server: written, every task of it run
+    by the job's own command, loaded (the kit's own buttons for it: T98g, where the kit can write a job)."""
+    _need()
+    if not os.environ.get("SBIX_CLONE"):
+        raise unittest.SkipTest("SBIX_CLONE is not set")
+    prj, hold, an = _project("t98j"), _tmpdir("cluster"), list(TP.ORDER[4:])
+    _run(prj, RAW, TP.ORDER[:4])
+    t, said = _cluster_file(prj, hold)
+    try:
+        o, lines = _node(prj, "cluster", RAW, steps=an, hold=hold)
+    finally:
+        with open(os.path.join(hold, "stop"), "w"):
+            pass
+        t.join(300)
+    plan = said[-1]
+    assert [x[1] for x in said[:-1]] == [0] * (len(said) - 1) and len(said) > 2, said[:-1]
+    assert (plan["layout"], plan["subjects"], plan["steps"], plan["id"]) == ("processing", [RAW], an, o["job"]["id"]), plan
+    assert set(o["states"].values()) == {"done"} and sorted(o["has"]) == sorted(TP.ORDER) and o["line"] == "", o
+    for k in TP.ORDER:
+        rec = R.read(prj, "processing", RAW, k)
+        assert o["ran"][k] == [rec["route"], _utc_ms(rec)] and rec["route"] == ("hpc" if k in an else "local"), (k, o["ran"][k])
+    assert "from a job on the cluster" in o["stage"] and "on this computer" in o["withs"][0], o
+    print("[T98j] %s: %d tasks" % (lines[0], len(said) - 1))
+
+
 # ------------------------------------------------------------------ T98h
 def _utc_ms(record):
     t = datetime.datetime.strptime(record["timing"]["finished_utc"], "%Y-%m-%dT%H:%M:%SZ")
@@ -433,7 +498,7 @@ def _utc_ms(record):
 def test_t98h_own():
     """Block G0, points 4 to 6, on the real server: what is left out of ONE recording."""
     _need()
-    prj, other = _project("t98h", bank=None), "batch1/rec_B"
+    prj, other = _project("t98h", bank=None), OTHER
     T.set_value(prj, X + "n_subsets", 1)            # eight electrodes: room for what is left out
     T.set_value(prj, OWN, {other: [6]})
     for subject in (RAW, other):
@@ -501,8 +566,10 @@ def test_t98g_browser():
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     prj, work = _project("t98g"), _tmpdir("browser")
     shots = os.environ.get("SBITOOL_PAGE_KEEP") or os.path.join(work, "shots")
-    for d in (shots, os.path.join(work, "profile")):
+    hold = os.path.join(work, "cluster")
+    for d in (shots, os.path.join(work, "profile"), hold):
         os.makedirs(d, exist_ok=True)
+    cluster, said = _cluster_file(prj, hold)
     app = S.create_app({}, TOKEN, project=prj)
     server, base = S.serve(app, "127.0.0.1", 0)
     th = threading.Thread(target=server.serve_forever)
@@ -512,7 +579,7 @@ def test_t98g_browser():
         tours = [[t["id"], [q["target"] for q in t["steps"]]] for t in json.load(f)["tours"]]
     cfg = {"base": base, "token": TOKEN, "outdir": shots, "out": os.path.join(shots, "observed.json"), "chrome": TW._chrome(),
            "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(), "subject": RAW, "trains": TRAINS,
-           "free": FREE, "tours": tours, "audit": audit if os.path.isfile(audit) else None}
+           "other": OTHER, "cluster": hold, "free": FREE, "tours": tours, "audit": audit if os.path.isfile(audit) else None}
     path = os.path.join(work, "config.json")
     with open(path, "w") as f:
         json.dump(cfg, f)
@@ -521,20 +588,52 @@ def test_t98g_browser():
             r = subprocess.run(TW._heavy([shutil.which("node"), os.path.join(TESTS, "processing_check.mjs"), path]),
                                capture_output=True, text=True, timeout=None if os.environ.get("SBITOOL_TEST_LOCK") else BROWSER_TIMEOUT_S)
     finally:
+        with open(os.path.join(hold, "stop"), "w"):
+            pass
         app.extensions["sbitool"].desk.stop()
         server.shutdown()
         server.server_close()
         th.join(30)
+        cluster.join(120)
     assert os.path.exists(cfg["out"]), "the driver wrote nothing: %s" % r.stderr[-3000:]
     with open(cfg["out"]) as f:
         obs = json.load(f)
     assert r.returncode == 0 and "error" not in obs, "%s\nconsole: %s\n%s" % (obs.get("error"), obs["console"][-8:], obs.get("appErrors"))
     s = obs["steps"]
+    # a new project: Settings, the second stage locked
+    q = s["opened"]
+    assert (q["hash"], q["view"], q["errors"]) == ("#/processing", "settings", []) and q["pre"] == {
+        "state": "Not run", "locked": False, "main": "Run preprocessing"} and q["an"]["locked"] and "Preprocessing" in q["an"]["state"], q
     # before a run: the first electrodes' voltage, the engine's; the probe says what it waits for
     b = s["bare"]
-    assert b["errors"] == [] and b["view"]["electrodes"] == list(range(8)) and b["view"]["thr"] is None, b
+    assert b["at"] == {"hash": "#/processing/results", "view": "results"} and b["view"]["electrodes"] == list(range(8)) and b["view"]["thr"] is None, b
     w = PR.view(prj, RAW, b["view"]["t0"], b["view"]["t1"], b["view"]["n_px"], stage="raw")
     assert b["view"]["min0"] == w["min"][0].tolist() and "places are known after Detection" in b["probe"], b["probe"][-600:]
+    q = s["set"]
+    assert q["row"]["value"] == "6" and q["row"]["err"] is None and q["file"][X + "detection.detect_threshold"] == 6, q
+    # the first stage: its steps alone; its results, and the way on
+    q = s["pre"]
+    assert q["ran"] == dict.fromkeys(("filt", "ref", "det", "win"), "done") and q["pre"]["main"] == "Open the results" \
+        and q["an"] == {"state": "Not run", "locked": False, "main": "Run analysis"}, q
+    q = s["check"]
+    assert (q["hash"], q["view"]) == ("#/processing/results", "results") and q["bar"]["tour"] == "guide-line" \
+        and "Go to Analysis" in q["bar"]["buttons"] and "omputed" in q["withs"][0] and "Not run" in q["withs"][1], q
+    # left out on the pictures: out of date at once, the engine's partition after the run, of this recording alone
+    q, one = s["out"], s["out"]["one"]
+    e = q["electrode"]
+    assert e["file"] == {RAW: [one[0]]} and e["bar"]["tour"] == "changed-bar" and e["bar"]["text"] == "1 setting changed" \
+        and "Put the settings back" in e["bar"]["buttons"] and "1 added" in e["list"] and e["stage"]["main"] == "Run again", e
+    w = q["after"]["win"]
+    assert w["status"][str(one[0])] == "hand" and one[0] not in w["subs"][0][1] and len(w["subs"]) == 1 and (
+        q["after"]["bar"] is None or q["after"]["bar"]["tour"] == "guide-line"), q["after"]
+    e = q["region"]
+    assert e["file"] == {RAW: e["all"]} and e["bar"]["tour"] == "changed-bar" and sorted(
+        int(k) for k, v in e["win"]["status"].items() if v == "hand") == e["all"] and not set(e["win"]["subs"][0][1]) & set(e["all"]), e
+    assert q["other"]["list"] == [] and q["other"]["file"] == {RAW: e["all"], OTHER: [7]} and q["other"]["stage"]["main"] == "Run preprocessing", q["other"]
+    assert q["back"]["list"] == e["all"] and q["back"]["states"]["win"] == "done" and q["cleared"] == {OTHER: [7]}, (q["back"], q["cleared"])
+    # the same view after a reload
+    assert (s["analysis"]["hash"], s["analysis"]["view"]) == (s["reloadedAt"]["hash"], s["reloadedAt"]["view"]) == ("#/processing/results", "results")
+    assert all("omputed" in x and "on this computer" in x for x in s["reloadedAt"]["withs"]), s["reloadedAt"]
     # every local step from the Run button; what the page holds is the records'
     q = s["ran"]
     win, rates, hist = (R.read(prj, "processing", RAW, k) for k in ("win", "rates", "hist"))
@@ -552,18 +651,36 @@ def test_t98g_browser():
         str(e): x for e, x in w["threshold"].items()}, v
     # one parameter: exactly the steps that rest on it
     assert s["stale"] == {k: "done" if k in ("filt", "ref") else "stale" for k in TP.ORDER} and s["staleThr"] is None, (s["stale"], s["staleThr"])
+    assert s["staleBar"]["text"] == "1 setting changed" and s["putBack"] == {"bar": None, "value": 5}, (s["staleBar"], s["putBack"])
     assert s["bin"] == {k: "stale" if k == "hist" else "done" for k in TP.ORDER}, s["bin"]
     # a refusal, its fix clicked
     f = s["fixed"]
     assert f["text"] and "of 9 subregions of 3 electrodes" in f["text"] and f["disabled"] and f["stored"] == 2 and not f["left"], f
     # the bank known to the page
     assert s["bank"]["rows"] == [[r["name"], r["outcome"]] for r in PR.compliance(prj, RAW)["rows"]] and "bank_A" in s["bank"]["status"], s["bank"]
+    # the cluster: one stage's job, written, run by its own command, loaded; T98j has the host's side without the kit
+    if s["cluster"]["kit"]:
+        # the kit's _configText cannot hold `...bandpass_filter` and `...bandpass_filter.filter_order` together (reported by block G0)
+        assert "Cannot create property 'filter_order'" in s["cluster"]["kit"], s["cluster"]["kit"]
+        print("[T98g] NOT RUN: the cluster in the browser, with the tour of it: the kit cannot write a job on this page: %s" % s["cluster"]["kit"])
+    else:
+        q, plan = s["cluster"], said[-1]
+        assert [x[1] for x in said[:-1]] == [0] * len(said[:-1]) and len(said) > 2, said[:-1]
+        assert plan["steps"] == ["rates", "bursts", "stats", "hist"] and plan["subjects"] == [OTHER] and plan["layout"] == "processing", plan["steps"]
+        assert q["before"]["main"] == "Write the job" and q["folder"] == q["offered"] and os.path.basename(q["folder"]) == plan["id"] and len(q["text"]) > 40, q
+        assert q["loaded"]["main"] == "Open the results" and "from a job on the cluster" in q["loaded"]["state"] and "on this computer" in q["withs"][0] \
+            and "from a job on the cluster" in q["withs"][1], q
+        for k in TP.ORDER:
+            rec = R.read(prj, "processing", OTHER, k)
+            assert q["routes"][k] == [rec["route"], _utc_ms(rec)] and rec["route"] == ("hpc" if k in plan["steps"] else "local"), (k, q["routes"][k])
     # spike trains: no voltage, the raster of the given spikes; positions that are no lattice: the engine's refusal
     q = s["trains"]
     assert q["kind"] == "spikes" and q["view"] is None and set(q["states"].values()) == {"done"} and q["raster"] == 3, q
     q = s["free"]
     assert q["disabled"] and len(q["lines"]) == 1 and "not a lattice" in q["lines"][0], q
     # a tour step's target is on the page when the tour stands on it
+    assert [t for t, _x in tours] == ["first", "exclude", "params", "hpc"], tours
+    tours = [x for x in tours if x[0] != "hpc" or not s["cluster"]["kit"]]
     assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in tours] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]
     # pictures: the raster is not blank, and is drawn from the records as they are
     x = s["picture"]
@@ -571,14 +688,14 @@ def test_t98g_browser():
     assert set(x["sent"]) == {"raster", "map", "stats"} and all(v["w"] == 1920 and v["colours"] > 20 for v in x["sent"].values()), x["sent"]
     assert x["sent"]["map"]["drawn"]["processing:rates"] == R.digest(prj, "processing", RAW, "rates") and x["sent"]["raster"]["ink"] > 5000, x["sent"]
     bad = [(n["name"], f) for n in s["looks"] for f in n["findings"] or [] if f["severity"] in ("high", "medium")]
-    assert len(s["looks"]) == 24 and not bad, bad[:6]
+    assert len(s["looks"]) == 30 and not bad, bad[:6]
     away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}
     assert not away, away
     i0, i1 = s["free"]["console"]                          # the refused recording: its comparison and voltage are refused too
     refused = [i for i, m in enumerate(obs["console"][:i1]) if i >= i0 and "status of 400" in m["text"] and m["url"].endswith(("/processing/compliance", "/processing/view"))]
     # a job that the page cancelled for a newer question: a question about it still on its way finds it gone
     gone = {q["url"] for q in obs["requests"] if q["method"] == "DELETE" and "/api/jobs/" in q["url"]}
-    noise = [m for i, m in enumerate(obs["console"]) if i not in refused and m["type"] in ("error", "pageerror") and _said([m["text"]])
+    noise = [m for i, m in enumerate(obs["console"]) if i not in refused and m["type"] in ("error", "pageerror")
              and "status of 409" not in m["text"]         # asked during a run: the server refuses, the host asks again
              and not _unbuilt(m) and not ("status of 404" in m["text"] and m["url"] in gone)]
     assert not noise and obs["appErrors"] == [], (noise[:5], obs["appErrors"])

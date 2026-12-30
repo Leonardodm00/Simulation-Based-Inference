@@ -13,11 +13,12 @@
  *   mode "own"       what is left out of one recording (block G0, points 4 to 6): `subject` with every record, `other` with a list
  *                    of its own; the frame's tools press, the server writes and refuses, the stage runs again. The project's file is
  *                    read by the caller; `out` gets what the page showed at each point
+ *   mode "cluster"   the job of `steps` written, its folder told to the caller, who runs it (`hold`/job, `hold`/job-done), its results loaded
  *   mode "record"    what the page holds after a whole run, for host_kit_check.mjs
  * One PASS or FAIL line per check. Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8')), K = createRequire(import.meta.url)(cfg.kitCheck);
@@ -43,7 +44,7 @@ function plain(v) {
 
 const adapt = adapterOf(readFileSync(cfg.page, 'utf8')), store = newStore(api);
 store.subj = cfg.subject;
-const host = await createKitHost({ api: api, layout: 'processing', adapt: adapt, store: store, names: { processing: 'Processing' } });
+const host = await createKitHost({ api: api, layout: 'processing', adapt: adapt, store: store, names: { processing: 'Processing' }, pick: async function (o) { return o.start; } });
 const F = K.load(cfg.page, { host: host }), c = F.mk(cfg.mode === 'own' ? { phase: null } : {}), KEY = cfg.subject;
 F.render(c);
 await sleep(50);                                                       // the host reads the saved results after the page stands
@@ -166,6 +167,12 @@ if (cfg.mode === 'own') {
   await check('reset', async function () { c.kitSetPhase('settings'); c._resetParams(['excluded_electrodes']); await until(function () { return !('processing.excluded_electrodes_by_recording' in host.stored); }, 'the reset'); await settled(); o.file4 = await stored(); assert.deepEqual(P(), []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); return 'its list is empty'; });
   writeFileSync(cfg.out, JSON.stringify(o));
 }
+
+if (cfg.mode === 'cluster') await check('a stage for the cluster', async function () {
+  const job = await host.writeJob(cfg.steps); writeFileSync(cfg.hold + '/job', job.folder); await until(function () { return existsSync(cfg.hold + '/job-done'); }, 'the job run');
+  const got = await host.loadResults(cfg.steps); await sleep(20); const w = c._ranWith(), o = { job: job, line: got.line, states: {}, ran: {}, has: Object.keys(c._results()) }; host.steps.forEach(function (q) { o.states[q.id] = host.state(q.id).state; o.ran[q.id] = w[q.id] ? [w[q.id].route, w[q.id].at] : null; });
+  c.kitSetPhase('settings'); o.stage = c._stageState(c._stage('an')).t; o.withs = c.renderVals().withStages.map(function (x) { return x.text; }); writeFileSync(cfg.out, JSON.stringify(o)); return job.id;
+});
 
 if (cfg.mode === 'record') {
   shown(c._P('raster')); host._compare(); await quietView();

@@ -1,11 +1,14 @@
 /* processing_check.mjs -- the Processing page in headless Chrome over the real server and a real project (specs/SPEC.md
- * block 98, T98g). Started by test_smoke_tool_page_processing.py, which made the project (nothing run in it) and asserts on
+ * block 98, T98g; block G0: Settings and Results). Started by test_smoke_tool_page_processing.py, which made the project (nothing run in it) and asserts on
  * what this driver saw. Run: node processing_check.mjs CONFIG.json
- * CONFIG {base, token, outdir, out, chrome, userDataDir, puppeteerDir, subject, trains, free, tours: [[id, [targets]]], audit}
+ * CONFIG {base, token, outdir, out, chrome, userDataDir, puppeteerDir, subject, other (a second raw recording), trains, free,
+ *         tours: [[id, [targets]]], audit, cluster (a folder: "job" is written here with the folder of a job, "job-done" by the
+ *         suite when it has run every task of it)}
  *
  * Pure ASCII, LF only. */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { launch, observations, sleep, tour as T } from './page_drive.mjs';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8')), SUBJ = cfg.subject, obs = observations();
@@ -27,15 +30,49 @@ async function run() {
   const drawn = async function (args) { await live('view', args); await until(function () { const h = __app.shell.host(); return !h.data.host.live.view.waiting; }, 'the voltage at rest'); await sleep(200); };
   const choose = async function (u) { await ev(function (v) { const s = document.querySelector('[data-tour="subject"] select, select[data-tour="subject"]') || document.querySelector('.kt select'); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }, u);
     await until(function (v) { const h = __app.shell.host(); return h.kit.state().subject === v && h.data.rec[v] && h.state('filt', v); }, 'the recording ' + u, 20000, u); await sleep(400); };
+  const toSettings = function () { return d.toView('settings'); }, toResults = function () { return d.toView('results'); }, OWN = 'processing.excluded_electrodes_by_recording';
+  const at = function () { return ev(function () { return { hash: location.hash, view: __app.shell.host().kit.state().phase }; }); };
+  const held = function (key, want) { return until(function (k, w) { const h = __app.shell.host(), v = k in h.stored ? h.stored[k] : null; return JSON.stringify(v) === JSON.stringify(w) && !h._queue.size && !h._sending; }, key + ' ' + JSON.stringify(want), 15000, key, want); };
+  const file = function () { return ev(function () { return __app.shell.api.call('config', 'stored', {}); }); };
+  const bar = function () { return ev(function () { const q = document.querySelector('[data-tour="changed-bar"], [data-tour="guide-line"]'); return q ? { tour: q.getAttribute('data-tour'), text: q.querySelector('.kt-rbt').textContent, buttons: Array.from(q.querySelectorAll('.kt-btn')).map(function (b) { return b.textContent.trim(); }) } : null; }); };
+  const withs = function () { return ev(function () { return Array.from(document.querySelectorAll('[data-tour^="change-settings-"]')).map(function (b) { return b.getAttribute('aria-label'); }); }); };
+  const window_ = function () { return ev(function () { const W = __app.shell.host().kit.state().results.win; return { status: W.status, subs: W.subs.map(function (q) { return [q.center, q.members]; }), digest: W.digest }; }); };
+  const pick = function (ids) { return ev(function (e) { __app.shell.host().kit.select(e.map(function (x) { return 'e' + x; }), 'set'); }, ids); };
   await page.goto(cfg.base + '/?token=' + encodeURIComponent(cfg.token) + '#/processing', { waitUntil: 'load' });
-  // ---- before a run: the voltage of the first electrodes
-  await ready(); await ev(function (u) { __app.shell.host().kit.patch({ subj: u }); }, SUBJ); await drawn({ stage: 'raw' });
-  S.bare = { errors: await ev(function () { return __app.shell.host().errors; }), view: await ev(volt), probe: await ev(function () { return Array.from(document.querySelectorAll('canvas')).map(function (q) { return q.getAttribute('aria-label') || ''; }).join('\n'); }) }; await shot('bare');
-  // ---- Run: the eight steps
-  await click(T('run-go')); await settled(every('done'), 'the run', SUBJ); await quiet(); await has(ALL); await sleep(400);
-  S.states = await d.states(SUBJ); S.ran = await ev(look); await drawn({}); await shot('ran');
+  // ---- a new project opens in Settings: two stages, the second waits
+  await ready(); await choose(SUBJ);
+  S.opened = Object.assign({ pre: await d.stage('pre'), an: await d.stage('an'), errors: await ev(function () { return __app.shell.host().errors; }) }, await at()); await sleep(900); await shot('settings_new');
+  // ---- before a run, Results: the voltage of the first electrodes
+  await toResults(); await drawn({ stage: 'raw' });
+  S.bare = { at: await at(), view: await ev(volt), probe: await ev(function () { return Array.from(document.querySelectorAll('canvas')).map(function (q) { return q.getAttribute('aria-label') || ''; }).join('\n'); }) }; await shot('bare');
+  // ---- a setting changed, and put back
+  await d.typeRow('detect_threshold', 6); await held('processing.extraction.detection.detect_threshold', 6); S.set = { row: await d.row('detect_threshold'), file: await file() };
+  await click(T('par-default-detect_threshold')); await held('processing.extraction.detection.detect_threshold', null);
+  // ---- Run preprocessing, then its results
+  S.pre = { ran: await d.runStage('pre') }; Object.assign(S.pre, { pre: await d.stage('pre'), an: await d.stage('an') }); await sleep(600); await shot('settings_pre');
+  await d.openResults('pre'); await has(['win']); await drawn({}); await sleep(300);
+  S.check = Object.assign({ bar: await bar(), withs: await withs(), panels: await ev(function () { return __app.shell.host().store.view.processing; }) }, await at(), { first: await window_() }); await shot('check');
+  // ---- an electrode, then a subregion left out on the pictures (one subregion of three, so that enough electrodes are left)
+  await d.typeRow('n_subsets', 1); await held('processing.extraction.n_subsets', 1); await d.runStage('pre'); await toResults(); await until(function () { return __app.shell.host().kit.state().results.win.subs.length === 1; }, 'one subregion');
+  const one = (await window_()).subs[0][1]; S.out = { one: one };
+  await pick([one[0]]); await click(T('tool-probe-exclude')); await held(OWN, [one[0]]); await settled({ det: 'done', win: 'stale' }, 'out of date by the exclusion', SUBJ);
+  S.out.electrode = { bar: await bar(), file: (await file())[OWN] }; await click(T('bar-info')); await sleep(200); S.out.electrode.list = await text(T('bar-list')); await shot('excluded'); await click(T('bar-list-close'));
+  await click(T('bar-change')); await d.toView('settings'); S.out.electrode.stage = await d.stage('pre'); await d.runStage('pre'); await toResults(); await until(function (e) { return __app.shell.host().kit.state().results.win.status[e] === 'hand'; }, 'the electrode left out', 15000, one[0]);
+  S.out.after = { bar: await bar(), win: await window_() }; await sleep(300); await shot('excluded_run');
+  const next = S.out.after.win.subs[0][1]; await pick(next); await click(T('tool-trace-exclude-region')); const all = [one[0]].concat(next).sort(function (a, b) { return a - b; }); await held(OWN, all); await settled({ win: 'stale' }, 'out of date by the subregion', SUBJ);
+  S.out.region = { all: all, bar: await bar(), file: (await file())[OWN] }; await d.runStage('pre'); await toResults(); await until(function (n) { return Object.keys(__app.shell.host().kit.state().results.win.status).filter(function (e) { return __app.shell.host().kit.state().results.win.status[e] === 'hand'; }).length === n; }, 'the subregion left out', 15000, all.length); S.out.region.win = await window_();
+  // ---- the other recording has its own list
+  await choose(cfg.other); S.out.other = { list: (await d.row('excluded_electrodes')) && await ev(function () { return __app.shell.host().kit.state().params.excluded_electrodes; }), stage: await d.stage('pre') };
+  await ev(function () { __app.shell.host().kit.setParam('excluded_electrodes', [7]); }); await held(OWN, [7]); S.out.other.file = (await file())[OWN];
+  await choose(SUBJ); S.out.back = { list: await ev(function () { return __app.shell.host().kit.state().params.excluded_electrodes; }), states: await d.states(SUBJ) };
+  // ---- as it was: the list emptied where it is written, two subregions
+  await d.row('excluded_electrodes'); await click(T('par-default-excluded_electrodes')); await held(OWN, null); S.out.cleared = (await file())[OWN];
+  await d.typeRow('n_subsets', 2); await held('processing.extraction.n_subsets', 2); await d.runStage('pre');
+  // ---- Run analysis; the eight steps
+  await d.runStage('an'); await d.openResults('an'); await quiet(); await has(ALL); await sleep(400);
+  S.states = await d.states(SUBJ); S.analysis = Object.assign({ withs: await withs() }, await at()); await click(T('preset-overview')); await sleep(300); S.ran = await ev(look); await drawn({}); await shot('ran');
   await click(T('info-probe')); await sleep(200); S.ran.info = await text(T('info-result')); await page.keyboard.press('Escape');
-  await page.reload({ waitUntil: 'load' }); await ready(); await has(ALL); await until(function () { return !!__app.shell.host().kit.state().results.win.traces; }, 'the traces'); S.reloaded = await ev(look);
+  await page.reload({ waitUntil: 'load' }); await ready(); await has(ALL); await until(function () { return !!__app.shell.host().kit.state().results.win.traces; }, 'the traces'); S.reloaded = await ev(look); S.reloadedAt = Object.assign({ withs: await withs() }, await at()); await shot('reloaded');
   // ---- the last stage, then another window: the last picture stays until the new one is there
   await ev(function () { __app.shell.host().kit.setView('raster', 'stage', 'referenced'); }); await drawn({ stage: 'referenced' }); await shot('referenced');
   S.moved = { before: await ev(volt) };
@@ -43,37 +80,52 @@ async function run() {
   S.moved.during = await ev(function (w) { const v = __app.shell.host().data.view; return { wait: eval('(' + w + ')()'), drawn: v && [v.t0, v.t1], busy: /Computing/.test(document.body.textContent) }; }, waits.toString()); await shot('moving');
   await drawn({ t0: 1, t1: 2 }); S.moved.after = await ev(volt); await shot('moved');
   // ---- one parameter makes stale what rests on it, and nothing else; the threshold line goes with Detection
-  await click(T('params-raster')); await typeIn('#kt-par-detect_threshold .kt-num', 7); await settled({ filt: 'done', ref: 'done', det: 'stale', win: 'stale', hist: 'stale' }, 'Detection stale', SUBJ);
-  S.stale = await d.states(SUBJ); await until(function () { const v = __app.shell.host().data.view; return !v.thr; }, 'no threshold'); await drawn({}); S.staleThr = (await ev(volt)).thr; await shot('stale');
-  await typeIn('#kt-par-detect_threshold .kt-num', 5); await settled(every('done'), 'as it was', SUBJ); await click(T('pop-close'));
+  await d.typeRow('detect_threshold', 7); await settled({ filt: 'done', ref: 'done', det: 'stale', win: 'stale', hist: 'stale' }, 'Detection stale', SUBJ);
+  S.stale = await d.states(SUBJ); await toResults(); S.staleBar = await bar(); await until(function () { const v = __app.shell.host().data.view; return !v.thr; }, 'no threshold'); await drawn({}); S.staleThr = (await ev(volt)).thr; await shot('stale');
+  await click(T('bar-back')); await settled(every('done'), 'as it was', SUBJ); S.putBack = { bar: await bar(), value: await ev(function () { return __app.shell.host().kit.state().params.detect_threshold; }) }; await toSettings();
   await ev(function () { __app.shell.host().kit.setParam('hist_bins', 'sqrt'); }); await settled({ hist: 'stale', stats: 'done' }, 'the histograms stale', SUBJ); S.bin = await d.states(SUBJ);
   await ev(function () { __app.shell.host().kit.setParam('hist_bins', 'sturges'); }); await settled(every('done'), 'as it was', SUBJ);
   // ---- a refusal and its fix
-  await click(T('params-probe')); await typeIn('#kt-par-n_subsets .kt-num', 9); await until(function () { return __app.shell.host().stored['processing.extraction.n_subsets'] === 9; }, 'nine stored'); await click(T('pop-close')); await click(T('run-open')); await until(function (s) { const e = document.querySelector(s); return e && /cannot be formed/.test(e.textContent); }, 'the problem', 15000, T('problems'));
+  await d.typeRow('n_subsets', 9); await held('processing.extraction.n_subsets', 9); await click(T('badge-pre')); await until(function (s) { const e = document.querySelector(s); return e && /cannot be formed/.test(e.textContent); }, 'the problem', 15000, T('set-pop'));
   await d.openProblems();
-  S.fixed = { text: await text(T('problems')), disabled: await ev(function (s) { return document.querySelector(s).disabled; }, T('run-go')) }; await shot('problem');
+  S.fixed = { text: await text(T('set-pop')), disabled: await ev(function (s) { return document.querySelector(s).getAttribute('aria-disabled') === 'true'; }, T('stage-foot-pre') + ' .kt-bdgo') }; await shot('problem');
   await ev(function () { const b = Array.from(document.querySelectorAll('button')).filter(function (q) { return q.textContent.trim() === 'Use 2 subregions'; })[0]; b.click(); });
   await until(function () { return __app.shell.host().stored['processing.extraction.n_subsets'] === 2; }, 'the fix stored'); await settled(every('done'), 'the fix taken', SUBJ);
-  S.fixed.stored = await ev(function () { return __app.shell.host().stored['processing.extraction.n_subsets']; }); S.fixed.left = await ev(function () { const h = __app.shell.host(); return h.L.problems(h.kit.state()).filter(function (q) { return q.severity === 'refuse'; }).length; }); await click(T('run-close'));
+  S.fixed.stored = await ev(function () { return __app.shell.host().stored['processing.extraction.n_subsets']; }); S.fixed.left = await ev(function () { const h = __app.shell.host(); return h.L.problems(h.kit.state()).filter(function (q) { return q.severity === 'refuse'; }).length; }); await ev(function (s) { const b = document.querySelector(s); if (b) b.click(); }, T('set-pop-close')); await toResults();
   // ---- the comparison with the project's bank; the interpolated map, smoothed
   await click(T('settings-open')); await click(T('settings-layer-expert')); await page.keyboard.press('Escape'); await click(T('preset-probemap')); await sleep(600);
   await ev(function () { const k = __app.shell.host().kit; k.setView('map', 'mode', 'interp'); k.setView('map', 'smooth', 60); }); await sleep(400);
   S.bank = { status: null, rows: await ev(function () { return __app.shell.host().data.compliance.rows.map(function (r) { return [r.name, r.outcome]; }); }) }; await click(T('status-checks')); await sleep(200); S.bank.status = await ev(function () { return document.body.textContent; }).then(function (t) { const i = t.indexOf('The windows are cut as'); return i < 0 ? '' : t.slice(i, i + 90); }); await page.keyboard.press('Escape'); await shot('bank');
   await ev(function () { const k = __app.shell.host().kit; k.setView('map', 'mode', 'cells'); k.setView('map', 'smooth', 0); }); await click(T('preset-overview')); await sleep(300);
+  // Not with a kit that cannot write a configuration in which one key lies under another (its _configText, called in every drawing
+  // while the route is the cluster): nothing below then chooses the cluster, and the suite says so
+  S.cluster = { kit: await ev(function () { try { __app.shell.page().instance._configText(); return null; } catch (e) { return String(e); } }) };
   // ---- the tours: what each step points at is there
   S.tours = [];
   for (const [id, targets] of cfg.tours) {
+    if (id === 'hpc' && S.cluster.kit !== null) continue;
     const seen = []; await click(T('rail-tours')); await click(T('tour-start-' + id)); await sleep(500);
-    for (let i = 0; i < targets.length; i++) { seen.push(await ev(function (t) { const e = document.querySelector('[data-tour="' + t + '"]'), r = e && e.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0; }, targets[i])); if (i < targets.length - 1) await click(T('tour-next')); await sleep(400); }
+    for (let i = 0; i < targets.length; i++) { seen.push(await ev(function (t) { const e = document.querySelector('[data-tour="' + t + '"]'), r = e && e.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0; }, targets[i])); if (i < targets.length - 1) { if (!await ev(function (s) { return !!document.querySelector(s); }, T('tour-next'))) await click(T('tour-do')); await click(T('tour-next')); } await sleep(400); }      // a step that waits for something to be done has a button that does it
     S.tours.push([id, seen]); if (await ev(function (s) { return !!document.querySelector(s); }, T('tour-end'))) await click(T('tour-end')); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await sleep(200);
   }
-  await ev(function () { const e = document.querySelector('[data-tour="route-local"]'); if (e) e.click(); });
+  await pick([]); await toSettings(); await click(T('route-local'));
+  // ---- the cluster: the job of one stage written, run apart (by the suite), its results loaded
+  if (S.cluster.kit === null) {
+    await choose(cfg.other); await d.runStage('pre'); await click(T('route-hpc')); S.cluster.before = await d.stage('an');
+    await d.press('an'); await until(function (s) { const e = document.querySelector(s); return e && e.textContent.length > 40; }, 'the job\'s text', 20000, T('job-text')); S.cluster.text = await text(T('job-text')); S.cluster.folder = await text(T('job-folder')); await shot('job'); await click(T('set-pop-close'));
+    S.cluster.written = await d.stage('an'); writeFileSync(join(cfg.cluster, 'job'), S.cluster.folder);
+    for (const end = Date.now() + 120000; !existsSync(join(cfg.cluster, 'job-done'));) { if (Date.now() > end) throw new Error('the job was not run'); await sleep(100); }
+    await click(T('load-an')); await until(function () { const e = document.querySelector('.fd .fd-path'); return e && e.value; }, 'the folder dialog'); S.cluster.offered = await ev(function () { return document.querySelector('.fd .fd-path').value; });
+    await until(function () { return !document.querySelector('[data-fd="choose"]').disabled; }, 'the folder to load'); await click('[data-fd="choose"]'); await settled(every('done'), 'the job\'s results', cfg.other); await until(function () { const f = document.querySelector('[data-tour="stage-foot-an"] .kt-bdgo'); return f && f.textContent.trim() === 'Open the results'; }, 'the stage computed');
+    S.cluster.loaded = await d.stage('an'); await d.openResults('an'); await has(ALL); S.cluster.withs = await withs(); S.cluster.routes = await ev(function () { const r = __app.shell.host().kit.state().ran, o = {}; Object.keys(r).forEach(function (k) { o[k] = [r[k].route, r[k].at]; }); return o; }); await shot('cluster');
+    await toSettings(); await click(T('route-local'));
+  } else await toSettings();
   // ---- spike trains as given
-  await choose(cfg.trains); await click(T('run-go')); await settled(every('done'), 'the trains\' run', cfg.trains); await quiet(); await has(ALL); await sleep(500);
+  await choose(cfg.trains); await d.runStage('pre'); await d.runStage('an'); await quiet(); await toResults(); await has(ALL); await sleep(500);
   S.trains = await ev(function (u) { const h = __app.shell.host(), S1 = h.kit.state(); return { kind: h.data.rec[u].kind, view: h.data.view, raster: S1.results.win.subs[0].members.length }; }, cfg.trains); S.trains.states = await d.states(cfg.trains); await shot('trains');
   // ---- positions that are no lattice: the engine's refusal
   const quiet0 = obs.console.length; await choose(cfg.free); await until(function () { const h = __app.shell.host(); return h.L.problems(h.kit.state()).some(function (q) { return q.severity === 'refuse'; }); }, 'the refusal');
-  S.free = { disabled: await ev(function (s) { return document.querySelector(s).disabled; }, T('run-go')), lines: await ev(function () { const h = __app.shell.host(); return h.L.problems(h.kit.state()).map(function (q) { return q.line; }); }), raster: await ev(icon, 'raster') }; await shot('no_grid'); await quiet();
+  await toSettings(); S.free = { disabled: await ev(function (s) { return document.querySelector(s).getAttribute('aria-disabled') === 'true'; }, T('stage-foot-pre') + ' .kt-bdgo'), lines: await ev(function () { const h = __app.shell.host(); return h.L.problems(h.kit.state()).map(function (q) { return q.line; }); }), raster: null }; await shot('no_grid'); await toResults(); S.free.raster = await ev(icon, 'raster'); await quiet();
   await choose(SUBJ); S.free.console = [quiet0, obs.console.length]; await go('#/'); await until(function () { return !!document.querySelector('.fr'); }, 'the front page', 15000);
   // ---- pictures of an export, from the records and the voltage read for them
   S.picture = await ev(async function (u) {
@@ -93,6 +145,10 @@ async function run() {
       const name = 'look_' + pal + '_' + size[0] + '_' + preset; await shot(name); let found = null;
       if (cfg.audit) { await page.evaluate(readFileSync(cfg.audit, 'utf8')); found = await ev(async function () { const a = await window.__dcAudit({}); return (a.findings || a).map(function (q) { return { kind: q.kind, severity: q.severity, a: q.a && q.a.path, text: q.a && q.a.text, b: q.b && q.b.text }; }); }); }
       S.looks.push({ name: name, findings: found });
+      if (preset !== 'probemap') continue;                             // and Settings at this size, a step open
+      await d.openStep('win'); await sleep(900); await shot('look_' + pal + '_' + size[0] + '_settings'); found = null;
+      if (cfg.audit) found = await ev(async function () { const a = await window.__dcAudit({}); return (a.findings || a).map(function (q) { return { kind: q.kind, severity: q.severity, a: q.a && q.a.path, text: q.a && q.a.text, b: q.b && q.b.text }; }); });
+      S.looks.push({ name: 'look_' + pal + '_' + size[0] + '_settings', findings: found }); await toResults();
     }
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
   }
