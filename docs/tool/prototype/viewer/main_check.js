@@ -954,7 +954,7 @@ for (const src of ['synth', 'demo']) for (const L of LAYERS) { const x = new M.C
   const f0 = x.state.pl.f; v.pl.stop(); need(!x.state.pl.on && INTERVALS.size === 0, 'V5.2: Stop'); v = R(x, 'V5 stopped').v; need(v.pl.word === 'Stopped' && x._plEng.describe.running === null && ENG.indexOf('A new start goes on from here.') > 0 && x._plEng.describe.stages.some((q) => /A new start goes on from here\.$/.test(q.detail)), 'V5.2: stopped half way, in the engine\'s words');
   v.pl.start(); need(x.state.pl.f === f0, 'V5.2: a new start goes on from there'); tick(200); ({ v, info } = R(x, 'V5 done')); need(!x.state.pl.on && x._plEng.describe.stages.every((q) => q.state === 'done') && info.tours.has('pl-load') && !info.tours.has('pl-start') && !v.pl.modelOn, 'V5.2: every stage done: Load results');
   v.pl.load(); ({ v, info } = R(x, 'V5 model')); need(v.pl.modelOn && info.tours.has('pl-model') && v.pl.mName === 'synth ' + NAMES.arms.A1 && /^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/.test(v.pl.mWhen) && /\.sbibundle$/.test(v.pl.mPath) && v.pl.others.length === 4 && x._plEng.describe.model.found, 'V5.2: the model comes back, named, with its date; the run\'s others can be loaded');
-  v.pl.others[0].pick(); need(R(x, 'V5 other').v.pl.mName !== 'synth ' + NAMES.arms.A1, 'V5.2: another model of the run');
+  if (v.pl.others[0]) v.pl.others[0].pick(); need(R(x, 'V5 other').v.pl.mName !== 'synth ' + NAMES.arms.A1, 'V5.2: another model of the run');
   x.setState({ stage: 'results' }); need(R(x, 'V5 results').v.entRes.every((q) => q.ok), 'V5.2: with the model the results open'); x.componentWillUnmount(); INTERVALS.clear(); }
 // a failed stage; no configuration of the evaluation: it alone is prevented; no pipeline file: nothing can start
 { const x = new M.Component({}); x.setState({ entered: true, src: 'synth', wf: 'full', stage: 'run', route: 'local', pl: { f: 6.4, failed: '2 of 5 members ended without a result.' } }); let { v, info } = R(x, 'V5 failed');
@@ -1325,6 +1325,11 @@ need(/class="fade" style="margin: 0; font-size: 14px; line-height: 1.55; overflo
   delete global.localStorage; err = null; try { const c4 = new M.Component({}); c4.setState({}); need(/pal-forest/.test(c4.renderVals().palClass), 'palette kept: no storage gives the default'); c4.setState({ pal: 'teal' }); c4.renderVals(); } catch (e) { err = e; }
   need(!err, 'palette kept: an absent storage raises no error'); }
 // ---- block V5: what the walk above saw
+// the stages an entry's information names are the layout's own (views.stages in its file; a layout still in one view has none)
+{ const x = new M.Component({}); x.setState({ entered: true, src: 'demo', wf: 'infer', stage: 'results' }); const v = x.renderVals(), F = { proc: 'processing/proc', dyn: 'dynamics/dyn', diag: 'diagnostics/diag', post: 'posteriors/post', emb: 'embeddings/emb' }, seen = [];
+  v.entProc.concat(v.entRes).forEach((q) => { const src = fs.readFileSync(PROTO + '/' + F[q.id] + '_layout.js', 'utf8'), i = src.indexOf('views: { stages: ['), t = infoText(x, null, q.info); need(/Stages: [^.]+\./.test(t), 'V5.1: ' + q.name + ': its information names its stages');
+    if (i < 0) return; const blk = src.slice(i, src.indexOf('presets:', i)), names = [...blk.matchAll(/\{ id: '\w+', name: '([^']+)', steps:/g)].map((m) => m[1]); seen.push(q.id); need(names.length > 0 && t.indexOf('Stages: ' + names.join(', ') + '.') >= 0, 'V5.1: ' + q.name + ': its stages are its layout\'s: ' + names.join(', ')); });
+  console.log('stages of the entries checked against the layouts: ' + seen.join(', ')); }
 need(SENT.size === 0, 'V5.4: no sentence stands written in a step\'s window: ' + JSON.stringify([...SENT].slice(0, 5)));
 need(['Done', 'Not run', 'Out of date', 'On the cluster', 'Windows not checked', 'Needs a model', 'Needs a recording', 'No electrodes', 'Default ranges', 'Model loaded'].every((w) => WORDS.has(w)), 'V5.1: every state of an entry was seen: ' + [...WORDS].join(', '));
 // point 5: the old words nowhere, in the page, its logic, its tours and its tutorial; the copies in frames/tours are this folder's files

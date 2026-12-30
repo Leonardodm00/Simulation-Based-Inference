@@ -46,7 +46,7 @@ def ev(st):
 def scenario(frame, layer, states, sizes, palette="rose", full=True):
     steps = [{"name": "in", "eval": "(window.__dc.inst._enter(),1)", "wait": 1500}]
     for name, st in states:
-        steps.append({"name": name, "eval": ev(dict(st, layer=layer, pal=palette)), "wait": 750, "screenshot": True, "fullPage": full, "audit": True})
+        steps.append({"name": name, "eval": ev(dict(st, layer=layer, pal=palette)), "wait": 450, "screenshot": True, "fullPage": full, "audit": True})
     return {"frame": frame, "sizes": sizes, "props": {"layer": layer, "palette": palette}, "steps": steps}
 
 
