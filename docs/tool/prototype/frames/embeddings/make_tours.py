@@ -7,8 +7,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
-DATA = ("The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings of 4 "
-        "subregions with 10 and 6 windows each, an embedding of 32 numbers); the synthetic project's embeddings exist only on the cluster.")
+DATA = ("The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings: "
+        "4 subregions with 10 windows each, and 3 with 6, one more discarded and one electrode left out in Processing; an embedding of 32 numbers); the synthetic project's embeddings exist only on the cluster.")
 
 
 def S(target, title, g, s, e, action=None, expect=None, **where):
@@ -48,7 +48,7 @@ TOURS = [
      'steps': [
          S('view-example', 'Outside the support', 'Choose "Outside the support".', 'In this example a stretch of one subregion lies where no simulation goes.', 'A few windows beyond the simulated support: the recording passes as a whole, which is weak evidence.', action='support', expect='isSupport', **res('overview')),
          S('stage-foot-load', 'Run the projections', 'The first stage places the windows among the simulations.', 'The first stage places the windows among the simulations.', 'The path joins them on the same projections.', action='runLoad', expect='loaded', **SET),
-         S('stage-foot-cmp', 'Run the comparison', 'Then the second.', 'Then the second: its test flags the windows.', 'The count of flagged windows is no verdict; the test says how many a calibrated check would flag.', action='runCmp', expect='compared', **SET),
+         S('stage-foot-cmp', 'Run the comparison', 'Then the second.', 'Then the second: its test says which windows, if any, are flagged.', 'The count of flagged windows is no verdict; the test says how many a calibrated check would flag.', action='runCmp', expect='compared', **SET),
          S('panel-path', 'The path in time', 'The windows of one subregion joined in time; the flagged ones are marked. Choose S3 in the view options.', 'The flagged ones are marked. The view options choose the subregion (here S3), or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.', 'The selection is the kit\'s: the map, the path and the strip share it.', action='showFlagged', expect='flaggedShown', **res('overview')),
          S('panel-map', 'The same windows on the map', 'Selected windows are ringed on the map too.', 'Shift+drag a rectangle on the map to select; their times show on the strip.', 'Selection works in every dimension.', action='selectRun', expect='selected', **res('overview')),
      ]},

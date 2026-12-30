@@ -8,7 +8,7 @@ Once a recording has been processed into windows and passed through the trained 
 
 ## The data
 
-The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings of 4 subregions with 10 and 6 windows each, an embedding of 32 numbers); the synthetic project's embeddings exist only on the cluster.
+The layout's own illustrative arrays (a seeded script makes them: 800 held-out simulations, two recordings: 4 subregions with 10 windows each, and 3 with 6, one more discarded and one electrode left out in Processing; an embedding of 32 numbers); the synthetic project's embeddings exist only on the cluster.
 
 ## Reading the map and the test
 
@@ -33,7 +33,7 @@ The layout's own illustrative arrays (a seeded script makes them: 800 held-out s
 
 1. **Outside the support.** In this example a stretch of one subregion lies where no simulation goes.
 2. **Run the projections.** The first stage places the windows among the simulations.
-3. **Run the comparison.** Then the second: its test flags the windows.
+3. **Run the comparison.** Then the second: its test says which windows, if any, are flagged.
 4. **The path in time.** The flagged ones are marked. The view options choose the subregion (here S3), or all of them, one line each. The strip under it is the whole recording; drag on it to choose a stretch.
 5. **The same windows on the map.** Shift+drag a rectangle on the map to select; their times show on the strip.
 
