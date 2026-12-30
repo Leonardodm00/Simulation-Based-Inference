@@ -1605,9 +1605,10 @@ const plUntil = evFile ? 'evaluation' : 'chain', plLast = plUntil === 'chain' ? 
 const plReport = (dry, ok) => ({ config: plDesc.config, started_utc: plUtc(Date.now()), local: true, stages: [{ name: 'smoke', result: 'SKIPPED' }, { name: 'dry', result: 'PASS' }, { name: 'chain', result: dry ? 'NOT RUN' : ok ? 'PASS' : 'FAIL' }], result: ok ? 'PASS' : 'FAIL' });
 const plStep = () => { const p = (this.state || {}).pl || {}; if (!p.on) { clearInterval(this._rsT); this._rsT = null; return; }
   if (p.until === 'dry') { const q = (p.dryF || 0) + 0.12; if (q >= 1) { clearInterval(this._rsT); this._rsT = null; setPl({ on: false, dryF: 0, dry: true, report: plReport(true, true) }); } else setPl({ dryF: q }); return; }
-  const f = Math.min(p.last, (p.f || 0) + 0.12); if (f >= p.last) { clearInterval(this._rsT); this._rsT = null; setPl({ f: p.last, on: false, done_utc: plUtc(Date.now()), report: plReport(false, true) }); } else setPl({ f }); };
+  // hold: the tour waits in the first search until its reader has stopped the run
+  const f = Math.min(p.last, p.hold || p.last, (p.f || 0) + 0.04); if (f >= p.last) { clearInterval(this._rsT); this._rsT = null; setPl({ f: p.last, on: false, done_utc: plUtc(Date.now()), report: plReport(false, true) }); } else setPl({ f }); };
 const plStart = (until) => () => { if (((this.state || {}).pl || {}).on || route !== 'local' || plBad(until === 'evaluation') || (until !== 'dry' && plAll)) return;
-  if (this._rsT) clearInterval(this._rsT); setPl({ on: true, until, last: plLast, started: plUtc(Date.now()), failed: null, dryF: 0 }); this._rsT = setInterval(plStep, 150); };
+  if (this._rsT) clearInterval(this._rsT); setPl({ on: true, until, last: plLast, hold: plF > 0 ? null : PLS.hold || null, started: plUtc(Date.now()), failed: null, dryF: 0 }); this._rsT = setInterval(plStep, 150); };
 const plStop = () => { if (this._rsT) { clearInterval(this._rsT); this._rsT = null; } if (((this.state || {}).pl || {}).on) setPl({ on: false }); };
 // the cluster: job_folder(dest) -> the paths written; load(folder, model) -> the model, the records, the run's other models
 const plDest = PLS.dest == null ? projDir + '/jobs/' + DSET + '_cluster' : PLS.dest, plJob = PLS.job || null, destErr = badPath(plDest, 'Folder');
@@ -1648,7 +1649,7 @@ const EVR = [['Draws', [['n_post', 'Posterior draws', nfmt(RQ.n_post), 'per wind
     ['gate.n_null_min', 'Null set, at least', String(GQ.n_null_min), 'rows', 'A smaller null set is refused.'], ['gate.rows_per_donor', 'Rows per network', String(GQ.rows_per_donor), 'rows', 'Rows of one simulated network in the rank, null and check sets.'], ['gate.factors', 'Bandwidths', lst(GQ.factors), 'of the median distance', 'The kernel\u2019s bandwidths, as multiples of the median distance.']]],
   ['Files', [['out_root', 'Folder', P_.runs + '/evaluation_rec', '', 'Where the evaluation writes its samples, metrics, figures and jobs.'], ['formats', 'Figures', RQ.formats.map((x) => x.toUpperCase()).join(', '), '', 'The figures\u2019 formats: PNG, PDF, SVG.'], ['dpi', 'Resolution', String(RQ.dpi), 'dots per inch', 'The figures\u2019 resolution.'],
     ['as_recorded', 'Read as recorded', RQ.as_recorded ? 'yes' : 'no', '', 'Yes for a synthetic project read as if it were recorded; no for recordings.'], ['validate_against', 'Compare with', syn ? P_.runs + '/evaluation' : 'none', '', 'The folder of the synthetic evaluation to compare with; only when read as recorded.']]],
-  ['Jobs', [['jobs.queue', 'Queue', JQ.queue, '', 'The cluster\u2019s queue for the evaluation\u2019s jobs.']].concat([['sample', 'Sampling'], ['report', 'Report'], ['validate', 'Comparison']].map((q) => ['jobs.' + q[0], q[1], JQ[q[0]].ncpus + ' cores, ' + JQ[q[0]].mem + ', ' + JQ[q[0]].walltime, '', 'What the job asks for: ncpus, mem, walltime (hours, minutes, seconds).']),
+  ['Jobs', [['jobs.queue', 'Queue', JQ.queue, '', 'The cluster\u2019s queue for the evaluation\u2019s jobs.']].concat([['sample', 'Sampling'], ['report', 'Report'], ['validate', 'Comparison']].map((q) => ['jobs.' + q[0], q[1], JQ[q[0]].ncpus + (JQ[q[0]].ncpus === 1 ? ' core, ' : ' cores, ') + JQ[q[0]].mem + ', ' + JQ[q[0]].walltime, '', 'What the job asks for: ncpus, mem, walltime (hours, minutes, seconds).']),
     [['ncpus', 'By hand', String(RQ.ncpus), 'cores', 'Worker processes when a command is run by hand.']])]].map((g) => ({ label: g[0], rows: g[1].map((q) => ({ key: q[0], label: q[1], value: q[2], unit: q[3], keyOn: lvlR >= 2, tour: 'ev-' + q[0],
   mount: this._infoFn('ev-' + q[0] + (syn ? '-s' : ''), q[1], q[4], { more: ['Proposed: ' + q[0] + ' in ' + evName] }) })) }));
 const evNums = [num('Draws per window', nfmt(RQ.n_post)), num('Flagged below', 'p = ' + GQ.alpha), num('Level', String(RQ.level))];
@@ -2371,7 +2372,7 @@ const SET = { start: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, l
   jobs: { layer: 'guided', wf: 'full', stage: 'sim', loaded: {}, srcs: { recs: null, sims: [] } },
   summary: { layer: 'guided', wf: 'infer', stage: 'summary', loaded: null, srcs: null, sum: null, sets: null, setI: 0, saved: null, xp: true },
   arch: { layer: 'guided', wf: 'full', stage: 'arch', hp: null, path: null, comp: null, archEx: null, xp: true },
-  runlocal: { layer: 'guided', wf: 'full', stage: 'run', route: null, pl: null, cl: null, pipe: undefined, evOpen: false },
+  runlocal: { layer: 'guided', wf: 'full', stage: 'run', route: null, pl: { hold: SYNTH.cohorts.length + 1.7 }, cl: null, pipe: undefined, evOpen: false },
   runcluster: { layer: 'guided', wf: 'full', stage: 'run', route: null, cl: null, pl: null, pipe: undefined, copied: false, clOpen: false, fileOpen: false },
   results: { layer: 'guided', wf: 'infer', stage: 'results', loaded: {}, srcs: null }, settings: { layer: 'guided', wf: 'infer', stage: 'flow', xp: true, motion: true },
   layouts: { layer: 'guided', wf: 'full', stage: 'flow', lay: null, layStage: null, setOpen: true } };
