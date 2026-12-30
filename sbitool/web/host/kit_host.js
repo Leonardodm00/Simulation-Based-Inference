@@ -140,11 +140,12 @@ export function progressOf(p) {
   return { frac: Math.min(0.999, Math.max(0, frac)), note: note };
 }
 
-/** The engine's problem {severity, name, line, what, key} as the kit's; ids: {configuration key: the row's id}. */
+/** The engine's problem {severity, name, line, what, key; values and step when it has them} as the kit's; ids: {configuration key: the row's id}. */
 export function kitProblem(p, ids) {
   const q = { id: p.name + ':' + (p.key || ''), severity: p.severity === 'refuse' ? 'refuse' : 'advice', name: p.name, line: p.line, what: p.what, why: '', fixes: [] };
   if (p.key && ids[p.key]) q.cause = ids[p.key];
   if (p.values) q.values = p.values;
+  if (p.step) q.step = p.step;      // the one step it concerns (SPEC block 107e, item 35): the kit gives it to that step's stage alone
   return q;
 }
 
@@ -890,7 +891,9 @@ class Host {
   }
   // after a run: what depends on the records (a span's end, the page's data where it was refused during the run)
   async _ended(subj) {
-    if (this.rows.some(function (r) { return r.context; })) await this._readConfig();
+    // a record can make a row's context known (a recording's duration: the default of a span's end): the kit is given the
+    // values as they now read, or it keeps the old one and calls the new result out of date at once (block G4's finding)
+    if (this.rows.some(function (r) { return r.context; })) { await this._readConfig(); this._patch({ params: this._shownAll() }); }
     if (this._dataShort) await this._readData();
     this._again(function (q) { return q.busy; });
     await this._refresh(subj);
