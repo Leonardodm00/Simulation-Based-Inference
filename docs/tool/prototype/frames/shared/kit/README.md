@@ -900,3 +900,16 @@ holds, nothing changes. A card's button that needs something selected in a pictu
 
 `<frame>#settings` and `<frame>#results` open a layout with two views in that view. At opening the order is: the generator's prop `phase`, the fragment, then the rule of (16) (Results when a step has a result, else
 Settings). What was saved ("My arrangement", a host's `view`) decides nothing at opening, as before. Any other fragment is ignored. It is read once: the switch, a tour or a host changes the view afterwards as ever.
+
+## Added 2026-12-30 (25): a popover of a page's parts stands at its button (block 107c, item 30)
+
+`kitPopover` (and `kitInfoButton`) measures its own height once it is drawn: it stands 4 px under its button where it fits, else 4 px above it, held by its lower edge, so that a text that changes in it does not
+move it away. Before, one opened above was placed by the largest height it could have. Its largest height is the room of the side it stands on.
+
+## Added 2026-12-30 (26): a setting that does not apply under another's value (block 107c, item 29)
+
+**`params[].off: function (S0) -> null | {why, value}`** (optional; layouts with two views). `S0` is `{params, results, data, example, subject}`. While it returns something, the board's row shows `value` (28 characters at most)
+as muted text, without minus, plus, field, choice or suggested values, with `why` on hover and in the setting's popover. The step's line of values, "Changed" and "Computed with" print the same words; "Computed with" asks
+it with the values the run had, so a picture says what it was computed with. The value set, its key, its reset and what is out of date are as they are, and the control is back when the setting applies again.
+Example, Neuronal dynamics: `off: function (S0) { return S0.params.span_to_end ? { value: 'the recording\u2019s end', why: 'The span runs to the recording\u2019s end.' } : null; }`. `params[].fixed` is another thing: a value that can never be
+set. A layout's own `brief` says it itself. `kit_check.views` asserts it; the demo: `KitDemoStages3.dc.html`, "Draws per window".

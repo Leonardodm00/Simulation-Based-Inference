@@ -139,7 +139,8 @@ function kitStatusIcon(doc, kind, o) { doc = kitDoc(doc); o = o || {}; var S = K
   if (o.onClick) { e.type = 'button'; e.setAttribute('aria-haspopup', 'dialog'); e.addEventListener('click', o.onClick); } else e.setAttribute('role', 'img');
   var t = S.name + (o.reason ? ': ' + o.reason : ''); e.setAttribute('aria-label', t); e.title = t; e.style.color = 'var(' + S.cssVar + ')'; kitTour(e, o.tour); e.appendChild(kitIcon(doc, S.icon, o.size || 16)); return e; }
 // ------------------------------------------------------------------ the popover (the information panel's box, outside a layout)
-// opens a kt-pop under (or above) the anchor, its right edge on the anchor's right edge, inside the window; Escape or a click
+// opens a kt-pop under the anchor, or above it where its own height, measured once it is drawn, does not fit below; above, it is held by its lower edge, so that it stands at
+// the anchor whatever its height, also when its text changes. Its right edge is on the anchor's, inside the window; Escape or a click
 // outside closes it and gives the focus back to the anchor. o: {title, kind (a muted word), width, fill(body), id, tour, onClose}
 function kitPopover(anchor, o) { var doc = kitDoc(anchor), host = o.host || kitHost(anchor), W = o.width || 340, vw = (doc.defaultView || {}).innerWidth || 1440, vh = (doc.defaultView || {}).innerHeight || 900;
   var back = kitEl(doc, 'div', 'kt-back'); back.setAttribute('aria-hidden', 'true');
@@ -148,12 +149,13 @@ function kitPopover(anchor, o) { var doc = kitDoc(anchor), host = o.host || kitH
   var x = kitEl(doc, 'button', 'kt-ib'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.title = 'Close'; kitTour(x, 'pop-close'); x.appendChild(kitIcon(doc, KIT_PART_ICONS.close, 16)); h.appendChild(x); pop.appendChild(h);
   var body = kitEl(doc, 'div', ''); pop.appendChild(body); if (o.fill) o.fill(body);
   var b = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 0, right: W, top: 0, bottom: 0 }, below = vh - b.bottom - 12, above = b.top - 12;
-  var H = Math.min(o.maxHeight || 560, Math.max(below, above)), left = Math.max(8, Math.min(vw - W - 8, b.right - W)), top = below >= Math.min(H, 260) || below >= above ? b.bottom + 4 : Math.max(8, b.top - 4 - H);
-  pop.style.position = 'fixed'; pop.style.left = Math.round(left) + 'px'; pop.style.top = Math.round(top) + 'px'; pop.style.width = W + 'px'; pop.style.maxHeight = Math.round(H) + 'px'; back.style.position = 'fixed';
+  var M = o.maxHeight || 560, left = Math.max(8, Math.min(vw - W - 8, b.right - W));
+  function place(h) { var under = h <= below || below >= 260 || below >= above; pop.style.top = under ? Math.round(b.bottom + 4) + 'px' : 'auto'; pop.style.bottom = under ? 'auto' : Math.round(vh - b.top + 4) + 'px'; pop.style.maxHeight = Math.round(Math.min(M, under ? below : above)) + 'px'; }
+  pop.style.position = 'fixed'; pop.style.left = Math.round(left) + 'px'; pop.style.width = W + 'px'; pop.style.top = '8px'; pop.style.maxHeight = Math.round(Math.min(M, vh - 16)) + 'px'; back.style.position = 'fixed';
   function close() { if (!pop.parentNode) return; host.removeChild(back); host.removeChild(pop); doc.removeEventListener('keydown', key, true); anchor.setAttribute('aria-expanded', 'false'); if (anchor.focus) anchor.focus(); if (o.onClose) o.onClose(); }
   function key(e) { if (e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); close(); } }
   back.addEventListener('click', close); x.addEventListener('click', close); doc.addEventListener('keydown', key, true);
-  host.appendChild(back); host.appendChild(pop); anchor.setAttribute('aria-expanded', 'true'); return { el: pop, body: body, close: close }; }
+  host.appendChild(back); host.appendChild(pop); place(pop.getBoundingClientRect ? pop.getBoundingClientRect().height : M); anchor.setAttribute('aria-expanded', 'true'); return { el: pop, body: body, close: close }; }
 // ------------------------------------------------------------------ the information "i" (U8)
 // o: {title, kind ('information' by default), parts: [{head, paras: [text with _{} ^{}], sources: [{text, tag, doi}]}],
 //     label (the button's name; "Information: <title>"), tour, small (the 22 px "i" of a row, as the Explanations' i)}
