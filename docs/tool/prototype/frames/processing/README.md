@@ -22,21 +22,26 @@ frames, the Run card and panel, the navigator, the colours and the Configuration
 Settings, then Results (`../shared/kit/README.md` (16)). Two stages: Preprocessing (Filtering, Referencing, Detection, Subregions and windows; its results
 in the preset "Preprocessing check": Probe, Raster and traces, Subregions and windows) and Analysis (Map, Bursts, Statistics, Histograms; "Activity").
 
-What is left out is left out on the pictures, after the preprocessing:
-- Probe: each cell in the electrode's mean firing rate over the whole recording, MFR_e = N_e / T_rec [Hz] (from Detection on); "Exclude the selected" and
-  "Clear the exclusions" change `processing.excluded_electrodes`.
-- Subregions and windows: a click on a line (or on a name in Regions) selects the electrodes of that subregion; "Exclude the selected subregion" adds them
-  to the same list.
+What is left out is left out on the pictures, after the preprocessing. Both lists are of THIS recording (block E1, block 107e), each a setting of the step
+Subregions and windows and `per: 'subject'` for the kit:
 
-What the engine does then (`sbitool/windows.py` `subregions`, `exclude`; `sbitool/processing.py` `_win`): an excluded electrode is left out of the set of valid
-electrodes the partition draws from, "so that it is the centre of no subregion and a member of none; the partition is otherwise the extractor's". So the
-subregions are formed AGAIN and their number stays `n_subsets`. On the two recordings of this frame, for each of the nine subregions: the other eight stay
-as they are and a new one is formed; with `n_subsets` one lower the result is exactly the other eight (checked with the extractor's own
-`partition_subregions` on these rates, and in `proc_check.js` (5) for S3 of culture_01). It follows from the greedy rule: the subregions formed before are not touched, and
-those after see the same electrodes left. The list is one for all recordings of the project, and so is `n_subsets`.
+| Setting | Key | Tools in Results | What the next run does |
+|---|---|---|---|
+| `excluded_here`, "Electrodes left out" (electrode ids) | `processing.excluded_electrodes_by_recording` | Probe: "Leave out the selected" (`tool-probe-exclude`), "Take back all electrodes" (`tool-probe-unexclude`); Subregions and windows: "Leave out its electrodes" (`tool-trace-exclude-region`) | forms the subregions again from the electrodes that are left: their number stays `n_subsets` |
+| `dropped_here`, "Subregions discarded" (centre electrodes) | `processing.excluded_subregions_by_recording` | Subregions and windows: "Discard this subregion" (`tool-trace-drop-region`), "Take it back" (`tool-trace-take-back`) | forms the same subregions and cuts no windows from those discarded; no other takes their place |
 
-"Exclude it and form no other" is PROPOSED, never enabled: it would need `processing.excluded_subregions` (the centres of the subregions to leave out
-after they are formed), which the engine does not have. The frame declares no such parameter and writes no such key.
+The project's one list, `processing.excluded_electrodes`, which the engine unites with the recording's, has no control here. The probe's cells are the
+electrodes' mean firing rates over the whole recording, MFR_e = N_e / T_rec [Hz] (from Detection on).
+
+**A discarded subregion** keeps its number and its colour, and so do the others. It has no line, no name in the legend and no window; on the probe its electrodes
+are faint with an outline of their own, and in Regions it reads "discarded", where it is chosen to be taken back. Its electrodes stay analysed: the map, the
+bursts and the statistics hold them. The panels say how many are kept ("8 of 9 kept"). The record gives the members of the subregions kept and only the
+centres of the others, so `formedOf` finds a discarded one's place and electrodes by the partition's own rule (centres by rate descending, index ascending; each
+with its n_e - 1 nearest unassigned valid electrodes, ties by the lower index); `proc_check.js` (5) compares it with the partition for each of the nine.
+
+**An electrode left out** is the centre of no subregion and a member of none (`sbitool/windows.py` `subregions`, `exclude`). On the two recordings of this frame,
+for the electrodes of each of the nine subregions: the other eight stay as they are and a new one is formed; with `n_subsets` one lower the result is exactly
+the other eight (checked with the extractor's own `partition_subregions` on these rates, and in `proc_check.js` (5) for S3 of culture_01).
 
 ## The data a drawing reads
 
@@ -49,7 +54,7 @@ A drawing, legend, status, count, information text, mark or list reads only `S.r
 | `filt` | `band` ([lo, hi] Hz or null), `order` (null without a band), `given` (spike trains: nothing to filter) |
 | `ref` | `operator` ('median', 'average' or null), `by`, `given` |
 | `det` | `given`, `fs`, `T`, `ids`, `trains` ({e: sample indices}), `counts`, `thr`, `sweep`, `sweepSamples`, `grid` |
-| `win` | `status` ({e: 'ok', 'hand', 'below', 'above'}), `subs` ([{center, members, mean_mfr}]), `none`, `K`, `dt` [s], `W`, `starts` [bins], `traces` (one array of K per subregion), `err` |
+| `win` | `status` ({e: 'ok', 'hand', 'below', 'above'}), `subs` ([{center, members, mean_mfr}], those kept, in the partition's order), `dropped` and `dropAbsent` (centres: discarded; on the list and the centre of none), `none` (electrodes in no subregion kept), `K`, `dt` [s], `W`, `starts` [bins], `traces` (one array of K per subregion kept), `err` |
 | `rates` | `per` ({e: {n, rate, cv, meanIsi}}; null: not defined) |
 | `bursts` | `per` ({e: [[t0, t1]]} [s]), `stats` ({e: {burstRate, burstFrac, burstCount}}), `total` |
 | `stats` | `per` ({statistic: {n, pts: [{e, v}], box}}), `box` null or {q1, med, q3, whislo, whishi, min, max, n, n_fliers}; `other`, `otherName` (the second recording) |
