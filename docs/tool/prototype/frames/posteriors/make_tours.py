@@ -53,7 +53,7 @@ TOURS = [
      'steps': [
          st('stage-foot-win', 'The windows first', 'There is something to choose from once the windows are cut.', 'runWin', 'win', SET),
          st('panel-subs', 'Choose a subregion', 'Click one of its electrodes, or its strip beside.', 'pickRegion', 'region', REG),
-         st('tool-subs-leave-out', 'Leave it out', 'Only the posterior changes. Processing, Neuronal dynamics and Embeddings keep the subregion.', open_=REG),
+         st('tool-subs-leave-out', 'Leave it out', 'Only the posterior changes. Processing and Embeddings keep the subregion.', open_=REG),
          st('tool-strip-span', 'Choose the time', 'Move the navigator to a stretch, then make it the span.', open_=REG),
          st('par-left_out_here', 'Where it is written', 'The subregions left out are a setting of this recording. The windows have to be cut again to use it.', open_={'phase': 'settings', 'param': 'left_out_here'})]},
     {'id': 'read', 'title': 'A misspecified recording', 'minutes': 2, 'about': 'see what the check says when the simulator cannot produce the recording',

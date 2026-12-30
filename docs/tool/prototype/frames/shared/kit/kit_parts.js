@@ -31,7 +31,7 @@ var KIT_PAGE_KINDS = { model: { name: 'Model', icon: 'M4 3.5h12v13H4z M7 7h6 M7 
   compliance: { name: 'Compliance', icon: 'M10 2.5l6 2.5v4.5c0 4-2.7 6.9-6 8-3.3-1.1-6-4-6-8V5z M7 10l2.2 2.2L13.5 8' }, recordings: { name: 'Recordings', icon: 'M2.5 10h2l1.5-4 2 8 2-10 2 9 1.5-3h4' },
   simulations: { name: 'Simulations', icon: 'M4 16V8 M8 16V4 M12 16V10 M16 16V6 M2.5 16.5h15' }, help: { name: 'Help', icon: 'M10 3a7 7 0 1 0 .01 0z M10 9v5 M10 6.5v.5' } };
 // the layouts and the model builder, in one fixed order (U6), from shared/names.json "layouts" (U11)
-var KIT_LAYOUTS = KIT_N.layouts || [{ id: 'processing', name: 'Processing', file: 'Processing.dc.html' }, { id: 'dynamics', name: 'Neuronal dynamics', file: 'Dynamics.dc.html' }, { id: 'diagnostics', name: 'Network diagnostics', file: 'Diagnostics.dc.html' },
+var KIT_LAYOUTS = KIT_N.layouts || [{ id: 'processing', name: 'Processing', file: 'Processing.dc.html' }, { id: 'diagnostics', name: 'Network diagnostics', file: 'Diagnostics.dc.html' },
   { id: 'posteriors', name: 'Posteriors', file: 'Posteriors.dc.html' }, { id: 'embeddings', name: 'Embeddings', file: 'Embeddings.dc.html' }, { id: 'builder', name: 'Model builder', file: 'Builder.dc.html' }];
 var KIT_PART_ICONS = { gear: 'M8 5.6a2.4 2.4 0 1 0 .01 0z M8 1.6v1.9 M8 12.5v1.9 M1.6 8h1.9 M12.5 8h1.9 M3.5 3.5l1.3 1.3 M11.2 11.2l1.3 1.3 M3.5 12.5l1.3-1.3 M11.2 4.8l1.3-1.3',
   info: 'M8 2.6a5.4 5.4 0 1 0 .01 0z M8 7.3v4 M8 5.1v.05', close: 'M4 4l8 8 M12 4l-8 8', warn: 'M8 2.6l5.9 10.4H2.1z M8 6.6v3 M8 11.3v.05' };

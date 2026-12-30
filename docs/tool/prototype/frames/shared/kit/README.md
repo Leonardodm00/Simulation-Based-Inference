@@ -1,6 +1,6 @@
 # The kit (`frames/shared/kit/`): one implementation for every layout (contract GD0 to GD11)
 
-Processing, Neuronal dynamics, Network diagnostics, Posteriors and Embeddings are rebuilt on this kit. A layout is a
+Processing, Network diagnostics, Posteriors and Embeddings are rebuilt on this kit. A layout is a
 JavaScript object; the kit renders everything else: the shell, the panels and their heads, the status icons and their
 popovers, the information and parameters panels, the Run card and Run panel, the problems, the Configuration page, the
 splitters, the presets and arrangements, the settings menu, the time navigator, the n-dimensional view, the colours,
@@ -59,7 +59,7 @@ optional:
 |---|---|---|
 | `id` | string | file-safe id (`posteriors`): the job's file, the saved arrangement |
 | `name` | string | the layout's name in the top bar |
-| `section` | string | the configuration file's section (GD7: `processing`, `dynamics`, `diagnostics`, `inference`, `embeddings`) |
+| `section` | string | the configuration file's section (GD7: `processing`, `diagnostics`, `inference`, `embeddings`) |
 | `configPath` | string | the configuration file's path shown on the Configuration page |
 | `topbar` | `{items: [{text, title, tour}], links: [{label, href, title}]}` | the recording and / or the model the layout works on (mono text); the links to the layouts it leads to. "Viewer" (to `Main.dc.html`) is the kit's. |
 | `model` | `null` (none: (14), K-h), or `{name, placeholder: bool, parameters: [{id, name, symbol, unit, range: [lo, hi]}]}` | GD11 / D-241: the names are DATA OF THE LOADED MODEL. The kit reads them only from here (`S.pname(i)`, `S.model`); a layout never holds a names constant of its own. `placeholder: true` puts "Placeholder names" once on the Configuration page; an empty `parameters` list puts "shown by index" there and `S.pname(i)` gives `parameter i+1`. |
@@ -139,10 +139,10 @@ computes; change any file in `shared/kit/`.
 ```js
 function kitLayout(kit) {
   var D = kit.data;
-  return { id: 'mini', name: 'Mini', section: 'dynamics', configPath: 'project/sbitool.json',
+  return { id: 'mini', name: 'Mini', section: 'processing', configPath: 'project/sbitool.json',
     topbar: { items: [{ text: 'culture_01', title: 'The recording' }], links: [] },
     model: { name: 'm', placeholder: true, parameters: [] },
-    params: [{ id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 100], default: 30, step: 1, key: 'dynamics.isi.bins' }],
+    params: [{ id: 'bins', name: 'Bins', unit: '', kind: 'int', range: [5, 100], default: 30, step: 1, key: 'processing.isi.bins' }],
     steps: [{ id: 'isi', name: 'Intervals', needs: [], params: ['bins'], route: 'both',
       compute: function (P) { return histogramOf(D.intervals, P.bins); } }],
     presets: [{ id: 'one', title: 'One', arrangement: 'one', slots: { s1: 'isi' } }],
@@ -227,7 +227,7 @@ block; `compute` receives a fifth argument (the subject, or null); the kit's own
 The demo shows each: the rate panel `feeds` the step "Summaries" and carries the tool "Probe: pick electrodes" with
 the popover "Probe" (canvas, count, All / Clear / Invert / Exclude, its own tool "Regions") and the popover "Regions"
 (list), both its companions when expanded; the parameter "Excluded by hand" (`ids`); the step groups "Preprocessing"
-and "Analysis" with the link "Neuronal dynamics"; "Between bursts" disabled in the histogram's "more"; the card "Map"
+and "Analysis" with the link "Network diagnostics"; "Between bursts" disabled in the histogram's "more"; the card "Map"
 showing two "more" options; the panel "Windows, one row each" scrolling; two recordings, culture_01 (60 s) and
 culture_02 (40 s), with T from the subject. Preset "Probe and rows".
 
@@ -289,7 +289,7 @@ All additions are optional fields; nothing earlier changed meaning except the to
 | U2 | Every frame carries `data-kit` = the kit folder's last commit (with `+` when the folder had changes not committed); `kit_check` fails when it is not the kit's head. | regenerate after every kit change |
 | U4 | `illustrative_project.json` (project "cortical", batches DIV21 / DIV28 / TTX with their recordings, culture_01 to culture_03 in DIV21; the banks; the model file); `kit_build.illustrative_project()`, `kit_build.subject_options(ids)` -> `[{id, name, batch}]`; the subject chooser grouped by batch label; `kit.project` in the API. | take recordings and names from it; the subject's options from `subject_options` |
 | U5 | `railPages: [{kind, rows}]`: kinds `model`, `data`, `metadata`, `state`, `compliance`, `recordings`, `simulations`, `help` give the page's name and icon (no two alike). `id` / `title` / `icon` still work, with a check warning. | name a `kind` |
-| U6 | The top bar in its fixed order: name, recording chooser, the model's name without extension (from `model.name`; `topbar.model: false` hides it), the layout's static items, "Viewer", the "Layouts" menu (Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, Model builder; the current one checked, by `id` or `name`), layer, Settings. `topbar.links` is ignored; an item with the tour `model-name` or `rec-name` is dropped. | remove `links` and the model / recording items (the check warns) |
+| U6 | The top bar in its fixed order: name, recording chooser, the model's name without extension (from `model.name`; `topbar.model: false` hides it), the layout's static items, "Viewer", the "Layouts" menu (Processing, Network diagnostics, Posteriors, Embeddings, Model builder; the current one checked, by `id` or `name`), layer, Settings. `topbar.links` is ignored; an item with the tour `model-name` or `rec-name` is dropped. | remove `links` and the model / recording items (the check warns) |
 | U7 | ONE formatter, `kit.fmt` (= `kitDraw().fmtx`): `num(v, dec)` (true minus), `span(a, b, unit)` ("0.00 - 30.00 s" with an en dash), `range`, `pct(x, dec=1)`, `level(x)` ("95 %"), `alpha(x)` ("0.05"), `unit(u)` (micro sign), `axis(q, unit)` (lowercase "quantity, unit"). Tick labels use the true minus; axis titles render `_{}` and `^{}` (`D.rich`); the navigator's strip ends with "time, s"; the status bar's span and the navigator's fields have two decimals; a held variance has one decimal. | write numbers through `kit.fmt` |
 | U8 | Popover titles: the panel's title, then the kind as a muted word. A `bool` reads "On" / "Off" in its whole row. A `choice` whose options are all numbers FAILS the check: declare it `int` / `float` with `range` and `options`. | re-declare numeric choices |
 | U8 (fixed) | A `choice` with fewer than two options, or any parameter with `fixed: '<why>'`, is drawn as plain text: name, value, key, the muted word "fixed" with the reason on hover; no chips, no field, no default line; it never makes a step stale. | nothing |
@@ -380,7 +380,7 @@ each step measured by `demo/render/tour_measure.js`).
 ## Added 2026-12-02 (8): the probe picker (`kit_probe.js`, step 2c)
 
 ONE component, taken from Processing (`probeGeo`, `drawProbe`, `regionRows`, `selIds` / `allIds`, `PICK_ACTIONS`, the
-popovers "picker" and "regions") and matched with Neuronal dynamics' copy. A layout declares
+popovers "picker" and "regions"). A layout declares
 
 ```js
 probe: { electrodes: function (S) { return { rows: 8, cols: 8, list: [{ id: 12, row: 1, col: 3 }, ...] }; },   // id: the electrode's number
@@ -417,16 +417,6 @@ What Processing (`processing/proc_layout.js`) replaces:
 - the raster panel: drop `tools: [pick]` and `companions` (the kit adds them), keep any other tool;
 - subregion colours everywhere else (the smoothed trace, the map) from `S.C.subregion(k)` (U10), not `S.C.cat(9)`;
 - `shown(S)` and the other readers of `S.sel` are unchanged (ids `'e<n>'`).
-
-What Neuronal dynamics (`dynamics/dyn_layout.js`) replaces: the whole block "THE PROBE PICKER" except `eid`, `selElec` and `elecStatus` (still used by
-the actions and the panels) -- that is `selIds`, `allIds`, `regColors`, `hovReg`, `probeGeo`, `PSTATUS`, `drawPicker`, `regionRows`, `PICK_TOOL`,
-`PICK_ACTIONS`, `PICK_POPOVERS`) by
-`probe: { electrodes: function () { return { rows: D.patch, cols: D.patch, list: D.ids.map(function (e, i) { return { id: e, row: D.coords[i][0], col: D.coords[i][1] }; }) }; },
-  regions: function () { return D.subregions.map(function (sb, j) { return { members: sb.members, name: TXT.sub(j + 1) }; }); },
-  status: elecStatus, kinds: { ok: { name: 'in the computation', color: 'ok' }, out: { name: 'active, left out', color: 'line' }, below: { name: 'below the rate threshold', color: 'muted' } },
-  actions: [the entries "use" and "whole" of PICK_ACTIONS, unchanged], count: <the picker's text block>, panels: [the three panels with PICK_TOOL] }`;
-drop `popovers: PICK_POPOVERS` (keep other popovers), `tools: [PICK_TOOL]` and `companions: ['picker', 'regions']` on those
-panels; Loadings' own probe draws with `kit.probe().draw` and keeps `selects: true` without a `click`.
 
 ## Added 2026-12-02 (9): colours (second pass), the "Computing" chip, explanations a layout writes, legends, the model card
 
@@ -776,13 +766,13 @@ to `views`; `host`, `pageNeeds` and `pageFaults` look at Settings for what the R
 It replaces the Settings view of (16) and the three versions tried in between (106.3; their files are gone). The stages, the phase, the
 switch, the Results view and `sets` tools are those of (16).
 
-**What it shows.** One path: the steps of a stage are rows on a vertical line, the stage's button stands at its end, and a line leads from there to
-the first step of the next stage. At rest there are names, values, units and buttons; an explanation opens from an info button.
+**What it shows.** The steps of a stage are rows on a vertical line and the stage's button stands at its end; the stages' headers are the steps of one straight horizontal track
+(27) [corrected 2026-12-30: before, a line led from the button to the next stage's first step]. At rest there are names, values, units and buttons; an explanation opens from an info button.
 
 - **The line and the circles are the state.** A step's circle is hollow (not run), has the kit's spinner around it (running), is filled with a check
   (done), or carries the refresh mark (out of date) or the warning mark (failed, or a problem that prevents the run caused by one of its
-  settings). The line is filled down to the first step that is not done; under a running step it follows the step's progress. The lock before
-  a stage opens when that stage can run (18).
+  settings). The line is filled down to the first step that is not done; under a running step it follows the step's progress. The lock on
+  a stage opens and fades when that stage can run (18) (27).
 - **One main button**, filled with the accent: the next thing to do (`_bdNextDo`) [corrected 2026-12-29, block 107b]. In this order: the first stage that is out of
   date, "Run again"; a stage with a failed step, or whose job is written ("Load results"); "Open the results" of the stage computed last, until its results were
   looked at; then "Run" (for the cluster "Write the job") of the first stage not computed that can run; with everything computed, "Open the results" of the last
@@ -808,16 +798,16 @@ the first step of the next stage. At rest there are names, values, units and but
 
 ## Added 2026-12-29 (18): the board for one to four stages (D-337, SPEC block 107)
 
-`views.stages` has one to four stages. One: a lane in the middle. Two and three: side by side. Four: two rows of two; the path leaves the second stage's
-button downwards, runs back to the left and enters the first step of the third. Under 900 px of the view's width the stages stand one under the other.
+`views.stages` has one to four stages. One: a lane in the middle. Two and three: side by side. Four: one row where there is room, else two rows of two
+(27) [corrected 2026-12-30: before, always two rows, joined by a path that turned]. Under 900 px of the view's width the stages stand one under the other.
 
 - **A stage can run when every step that its own steps need, through the whole chain of `needs`, and that lies outside it is done** [corrected 2026-12-29, block 107b: before, when every
-  stage before it was computed]. Until then it is dim and the lock before it is closed. The path is drawn in the stages' order all the same: where a stage does not need the one before
-  it, its lock is open on a line not yet filled. A stage none of whose steps is available is passed over by the main button
+  stage before it was computed]. Until then it is dim and has a lock. A stage none of whose steps is available is passed over by the main button
   and by the guide line of Results (block 107c).
 - **A stage whose steps all have `route: 'hpc'`** is a job whatever is chosen for the others: "Write the job", then "Load results". A stage with some such steps runs the
   others here.
-- In a lane under 440 px the stage's quiet buttons stand under its main one; under 360 px a setting's control stands under its name.
+- In a lane under 440 px the stage's quiet buttons stand under its main one; at 400 px or less a setting's control stands under its name [corrected 2026-12-30: 360 before; between the two its info button fell on a line of its own]. A value too long for
+  the lane stands under its name in any lane.
 - An open step takes only the height that leaves its stage's button in the view; beyond it its settings scroll inside [corrected 2026-12-29, item 17: how the other rows give it room is in (20);
   before, the button stood over the rows]. Its settings are never fewer than fit in 110 px, or the rows scroll.
 
@@ -825,7 +815,7 @@ button downwards, runs back to the left and enters the first step of the third. 
 card's rows stand in the open step, and while the step has no result and nothing else in its stage can run, the stage's button is the card's first button that can be pressed. The card
 stays in the menu of Results, to read only (23) [corrected 2026-12-30: before, with its buttons]. `kit_check.stepCard(F)` checks it; `all`, `host`, `pageNeeds` and `pageFaults` fill such a step first (20).
 
-**An empty list that means something: `params[].empty`** (optional; a short text, for `kind: 'ids'`). Where `[]` means "all", as in Neuronal dynamics' electrodes: the kit prints that text for the
+**An empty list that means something: `params[].empty`** (optional; a short text, for `kind: 'ids'`). Where `[]` means "all", as for a list of electrodes: the kit prints that text for the
 empty list instead of "none" or "0 electrodes", and a change gives the old and the new value ("every active electrode", then "114 electrodes") instead of "114 added".
 
 The demo: `KitDemoStages1`, `3` (its third stage needs the first only), `4`, `KitDemoStagesCard` and `KitDemoStagesHeld.dc.html` (`demo/demo_stages.js`). `kit_check.views` asserts each number of stages.
@@ -911,5 +901,22 @@ move it away. Before, one opened above was placed by the largest height it could
 **`params[].off: function (S0) -> null | {why, value}`** (optional; layouts with two views). `S0` is `{params, results, data, example, subject}`. While it returns something, the board's row shows `value` (28 characters at most)
 as muted text, without minus, plus, field, choice or suggested values, with `why` on hover and in the setting's popover. The step's line of values, "Changed" and "Computed with" print the same words; "Computed with" asks
 it with the values the run had, so a picture says what it was computed with. The value set, its key, its reset and what is out of date are as they are, and the control is back when the setting applies again.
-Example, Neuronal dynamics: `off: function (S0) { return S0.params.span_to_end ? { value: 'the recording\u2019s end', why: 'The span runs to the recording\u2019s end.' } : null; }`. `params[].fixed` is another thing: a value that can never be
+Example, a span that may run to the recording's end: `off: function (S0) { return S0.params.span_to_end ? { value: 'the recording\u2019s end', why: 'The span runs to the recording\u2019s end.' } : null; }`. `params[].fixed` is another thing: a value that can never be
 set. A layout's own `brief` says it itself. `kit_check.views` asserts it; the demo: `KitDemoStages3.dc.html`, "Draws per window".
+
+## Added 2026-12-30 (27): the stages under one straight track (D-343, SPEC block 107d)
+
+The layouts' interface is unchanged. The connector that ran from a stage's button through the gap to the next stage, with its turns and its lock, is gone; nothing leaves a button.
+
+- **A stage's header is one step of a horizontal track**: a node of 28 px with the stage's number, its centre 32 px from the lane's left edge, over the steps' circles; the name; the note; the lock; the info button; then a
+  straight segment of 2 px at the node's height, through the gap, to the next node of the same row. In a lane of 440 px or less the note stands under the name; at 360 px or less the name is 17 px, not 19.
+- **The node is the stage's state** (its word is in the title and the accessible name, "Stage 2: Not run"). In this order: running, a step failed (`--flag`), out of date (`--accent3`), computed and up to date (filled), the
+  stage of the page's main button (`--accent`), else a hairline ring with a muted number.
+- **The segment** is filled, from the left, while the stage on its left is computed and up to date.
+- **The lock** ("Needs <stage>") stands on the stage that waits, also at the start of a row and in the stacked form. It opens and fades in 0.45 s when the stage is free, and is then gone; at once without motion.
+- **Where the lanes stand** (`_bdCols`, and the same numbers in `kit.css`): one, centred, 560 px; two, 1136 px in all, 64 px apart; three, 1480 px, 48 px apart; four, in one row where the board is 1320 px wide or more, up to
+  1760 px, 40 px apart, else two rows of two as for two stages, 56 px between the rows and nothing drawn there. Under 900 px of the view's width one under the other, without segments. The board follows the window's size.
+- **Ids**: `lock-<stage>` keeps the name it had, that of the stage BEFORE the one that waits (`lock-pre` is on the header of the stage after `pre`), and is on the page only while that stage waits;
+  `track-<stage>` (new) is the segment that leaves the stage's header.
+
+`kit_check.views` asserts all of it. The demo: `KitDemoStages1`, `3`, `4`, `KitDemoViews` (two stages).

@@ -254,10 +254,9 @@ ICONS.update({
     "snet": _c(4, 4.5, 1.3) + _c(4, 10, 1.3) + _c(4, 15.5, 1.3) + _c(16, 7, 1.3) + _c(16, 13, 1.3)
             + "M5.300 4.800l9.400 1.900M5.300 5l9.400 7.500M5.300 10l9.400-2.700M5.300 10l9.400 2.700M5.300 15l9.400-7.500M5.300 15.200l9.400-1.900",
     "sres": "M3.500 3.500v13h13M7 13.500v-4M10.500 13.500v-7M14 13.500v-5",
-    # block V5: the run's substeps and the entry of Neuronal dynamics
+    # block V5: the run's substeps
     "sfind": _c(8.5, 8.5, 5) + "M12.200 12.200L17 17M8.500 6v5M6 8.500h5",
     "smodel": "M4 13v3.500h12V13M10 3v9M6.500 8.500L10 12l3.500-3.500",
-    "sdyn": "M3 14c2-9 5-10 6-5s4 6 8-4M14.500 4.500L17 5l-.500 2.700" + _c(3, 14, 1),
     "sexp": "M10 12.500V3M6.500 6.500L10 3l3.500 3.500M4 10.500v6h12v-6",
 })
 SUBICON_TABLE = [   # step, substep (its name on the page), icon key, what the icon depicts
@@ -1982,13 +1981,12 @@ ST.arch = inWf('run') ? ['attn', 'The search’s ranges are the defaults: review
 const E_ = { done: ['done', 'done', STN.done, 1, 'Computed with the settings as they are.'], stale: ['attn', 'stale', STN.stale, 1, 'The settings changed after it was computed.'],
   cluster: ['attn', 'waiting', 'On the cluster', 0, 'A job for the cluster is written: its results are not loaded yet.'], notrun: ['todo', 'notrun', STN.notrun, 0, 'Nothing computed for this recording yet.'],
   check: ['todo', 'notrun', 'Windows not checked', 0, 'Check the regions and the windows before the posterior is computed.'], nomodel: ['blocked', 'blocked', 'Needs a model', 0, inWf('run') ? 'Waits for the model of the Run step.' : 'Choose the model file above.'],
-  pick: ['todo', 'notrun', 'Choose a model', 0, 'Choose the model file above.'], norec: ['blocked', 'blocked', 'Needs a recording', 0, inWf('proc') ? 'Waits for the Processing step.' : 'This workflow has no Processing step.'],
-  noel: ['blocked', 'blocked', 'No electrodes', 0, 'The synthetic data are pooled traces: there is no electrode to follow.'] };
-const exRich = !syn && !!proj && proj.name === PJ0.name && !inWf('run'), exSet = (exRich ? [{ dyn: 'done', emb: 'done', post: 'check', diag: 'done' }, { dyn: 'stale', emb: 'cluster', post: 'done', diag: 'done' }][recSel] || (recSel ? { dyn: 'notrun', emb: 'notrun', post: 'check', diag: 'done' } : {}) : { dyn: 'notrun', emb: 'notrun', post: 'check', diag: 'notrun' });
+  pick: ['todo', 'notrun', 'Choose a model', 0, 'Choose the model file above.'], norec: ['blocked', 'blocked', 'Needs a recording', 0, inWf('proc') ? 'Waits for the Processing step.' : 'This workflow has no Processing step.'] };
+const exRich = !syn && !!proj && proj.name === PJ0.name && !inWf('run'), exSet = (exRich ? [{ emb: 'done', post: 'check', diag: 'done' }, { emb: 'cluster', post: 'stale', diag: 'done' }][recSel] || (recSel ? { emb: 'notrun', post: 'check', diag: 'done' } : {}) : { emb: 'notrun', post: 'check', diag: 'notrun' });
 const recsOn = !!(loaded.recs || pfile), entOf = Object.assign({}, exSet, s.ent || {});
 const needM = modelReady ? null : 'nomodel', needR = procReady ? null : 'norec';
-const entKey = { proc: recsOn ? 'done' : 'notrun', dyn: !recsOn ? 'norec' : syn ? 'noel' : entOf.dyn, emb: needM || needR || entOf.emb, post: needM || needR || entOf.post, diag: needM ? (inWf('run') ? 'nomodel' : 'pick') : entOf.diag };
-const ENTN = { proc: ['Processing', 'Processing.dc.html', 'proc'], dyn: ['Neuronal dynamics', 'Dynamics.dc.html', 'sdyn'], emb: ['Embeddings', 'Embeddings.dc.html', 'remb'], post: ['Posteriors', 'Posteriors.dc.html', 'rpost'],
+const entKey = { proc: recsOn ? 'done' : 'notrun', emb: needM || needR || entOf.emb, post: needM || needR || entOf.post, diag: needM ? (inWf('run') ? 'nomodel' : 'pick') : entOf.diag };
+const ENTN = { proc: ['Processing', 'Processing.dc.html', 'proc'], emb: ['Embeddings', 'Embeddings.dc.html', 'remb'], post: ['Posteriors', 'Posteriors.dc.html', 'rpost'],
   diag: ['Network diagnostics', 'Diagnostics.dc.html', 'rdiag'], builder: ['Model builder', 'Builder.dc.html', 'arch'] };
 const entry = (id, q, main) => { const n = ENTN[id], ok = q[0] !== 'blocked' && !(id === 'diag' && !modelReady), res = ok && !!q[3];
   return { id, name: n[0], href: n[1], hrefSet: n[1] + '#settings', hrefRes: n[1] + '#results', icon: ICON[n[2]], code: q[0], word: q[2], why: q[4], ok, no: !ok, main: ok && main, sec: ok && !main, setOk: ok, resOk: res, resNo: !res, resTip: ok ? 'Nothing computed yet' : q[4],
@@ -1996,13 +1994,12 @@ const entry = (id, q, main) => { const n = ENTN[id], ok = q[0] !== 'blocked' && 
     setMark: this._stMark('ent-' + id, q[1] === 'notrun' ? 'todo' : q[1] === 'flagged' ? 'attn' : q[1], q[4]), info: this._infoFn('ent-' + id, n[0], INFO_ENT[id], { more: ENT_STAGES[id] ? ['Stages: ' + ENT_STAGES[id].join(', ') + '.'] : [], link: id === 'proc' ? ['How preprocessing works', 'Preprocess.dc.html'] : null }) }; };
 const entries = (ids) => { const L = ids.map((id) => [id, E_[entKey[id]]]), open = L.filter((q) => q[1][0] !== 'blocked' && !(q[0] === 'diag' && !modelReady)), first = open.filter((q) => q[1][0] !== 'done' && q[1][1] !== 'waiting')[0] || open[0]; return L.map((q) => entry(q[0], q[1], !!first && q[0] === first[0])); };
 // the stages of each layout, in its own words (main_check.js reads them in the layouts' files)
-const ENT_STAGES = { proc: ['Preprocessing', 'Analysis'], dyn: ['Rates', 'Trajectories'], emb: ['Projections', 'Comparison'], post: ['Regions and windows', 'Evaluation', 'Node', 'Predictive check'], diag: ['Held-out set', 'NPE', 'Encoder'] };
+const ENT_STAGES = { proc: ['Preprocessing', 'Analysis'], emb: ['Projections', 'Comparison'], post: ['Regions and windows', 'Evaluation', 'Node', 'Predictive check'], diag: ['Held-out set', 'NPE', 'Encoder'] };
 const INFO_ENT = { proc: 'Cleans the voltage, finds the spikes of each electrode and forms the regions and the windows the model reads. Look at its results first: the electrodes and regions left out there do not enter the analyses.',
-  dyn: 'Turns the spikes of each electrode into a firing rate and follows the activity of the whole recording along a few directions. It needs a processed recording, not a model.',
   emb: 'Where the recording\u2019s windows fall among the simulated ones, as the encoder sees them.', post: 'The parameters that explain each window, and the whole recording. The regions and the windows fed to the networks are checked there before anything is computed.',
   diag: 'How the two networks behave and how well their posteriors are calibrated. It needs the networks only.',
   builder: 'Settings: the architecture and the ranges the search tries; ranges are set there only. Results: the search\u2019s trials and the training. This window is its simple view, read only.' };
-const entProc = entries(['proc', 'dyn']), entRes = entries(['emb', 'post', 'diag']);
+const entProc = entries(['proc']), entRes = entries(['emb', 'post', 'diag']);
 const entBuild = [entry('builder', archLoaded ? (modelReady ? ['done', 'done', 'Model loaded', 1, 'The loaded model can be looked at, not changed.'] : ['blocked', 'blocked', 'Needs a model', 0, 'Choose the model file in the Results step.'])
   : plModel ? ['done', 'done', STN.done, 1, 'The search and the training are done.'] : [plDone ? 'done' : 'attn', plDone ? 'done' : 'flagged', plDone ? 'Search under way' : 'Default ranges', plDone ? 1 : 0, plDone ? 'Its first trials can be looked at.' : 'The ranges are the defaults: review them.'], true)];
 const resSub = [['Embeddings', E_[entKey.emb][0]], ['Posteriors', E_[entKey.post][0]], ['Network diagnostics', E_[entKey.diag][0]]], resAttn = entRes.filter((q) => q.code === 'attn');
@@ -2203,7 +2200,7 @@ this._proposed = PROPOSED;
 // the small explanations of this page's own controls (D-242: behind an information button, always there: D-330)
 const INFO = { sources: 'A source is a folder (or a file) of recordings or simulations, read where it is and never copied. Its label names the batch everywhere after: '
     + 'the counts, the Summary, the folders of what is saved. A label is unique in the project.',
-  proc: 'Name the recordings here, then open Processing. All sources are processed with the same settings. One recording is shown at a time: the states below are the shown one\u2019s. Every setting of the step can be read in Settings, in the step bar.'
+  proc: 'Name the recordings here, then open Processing. All sources are processed with the same settings. One recording is shown at a time: the state below is the shown one\u2019s. Every setting of the step can be read in Settings, in the step bar.'
     + (syn ? ' The synthetic data have no probe, no electrodes and no spike detection: each cohort is read as one trace per well.' : modelWf ? ' A model is loaded: its preprocessing is the model\u2019s and is read only.' : ''),
   sim: (syn ? 'The parameter vectors are drawn uniformly on the box of the parameters; each is simulated in its own wells.' : 'Simulations of the model across its parameter ranges.') + ' The networks learn from them. All sources are processed with the same settings.',
   arch: 'Click a part of the drawing to go inside it; click a value or a range for its explanation. Point at a number under the drawing for its formula and its key. ' + (archLoaded ? 'A loaded model can be looked at, not changed.' + (syn ? ' The values are illustrative.' : '')
@@ -3285,7 +3282,7 @@ def interactive(pal):
             'border-radius: 22px; background: transparent; color: var(--ink); cursor: pointer; font-family: ' + G.SANS + '; font-size: 13px; font-weight: {{ rc.weight }}; '
             'display: flex; align-items: center; gap: 8px"><span aria-hidden="true" class="dot" style="width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--accent); '
             'background: {{ rc.mark }}"></span>{{ rc.label }}</button></sc-for>' + ibtn("exRec", "Explain: selected recording", "selected_recording") + '</div>'
-            + '<div data-tour="proc-entries">' + entlist("entProc", "epr", "Processing and its analyses") + '</div></section>')
+            + '<div data-tour="proc-entries">' + entlist("entProc", "epr", "Processing") + '</div></section>')
     # ---- wave V, block V5: the Model part's run (the engine of block E5): the route, the one line, the stages, the job, the model
     def abtn(text, handler, b, tour, primary=False, extra=""):
         return ('<span style="opacity: {{ %s.o }}">' % b + text_button(text, handler, primary=primary, tour=tour, extra=' aria-disabled="{{ %s.dis }}"%s' % (b, extra)) + '</span>')

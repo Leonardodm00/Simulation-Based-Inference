@@ -1,6 +1,6 @@
 // The probe picker (D-246 step 2c; D-244 point 6): ONE component, taken from the Processing layout (proc_layout.js:
-// probeGeo, drawProbe, regionRows, selIds / allIds, PICK_ACTIONS, the popovers "picker" and "regions") and matched with
-// Neuronal dynamics' copy ("THE PROBE PICKER"). A layout declares
+// probeGeo, drawProbe, regionRows, selIds / allIds, PICK_ACTIONS, the popovers "picker" and "regions"). A layout
+// declares
 //   probe: { electrodes: function (S) -> { rows, cols, list: [{ id, row, col }] }   (id: the electrode's number),
 //            regions:    function (S) -> [{ members: [id, ...], name? }]            (subregion k = the k-th; [] before they exist),
 //            status:     function (S) -> { <id>: <kind> }                           (optional; no outline colour without it),

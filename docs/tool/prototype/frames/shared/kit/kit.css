@@ -343,7 +343,7 @@ button.kt-stico{cursor:pointer}
 .kt-wrf .kt-skey{flex:1;text-align:right;margin:0}
 /* (17) the Settings view, a board (SPEC 106.4): one path through the stages. The path's axis runs 32 px from each lane's left edge, through
    the centres of the steps' circles, into the stage's button, and from there over to the next lane's first circle */
-.kt-bd{flex:1;min-width:0;min-height:0;overflow-y:auto;position:relative;container:page / inline-size;--e:cubic-bezier(.3,.7,.3,1);--gut:96px}
+.kt-bd{flex:1;min-width:0;min-height:0;overflow-y:auto;position:relative;container:page / inline-size;--e:cubic-bezier(.3,.7,.3,1);--gut:64px}
 .kt-bd h2,.kt-bd p{margin:0}
 .kt-bd button{font:inherit;color:inherit;cursor:pointer}
 .kt-bd button[disabled]{cursor:default}
@@ -355,39 +355,35 @@ button.kt-stico{cursor:pointer}
 /* one stage: one lane in the middle; three: side by side; four: two rows of two, the path turning down from the end of the first */
 .n1.kt-bdin{width:min(560px,100% - 56px)}
 .n1 .kt-bdl{grid-template-columns:minmax(0,1fr)}
-.n3.kt-bdin{width:min(1480px,100% - 48px);--gut:clamp(44px,4.6vw,72px)}
+.n3.kt-bdin{width:min(1480px,100% - 48px);--gut:48px}
 .n3 .kt-bdl{grid-template-columns:repeat(3,minmax(0,1fr))}
-.n4 .kt-bdla{display:flex;flex-direction:column}
-.n4 .kt-bdl{align-items:stretch}
-.kt-bdfl{display:block;position:relative;flex:1;left:31px;width:2px;background:var(--line)}
-.kt-bdfl b{position:absolute;inset:0;background:var(--accent);transform:scaleY(0);transform-origin:50% 0;transition:transform .06s linear}
-.kt-bdla.past .kt-bdfl b{transform:scaleY(1)}
-.kt-bdtn{position:relative;grid-column:1 / -1;height:76px;pointer-events:none;--x:calc(50% + var(--gut)/2 + 33px);--m:calc(25% + var(--gut)/4 + 6px)}
-.kt-bdtn i{position:absolute;box-sizing:border-box;border:0 solid var(--line)}
-.kt-bdtn .a{left:var(--m);right:calc(100% - var(--x));top:0;height:39px;border-width:0 2px 2px 0;border-bottom-right-radius:16px}
-.kt-bdtn .b{left:-20px;right:calc(100% - var(--m));top:37px;bottom:0;border-width:2px 0 0 2px;border-top-left-radius:16px}
-.kt-bdtn .c{left:-20px;width:34px;top:100%;height:calc(81px + var(--cs,0px));border-width:0 0 2px 2px;border-bottom-left-radius:16px}
-.kt-bdtn .on{border-color:var(--accent)}
-.kt-bdtn .a.on,.kt-bdtn .b.on{clip-path:inset(0 0 0 100%);transition:clip-path .09s linear .05s}
-.kt-bdtn .b.on{transition-delay:.13s}
-.kt-bdtn .c.on{clip-path:inset(0 0 100% 0);transition:clip-path .08s linear .21s}
-.kt-bdtn.past .on{clip-path:inset(0)!important}
-.kt-bdtn span{position:absolute;left:var(--m);top:38px;transform:translate(-50%,-50%);display:flex;padding:6px 8px;background:var(--ground);color:var(--muted);pointer-events:auto;transition:color .25s}
-.kt-bdtn svg{display:block}
-.kt-bdtn .sh{transform-origin:5.4px 7.2px;transition:transform .22s var(--e) .05s}
-.kt-bdtn.past span{color:var(--accent)}
-.kt-bdtn.free .sh{transform:translate(0,-1.4px) rotate(-22deg)}
+.n4 .kt-bdl{row-gap:56px}
+.n4.row.kt-bdin{width:min(1760px,100% - 48px);--gut:40px}
+.n4.row .kt-bdl{grid-template-columns:repeat(4,minmax(0,1fr))}
 .kt-bdla.dim{opacity:.45}
 .kt-bdla.dim:hover,.kt-bdla.dim:focus-within,.kt-bdla.dim.opn{opacity:.85}
-.kt-bdtn{transition:opacity .25s}
-.kt-bdtn.dim{opacity:.45}
 @keyframes kt-bdin{from{opacity:0;transform:translateY(10px)}}
 .kt-bdh,.kt-bdst,.kt-bdft{animation:kt-bdin .22s var(--e) backwards;animation-delay:calc(var(--i,0)*30ms)}
-.kt-bdh{display:flex;align-items:center;gap:4px;height:36px;margin-bottom:12px;padding-right:12px}
-.kt-bdh>b{width:64px;text-align:center;font-size:26px;font-weight:400;line-height:1;color:var(--accent)}
-.kt-bdh h2{font-size:19px;font-weight:var(--bold);outline:none}
-.kt-bdn{font-size:12px;color:var(--muted);margin-left:6px}
-.kt-bdh .kt-bdi{margin-left:auto}
+/* a stage's header is one step of a straight track: its node on the axis of the circles under it, the name, and the segment to the next node (README (27)) */
+.kt-bdh{position:relative;display:flex;align-items:center;height:36px;margin-bottom:12px}
+.kt-bdnd{flex:none;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0 22px 0 18px;border:1.5px solid var(--hair2);border-radius:50%;font-size:13px;line-height:1;color:var(--muted);transition:background .25s,border-color .2s,color .2s}
+.kt-bdnd.next{border-color:var(--accent);color:var(--accent)}
+.kt-bdnd.done{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.kt-bdnd.stale{border-color:var(--accent3);color:var(--accent3)}
+.kt-bdnd.warn{border-color:var(--flag);color:var(--flag)}
+.kt-bdlk{flex:none;display:flex;justify-content:center;width:16px;margin-left:10px;color:var(--muted)}
+.kt-bdlk svg{display:block;flex:none}
+.kt-bdlk .sh{transform-origin:5.4px 7.2px;transition:transform .22s var(--e) .05s}
+.kt-bdlk.free{color:var(--accent);animation:kt-bdlo .45s var(--e) forwards}
+.kt-bdlk.free .sh{transform:translate(0,-1.4px) rotate(-22deg)}
+@keyframes kt-bdlo{60%{opacity:1;width:16px;margin-left:10px}to{opacity:0;width:0;margin-left:0}}
+.kt-bdsg{flex:1 0 0;height:2px;min-width:0;margin:0 calc(-18px - var(--gut)) 0 12px;position:relative;background:var(--line);transform-origin:0 50%;pointer-events:none;animation:kt-bdsg .22s var(--e) backwards;animation-delay:calc(var(--i,0)*30ms + 280ms)}
+.kt-bdsg b{position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:0 50%;transition:transform .22s var(--e)}
+.kt-bdsg.on b{transform:scaleX(1)}
+@keyframes kt-bdsg{from{transform:scaleX(0)}}
+.kt-bdh h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:19px;font-weight:var(--bold);outline:none}
+.kt-bdn{flex:0 50 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:10px;font-size:12px;color:var(--muted)}
+.kt-bdh .kt-bdi{margin-left:6px}
 .kt-bdp{position:relative}
 /* a step: a row on the line; the surface comes with the pointer, the focus or its opening */
 .kt-bdst{position:relative;margin-bottom:4px;border-radius:10px;transition:background .18s}
@@ -397,7 +393,7 @@ button.kt-stico{cursor:pointer}
 .kt-bdb{position:absolute;inset:0;border:none;border-radius:10px;background:none;padding:0;pointer-events:auto}
 .kt-bds{position:absolute;z-index:1;left:31px;top:calc(var(--rh,64px)/2);bottom:var(--nx,-36px);width:2px;background:var(--line);pointer-events:none}
 .kt-bdst.last .kt-bds{bottom:-20px}
-.kt-bds b,.kt-bdou b{position:absolute;inset:0;background:var(--accent);transform:scaleY(0);transform-origin:50% 0;transition:transform .25s var(--e)}
+.kt-bds b{position:absolute;inset:0;background:var(--accent);transform:scaleY(0);transform-origin:50% 0;transition:transform .25s var(--e)}
 .kt-bdci{position:relative;z-index:2;flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-right:18px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--hair2);background:var(--ground);color:var(--muted);pointer-events:none;transition:background .25s,border-color .2s,color .2s}
 .kt-bdst:hover .kt-bdci,.kt-bdst.open .kt-bdci{color:var(--ink);border-color:var(--muted)}
 .kt-bdci svg{display:block;position:relative}
@@ -479,23 +475,6 @@ button.kt-bde:hover{text-decoration:underline;text-underline-offset:3px}
 .kt-bdpb.hard{color:var(--flag)!important}
 .kt-bdsay{flex:0 1 auto;min-width:0;max-height:36px;overflow:hidden;font-size:12px;line-height:18px;color:var(--muted)}
 .kt-bdsay.hard{color:var(--flag)}
-/* from a stage's button to the next lane: out to the right, up between the lanes, into its first circle */
-.kt-bdou{flex:1;min-width:12px;height:2px;margin:0 0 0 6px;position:relative;background:var(--line)}
-.kt-bdou b{transform:scaleX(0);transform-origin:0 50%;transition-duration:.1s}
-.kt-bdla.past .kt-bdou b{transform:scaleX(1)}
-.kt-bdcn{position:absolute;left:100%;top:calc(31px + var(--cs,0px));bottom:19px;width:calc(var(--gut) + 14px);pointer-events:none}
-.kt-bdcn i{position:absolute;box-sizing:border-box;border:0 solid var(--line)}
-.kt-bdcn .a{left:0;width:calc(var(--gut)/2 + 1px);top:16px;bottom:0;border-width:0 2px 2px 0;border-bottom-right-radius:16px}
-.kt-bdcn .b{left:calc(var(--gut)/2 - 1px);right:0;top:0;height:17px;border-width:2px 0 0 2px;border-top-left-radius:16px}
-.kt-bdcn .on{border-color:var(--accent)}
-.kt-bdcn .a.on{clip-path:inset(100% 0 0 0);transition:clip-path .15s var(--e) .08s}
-.kt-bdcn .b.on{clip-path:inset(0 100% 0 0);transition:clip-path .1s var(--e) .2s}
-.kt-bdla.past .kt-bdcn .on{clip-path:inset(0 0 0 0)}
-.kt-bdcn span{position:absolute;left:calc(var(--gut)/2);top:50%;transform:translate(-50%,-50%);display:flex;padding:8px 6px;background:var(--ground);color:var(--muted);pointer-events:auto;transition:color .25s}
-.kt-bdcn svg{display:block}
-.kt-bdcn .sh{transform-origin:5.4px 7.2px;transition:transform .22s var(--e) .05s}
-.kt-bdla.past .kt-bdcn span{color:var(--accent)}
-.kt-bdla.free .kt-bdcn .sh{transform:translate(0,-1.4px) rotate(-22deg)}
 /* the two controls of the page */
 .kt-bdw{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--surface)}
 .kt-bdwb{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 12px 0 9px;border:none;border-radius:7px;background:none;color:var(--muted)!important;font-size:12px!important;white-space:nowrap;transition:background .18s,color .18s}
@@ -534,12 +513,12 @@ button.kt-bde:hover{text-decoration:underline;text-underline-offset:3px}
 .kt-bdst.mini .kt-bdnm{flex:0 1 auto;font-size:13px}
 .kt-bdst.mini .kt-bdv{flex:0 50 auto;min-width:0}
 .kt-bdst.mini .kt-bdv>span{padding-right:14px;mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
-@container lane (max-width:440px){.kt-bdst.mini .kt-bdv{display:none}.kt-bdft{flex-wrap:wrap;align-content:flex-start;gap:4px 8px}.kt-bdft::after{content:"";flex-basis:100%;order:4}.kt-bdou{order:3}.kt-bdk,.kt-bdgo.kt-bdqt,.kt-bdsay{order:5}.kt-bdq{flex:1 1 0;min-width:90px}}
-@container lane (max-width:360px){.kt-bdo>div{padding-left:60px}.kt-bdq{flex:1 0 calc(100% - 40px)}.kt-bdpar>.kt-bdi{order:1}.kt-bdm,.kt-bdg,.kt-bdid{order:2}.kt-bdy,.kt-bde{order:3}.kt-bdm,.kt-bdid{margin-left:-6px}.kt-bdid{padding-left:9px;min-width:0}.kt-bdg{flex-wrap:wrap}.kt-bdy>div{justify-content:flex-start;padding-right:0}.kt-bde{text-align:left}.kt-bdpar{padding-bottom:6px}}
-/* a narrow page: the lanes one under the other, the path goes straight down */
-@container page (min-width:900.1px){.n4 .kt-bdla:has(>.kt-bdfl) :is(.kt-bdou,.kt-bdcn){display:none}}
-@container page (max-width:900px){.kt-bdin.kt-bdin{width:min(560px,100% - 40px)}.kt-bdin .kt-bdl{grid-template-columns:minmax(0,1fr)}.kt-bdtn,.kt-bdfl{display:none}.kt-bdla ~ .kt-bdla{margin-top:60px}.kt-bdou{visibility:hidden}
-.kt-bdcn{left:31px;top:100%;bottom:auto;width:2px;height:calc(126px + var(--ct,0px))}.kt-bdcn .a,.kt-bdcn .b{left:0;right:auto;width:2px;border-width:0 0 0 2px;border-radius:0}.kt-bdcn .a{top:0;bottom:auto;height:58px}.kt-bdcn .b{top:98px;height:calc(28px + var(--ct,0px))}
-.kt-bdcn .a.on,.kt-bdcn .b.on{clip-path:inset(0 0 100% 0)}.kt-bdcn span{left:1px;top:30px}}
+@container lane (max-width:440px){.kt-bdst.mini .kt-bdv{display:none}.kt-bdft{flex-wrap:wrap;align-content:flex-start;gap:4px 8px}.kt-bdft::after{content:"";flex-basis:100%;order:4}.kt-bdk,.kt-bdgo.kt-bdqt,.kt-bdsay{order:5}.kt-bdq{flex:1 1 0;min-width:90px}.kt-bdn{position:absolute;left:68px;top:29px;max-width:calc(100% - 80px);margin:0;font-size:11.5px;line-height:14px}}
+/* a value too long to stand beside its name in this lane: under it, as in a narrow one */
+.kt-bdpar.long .kt-bdq{flex:1 0 calc(100% - 40px)}.kt-bdpar.long>.kt-bdi{order:1}.kt-bdpar.long .kt-bdm,.kt-bdpar.long .kt-bdg{order:2;margin-left:auto;margin-right:36px}.kt-bdpar.long .kt-bdy,.kt-bdpar.long .kt-bde{order:3}
+@container lane (max-width:360px){.kt-bdh h2{font-size:17px}}
+@container lane (max-width:400px){.kt-bdo>div{padding-left:60px}.kt-bdq{flex:1 0 calc(100% - 40px)}.kt-bdpar>.kt-bdi{order:1}.kt-bdm,.kt-bdg,.kt-bdid{order:2}.kt-bdy,.kt-bde{order:3}.kt-bdm,.kt-bdid,.kt-bdpar.long .kt-bdm{margin-left:-6px}.kt-bdpar.long .kt-bdg{margin:0}.kt-bdid{padding-left:9px;min-width:0}.kt-bdg{flex-wrap:wrap}.kt-bdy>div{justify-content:flex-start;padding-right:0}.kt-bde{text-align:left}.kt-bdpar{padding-bottom:6px}}
+/* a narrow page: the lanes one under the other, nothing drawn between them */
+@container page (max-width:900px){.kt-bdin.kt-bdin{width:min(560px,100% - 40px)}.kt-bdin .kt-bdl{grid-template-columns:minmax(0,1fr);row-gap:0}.kt-bdla ~ .kt-bdla{margin-top:60px}.kt-bdsg{display:none}}
 /* no motion: also what ::before, ::after and the clip paths draw */
 .kt-calm .kt-bd *::before,.kt-calm .kt-bd *::after{transition:none!important;animation:none!important}
