@@ -27,8 +27,8 @@
    "name": "running",
    "screenshot": true,
    "audit": true,
-   "wait": 700,
-   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};if(V.length<2){c._resLatest=c._ranLatest=null;c.setState({results:{},ranWith:{}})}c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage(V[Math.min(1,V.length-1)].id);setTimeout(function(){var r=c._running();c._compute(r.steps[0],'local',c._runSubj);c.setState({running:Object.assign({},r,r.steps.length>1?{i:1,frac:0.6}:{frac:0.6})})},60);return 1})()"
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};if(V.length<2){c._resLatest=c._ranLatest=null;c.setState({results:{},ranWith:{}})}setTimeout(function(){c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage(V[Math.min(1,V.length-1)].id)},80);setTimeout(function(){var r=c._running();c._compute(r.steps[0],'local',c._runSubj);c.setState({running:Object.assign({},r,r.steps.length>1?{i:1,frac:0.6}:{frac:0.6})})},200);return 1})()"
   },
   {
    "name": "all",
