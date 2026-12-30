@@ -23,7 +23,6 @@ Checks
     test_te1_exclusions     block E1: the lists of one recording set, shown, sent and reset
     test_te2_left_out       block E2: the same mechanism for the subregions left out of the posterior
     test_t93g_set_value    another section's span beyond the recording; a refused value
-    test_t93h_dynamics     dyn_engine's two steps as jobs on written Processing records
     test_t93i_ptrain       a ptrain recording over a real socket: prepare, filt, ref, det,
                            metadata; win refused (the check SKIPs without the extractor)
     test_t93j_main         the command
@@ -480,7 +479,7 @@ def test_t93c_access():
     # the server's own arguments
     for a in SP.SERVER_ARGS:
         for body in (c.call("config", "diff", 400, **{a: 1}),
-                     c.job("dynamics", "run", 400, subject=SUBJ, step="rates", **{a: 1})):
+                     c.job("embeddings", "run", 400, subject=SUBJ, step="load", **{a: 1})):
             _problem(body, "The request", "%s is the server's argument, not the client's" % a)
     assert c.call("project", "set_route", route="hpc") is None
     assert c.call("project", "describe")["route"] == "hpc"
@@ -490,9 +489,9 @@ def test_t93c_access():
                  ("diagnostics", "local_calibration"), ("nothing", "read"), ("project", "title")):
         _problem(c.call(e, m, 404), "The request")
         assert c.job(e, m, 404)["problem"]
-    _problem(c.call("dynamics", "run", 400, subject=SUBJ, step="rates"), "The request")
-    _problem(c.job("dynamics", "states", 400, subject=SUBJ), "The request")
-    _problem(c.call("dynamics", "states", 400, subject=SUBJ, params={}), "The request")
+    _problem(c.call("embeddings", "run", 400, subject=SUBJ, step="load"), "The request")
+    _problem(c.job("embeddings", "states", 400, subject=SUBJ), "The request")
+    _problem(c.call("embeddings", "states", 400, subject=SUBJ, params={}), "The request")
     # every method of METHODS is on its adapter, with the entry's arguments
     args = {
         "project": {"describe": "list_sources=True", "settings": "", "recordings": "label=None",
@@ -506,7 +505,6 @@ def test_t93c_access():
                    "reset": "key subject=None node=None"},
         "processing": {"view": "subject t0 t1 n_px electrodes=None stage='raw'",
                        "compliance": "subject simulations=None", "metadata": "subject"},
-        "dynamics": {"overview": "subject"},
         "diagnostics": {"load_evaluation": "path", "compute_heldout":
                         "simulations rows_per_network=2 params=None", "training": "", "model": ""},
         "posteriors": {"expected_cost": "subject step params=None", "parts":
@@ -547,7 +545,7 @@ def test_t93c_access():
             n += 1
     # the modules of blocks 91, 94, 95: named when they are not there
     for e, m, a in (("export", "sets", {}), ("jobs", "write", dict(
-            layout="dynamics", subjects=[SUBJ], steps=["rates"])), ("builder", "architecture", {})):
+            layout="embeddings", subjects=[SUBJ], steps=["load"])), ("builder", "architecture", {})):
         with mock.patch.dict(sys.modules, {"sbitool." + engines[e].MODULE: None}):
             _problem(c.call(e, m, 409, **a), "Not available yet",
                      "%s: its module is not written" % e)
@@ -566,11 +564,11 @@ def test_t93d_records():
     arrays.update(i4=rng.integers(-9, 9, (100, 100), dtype=np.int32), b=rng.random(70000) < 0.5,
                   f4=np.asfortranarray(rng.standard_normal((130, 140, 2)).astype(np.float32)),
                   none=np.zeros((0, 9)), scalar=np.array(2.5))
-    _write(prj, "dynamics", SUBJ, "rates", arrays, {"rec": SUBJ, "x": 1})
+    _write(prj, "embeddings", SUBJ, "load", arrays, {"rec": SUBJ, "x": 1})
     c = _open(prj)
-    got, want = c.call("dynamics", "read", subject=SUBJ, step="rates"), \
-        R.read(prj, "dynamics", SUBJ, "rates")
-    how = _equal_record(c, got, want, "dynamics", SUBJ, "rates")
+    got, want = c.call("embeddings", "read", subject=SUBJ, step="load"), \
+        R.read(prj, "embeddings", SUBJ, "load")
+    how = _equal_record(c, got, want, "embeddings", SUBJ, "load")
     assert how == {"n65": "base64", "n8192": "base64", "n8193": "reference", "i4": "reference",
                    "b": "reference", "f4": "reference", "none": "inline", "scalar": "inline",
                    "n64": "inline"} or how == {
@@ -580,54 +578,54 @@ def test_t93d_records():
     ref = got["arrays"]["n8193"]
     assert ref == {"__array_ref__": True, "name": "n8193", "dtype": "<f8", "shape": [8193],
                    "bytes": 65544, "digest": want["digest"]}
-    a = c.array(ref, "dynamics", SUBJ, "rates")
+    a = c.array(ref, "embeddings", SUBJ, "load")
     assert a.tobytes() == f8[8193].tobytes() and np.isnan(a[7])
     assert got["arrays"]["i4"]["dtype"] == "<i8" and got["arrays"]["i4"]["bytes"] == 80000
     # a small one can be asked for too; what is not there; what is missing or wrong
-    assert c.array(dict(ref, name="n64"), "dynamics", SUBJ, "rates").shape == (64,)
-    _problem(c.array(ref, "dynamics", SUBJ, "rates", 404, name="nope"), "The request")
-    _problem(c.array(ref, "dynamics", SUBJ, "rates", 404, layout_="nope"), "The request")
-    _problem(c.array(ref, "dynamics", SUBJ, "rates", 400, digest=""), "The request")
-    _problem(c.array(ref, "dynamics", None, "rates", 400), "Results")
+    assert c.array(dict(ref, name="n64"), "embeddings", SUBJ, "load").shape == (64,)
+    _problem(c.array(ref, "embeddings", SUBJ, "load", 404, name="nope"), "The request")
+    _problem(c.array(ref, "embeddings", SUBJ, "load", 404, layout_="nope"), "The request")
+    _problem(c.array(ref, "embeddings", SUBJ, "load", 400, digest=""), "The request")
+    _problem(c.array(ref, "embeddings", None, "load", 400), "Results")
     changed = "The result changed"
-    for kw in (dict(digest="0" * 64), dict(step_="pca"), dict(subject_="b/r2")):
-        _problem(c.array(ref, "dynamics", SUBJ, "rates", 409, **kw), changed)
+    for kw in (dict(digest="0" * 64), dict(step_="test"), dict(subject_="b/r2")):
+        _problem(c.array(ref, "embeddings", SUBJ, "load", 409, **kw), changed)
     # no path leads outside
     for kw in (dict(subject_="../x"), dict(subject_="b/.."), dict(subject_="/etc/passwd"),
-               dict(step_="../rates", digest="0" * 64), dict(step_="/etc/passwd", digest="0" * 64)):
-        c.array(ref, "dynamics", SUBJ, "rates", 400, **kw)
-    c.array(ref, "dynamics", SUBJ, "rates", 409, step_="../dynamics/rates")
+               dict(step_="../load", digest="0" * 64), dict(step_="/etc/passwd", digest="0" * 64)):
+        c.array(ref, "embeddings", SUBJ, "load", 400, **kw)
+    c.array(ref, "embeddings", SUBJ, "load", 409, step_="../embeddings/load")
     # a step without a record; a damaged one
-    assert c.call("dynamics", "read", subject=SUBJ, step="pca") is None
+    assert c.call("embeddings", "read", subject=SUBJ, step="test") is None
     # another server (a restart): the first request verifies the record again
     c2 = _open(prj)
-    assert c2.array(ref, "dynamics", SUBJ, "rates").tobytes() == f8[8193].tobytes()
+    assert c2.array(ref, "embeddings", SUBJ, "load").tobytes() == f8[8193].tobytes()
     # recomputed: the old digest is refused, on both, also with the same arrays
-    _write(prj, "dynamics", SUBJ, "rates", arrays, {"rec": SUBJ, "x": 2})
+    _write(prj, "embeddings", SUBJ, "load", arrays, {"rec": SUBJ, "x": 2})
     for x in (c, c2, _open(prj)):
-        _problem(x.array(ref, "dynamics", SUBJ, "rates", 409), changed, "dynamics:rates")
+        _problem(x.array(ref, "embeddings", SUBJ, "load", 409), changed, "embeddings:load")
     # the npz alone replaced under the same JSON
-    got = c.call("dynamics", "read", subject=SUBJ, step="rates")
+    got = c.call("embeddings", "read", subject=SUBJ, step="load")
     ref = got["arrays"]["n8193"]
-    npz = os.path.join(R.record_dir(prj, "dynamics", SUBJ), "rates.npz")
+    npz = os.path.join(R.record_dir(prj, "embeddings", SUBJ), "load.npz")
     np.savez(npz, n8193=np.zeros(8193))
-    _problem(c.array(ref, "dynamics", SUBJ, "rates", 409), changed)
+    _problem(c.array(ref, "embeddings", SUBJ, "load", 409), changed)
     # a pickle is never loaded
     with open(npz, "wb") as f:
         np.savez(f, n8193=np.array([{"a": 1}], dtype=object))
-    c.array(ref, "dynamics", SUBJ, "rates", 409)
+    c.array(ref, "embeddings", SUBJ, "load", 409)
     # a record replaced while its arrays are read is read again
-    _write(prj, "dynamics", SUBJ, "rates", arrays, {"rec": SUBJ, "x": 3})
+    _write(prj, "embeddings", SUBJ, "load", arrays, {"rec": SUBJ, "x": 3})
     real, times = R.read_record, []
 
     def replaced(*a):
         rec = real(*a)
         times.append(1)
         if len(times) == 1:
-            _write(prj, "dynamics", SUBJ, "rates", arrays, {"rec": SUBJ, "x": 4})
+            _write(prj, "embeddings", SUBJ, "load", arrays, {"rec": SUBJ, "x": 4})
         return rec
     with mock.patch.object(R, "read_record", replaced):
-        got = c.call("dynamics", "read", subject=SUBJ, step="rates")
+        got = c.call("embeddings", "read", subject=SUBJ, step="load")
     assert len(times) == 2 and got["summary"]["x"] == 4, (times, got["summary"])
     # the model's records have no subject
     _write(prj, "diagnostics", None, "heldout", {"draws": f8[8193]}, {"n_post": 100})
@@ -639,14 +637,14 @@ def test_t93d_records():
 
 def test_t93e_jobs():
     prj = _project("t93e")
-    factory, fakes = _faked("dynamics", "posteriors", "processing")
-    f, q, pr = fakes["dynamics"], fakes["posteriors"], fakes["processing"]
+    factory, fakes = _faked("embeddings", "posteriors", "processing")
+    f, q, pr = fakes["embeddings"], fakes["posteriors"], fakes["processing"]
     c = _open(prj, factory)
     for tag in ("one", "two", "three", "deaf", "refused", "broken", "exit", "cost", "view"):
         for x in (f, q, pr):
             x.gate(tag)
 
-    def run(step, status=202, engine="dynamics"):
+    def run(step, status=202, engine="embeddings"):
         return c.job(engine, "run", status, subject=SUBJ, step=step, params={"k": 1})
     a = run("one")
     j = c.wait(a, "running")
@@ -655,11 +653,11 @@ def test_t93e_jobs():
     j = c.look(a)
     assert set(j["progress"]) == set(PG.RECORD_KEYS) and j["progress"]["stage"] == "a"
     assert {k: j[k] for k in ("job", "engine", "method", "lane", "about", "cancelling")} == {
-        "job": a, "engine": "dynamics", "method": "run", "lane": "run", "cancelling": False,
-        "about": {"layout": "dynamics", "subject": SUBJ, "step": "one", "params": {"k": 1}}}
+        "job": a, "engine": "embeddings", "method": "run", "lane": "run", "cancelling": False,
+        "about": {"layout": "embeddings", "subject": SUBJ, "step": "one", "params": {"k": 1}}}
     assert j["submitted_utc"] and j["started_utc"] and j["finished_utc"] is None
     # one run at a time, whatever the engine
-    for engine in ("dynamics", "posteriors"):
+    for engine in ("embeddings", "posteriors"):
         b = run("two", 409, engine)
         assert b["error"] == "busy" and b["job"] == a, b
         _problem(b, "A run is in progress", "Fake layout, one")
@@ -773,7 +771,7 @@ def test_t93f_meanwhile():
     prj.add_source("recordings", _project("t93f2").describe()["sources"]["recordings"][0]["path"],
                    label="other", adapter="spikeinterface", pattern="*.dat",
                    options={"reader": "binary"})
-    _write(prj, "dynamics", SUBJ, "rates", {"x": np.arange(5.0)})
+    _write(prj, "embeddings", SUBJ, "load", {"x": np.arange(5.0)})
     # Processing itself runs: its own short methods are refused, the others' are not concerned
     factory, fakes = _faked("processing")
     pr = fakes["processing"]
@@ -784,10 +782,10 @@ def test_t93f_meanwhile():
     assert pr.started["det"].wait(WAIT_S)
     t0 = time.time()
     assert c.call("processing", "states", subject=SUBJ)
-    assert c.call("dynamics", "states", subject=SUBJ)["rates"]["state"] in R.STATES
-    assert c.call("dynamics", "read", subject=SUBJ, step="rates")["arrays"]["x"] == [0, 1, 2, 3, 4]
-    assert c.call("config", "set_value", key="dynamics.pca.n_components", value=4)[
-        "dynamics.pca.n_components"] == 4
+    assert c.call("embeddings", "states", subject=SUBJ)["load"]["state"] in R.STATES
+    assert c.call("embeddings", "read", subject=SUBJ, step="load")["arrays"]["x"] == [0, 1, 2, 3, 4]
+    assert c.call("config", "set_value", key="embeddings.neighbours.k", value=4)[
+        "embeddings.neighbours.k"] == 4
     assert c.call("project", "set_settings", changes={"layer": "expert"})["layer"] == "expert"
     assert c.get("/api/project")[0] == 200
     model = os.path.join(_tmpdir("m"), "m.sbibundle")
@@ -808,7 +806,7 @@ def test_t93f_meanwhile():
         code, b, _h = c.post("/api/project/" + what, body)
         assert code == 409 and b["error"] == "busy", (what, b)
     assert c.job("processing", "view", 409, subject=SUBJ, t0=0, t1=1, n_px=9)["job"] == a
-    _problem(c.call("jobs", "write", 400, layout="dynamics", subjects=[SUBJ], steps=["rates"]),
+    _problem(c.call("jobs", "write", 400, layout="embeddings", subjects=[SUBJ], steps=["load"]),
              "The cluster")         # answered: it is the job's own refusal, not "busy"
     assert c.job("jobs", "load", 409, folder=prj.folder)["job"] == a
     assert time.time() - t0 < WAIT_S / 2, "an answer waited for the run"
@@ -846,18 +844,18 @@ def test_t93g_set_value():
     _write(prj, "processing", SUBJ, "det", summary={"T_rec_s": 12.0})
     T.set_value(prj, "inference.span.end_s", 900.0)     # another recording is longer
     c = _open(prj)
-    got = c.call("config", "set_value", key="dynamics.pca.n_components", value=2, subject=SUBJ)
-    assert got["dynamics.pca.n_components"] == 2 and set(got) == set(T.keys("dynamics"))
+    got = c.call("config", "set_value", key="embeddings.neighbours.k", value=2, subject=SUBJ)
+    assert got["embeddings.neighbours.k"] == 2 and set(got) == set(T.keys("embeddings"))
     path = os.path.join(prj.folder, "config", "sbitool.json")
     with open(path, "rb") as f:
         before = f.read()
-    b = c.call("config", "set_value", 400, key="dynamics.pca.variance_fraction", value=95,
+    b = c.call("config", "set_value", 400, key="embeddings.witness.level", value=95,
                subject=SUBJ)
-    _problem(b, "Configuration", key="dynamics.pca.variance_fraction")
+    _problem(b, "Configuration", key="embeddings.witness.level")
     assert len(b["problems"]) >= 1
     with open(path, "rb") as f:
         assert f.read() == before
-    for bad in (dict(key="no.key", value=1), dict(key="dynamics.pca.n_components", value="x")):
+    for bad in (dict(key="no.key", value=1), dict(key="embeddings.neighbours.k", value="x")):
         _problem(c.call("config", "set_value", 400, **bad), key=bad["key"])
     # the same section: the span is stored, shown as it is, and the range says the recording's end
     got = c.call("config", "set_value", key="inference.span.start_s", value=1.0, subject=SUBJ)
@@ -875,14 +873,14 @@ def test_t93g_set_value():
     assert c2.call("config", "values", section="inference")["inference.span.end_s"] is None
     T.set_value(prj, "inference.span.end_s", None)
     assert set(c.call("config", "values")) == set(T.keys())
-    assert set(c.call("config", "diff")) == {"dynamics.pca.n_components",
+    assert set(c.call("config", "diff")) == {"embeddings.neighbours.k",
                                              "inference.span.start_s"}
     # what was set, and a key that follows its default again
     held = c.call("config", "stored")
-    assert held == T.stored(prj) and held["dynamics.pca.n_components"] == 2, held
-    got = c.call("config", "reset", key="dynamics.pca.n_components")
-    assert got["dynamics.pca.n_components"] == T.defaults()["dynamics.pca.n_components"]
-    assert "dynamics.pca.n_components" not in c.call("config", "stored")
+    assert held == T.stored(prj) and held["embeddings.neighbours.k"] == 2, held
+    got = c.call("config", "reset", key="embeddings.neighbours.k")
+    assert got["embeddings.neighbours.k"] == T.defaults()["embeddings.neighbours.k"]
+    assert "embeddings.neighbours.k" not in c.call("config", "stored")
     _problem(c.call("config", "reset", 400, key="no.key"), key="no.key")
     # the bundle's own sample stays the default after an unrelated key was set
     prj3, model = _project("t93g3"), os.path.join(_tmpdir("m"), "m.sbibundle")
@@ -896,9 +894,9 @@ def test_t93g_set_value():
             v = c3.call("config", "values", section="inference")
             return v["inference.n_post"], v["inference.seed"]
         assert sample() == (500, 7)
-        c3.call("config", "set_value", key="dynamics.pca.n_components", value=2)
+        c3.call("config", "set_value", key="embeddings.neighbours.k", value=2)
         assert sample() == (500, 7) and c3.call("config", "stored") == {
-            "dynamics.pca.n_components": 2}
+            "embeddings.neighbours.k": 2}
         assert c3.call("config", "set_value", key="inference.n_post", value=400)[
             "inference.n_post"] == 400
         assert sample() == (400, 7)
@@ -911,43 +909,6 @@ def test_t93g_set_value():
     print("[T93g] a span of 900 s stored, a recording of 12 s: other keys are set; 95 for a "
           "fraction 400, the file bit for bit as it was; contexts from the records; the bundle's "
           "500 draws and seed 7 kept after another key was set; stored, reset")
-
-
-def test_t93h_dynamics():
-    from sbitool import dyn_engine as DE
-    from sbitool.tests import test_smoke_tool_dyn_engine as TD
-    _CLEAN.append(TD._cleanup)
-    with TD._Faked():
-        prj = TD._project("t93h")
-        TD._synthetic()
-        TD._process(prj)
-        c = _open(prj, lambda p: {k: SP.ADAPTERS[k](p) for k in ("dynamics", "config", "results")})
-        steps = c.call("dynamics", "steps")
-        assert [(s["id"], s["name"], s["subject"], s["parts"], s["route"]) for s in steps] == [
-            ("rates", DE.STEPS[0].name, "recording", False, "both"),
-            ("pca", DE.STEPS[1].name, "recording", False, "both")]
-        for s in ("rates", "pca"):
-            j = c.done("dynamics", "run", subject=TD.SUBJ, step=s,
-                       params={"dynamics.pca.n_components": 2})
-            assert set(j["progress"]) == set(PG.RECORD_KEYS), j["progress"]
-            assert "arrays" not in j["result"] and "path" not in j["result"]
-            assert j["result"]["route"] == "local" and j["result"]["digest"] == R.digest(
-                prj, "dynamics", TD.SUBJ, s)
-            how = _equal_record(c, c.call("dynamics", "read", subject=TD.SUBJ, step=s),
-                                DE.read(prj, TD.SUBJ, s), "dynamics", TD.SUBJ, s)
-            assert s == "pca" or how["x"] == "reference", how
-        c.call("config", "set_value", key="dynamics.pca.n_components", value=2)
-        assert {k: v["state"] for k, v in c.call("dynamics", "states", subject=TD.SUBJ).items()} \
-            == {"rates": "done", "pca": "done"}
-        want = S.encode(DE.overview(prj, TD.SUBJ))
-        assert c.call("dynamics", "overview", subject=TD.SUBJ) == want
-        assert c.call("dynamics", "problems", subject=TD.SUBJ) == DE.problems(prj, TD.SUBJ)
-        j = c.wait(c.job("dynamics", "run", subject=TD.SUBJ, step="nope"))
-        assert j["state"] == "failed" and _problem(j, "Unknown step")
-        assert {e["step"] for e in c.call("results", "entries", layout="dynamics")} == \
-            {"rates", "pca"}
-    print("[T93h] rates and pca as jobs: done, equal to dyn_engine.read bit for bit (x by "
-          "reference); overview and problems the engine's")
 
 
 def _need_extractor():
@@ -1051,12 +1012,12 @@ def test_t93j_main():
     assert code == 3 and err == "sbitool view: refused: Folder: no project.json in %s/\n" % empty
     # interrupted during a run: it is asked to stop, and said so
     for step, wait_s in (("one", S.STOP_WAIT_S), ("deaf", 0.2)):
-        factory, fakes = _faked("dynamics")
-        f = fakes["dynamics"]
+        factory, fakes = _faked("embeddings")
+        f = fakes["embeddings"]
         f.gate(step)
 
         def during(app):
-            Client(app).job("dynamics", "run", subject=SUBJ, step=step)
+            Client(app).job("embeddings", "run", subject=SUBJ, step=step)
             assert f.started[step].wait(WAIT_S)
         with mock.patch.object(Server, "during", staticmethod(during)), \
                 mock.patch.object(SP, "engines", factory), \
@@ -1095,8 +1056,8 @@ def test_t93k_uploads():
     outside = {k: v for k, v in _snapshot(top).items() if not k.startswith("prj")}
     c = _open(prj)
     exports = os.path.join(prj.folder, "exports")
-    fig, fig2 = "dynamics/b/r1/rates-1", "diagnostics/coverage"
-    drawn = {"dynamics:rates": "a" * 64}
+    fig, fig2 = "embeddings/b/r1/map-1", "diagnostics/coverage"
+    drawn = {"embeddings:load": "a" * 64}
 
     def put(uid, name, data=PNG, **headers):
         return c.raw("PUT", "/api/uploads/%s?%s" % (uid, urllib.parse.urlencode({"name": name})),
@@ -1109,9 +1070,9 @@ def test_t93k_uploads():
     folder = os.path.join(exports, ".upload-" + uid)
     assert len(os.listdir(folder)) == 2
     bad = [("text", b"not a png"), (fig2, b"not a png"), (fig2, b""), (fig2, PNG[:8])]
-    bad += [(n, PNG) for n in ("", "../x", "dynamics/../r1/p", "dynamics/b/../p", "/etc/passwd",
-                               "dynamics/b/r1/a.png", "nodes/xyz/p", "diagnostics/b/r1/p", "x/p",
-                               "dynamics/b/r1", "diagnostics/a\n")]
+    bad += [(n, PNG) for n in ("", "../x", "embeddings/../r1/p", "embeddings/b/../p", "/etc/passwd",
+                               "embeddings/b/r1/a.png", "nodes/xyz/p", "diagnostics/b/r1/p", "x/p",
+                               "embeddings/b/r1", "diagnostics/a\n")]
     for name, data in bad:
         code, body, _h = put(uid, name, data)
         assert code == 400 and _problem(json.loads(body), "Export set"), (name, code)

@@ -10,7 +10,7 @@ the value forms of that layout's file (block 98, commit A).
 Every comparison is exact (arrays bit for bit); no tolerance is used.
 
 Checks
-    test_t96a_build        the five layouts built: links, no other host, no
+    test_t96a_build        the four layouts built: links, no other host, no
                            @illustrative text, the script compiled with a host;
                            the frames' files read and not changed; --check fails
                            on a changed kit file; two frames' generators give the
@@ -43,7 +43,7 @@ Run
     SBITOOL_FRAMES_BUILD=<dir>: the built frames' folder (their data).
     SBITOOL_KITHOST_KEEP=<dir>: the browser's pictures and observations are kept there.
 
-Not run here: the five real pages (blocks 98 to 102), a recording or a model of
+Not run here: the four real pages (blocks 98 and 100 to 102), a recording or a model of
 real size, a browser other than Chrome.
 
 Pure ASCII, LF only.
@@ -94,10 +94,10 @@ BROWSER_TIMEOUT_S = 900
 RAW = "batch1/rec_A"
 BANK = {"w_size": 0.02, "W": 32}         # a bank's sidecar: the values of the project's own extraction
 _TMP = []
-# the rows whose controls come with blocks 98 (2), 99 (1) and 101 (6): until then the host tells them as `unlisted`
+# the rows whose controls come with blocks 98 (2) and 101 (6): until then the host tells them as `unlisted`
 # excluded_here, dropped_here: block E1 (2026-12-29), the exclusions of one recording; their controls come with wave G
 # left_out_here: block E2 (2026-12-29), the subregions of one recording left out of the posterior; its control comes with wave G
-LATER = {"excluded_here", "dropped_here", "left_out_here", "raw_filter_order", "raw_reference_by", "burst_min_fraction", "node_exclude_flagged",
+LATER = {"excluded_here", "dropped_here", "left_out_here", "raw_filter_order", "raw_reference_by", "node_exclude_flagged",
          "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
 # Processing's records in the value forms of its frame's layout (block 98, commit A: the head of proc_layout.js and the
@@ -200,7 +200,7 @@ def _generate(layout, script, inputs, page):
 def test_t96a_build():
     before = _digests(FRAMES)
     two = [("proc", "processing/gen_proc.py", ["data/proc_data.json"], "Processing.dc.html"),
-           ("dyn", "dynamics/gen_dyn.py", ["data/dyn_data.json"], "Dynamics.dc.html")]
+           ("emb", "embeddings/gen_emb.py", ["data/emb_data.json"], "Embeddings.dc.html")]
     have = [t for t in two if all(os.path.isfile(os.path.join(BUILT, t[0], x)) for x in t[2])]
     frames = [_generate(*t) for t in have]
     d, pages = _tmpdir("pages"), {}
@@ -224,12 +224,12 @@ def test_t96a_build():
             fh.write(t)
     # Processing's page without the generated recordings; a page's own tours, when it has them
     assert "function prepCore()" not in pages["processing"]
-    own = os.path.join(d, "own", "dynamics")
+    own = os.path.join(d, "own", "embeddings")
     for k in BP.LAYOUTS:                    # every layout that has its sources, but for these tours
         if os.path.isdir(os.path.join(BP.HERE, k)):
             shutil.copytree(os.path.join(BP.HERE, k), os.path.join(d, "own", k))
     os.makedirs(own, exist_ok=True)
-    with open(BP.tours_of("dynamics"), encoding="utf8") as fh:
+    with open(BP.tours_of("embeddings"), encoding="utf8") as fh:
         tours = json.load(fh)
     mark = "a tour of the page's own"
     one = json.loads(json.dumps(tours))
@@ -239,9 +239,9 @@ def test_t96a_build():
     with open(os.path.join(own, "tours.json"), "w") as fh:
         json.dump(one, fh)
     with mock.patch.object(BP, "HERE", os.path.dirname(own)):
-        assert mark in BP.build("dynamics")
-        assert all(BP.build(k) == pages[k] for k in BP.LAYOUTS if k != "dynamics")
-    assert mark not in pages["dynamics"]
+        assert mark in BP.build("embeddings")
+        assert all(BP.build(k) == pages[k] for k in BP.LAYOUTS if k != "embeddings")
+    assert mark not in pages["embeddings"]
     names = json.load(open(os.path.join(FRAMES, "shared", "names.json")))
     assert all('"file":"#/%s"' % e["id"] in pages["processing"] for e in names["layouts"])
     if shutil.which("node"):                # the scripts compile with the host's name in their scope, and need it
@@ -280,12 +280,12 @@ for (const k of process.argv.slice(1)) { const s = parsePage(readFileSync('%s/' 
         with mock.patch.object(BP.kit_build, "kit_commit", lambda: "another"):
             assert BP.main(["--check"]) == 1
         with mock.patch("sys.stderr"):
-            assert BP.main(["dynamics"]) == 2 and BP.main(["nothing"]) == 2
+            assert BP.main(["embeddings"]) == 2 and BP.main(["nothing"]) == 2
     assert BP.main(["--check"]) == 0        # the committed pages, as many as there are
     assert _digests(FRAMES) == before, "a build changed the frames' files"
     again = [_generate(*t) for t in have]
     assert frames == again, "a build changed what a frame's generator gives"
-    print("[T96a] 5 pages of %s bytes; %d frames' files unchanged; generators run before and after, "
+    print("[T96a] 4 pages of %s bytes; %d frames' files unchanged; generators run before and after, "
           "byte for byte: %s" % ([len(p) for p in pages.values()], len(before),
                                  ", ".join(t[3] for t in have) or "none (no data under %s)" % BUILT))
 
@@ -328,7 +328,7 @@ def _app(tag, web_root=None):
 
 def test_t96c_rows():
     _need_node()
-    page = {"processing": "proc/Processing.dc.html", "dynamics": "dyn/Dynamics.dc.html",
+    page = {"processing": "proc/Processing.dc.html",
             "diagnostics": "diag/Diagnostics.dc.html", "inference": "post/Posteriors.dc.html",
             "embeddings": "emb/Embeddings.dc.html"}
     missing = [p for p in page.values() if not os.path.isfile(os.path.join(BUILT, p))]
@@ -342,12 +342,12 @@ def test_t96c_rows():
         for q in T.params_for_kit(sec):
             assert q["id"] != q["key"], q["key"]        # every row has its id (block 96b, E-a)
             (declared if '"%s"' % q["key"] in text else listed).append(q["id"])
-    # the nine of blocks 98, 99 and 101 until their frames declare them
-    assert set(listed) <= LATER and len(declared) + len(listed) == len(T.KEYS) == 76, listed
+    # the eight of blocks 98 and 101 until their frames declare them
+    assert set(listed) <= LATER and len(declared) + len(listed) == len(T.KEYS) == 66, listed
     TS, prj, c = _app("t96c")
-    b = c.call("config", "set_value", 400, key="dynamics.pca.variance_fraction", value=95)
-    assert b["problem"]["key"] == "dynamics.pca.variance_fraction" and T.stored(prj) == {}, b
-    print("[T96c] 76 rows: %d declared by a frame, %d not yet (%s)" % (
+    b = c.call("config", "set_value", 400, key="embeddings.witness.level", value=95)
+    assert b["problem"]["key"] == "embeddings.witness.level" and T.stored(prj) == {}, b
+    print("[T96c] 66 rows: %d declared by a frame, %d not yet (%s)" % (
         len(declared), len(listed), ", ".join(listed)))
 
 
@@ -362,9 +362,9 @@ def test_t96e_record():
     arrays = {"x": x, "small": np.array([1.5, np.nan, -2.0]), "f4": rng.standard_normal((3, 50)).astype(np.float32),
               "i8": np.arange(130, dtype=np.int64) * 2 ** 44, "b1": rng.random((10, 20)) < 0.5,
               "tiny": np.array([[1, 2], [3, 4]], dtype=np.int64)}
-    TS._write(prj, "dynamics", TS.SUBJ, "rates", arrays=arrays, summary={"n": 1})
+    TS._write(prj, "embeddings", TS.SUBJ, "load", arrays=arrays, summary={"n": 1})
     c = TS._open(prj, cls=TS.Socket)
-    how = c.call("dynamics", "read", subject=TS.SUBJ, step="rates")["arrays"]
+    how = c.call("embeddings", "read", subject=TS.SUBJ, step="load")["arrays"]
     forms = {k: "list" if isinstance(v, list) else "ref" if "__array_ref__" in v else "b64"
              for k, v in how.items()}
     assert forms == {"x": "ref", "small": "list", "f4": "b64", "i8": "b64", "b1": "b64",
@@ -374,7 +374,7 @@ def test_t96e_record():
 globalThis.sessionStorage = { getItem: function () { return '%s'; } };
 const real = fetch; let asked = 0; globalThis.fetch = function (p, o) { if (p.indexOf('/api/array') === 0) asked++; return real('http://127.0.0.1:%d' + p, o); };
 const api = await import('%s/api.js'), R = await import('%s/host/records.js');
-const cache = new R.ArrayCache(api), o = { api: api, cache: cache, engine: 'dynamics', layout: 'dynamics', subject: '%s', step: 'rates' };
+const cache = new R.ArrayCache(api), o = { api: api, cache: cache, engine: 'embeddings', layout: 'embeddings', subject: '%s', step: 'load' };
 const none = await R.readRecord(Object.assign({ names: null }, o)), all = await R.readRecord(Object.assign({ names: ['x'] }, o));
 await R.readRecord(Object.assign({ names: 'all' }, o));
 const out = { waiting: Object.keys(none.waiting), without: Object.keys(none.arrays).sort(), asked: asked, kept: cache.bytes, a: {} };

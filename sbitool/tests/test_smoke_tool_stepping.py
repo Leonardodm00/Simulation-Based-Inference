@@ -62,7 +62,7 @@ _TMP = []
 SUBJ = "batch1/well_A1"
 KA = "processing.extraction.detection.detect_threshold"     # default 5.0
 KB = "processing.bursts.min_spikes"                         # default 3
-KD = "dynamics.pca.n_components"                            # default 3
+KD = "embeddings.neighbours.k"                              # default 5
 WHAT_CANCEL = "Nothing of this step was recorded; the steps before it stay done."
 
 
@@ -357,7 +357,7 @@ def test_params():
     _raised(T.ConfigRefused, lambda: S.config(prj, {k: 500}, {"heldout_arrays": {"n_post": 200}}),
             line="%s: 500 is outside 50 to 200" % k)
     assert S.config(prj, {k: 500}, ha)[k] == 500
-    _raised(T.ConfigRefused, lambda: S.config(prj, {"dynamics.span.start_s": 31},
+    _raised(T.ConfigRefused, lambda: S.config(prj, {"inference.span.start_s": 31},
                                               {"T_rec": 30.0}))
     assert _snapshot(prj.folder) == whole
 
@@ -365,10 +365,10 @@ def test_params():
 def test_context_keys():
     """D-307 (6): a context binds the keys of the layout that runs, and no other."""
     prj, _ = _setup("ctxkeys")
-    own, foreign, ctx = "dynamics.span.start_s", "inference.span.end_s", {"T_rec": 20.0}
-    lay = S.Layout("dynamics", "Neuronal dynamics",
+    own, foreign, ctx = "inference.span.start_s", "inference.span.end_s", {"T_rec": 20.0}
+    lay = S.Layout("embeddings", "Embeddings",
                    (S.Step("a", "First", (), (own,)),
-                    S.Step("b", "Second", (("dynamics", "a"),), (KD,))), _inputs,
+                    S.Step("b", "Second", (("embeddings", "a"),), (KD,))), _inputs,
                    {"a": lambda c: ({}, {}, ()), "b": lambda c: ({}, {}, ())}, None)
     assert S.layout_keys(lay) == {own, KD}
     bad_own, bad_foreign = "%s: 25 is outside 0 to 20" % own, "%s: 30 is outside 0 to 20" % foreign
@@ -378,11 +378,11 @@ def test_context_keys():
     T.set_value(prj, foreign, 30.0)
     for s in ("a", "b"):
         S.run(lay, prj, SUBJ, s, context=ctx)
-        S.run(lay, prj, SUBJ, s, params={KD: 3}, context=ctx)
+        S.run(lay, prj, SUBJ, s, params={KD: 5}, context=ctx)
     assert st(context=ctx) == st() == {"a": "done", "b": "done"}
     assert S.config(prj, context=ctx, keys=[own])[foreign] == 30.0
     # without `keys`: every key is held to the context, as before
-    for params in (None, {KD: 3}):
+    for params in (None, {KD: 5}):
         _raised(T.ConfigRefused, lambda: S.config(prj, params, ctx), line=bad_foreign)
     # foreign values given as params: held to what a read without the context checks
     assert S.config(prj, {foreign: 40}, ctx, [own])[foreign] == 40.0
@@ -529,7 +529,7 @@ def test_other_layout():
         return {"z": ctx.need("processing", "b")["arrays"]["y"]}, {}, ()
 
     def dyn(**changes):
-        lay = S.Layout("dynamics", "Neuronal dynamics",
+        lay = S.Layout("embeddings", "Embeddings",
                        (S.Step("d", "Third", (("processing", "b"),), (KD,)),), _inputs,
                        {"d": compute_d}, lambda p, s, cfg: S.own_upstream(proc, p, s, cfg))
         return lay._replace(**changes)

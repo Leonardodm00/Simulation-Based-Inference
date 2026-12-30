@@ -2,7 +2,7 @@
 """Smoke test of block 91's command (sbitool/steps.py; specs/SPEC.md block 91, T91a to T91c).
 
 Every form is run as the cluster runs it, in a process of its own: `python3 -m sbitool steps ...`.
-    Processing, Neuronal dynamics   the recordings of block 86's suite (raw voltage, 8 channels)
+    Processing                      the recordings of block 86's suite (raw voltage, 8 channels)
     a node's steps                  block 89's project (test_smoke_tool_posteriors: 2 recordings of
                                     4 windows, 2 tiny networks) with its stand-in density `Cheap`
                                     and groups of 2 chains, put in place in the other process by the
@@ -14,8 +14,8 @@ Tolerance: none. Two records are equal when every array, params, inputs, needs a
 bit for bit, but for the summary's timing; `timing`, `route` and `software` are not compared.
 
 Checks
-    test_t91a_records       run processing (eight steps) and dynamics: the records equal the
-                            engines' called in process; route "hpc"; again: 0 run, 8 done; --again;
+    test_t91a_records       run processing (eight steps): the records equal the engine's
+                            called in process; route "hpc"; again: 0 run, 8 done; --again;
                             the steps in the layout's order whatever the order given; --params
     test_t91b_codes         exit 0, 2 (layout, step, form, part, subject, params), 3 (the engine's
                             own line on standard error; `ppc` refused), 1 (a traceback)
@@ -56,7 +56,6 @@ _REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
-from sbitool import dyn_engine as DE  # noqa: E402
 from sbitool import posteriors as PO  # noqa: E402
 from sbitool import processing as PR  # noqa: E402
 from sbitool import project as P  # noqa: E402
@@ -170,17 +169,12 @@ def test_t91a_records():
     there = copy_of(here, "t91a_cmd")
     for s in TPR.ORDER:
         PR.run(here, REC, s)
-    for s in ("rates", "pca"):
-        DE.run(here, REC, s)
     out, _err = steps("run", "processing", "--project", there.folder, "--subject", REC, "--steps",
                       ",".join(reversed(TPR.ORDER)))
     assert last(out) == "STEPS OK: processing %s: 8 run, 0 already done" % REC, out
     told = [x.split("]")[0][1:] for x in out.splitlines() if x.endswith("] done")]
     assert told == list(TPR.ORDER), told
-    out, _err = steps("run", "dynamics", "--project", there.folder, "--subject", REC, "--steps",
-                      "pca,rates")
-    assert last(out) == "STEPS OK: dynamics %s: 2 run, 0 already done" % REC, out
-    names = [("processing", s) for s in TPR.ORDER] + [("dynamics", s) for s in ("rates", "pca")]
+    names = [("processing", s) for s in TPR.ORDER]
     n = 0
     for lay, s in names:
         a, b = R.read(here, lay, REC, s), R.read(there, lay, REC, s)

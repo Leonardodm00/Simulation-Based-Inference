@@ -23,6 +23,8 @@ Checks
                             conditionals hold exactly the values of D-305 (block 84a): the
                             fields T81g skips for them are pinned here
     test_t81j_only          read(only=...): a context binds only the keys named (D-307 (6))
+    test_tx1_retired        block X1: a file written before a layout left the tool: its section is
+                            ignored, whatever it holds, and is not written back
     test_t81k_only_set      the file holds only the values that were set: the others follow
                             the table's or the context's default; stored, reset, write
 
@@ -67,7 +69,6 @@ FRAMES = os.path.join(ROOT, "docs", "tool", "prototype", "frames")
 BUILD = os.environ.get("SBITOOL_FRAMES_BUILD", "/home/claude/work/frames_d232")
 # layout -> (built page relative to BUILD, the layout's source relative to FRAMES)
 PAGES = {"processing": ("proc/Processing.dc.html", "processing/proc_layout.js"),
-         "dynamics": ("dyn/Dynamics.dc.html", "dynamics/dyn_layout.js"),
          "diagnostics": ("diag/Diagnostics.dc.html", "diagnostics/diag_layout.js"),
          "posteriors": ("post/Posteriors.dc.html", "posteriors/post_layout.js"),
          "embeddings": ("emb/Embeddings.dc.html", "embeddings/emb_layout.js")}
@@ -80,8 +81,6 @@ DEPARTURES = {
         {"row": True, "fields": (), "decision": "D-280 Q21 (filter order 2)"},
     "processing.extraction.preprocessing.common_reference.by":
         {"row": True, "fields": (), "decision": "D-280 Q21 (by probe_row)"},
-    "dynamics.network_bursts.min_fraction":
-        {"row": True, "fields": (), "decision": "D-280 Q11 (a); range O8"},
     "processing.excluded_electrodes_by_recording":
         {"row": True, "fields": (), "decision": "D-337 (D1), block E1"},
     "processing.excluded_subregions_by_recording":
@@ -131,14 +130,6 @@ DEPARTURES = {
         {"row": True, "fields": (), "decision": "D-305, D-309: the whitened sampler, an option, off"},
     "diagnostics.draws.per_observation":
         {"row": False, "fields": (), "decision": "D-280 Q7: the evaluation's arrays decide"},
-    "dynamics.span.start_s":
-        {"row": False, "fields": ("range",),
-         "decision": "D-307: no static upper end (the frame's 299 is its illustrative "
-                     "recording's), bounded by T_rec"},
-    "dynamics.span.end_s":
-        {"row": False, "fields": ("range",),
-         "decision": "D-307: no static upper end (the frame's 300 is its illustrative "
-                     "recording's), clipped at T_rec"},
 }
 CTX = {"T_rec": 30.0, "bundle_sample": {"n_post": 300, "seed": 0, "M": 5}, "draws": 2000,
        "heldout_arrays": {"n_post": 100}}
@@ -269,7 +260,7 @@ def test_t81a_rows():
         assert T.keys(s), s
     assert T.keys() == [r["key"] for r in T.KEYS]
     counts = {s: len(T.keys(s)) for s in T.SECTIONS}
-    assert counts == {"processing": 25, "dynamics": 10, "diagnostics": 13, "inference": 18,
+    assert counts == {"processing": 25, "diagnostics": 13, "inference": 18,
                       "embeddings": 10}, counts
     # the frame's burst defaults equal the detector's (bursts.DEFAULTS)
     d = T.defaults("processing")
@@ -301,7 +292,7 @@ def test_t81b_validate():
     _refused_with(_with("processing.extraction.n_subsets", True), "processing.extraction.n_subsets")
     _refused_with(_with("processing.extraction.w_size_s", float("nan")),
                   "processing.extraction.w_size_s")
-    _refused_with(_with("dynamics.electrodes", "3"), "dynamics.electrodes")
+    _refused_with(_with("processing.excluded_electrodes", "3"), "processing.excluded_electrodes")
     # each range end +- one step
     for r in T.KEYS:
         if r["kind"] not in ("int", "float") or r["range"] is None:
@@ -365,21 +356,20 @@ def test_t81b_validate():
     _ok(c)
     _refused_with(c, "inference.span.end_s", {"T_rec": 30.0}, word="outside 0 to 30")
     _ok(_with("inference.span.end_s", 30.0), {"T_rec": 30.0})
-    _ok(_with("dynamics.span.end_s", 40.0), {"T_rec": 30.0})      # clipped, as the frame does
-    _refused_with(_with("dynamics.span.start_s", 31.0), "dynamics.span.start_s", {"T_rec": 30.0})
-    _ok(_with("dynamics.span.start_s", 31.0))
+    _refused_with(_with("inference.span.start_s", 31.0), "inference.span.start_s", {"T_rec": 30.0})
+    _ok(_with("inference.span.start_s", 31.0))
     for k in ("inference.span.start_s", "inference.span.end_s"):    # with and without a context
         _refused_with(_with(k, -5), k, word="-5 is below 0")
         _refused_with(_with(k, -5), k, {"T_rec": 30.0}, word="-5 is outside 0 to 30")
     assert T.defaults()["inference.span.end_s"] is None             # to the recording's end
     _ok(_with("inference.span.end_s", None), {"T_rec": 30.0})
     # a recording longer than the frame's 300 s (D-307): the span has no static upper end
-    ks, ke, t500 = "dynamics.span.start_s", "dynamics.span.end_s", {"T_rec": 500.0}
-    long = _with(ks, 450, _with(ke, 600))
+    ks, ke, t500 = "inference.span.start_s", "inference.span.end_s", {"T_rec": 500.0}
+    long = _with(ks, 450, _with(ke, 500))
     _ok(long)
-    _ok(long, t500)                                              # the end: clipped by the engine
-    assert len(_refused_with(_with(ks, 501, long), ks, t500, word="501 is outside 0 to 500")) == 1
-    _refused_with(_with(ke, 0.5), ke, t500, word="0.5 is below 1")
+    _ok(long, t500)
+    assert len(_refused_with(_with(ks, 501, _with(ke, None)), ks, t500,
+                             word="501 is outside 0 to 500")) == 1
     bs = {"bundle_sample": {"n_post": 300, "seed": 0, "M": 8}}
     _refused_with(_with("inference.n_post", 300, T.defaults(context=bs)), "inference.n_post", bs,
                   word="multiple of M")
@@ -446,10 +436,10 @@ def test_t81c_normalise():
     assert T.normalise("processing.extraction.mfr_max_hz", 0) is None
     assert T.normalise("processing.extraction.mfr_max_hz", 5) == 5.0
     assert T.normalise("processing.histograms.kde_factor", 0) == 0.0
-    assert T.normalise("dynamics.span.to_end", np.bool_(False)) is False
+    assert T.normalise("inference.node.whiten", np.bool_(False)) is False
     assert T.normalise("inference.span.end_s", None) is None
     assert T.normalise("processing.extraction.n_subsets", np.int64(4)) == 4
-    for k, bad in (("dynamics.span.to_end", 0), ("processing.histograms.bins", None),
+    for k, bad in (("inference.node.whiten", 0), ("processing.histograms.bins", None),
                    ("processing.excluded_electrodes", [1.0]), ("processing.excluded_electrodes",
                                                                 ["-1"]),
                    ("processing.extraction.w_size_s", None), ("nope", 1)):
@@ -527,13 +517,13 @@ def test_t81e_file():
         assert _snapshot(root) == {}
         # round trip
         cfg = _with("processing.extraction.mfr_max_hz", 10,
-                    _with("dynamics.electrodes", ["5", 1]))
+                    _with("processing.excluded_electrodes", ["5", 1]))
         path = T.write(P, cfg)
         assert path == os.path.join(root, "config", "sbitool.json"), path
         back = T.read(P)
         assert back == {k: T.normalise(k, v) for k, v in cfg.items()}, T.diff(back)
         assert T.diff(back) == {"processing.extraction.mfr_max_hz": (10.0, None),
-                                "dynamics.electrodes": ([1, 5], [])}, T.diff(back)
+                                "processing.excluded_electrodes": ([1, 5], [])}, T.diff(back)
         with open(path, "rb") as f:
             raw = f.read()
         assert raw.endswith(b"\n") and all(b < 128 for b in raw) and b"\r" not in raw
@@ -740,7 +730,7 @@ def test_t81i_node_rows():
 
 def test_t81j_only():
     """Block 86a, D-307 (6): read(only=...) holds only those keys to the context."""
-    own, foreign = "dynamics.span.start_s", "inference.span.end_s"
+    own, foreign = "inference.span.start_s", "inference.span.end_s"
     ctx = {"T_rec": 20.0}
     try:
         P = FakeProject(_tmpdir("t81j"))
@@ -785,7 +775,7 @@ def test_t81j_only():
 
 def test_t81k_only_set():
     """Block 93's case: a key never set follows its default, whatever gives it."""
-    a, b = "dynamics.pca.n_components", "processing.bursts.min_spikes"
+    a, b = "embeddings.neighbours.k", "processing.bursts.min_spikes"
     n, seed, end = "inference.n_post", "inference.seed", "inference.span.end_s"
     bs, tr = {"bundle_sample": {"n_post": 500, "seed": 7, "M": 5}}, {"T_rec": 42.0}
     try:
@@ -917,11 +907,11 @@ def test_t81f_kit_rows():
         pd = {q["key"]: q for q in T.params_for_kit("diagnostics", ctx)}
         assert pd["diagnostics.draws.per_observation"]["range"] == [50, hi], (ctx, pd)
     for ctx, hi in ((None, None), ({"T_rec": 500.0}, 500.0)):
-        py = {q["key"]: q for q in T.params_for_kit("dynamics", ctx)}
-        assert py["dynamics.span.start_s"]["range"] == [0, hi]
-        assert py["dynamics.span.end_s"]["range"] == [1, None]
-        assert {k for k, q in py.items() if q["context"] == "T_rec"} == {"dynamics.span.start_s",
-                                                                       "dynamics.span.end_s"}
+        py = {q["key"]: q for q in T.params_for_kit("inference", ctx)}
+        assert py["inference.span.start_s"]["range"] == [0, hi]
+        assert py["inference.span.end_s"]["range"] == [0, hi]
+        assert {k for k, q in py.items() if q["context"] == "T_rec"} == {"inference.span.start_s",
+                                                                       "inference.span.end_s"}
         json.dumps(py, allow_nan=False)
     pp = {q["key"]: q for q in T.params_for_kit("processing")}
     assert pp["processing.extraction.mfr_max_hz"]["default"] == 0     # the kit value
@@ -1016,10 +1006,50 @@ def test_t81g_contract():
     n = sum(len(fr["params"]) for fr in F.values())
     lacking = {r["key"] for r in T.KEYS} - seen
     later = {k for k, d in DEPARTURES.items() if d["row"]}
-    assert n == len(seen) and lacking <= later and len(T.KEYS) == 76 and len(later) == 12, lacking
+    assert n == len(seen) and lacking <= later and len(T.KEYS) == 66 and len(later) == 11, lacking
     # every row has an id, and no two of a layout the same one (block 96b, E-a)
     ids = [(r["layout"], r["param_id"]) for r in T.KEYS]
-    assert None not in {i for _l, i in ids} and len(set(ids)) == 76
+    assert None not in {i for _l, i in ids} and len(set(ids)) == 66
+
+
+# ------------------------------------------------------------------ TX1
+# config/sbitool.json as set_value wrote it before block X1 (commit 1087be7), %s the retired section
+OLD_FILE = ('{\n "diagnostics": {},\n "dynamics": %s,\n "embeddings": {},\n "inference": {},\n'
+            ' "processing": {\n  "bursts.min_spikes": 4\n },\n "schema": "sbitool_config/1"\n}\n')
+OLD_EMPTY, OLD_KEY = "{}", '{\n  "pca.n_components": 4\n }'
+
+
+def test_tx1_retired():
+    """Ruling 1 of block X1 (D-344): a retired section is skipped on read and not written back."""
+    k = "processing.bursts.min_spikes"
+    assert T.RETIRED_SECTIONS == ("dynamics",) and not set(T.RETIRED_SECTIONS) & set(T.SECTIONS)
+    try:
+        for held in (OLD_EMPTY, OLD_KEY, "3"):          # as written; and whatever it holds
+            for act, left in ((lambda P: T.set_value(P, k, 5), {k: 5}), (lambda P: T.reset(P, k), {}),
+                              (lambda P: T.set_value(P, "inference.seed", 7),
+                               {k: 4, "inference.seed": 7})):
+                P = FakeProject(_tmpdir("tx1"))
+                path = P.path_for(*T.CONFIG_FILE, parents=True)
+                with open(path, "w", newline="") as f:
+                    f.write(OLD_FILE % held)
+                before = _snapshot(P.folder)
+                assert T.stored(P) == {k: 4} and T.read(P) == dict(T.defaults(), **{k: 4})
+                assert _snapshot(P.folder) == before, "a read wrote"
+                assert act(P) == dict(T.defaults(), **left) and T.stored(P) == left
+                with open(path) as f:
+                    assert sorted(json.load(f)) == sorted(("schema",) + T.SECTIONS)
+        # neither known nor retired: refused as before
+        with open(path, "w") as f:
+            f.write((OLD_FILE % OLD_EMPTY).replace("dynamics", "dynamic"))
+        try:
+            T.read(P)
+            raise AssertionError("an unknown section was accepted")
+        except T.ConfigRefused as exc:
+            assert exc.line.endswith("'dynamic' is not a section"), exc.line
+        # a key of the retired section is no key: it cannot be set
+        _set_refused(P, "dynamics.pca.n_components", 4, None, "not a key")
+    finally:
+        _cleanup()
 
 
 # ------------------------------------------------------------------ TE1
@@ -1091,7 +1121,7 @@ def test_te1_by_recording():
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items())
-          if n.startswith(("test_t81", "test_te1")) and callable(f)]
+          if n.startswith(("test_t81", "test_te1", "test_tx1")) and callable(f)]
 
 
 def main():

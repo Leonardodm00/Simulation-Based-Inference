@@ -10,7 +10,7 @@
 const path = require('path');
 const KIT = path.join(__dirname, '..', '..', 'docs', 'tool', 'prototype', 'frames', 'shared', 'kit', 'kit_check.js');
 const PAGES = {
-  processing: 'proc/Processing.dc.html', dynamics: 'dyn/Dynamics.dc.html', diagnostics: 'diag/Diagnostics.dc.html',
+  processing: 'proc/Processing.dc.html', diagnostics: 'diag/Diagnostics.dc.html',
   posteriors: 'post/Posteriors.dc.html', embeddings: 'emb/Embeddings.dc.html' };
 const FIELDS = ['id', 'key', 'kind', 'range', 'step', 'stepOnly', 'options', 'default', 'unit', 'display', 'fixed'];
 

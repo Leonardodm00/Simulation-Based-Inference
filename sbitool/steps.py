@@ -66,7 +66,7 @@ from sbitool.problems import Cancelled, Refusal, problem
 
 EXIT_FAILED, EXIT_ARGS, EXIT_REFUSE, EXIT_STOPPED = 1, 2, 3, 4
 # layout -> its engine's module
-ENGINES = {"processing": "sbitool.processing", "dynamics": "sbitool.dyn_engine",
+ENGINES = {"processing": "sbitool.processing",
            "diagnostics": "sbitool.diagnostics", "posteriors": "sbitool.posteriors",
            "embeddings": "sbitool.embeddings"}
 PARTS_LAYOUTS = ("posteriors",)                 # the engines with run_part and merge
@@ -87,7 +87,7 @@ _BASE = (("numpy", "numpy"), ("scipy", "scipy"), ("tqdm", "tqdm"))
 _MODEL = (("torch", "torch"), ("sbi", "sbi"), ("zuko", "zuko"), ("safetensors", "safetensors"),
           ("PyYAML", "yaml"), ("scikit-learn", "sklearn"), ("matplotlib", "matplotlib"))
 _SI = (("spikeinterface", "spikeinterface"), ("probeinterface", "probeinterface"))
-PACKAGES = {"processing": _BASE, "dynamics": _BASE, "diagnostics": _BASE + _MODEL,
+PACKAGES = {"processing": _BASE, "diagnostics": _BASE + _MODEL,
             "posteriors": _BASE + _MODEL, "embeddings": _BASE + _MODEL}
 # the pipeline's modules the engines import through _sources ("model", "evaluation"), in order
 _EVALUATION = ("_evalpath", "ev_gate", "ev_rec_metrics", "ev_sample")

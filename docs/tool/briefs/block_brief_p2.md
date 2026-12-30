@@ -10,8 +10,8 @@ orchestrator's rulings", "### Block <n>, commit A: as built, and the orchestrato
 entry), "### Block 96b: as built" and "### Block 96d: as built" (the adapter's form; what a layout or adapter gives for the kit's K
 parts), "### The kit commit ef074ea: as built" (H10 to H13, K-a to K-h; the kit's README (13), (14)), "### Wave P, part 2: blocks 98,
 100 and 102 as built ... rulings at their gates", "### Block 99, part 2" and "### Block 99, follow-up" (the first page: the model of an
-adapter and its tests is `sbitool/web/pages/src/dynamics/adapt.js`, `tests/test_smoke_tool_page_dynamics.py`,
-`web/tests/dynamics_*.mjs`), and `frames/shared/CONTRACT.md` "GD2 extended: an EMPTY picture says why".
+adapter and its tests is `sbitool/web/pages/src/diagnostics/adapt.js`, `tests/test_smoke_tool_page_diagnostics.py`,
+`web/tests/diagnostics_*.mjs`), and `frames/shared/CONTRACT.md` "GD2 extended: an EMPTY picture says why".
 
 ## Step 1: commit B of the frame (your frame's folder only)
 The design changes that make the frame follow its engine AS BUILT. Two kinds:

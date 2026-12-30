@@ -490,7 +490,7 @@ def test_t102g_browser():
     # the browser's own line for an answer that is not 2xx: the overlay refused, the other layouts' pages
     # of a recording without Processing (the list of the pictures), the pages not built yet
     noise = [m for m in obs["console"] if m["type"] in ("error", "pageerror") and not (m["text"].startswith("Failed to load resource")
-             and re.search(r"/api/call/embeddings/overlay$|/api/call/dynamics/overview$|/web/pages/\w+\.dc\.html$", m["url"]))]
+             and re.search(r"/api/call/embeddings/overlay$|/web/pages/\w+\.dc\.html$", m["url"]))]
     assert not noise and obs["appErrors"] == [], (noise[:5], obs["appErrors"])
     print("[T102g] %d pictures; drawing time at 900 x 520 on synthetic values (%d simulations, %d windows), first and median of the next 3 [ms]: %s" % (
         len(obs["shots"]), s["times"]["sims"], s["times"]["windows"], {k: [round(q) for q in v] for k, v in s["times"]["ms"].items()}))

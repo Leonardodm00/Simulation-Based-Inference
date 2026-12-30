@@ -329,7 +329,7 @@ def test_t82b_chain():
     pa, pb, pc, pd = {"p.a": 1}, {"p.b": 0.02}, {"p.c": "x"}, {"p.d": [1, 2]}
     _put(prj, "processing", "a", pa)
     _put(prj, "processing", "b", pb, [("processing", "a")])
-    _put(prj, "dynamics", "c", pc, [("processing", "b")])
+    _put(prj, "embeddings", "c", pc, [("processing", "b")])
     _put(prj, "processing", "d", pd)
     chain = {("processing", "a"): {"params_now": pa, "inputs_now": {}, "needs": []},
              ("processing", "b"): {"params_now": pb, "inputs_now": {},
@@ -343,7 +343,7 @@ def test_t82b_chain():
         up[("processing", "b")] = dict(chain[("processing", "b")], params_now=pb_now)
         return {"a": st("processing", "a", pa, [], up),
                 "b": st("processing", "b", pb_now, [("processing", "a")], up),
-                "c": st("dynamics", "c", pc, [("processing", "b")], up),
+                "c": st("embeddings", "c", pc, [("processing", "b")], up),
                 "d": st("processing", "d", pd, [], up)}
     s0 = all_states(pb)
     assert {k: v["state"] for k, v in s0.items()} == dict.fromkeys("abcd", "done"), s0
@@ -365,7 +365,7 @@ def test_t82b_chain():
     s5 = st("processing", "d", pd, [("processing", "a")], None)
     assert s5["reasons"] == ["processing:a: not recorded as needed"], s5
     # without upstream, a needed step is judged from its files only (rules 1 and 4)
-    s6 = st("dynamics", "c", pc, [("processing", "b")], None)
+    s6 = st("embeddings", "c", pc, [("processing", "b")], None)
     assert s6["state"] == "done", s6
     # a cycle is refused
     _put(prj, "processing", "e", {}, [("processing", "a")])
@@ -592,7 +592,7 @@ def test_t82f_damaged():
     top, prj, rec = _setup("t82f")
     good = {}
     for step in ("t1", "t2", "t3", "t4", "t5"):
-        jp = _put(prj, "dynamics", step, {})
+        jp = _put(prj, "embeddings", step, {})
         good[step] = jp
     jp = good["t1"]                     # a truncated npz
     blob = open(jp[:-5] + ".npz", "rb").read()
@@ -603,10 +603,10 @@ def test_t82f_damaged():
     open(good["t3"], "w").write(json.dumps(rec2))                       # wrong schema
     os.remove(good["t4"][:-5] + ".npz")                                 # npz missing
     for step in ("t1", "t2", "t3", "t4"):
-        assert results.read(prj, "dynamics", SUBJ, step) is None, step
-        assert results.digest(prj, "dynamics", SUBJ, step) is None, step
-        assert results.state(prj, "dynamics", SUBJ, step, {}, {}, [])["state"] == "not_run"
-    assert results.read(prj, "dynamics", SUBJ, "t5") is not None
+        assert results.read(prj, "embeddings", SUBJ, step) is None, step
+        assert results.digest(prj, "embeddings", SUBJ, step) is None, step
+        assert results.state(prj, "embeddings", SUBJ, step, {}, {}, [])["state"] == "not_run"
+    assert results.read(prj, "embeddings", SUBJ, "t5") is not None
     es = results.entries(prj)
     by = {e["step"]: e for e in es}
     assert sorted(by) == ["t1", "t2", "t3", "t4", "t5"], es
@@ -716,7 +716,7 @@ def test_t82i_node():
     assert [e["subject"] for e in results.entries(prj, "embeddings")] == []
     assert len(results.entries(prj)) == 4
     # refusals: another layout, a malformed id
-    for lay in ("processing", "dynamics", "embeddings"):
+    for lay in ("processing", "embeddings"):
         _refused(lambda: results.record_dir(prj, lay, NODE), "Subject", "<label>/<name>")
     _refused(lambda: results.record_dir(prj, "diagnostics", NODE), "per model")
     for bad in ("node:", "node:" + "0" * 15, "node:" + "0" * 17, "node:" + "A" * 16,
