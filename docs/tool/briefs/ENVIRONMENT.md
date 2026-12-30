@@ -43,7 +43,6 @@
      REPOSITORY because its script `bench/bench_ref.py` no longer runs on today's code (it builds a `Session` by hand); it was made
      on 2026-12-23 by block 96's implementer from the `sbitool` of commit 782d8fd, the last that changed the script;
    - `(cd processing && python3 proc_data.py; python3 gen_proc.py $B/proc)`;
-   - `(cd dynamics && node dyn_dump.js; python3 dyn_data.py $B/dyn/data; python3 gen_dyn.py $B/dyn)`;
    - `(cd posteriors && python3 post_data.py $B/post/data; python3 gen_post.py $B/post)`;
    - `(cd diagnostics && python3 diag_data.py $B/diag; python3 gen_diag.py $B/diag)`;
    - `(cd embeddings && python3 emb_data.py $B/emb; python3 gen_emb.py $B/emb)`;

@@ -918,7 +918,7 @@ def test_t95i_server():
         "name": "m", "arm": "A1", "M": 2, "p": 5, "W": 128, "parameters": {"names": list("abcde")},
         "architecture": dict({k: 1 for k in B.HP_KEYS.values()}, backbone="dsn",
                              z_score_theta="none", z_score_x="none")}
-    factory, fakes = T93._faked("dynamics")
+    factory, fakes = T93._faked("embeddings")
     c = _app(prj, factory)()
     path = os.path.join(prj.folder, "config", "search.json")
 
@@ -953,14 +953,14 @@ def test_t95i_server():
         for f in ("search.json", "pipeline.json"):
             os.remove(os.path.join(os.path.dirname(path), f))
     six()
-    fakes["dynamics"].gate("rates")
-    a = c.job("dynamics", "run", subject=T93.SUBJ, step="rates")
-    assert fakes["dynamics"].started["rates"].wait(T93.WAIT_S)
+    fakes["embeddings"].gate("load")
+    a = c.job("embeddings", "run", subject=T93.SUBJ, step="load")
+    assert fakes["embeddings"].started["load"].wait(T93.WAIT_S)
     t0 = time.time()
     six()
     dt = time.time() - t0
     assert c.look(a)["state"] == "running" and dt < T93.WAIT_S, dt
-    fakes["dynamics"].go["rates"].set()
+    fakes["embeddings"].go["load"].set()
     assert c.wait(a)["state"] == "done"
     for m in SP.ACCESS["builder"]:      # none is a job
         assert c.job("builder", m, 400)["problem"], m

@@ -23,8 +23,8 @@ Checks
     test_t91d_refusals      each refusal of `write`, nothing written; what is sent
     test_t91d_advice        "One part", "The walltime may be too short", `expected`
     test_t91e_processing    two recordings, an array, there and back: the records equal the engine's
-                            (but for the recording's path in Detection's summary); then Neuronal
-                            dynamics, task by task, from the records that came back
+                            (but for the recording's path in Detection's summary); then two of
+                            its steps again, task by task, from the records that came back
     test_t91e_model         Network diagnostics from a bank and from an evaluation, task by task;
                             the stages of an Embeddings job
     test_t91e_node          a batch of two, one member not cut nor drawn, two rounds, there and
@@ -73,7 +73,6 @@ _REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
-from sbitool import dyn_engine as DE  # noqa: E402
 from sbitool import jobs as J  # noqa: E402
 from sbitool import nodes as N  # noqa: E402
 from sbitool import posteriors as PO  # noqa: E402
@@ -400,7 +399,7 @@ def test_t91d_refusals():
     for who, more in ((A1, []), (WELL, ["node"])):
         no("Not available yet", "the predictive check is not built", [who], ["ppc"] + more)
     no("Run the earlier step first", "Posteriors, Node: not run", [WELL], ["sample"])
-    no("Run the earlier step first", "Processing, Detection: not run", [A1], ["rates"], "dynamics")
+    no("Run the earlier step first", "Processing, Detection: not run", [A1], ["win"], "processing")
     no("Configuration", None, [WELL], ["node"], params={"no.such": 1})
     no("The job", "the held-out arrays need a source", None, ["heldout"], "diagnostics")
     no("The job", "nope: not a simulations source of this project", None, ["heldout"],
@@ -496,22 +495,25 @@ def test_t91e_processing():
                       moved=(os.path.join(there, "data"), TPR._data()))
         assert {v["state"] for v in PR.states(prj, s).values()} == {"done"}
     assert R.read_record(prj, "processing", subjects[0], "det")["route"] == "hpc"
-    # Neuronal dynamics from the records that came back: what is sent is what it needs, at any depth
-    job = J.write(prj, "dynamics", subjects[:1], ["pca", "rates"])
+    # two steps from the records that came back: what is sent is what they need, at any depth
+    for s in ("stats", "hist"):
+        for ext in (".json", ".npz"):
+            f = os.path.join(R.record_dir(prj, "processing", subjects[0]), s + ext)
+            if os.path.exists(f):
+                os.remove(f)
+    job = J.write(prj, "processing", subjects[:1], ["hist", "stats"])
     folder = send(job, there)           # its path may hold a blank when nothing is submitted
     sent = [f for f in J.read_plan(folder)["given"] if f.endswith(".json") and "/" in f]
     assert sorted(sent) == ["analysis/batch1/rec_A/processing/%s.json" % s
-                            for s in ("bursts", "det", "filt", "ref", "win")] + [
+                            for s in ("det", "filt", "ref", "win")] + [
                                 "config/sbitool.json"], sent
     for st in job["stages"]:
         TS.steps("task", "--job", folder, "--stage", st["name"], "--task", 0)
     got = J.load(prj, folder)
-    assert [q["step"] for q in got["loaded"]] == ["pca", "rates"] and got["refused"] == [], got
-    for s in ("rates", "pca"):
-        DE.run(ref, subjects[0], s)
-    equal_records(ref, prj, subjects[0], ("rates", "pca"), "dynamics")
+    assert [q["step"] for q in got["loaded"]] == ["hist", "stats"] and got["refused"] == [], got
+    equal_records(ref, prj, subjects[0], ("stats", "hist"), "processing")
     submit(folder, env, "--dry-run", code=3)    # and is refused by submit.sh
-    print("[T91e] Processing there and back: 16 records equal bit for bit; dynamics: 2")
+    print("[T91e] Processing there and back: 16 records equal bit for bit; two of them again")
 
 
 def test_t91e_model():

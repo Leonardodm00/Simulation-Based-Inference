@@ -1,14 +1,13 @@
 """Block 86a: the sequence the layouts' engines share (specs/SPEC.md, "Blocks
 86 to 90, section 0", rulings P2 and P3).
 
-Every engine (Processing, Neuronal dynamics, Network diagnostics, Embeddings)
-describes itself as one `Layout`; this module reads the values, checks the
+Every engine (Processing, Network diagnostics, Embeddings) describes itself as one `Layout`; this module reads the values, checks the
 needed steps, takes the digests BEFORE computing, computes, and writes one
 record (block 82). Written once, so that "this computer" (route "local") and
 the cluster's command (route "hpc") cannot differ. It computes no result.
 
 Every engine module exposes its Layout as the module constant LAYOUT
-(processing.LAYOUT, dyn_engine.LAYOUT, diagnostics.LAYOUT, embeddings.LAYOUT);
+(processing.LAYOUT, diagnostics.LAYOUT, embeddings.LAYOUT);
 the upstream mapping of another layout is
 own_upstream(<that module>.LAYOUT, project, subject, cfg).
 

@@ -55,13 +55,11 @@ import kit_build  # noqa: E402
 
 # title; files: the scripts the frame's generator inlines, in its order (Processing's without
 # prep/prep_core.js, the generated recordings); tours: its tours; all
-# relative to frames/ (gen_proc.py, gen_dyn.py, gen_diag.py, gen_post.py, gen_emb.py)
+# relative to frames/ (gen_proc.py, gen_diag.py, gen_post.py, gen_emb.py)
 Page = namedtuple("Page", "title files tours")
 LAYOUTS = {
     "processing": Page("Processing", ("processing/proc_core.js", "processing/proc_layout.js"),
                        "processing/processing.tours.json"),
-    "dynamics": Page("Neuronal dynamics", ("dynamics/dyn_layout.js",),
-                     "dynamics/dynamics.tours.json"),
     "diagnostics": Page("Network diagnostics", ("diagnostics/diag_layout.js",),
                         "diagnostics/diagnostics.tours.json"),
     "posteriors": Page("Posteriors", ("posteriors/post_layout.js", "posteriors/post_core.js"),

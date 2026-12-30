@@ -530,7 +530,7 @@ function uniform(F) {
   if ((Lay.topbar && Lay.topbar.items || []).some(q => q.tour === 'model-name' || q.tour === 'rec-name')) warn('U6: remove the model\'s / recording\'s item from topbar.items (the kit shows them)');
   const mk = F.markup, order = ['layout-name', 'subject-chooser', 'model-name', '{{ ti.tour }}', 'link-viewer', 'layouts-open', 'layer-name', 'settings-open'].map(t => mk.indexOf('data-tour="' + t + '"'));
   need(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'U6: the top bar\'s fixed order');
-  c.renderVals().layToggle(); const R2 = F.render(c, 'layouts menu'); need(R2.rendered.has('layouts-menu') && R2.v.layItems.length === 6 && R2.v.layItems.map(q => q.label).join() === 'Processing,Neuronal dynamics,Network diagnostics,Posteriors,Embeddings,Model builder', 'U6: the Layouts menu, in its order');
+  c.renderVals().layToggle(); const R2 = F.render(c, 'layouts menu'); need(R2.rendered.has('layouts-menu') && R2.v.layItems.length === 5 && R2.v.layItems.map(q => q.label).join() === 'Processing,Network diagnostics,Posteriors,Embeddings,Model builder', 'U6: the Layouts menu, in its order');
   c._onKey({ key: 'Escape' }); need(!c.renderVals().layOn, 'U6: Escape closes it');
   // U7: the formatter
   const D = c._lib().D, f = D.fmtx; need(f.span(0, 30, 's') === '0.00 \u2013 30.00 s' && f.num(-2.5, 1) === '\u22122.5' && f.unit('uV') === '\u00b5V' && f.pct(0.1234) === '12.3 %' && f.axis('Rate', 'events/s') === 'rate, events/s' && f.axis('PC1', '') === 'PC1', 'U7: the formatter');
@@ -685,7 +685,7 @@ function parts(F) { const need = F.need, X = partsEnv(), doc = X.doc, N = JSON.p
   const root = doc.createElement('div'); X.kitApplySettings(root, { palette: 'teal', motion: false }); doc.body.appendChild(root);
   need(/\bkt-tokens\b/.test(root.className) && /\bpal-teal\b/.test(root.className) && /\bkt-calm\b/.test(root.className), 'parts: kitApplySettings puts the tokens, the palette and Motion off on the root');
   // U11: names.json holds the Layouts menu and the states' names; the kit reads them (in the parts and in the frame)
-  need(Array.isArray(N.layouts) && N.layouts.length === 6 && N.states && Object.keys(N.states).length === 8, 'U11: names.json holds the six Layouts and the eight states');
+  need(Array.isArray(N.layouts) && N.layouts.length === 5 && N.states && Object.keys(N.states).length === 8, 'U11: names.json holds the six Layouts and the eight states');
   need(JSON.stringify(X.KIT_LAYOUTS) === JSON.stringify(N.layouts) && Object.keys(N.states).every(k => X.KIT_STATES[k].name === N.states[k]), 'U11: kit_parts.js reads names.json');
   const c = F.mk({}); F.render(c); c.renderVals().layToggle(); const v = c.renderVals();
   need(v.layItems.map(q => q.label).join() === N.layouts.map(q => q.name).join() && v.layItems.map(q => q.href).join() === N.layouts.map(q => q.file).join(), 'U11: the frame\'s Layouts menu is names.json\'s');
@@ -737,12 +737,12 @@ function parts(F) { const need = F.need, X = partsEnv(), doc = X.doc, N = JSON.p
   RN.next(); need(ring.style.display === 'none' && !!root.querySelector('[data-tour="coach-missing"]'), 'parts: a missing target: no frame, and the Author layer names it');
   doc.key('Escape'); need(!root.querySelector('.kt-coach') && !root.querySelector('.kt-ring') && ended === 1 && RN.state() === null, 'parts: Escape ends the tour');
   // the top bar (V19.4), a card, a row, a typed field
-  const tb = doc.createElement('div'); root.appendChild(tb); let lc = []; const H = X.kitTopbar(tb, { name: 'Front page', model: 'cortical_9el_v2', items: [{ text: 'project cortical', tour: 'top-project' }], layouts: 'dynamics', settings: { value: { layer: 'standard', palette: 'forest' }, onChange: (k, x) => lc.push(k + '=' + x) } });
+  const tb = doc.createElement('div'); root.appendChild(tb); let lc = []; const H = X.kitTopbar(tb, { name: 'Front page', model: 'cortical_9el_v2', items: [{ text: 'project cortical', tour: 'top-project' }], layouts: 'diagnostics', settings: { value: { layer: 'standard', palette: 'forest' }, onChange: (k, x) => lc.push(k + '=' + x) } });
   const ord = ['layout-name', 'model-name', 'top-project', 'link-viewer', 'layouts-open', 'layer-name', 'settings-open'].map(t => H.childNodes.findIndex(e => e.getAttribute && e.getAttribute('data-tour') === t));
   need(ord.every((x, i) => x >= 0 && (i === 0 || x > ord[i - 1])) && H.className === 'kt-top', 'parts: kitTopbar in the fixed order: ' + ord);
   need(H.querySelector('[data-tour="link-viewer"]').href === 'Main.dc.html' && H.querySelector('[data-tour="layer-name"]').textContent === 'Standard', 'parts: kitTopbar\'s Viewer link and layer name');
   H.querySelector('#layouts-open').click(); const lm = root.querySelector('#layouts-menu'), la = lm ? lm.querySelectorAll('a') : [];
-  need(la.length === 6 && la.map(a => a.textContent.replace('\u2713', '')).join() === N.layouts.map(q => q.name).join() && la[1].getAttribute('aria-current') === 'true' && la[1].querySelector('.kt-mk').textContent === '\u2713' && la[0].getAttribute('aria-current') === 'false', 'parts: kitTopbar\'s Layouts menu, the current page checked');
+  need(la.length === 5 && la.map(a => a.textContent.replace('\u2713', '')).join() === N.layouts.map(q => q.name).join() && la[1].getAttribute('aria-current') === 'true' && la[1].querySelector('.kt-mk').textContent === '\u2713' && la[0].getAttribute('aria-current') === 'false', 'parts: kitTopbar\'s Layouts menu, the current page checked');
   doc.key('Escape'); need(!root.querySelector('#layouts-menu') && doc.activeElement === H.querySelector('#layouts-open'), 'parts: Escape closes the Layouts menu');
   H.querySelector('#settings-open').click(); root.querySelector('#settings-layer-expert').click(); need(H.querySelector('[data-tour="layer-name"]').textContent === 'Expert' && lc.join() === 'layer=expert', 'parts: a layer chosen in Settings shows in the bar'); doc.key('Escape');
   const cd = X.kitCard(doc, 'Parameters', { tour: 'card-p' }); let fv = null; const fd = X.kitField(doc, { label: 'Band level', value: 0.95, range: [0.5, 0.999], display: { factor: 100, unit: '%' }, onCommit: x => fv = x, tour: 'f-level' });

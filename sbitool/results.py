@@ -16,7 +16,7 @@ copied back are judged by the same rule (`load_folder`).
 Where a record lives (`record_dir`; the V16.5 tree, ruling O10), every path
 obtained through the project's `path_for` (block 80):
 
-    processing, dynamics     <project>/analysis/<label>/<name>/<layout>/
+    processing               <project>/analysis/<label>/<name>/<layout>/
     posteriors, embeddings   <project>/results/<layout>/<label>/<name>/
     posteriors of a node     <project>/results/nodes/<id>/
     diagnostics              <project>/results/diagnostics/model/
@@ -72,7 +72,7 @@ from sbitool.problems import Refusal
 from sbitool.recordings.listing import _stat_source
 
 RECORD_SCHEMA = "sbitool_result/1"
-LAYOUTS = ("processing", "dynamics", "diagnostics", "posteriors", "embeddings")
+LAYOUTS = ("processing", "diagnostics", "posteriors", "embeddings")
 ROUTES = ("local", "hpc")
 STATES = ("not_run", "done", "stale")
 RESERVED_INPUTS = ("source", "model")     # plus "sim:<label>" (a simulations source)
@@ -80,7 +80,7 @@ SIM_PREFIX = "sim:"
 MODEL_SUBJECT = "model"                   # the folder of the per-model records
 
 # the layouts whose records live per recording under analysis/<label>/<name>/<layout>/
-ANALYSIS_LAYOUTS = ("processing", "dynamics")
+ANALYSIS_LAYOUTS = ("processing",)
 # the layouts whose records live per recording under results/<layout>/<label>/<name>/
 RESULTS_LAYOUTS = ("posteriors", "embeddings")
 MODEL_LAYOUTS = ("diagnostics",)
@@ -137,7 +137,7 @@ def _canon(value, where):
 def _check_layout(layout):
     if layout not in LAYOUTS:
         _refuse("Layout: %r is not one of %s" % (layout, ", ".join(LAYOUTS)),
-                "a record belongs to one of the five layouts", key="layout")
+                "a record belongs to one of the four layouts", key="layout")
 
 
 def _check_step(step):
@@ -755,7 +755,7 @@ def state(project, layout, subject, step, params_now, inputs_now, needs, upstrea
                 the needs its record lists.
 
     The rule is the module docstring's (1)-(4); one reason per cause, e.g.
-    "dynamics.rates.bin_s: ran with 0.02, now 0.05", "source: the recording
+    "processing.bursts.min_ibi_s: ran with 0.2, now 0.5", "source: the recording
     changed", "processing:det ran again after it"."""
     _check_layout(layout)
     _check_subject(layout, subject)

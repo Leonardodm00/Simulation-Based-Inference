@@ -28,8 +28,7 @@ Notation
     x_c[k]       the trace of S_c [spikes per bin per electrode], k = 0 .. K-1
     a, b         max_begin_isi_s, max_end_isi_s of the burst detector [s]
 
-The records ("det" and "win" hold what the later steps, and the Neuronal
-dynamics engine, read). A float array's NaN is "not defined for this
+The records ("det" and "win" hold what the later steps read). A float array's NaN is "not defined for this
 electrode"; a summary's None the same. JSON has no integer key: the
 summaries' maps by electrode have the id as a string.
 

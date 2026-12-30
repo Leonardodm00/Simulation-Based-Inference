@@ -545,8 +545,7 @@ def _reads(draft, cluster):
         _refuse("sbix_dir: empty, and the job needs the Sbi-extractor", "Give its checkout on the "
                 "cluster in config/cluster.json.", NAME_CLUSTER, "sbix_dir")
     return {"recordings": sorted(readers), "extractor": bool(extractor),
-            "spikeinterface": lay != "dynamics" and any(adapter[label(s)] == "spikeinterface"
-                                                        for s in readers)}
+            "spikeinterface": any(adapter[label(s)] == "spikeinterface" for s in readers)}
 
 
 def _digests(draft):
@@ -617,7 +616,7 @@ def is_part(rel):
 def write(project, layout, subjects, steps, params=None, heldout=None, n_parts=None):
     """Writes <project>/jobs/<job id>/ (module docstring); submits nothing.
 
-    layout    one of the five layouts
+    layout    one of the four layouts
     subjects  recordings "<label>/<name>" and, for Posteriors, nodes (a description or "node:<id>");
               None for Network diagnostics
     steps     step ids, in any order. For the step `node`, the draws of its members that are not

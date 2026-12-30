@@ -4,7 +4,7 @@ Q21).
 
 Every parameter a layout shows is ONE row of KEYS: the engines validate
 against it, the pages read it (params_for_kit), and the configuration file
-`<project>/config/sbitool.json` holds the five sections with ONLY the values
+`<project>/config/sbitool.json` holds the four sections with ONLY the values
 that were set (set_value, write; `stored` lists them, `reset` removes one). A
 key not in the file follows its default at every `read`, whatever gives that
 default: the table, or a context (the bundle's draws and seed, the
@@ -13,7 +13,7 @@ are copied from the frozen layouts (docs/tool/prototype/frames/<layout>/
 <layout>_layout.js, `params`) and pinned by the contract test
 (sbitool/tests/test_smoke_tool_toolconfig.py, T81g), whose DEPARTURES lists
 the rows and fields that differ from the frames on purpose, each with its
-decision (D-307: the ranges of dynamics.span.* and inference.span.*; D-305:
+decision (D-307: the ranges of inference.span.*; D-305:
 the rows inference.node.*, and three of inference.conditional.*, block 84a;
 D-337: the defaults of inference.conditional.point and .draw, block E3).
 The names, chip labels and explanations of the parameters stay in the
@@ -92,9 +92,11 @@ from sbitool.problems import Refusal, problem
 
 CONFIG_SCHEMA = "sbitool_config/1"
 CONFIG_FILE = ("config", "sbitool.json")          # passed to project.path_for
-SECTIONS = ("processing", "dynamics", "diagnostics", "inference", "embeddings")
-LAYOUT_OF_SECTION = {"processing": "processing", "dynamics": "dynamics",
-                     "diagnostics": "diagnostics", "inference": "posteriors",
+SECTIONS = ("processing", "diagnostics", "inference", "embeddings")
+# sections of layouts that left the tool (D-344): a file or a saved selection written before may
+# still name one; it is ignored when read and not written back
+RETIRED_SECTIONS = ("dynamics",)
+LAYOUT_OF_SECTION = {"processing": "processing", "diagnostics": "diagnostics", "inference": "posteriors",
                      "embeddings": "embeddings"}
 BY_RECORDING = "by_recording"        # {subject: sorted distinct electrode ids} (block E1)
 KINDS = ("int", "float", "bool", "choice", "ids", BY_RECORDING)
@@ -118,9 +120,6 @@ PROBLEM_NAME = "Configuration"
 FILE_PROBLEM_NAME = "Configuration file"
 # keys whose stored None means the context's value (see the module's docstring)
 NONE_MEANS_CONTEXT = {"inference.span.end_s": "T_rec"}
-# a T_rec row that the engine clips at T_rec rather than refusing above it
-# (the frame: t_end = min(span end, T), dyn_layout.js line 20)
-CLIPPED_AT_T_REC = ("dynamics.span.end_s",)
 # the words that make a key a level or a fraction (Q12: stored in (0, 1))
 FRACTION_WORDS = ("level", "fraction")
 BANDPASS_OFF = "off"
@@ -152,7 +151,7 @@ _LV, _LR = [0.9, 0.95, 0.99], [0.5, 0.999]
 _FIXED_SCHEMA_METHOD = "the only method the code accepts (sbitool/schema.py)"
 _FIXED_SCHEMA_SIGN = "the only sign the code accepts (sbitool/schema.py)"
 
-# The table. Values read: proc_layout.js lines 396-416; dyn_layout.js lines 178-186;
+# The table. Values read: proc_layout.js lines 396-416;
 # diag_layout.js lines 97-109 (levelParam, lines 55-58); post_layout.js lines 103-113;
 # emb_layout.js lines 161-170. Pinned by the contract test T81g.
 KEYS = (
@@ -215,24 +214,6 @@ KEYS = (
        options=["sturges", "sqrt", "fd"], exists="numpy.histogram_bin_edges names"),
     _r("processing.histograms.kde_factor", "well_smooth", "float", 0, [0, 2], 0.05,
        options=_o([0, 0.5, 1]), exists="argument c of analysis.kde"),
-    # ---- dynamics (9 frame keys + 1, Q11 (a))
-    _r("dynamics.rates.bin_s", "bin_s", "float", 0.02, [0.005, 0.1], 0.005,
-       options=_o([0.01, 0.02, 0.05]), unit="s"),
-    _r("dynamics.rates.smoothing_s", "smooth_s", "float", 0.1, [0.01, 0.5], 0.01,
-       options=_o([0.05, 0.1, 0.2]), unit="s"),
-    _r("dynamics.span.start_s", "span_start", "float", 0, [0, None], 0.1,
-       options=_o([0, 5, 10]), unit="s", context="T_rec"),
-    _r("dynamics.span.to_end", "span_to_end", "bool", True),
-    _r("dynamics.span.end_s", "span_end", "float", 20, [1, None], 0.1, options=_o([10, 20, 30]),
-       unit="s", context="T_rec"),
-    _r("dynamics.electrodes", "electrodes", "ids", []),
-    _r("dynamics.pca.standardise", "standardise", "bool", False),
-    _r("dynamics.pca.n_components", "n_keep", "int", 3, [1, 10], 1, options=_o([2, 3, 5]),
-       exists="sklearn PCA n_components"),
-    _r("dynamics.pca.variance_fraction", "frac", "float", 0.8, [0.5, 0.99], 0.01,
-       options=_o([0.7, 0.8, 0.9]), display=_PCT),
-    _r("dynamics.network_bursts.min_fraction", "burst_min_fraction", "float", 0.05,
-       [0.01, 0.5], 0.01, display=_PCT, exists="the frame's constant BURST_SHARE (dyn_data.py)"),
     # ---- diagnostics (13 frame keys)
     _r("diagnostics.heldout.set", "split", "choice", "test", options=["test", "calibration"]),
     _r("diagnostics.draws.per_observation", "draws", "int", 100, [50, 100], 50, step_only=True,
@@ -409,8 +390,6 @@ def _range(row, ctx):
         return rng
     c, key = row["context"], row["key"]
     if c == "T_rec":
-        if key in CLIPPED_AT_T_REC:
-            return rng
         return [rng[0], cv]     # every T_rec row is [lo, None]: no static upper end
     if c == "draws":
         return [0, cv - 1]
@@ -728,7 +707,8 @@ def _no_constant(name):
 
 def _load(project):
     """The flat cfg of the file as written (not completed), or None when
-    there is no file; ConfigRefused for a file that is not JSON or not of
+    there is no file; a section of RETIRED_SECTIONS is left out, whatever it
+    holds. ConfigRefused for a file that is not JSON or not of
     CONFIG_SCHEMA's form."""
     path = _path(project)
     if not os.path.isfile(path):
@@ -749,7 +729,7 @@ def _load(project):
                   "The file is not a configuration of this tool's version.")
     cfg = {}
     for sec, inner in data.items():
-        if sec == "schema":
+        if sec == "schema" or sec in RETIRED_SECTIONS:
             continue
         if sec not in SECTIONS or not isinstance(inner, dict):
             raise bad("%s: %r is not a section" % (path, sec),
@@ -797,7 +777,7 @@ def read(project, context=None, only=None):
 
 
 def _dump(cfg):
-    """The file's text: "schema" and the five sections, holding cfg's keys."""
+    """The file's text: "schema" and the four sections, holding cfg's keys."""
     data = {"schema": CONFIG_SCHEMA}
     for sec in SECTIONS:
         data[sec] = {}
@@ -1007,15 +987,13 @@ def params_for_kit(section, context=None):
     the upper end (or both ends) is not in the table but comes from that
     context, and a page says so instead of showing a number; for "T_rec" it is
     the recording's duration. With T_rec given the range is resolved to
-    [lo, T_rec], except for a key of CLIPPED_AT_T_REC (dynamics.span.end_s),
-    which stays [lo, None]: a value beyond the recording's end is accepted and
-    the engine clips it there. A none_at
+    [lo, T_rec]. A none_at
     key is sent with the kit value; context ranges and defaults resolved
     when the context is given (n_post's step M with the bundle's sample).
     A by_recording key is given as an `ids` parameter with the default []: the
     list of the page's own recording (block E1), whose value in force the
     server's `values` gives under the row's key.
-    `id` is the frame's param id (of nine rows the id its frame is to declare,
+    `id` is the frame's param id (of eight rows the id its frame is to declare,
     block 96b), or the key for a row that has none."""
     ctx = _check_context(context)
     d = defaults(section, context=ctx)

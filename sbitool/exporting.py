@@ -60,7 +60,7 @@ from collections import Counter, namedtuple
 
 import numpy as np
 
-from sbitool import cache, diagnostics, dyn_engine, embeddings, infer, nodes, panels as PN
+from sbitool import cache, diagnostics, embeddings, infer, nodes, panels as PN
 from sbitool import conditionals as CO
 from sbitool import posteriors, processing, results, toolconfig
 from sbitool import poststruct as PS
@@ -70,7 +70,7 @@ from sbitool.progress import Reporter
 
 EXPORT_SCHEMA = "sbitool_export/1"
 MANIFEST = "export.json"
-CONTENTS = ("processing", "dynamics", "diagnostics", "posteriors", "embeddings")
+CONTENTS = ("processing", "diagnostics", "posteriors", "embeddings")
 SHOWS = ("pooled", "side", "both")
 SUMMARY_DEFAULT = {"batches": None, "show": "side", "contents": list(CONTENTS) + ["configuration"]}
 SET_KEYS = ("name", "batches", "contents", "formats", "with_config", "with_project_file",
@@ -85,11 +85,11 @@ STAGES = ("records", "tables", "arrays", "figures", "manifest")
 STAGE_OF = {"table": "tables", "array": "arrays", "record": "arrays", "figure": "figures",
             "config": "manifest", "project": "manifest", "manifest": "manifest"}
 RECORD_FIELDS = ("params", "inputs", "needs", "route", "timing", "software")
-ENGINES = {"processing": processing, "dynamics": dyn_engine, "diagnostics": diagnostics,
+ENGINES = {"processing": processing, "diagnostics": diagnostics,
            "posteriors": posteriors, "embeddings": embeddings}
-PER_RECORDING = ("processing", "dynamics", "posteriors", "embeddings")
+PER_RECORDING = ("processing", "posteriors", "embeddings")
 # the steps whose npz and json are copied, by group (a group: a layout, or the nodes)
-ARRAYS = {"dynamics": ("pca",), "posteriors": ("draws",), "embeddings": ("load",),
+ARRAYS = {"posteriors": ("draws",), "embeddings": ("load",),
           NODES: ("sample",)}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_HEAD = 24                   # signature, the IHDR chunk's length and name, width, height
@@ -126,6 +126,20 @@ def _raise_first(probs):
 # ------------------------------------------------------------------ the Summary's selection
 def _labels(project):
     return [s["label"] for s in project.describe(list_sources=False)["sources"]["recordings"]]
+
+
+def _current(contents):
+    """`contents` without the names of the layouts that left the tool (their section's name is the
+    layout's: toolconfig.RETIRED_SECTIONS); what is not a list is left as it is."""
+    if not isinstance(contents, list):
+        return contents
+    return [c for c in contents if c not in toolconfig.RETIRED_SECTIONS]
+
+
+def _current_sets(sets):
+    """`sets` with the contents of each as _current gives them."""
+    return [dict(s, contents=_current(s["contents"]))
+            if isinstance(s, dict) and "contents" in s else s for s in sets]
 
 
 def _list_problem(name, word, value, allowed, what, key):
@@ -167,8 +181,11 @@ def _summary_problems(d, labels):
 
 def read_summary(project):
     """{"batches": None (all) | [label], "show": one of SHOWS, "contents": [names of CONTENTS or
-    "configuration"]}: the project's section "summary", completed with SUMMARY_DEFAULT."""
+    "configuration"]}: the project's section "summary", completed with SUMMARY_DEFAULT; a layout
+    that left the tool is dropped from the contents."""
     d = project.section("summary")
+    if "contents" in d:
+        d = dict(d, contents=_current(d["contents"]))
     probs = _summary_problems(d, None)
     if probs:
         _raise_first(probs)
@@ -190,8 +207,9 @@ def save_summary(project, changes):
 
 # ------------------------------------------------------------------ the sets
 def read_sets(project):
-    """The export sets of the project, as saved."""
-    return project.section("export")["sets"]
+    """The export sets of the project, as saved but for the layouts that left the tool, dropped
+    from their contents."""
+    return _current_sets(project.section("export")["sets"])
 
 
 def save_sets(project, sets):
@@ -203,7 +221,8 @@ def save_sets(project, sets):
              for p in validate_set(project, s, sets[:i] + sets[i + 1:])]
     if probs:
         _raise_first(probs)
-    project.set_section("export", dict(project.section("export"), sets=sets))
+    project.set_section("export", dict(project.section("export"),
+                                       sets=_current_sets(sets)))
     return read_sets(project)
 
 
@@ -245,8 +264,8 @@ def validate_set(project, set, others=()):    # noqa: A002 (the entry's name)
                 told("Label: \"%s\" is also a %s of the export"
                      % (lab, "folder" if lab.lower() in ROOT_FOLDERS else "file"),
                      "Rename the source to save it.", "batches")
-    p = _list_problem(NAME, "Contents", set["contents"], CONTENTS, "What the set holds.",
-                      "export.sets[].contents")
+    p = _list_problem(NAME, "Contents", _current(set["contents"]), CONTENTS,
+                      "What the set holds.", "export.sets[].contents")
     if p:
         out.append(p)
 
@@ -349,16 +368,6 @@ def _subregions(get, info):
     a = get("win")["arrays"]
     return [[c, a["sub_center"][c], " ".join(str(e) for e in m)]
             for c, m in enumerate(a["sub_members"].tolist())]
-
-
-def _components(get, info):
-    r = get("pca")
-    return [[i + 1, lam, cum, r["summary"]["k_star"]]
-            for i, (lam, cum) in enumerate(zip(r["arrays"]["lambda"], r["arrays"]["cum"]))]
-
-
-def _network_bursts(get, info):
-    return [list(b) for b in get("rates")["arrays"]["network_bursts"]]
 
 
 def _posterior_windows(get, info):
@@ -506,12 +515,6 @@ TABLES = {
               "one row per statistic"),
         Table("subregions", ("win",), ("win",), "subregion center members".split(), _subregions,
               "one row per subregion")),
-    "dynamics": (
-        Table("components", ("pca",), ("pca",),
-              "component eigenvalue cumulative_share k_star".split(), _components,
-              "one row per principal component"),
-        Table("network_bursts", ("rates",), ("rates",), "start_s end_s".split(), _network_bursts,
-              "one row per network burst")),
     "posteriors": (
         Table("windows", ("draws",), ("draws", "gate"),
               ("subregion window_idx t_start_s parameter unit " + _QUANTILES

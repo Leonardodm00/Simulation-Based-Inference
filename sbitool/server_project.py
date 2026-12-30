@@ -58,7 +58,6 @@ ACCESS = {
     "config": {"values": READ, "params": READ, "diff": READ, "stored": READ, "set_value": WRITE,
                "reset": WRITE},
     "processing": dict(_LAYOUT, problems=SHORT, view=SHOW, compliance=SHORT, metadata=SHORT),
-    "dynamics": dict(_LAYOUT, overview=READ),
     "diagnostics": dict(_LAYOUT, load_evaluation=RUN, compute_heldout=RUN, training=READ,
                         model=READ),
     "posteriors": dict(_LAYOUT, expected_cost=RUN, parts=READ, needs_on_disk=READ, job_plan=READ),
@@ -78,7 +77,7 @@ ACCESS = {
     "pipeline": {"describe": READ, "estimate": READ, "problems": READ, "start": RUN,
                  "stop": WRITE, "job_folder": WRITE, "load": RUN}}
 CANCELLABLE = {
-    "processing": ("run",), "dynamics": ("run",),
+    "processing": ("run",),
     "diagnostics": ("run", "load_evaluation", "compute_heldout"),
     "posteriors": ("run",), "embeddings": ("run",), "export": ("write",)}
 
@@ -453,7 +452,7 @@ class ConfigEngine(_Adapter):
 
 
 class _LayoutEngine(_Adapter):
-    """What the five layouts share. A subclass names its module."""
+    """What the four layouts share. A subclass names its module."""
     SUBJECT = "recording"
 
     def title(self, method, step=None):
@@ -520,14 +519,6 @@ class ProcessingEngine(_LayoutEngine):
 
     def metadata(self, subject):
         return self._engine.metadata(subject)
-
-
-class DynamicsEngine(_LayoutEngine):
-    """Block 87."""
-    MODULE = "dyn_engine"
-
-    def overview(self, subject):
-        return self._module().overview(self._project, subject)
 
 
 class DiagnosticsEngine(_LayoutEngine):
@@ -798,7 +789,7 @@ class PipelineEngine(_Later):
 
 
 ADAPTERS = {"project": ProjectEngine, "config": ConfigEngine, "processing": ProcessingEngine,
-            "dynamics": DynamicsEngine, "diagnostics": DiagnosticsEngine,
+            "diagnostics": DiagnosticsEngine,
             "posteriors": PosteriorsEngine, "nodes": NodesEngine, "embeddings": EmbeddingsEngine,
             "results": ResultsEngine, "export": ExportEngine, "jobs": JobsEngine,
             "builder": BuilderEngine, "pipeline": PipelineEngine}

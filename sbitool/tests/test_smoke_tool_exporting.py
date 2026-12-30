@@ -9,8 +9,8 @@ The projects
             few bytes that no bundle reader accepts. Two labels: "batch 1" (a space) and
             "lot\\u00e9" (not ASCII); recordings "well A1", "well B2" and "C3, \\"x\\"" (a comma and
             quotes). A node of two recordings and one of a single recording.
-    real    the Processing suite's recordings, the eight steps and Neuronal dynamics' two run by
-            the engines (SKIP without the extractor's checkout or SpikeInterface)
+    real    the Processing suite's recordings, the eight steps run by
+            the engine (SKIP without the extractor's checkout or SpikeInterface)
     diag    the Network diagnostics suite's synthetic evaluation, its steps run by the engine
     post    the Posteriors suite's project: tiny real networks, its steps run by the engine on two
             recordings and one node (the node's sampler on that suite's stand-in density)
@@ -29,8 +29,10 @@ Checks
     test_t94g_destination  every refusal; a user's path; two exports, two folders; the same second
     test_t94h_cancel       cancelled at every file: as before; a full disk; nodes left out; labels
     test_t94i_sets         formats, names, keys; save_sets and save_summary
+    test_tx1_retired_summary  block X1: a Summary's selection saved before a layout left the tool
+    test_tx1_retired_sets  block X1: export sets saved before, one that held that layout alone
     test_t94j_digest       a write with the digest of an older plan
-    test_t94k_real         Processing and Neuronal dynamics records of real runs
+    test_t94k_real         Processing records of real runs
     test_t94l_diagnostics  Network diagnostics records of real runs
     test_t94m_posteriors   Posteriors records of real runs, a node among them
     test_t94n_embeddings   Embeddings records run by the engine on that suite's toy model
@@ -70,7 +72,7 @@ if _REPO not in sys.path:
 
 import numpy as np  # noqa: E402
 
-from sbitool import diagnostics as DG, dyn_engine as DE, embeddings as EM  # noqa: E402
+from sbitool import diagnostics as DG, embeddings as EM  # noqa: E402
 from sbitool import exporting as X, infer, nodes as N, panels as PN  # noqa: E402
 from sbitool import posteriors as PO, poststruct as PS, processing as PR  # noqa: E402
 from sbitool import project as P, results as R, stepping as S, toolconfig as T  # noqa: E402
@@ -270,11 +272,6 @@ def hand_recording(prj, subject, k):
            "max": 1e-17, "n_fliers": 0}
     put(prj, "processing", subject, "stats", {}, {"rec": subject, "box": dict(
         {s: dict(box, n=i) for i, s in enumerate(PR.STATS)}, isi_cv=None)})
-    put(prj, "dynamics", subject, "rates", {
-        "network_bursts": rng.uniform(0, 10, (0 if given else 3, 2))}, {"rec": subject})
-    put(prj, "dynamics", subject, "pca", {
-        "lambda": rng.uniform(0, 1, 3), "cum": np.array([0.5, 0.9, 1.0]),
-        "scores": rng.normal(size=(5, 3))}, {"rec": subject, "k_star": 2})
     n, p = 3, 2
     wid = {"subregion": np.array([0, 0, 1], dtype=np.int64),
            "window_idx": np.array([0, 1, 0], dtype=np.int64),
@@ -389,7 +386,7 @@ def test_t94a_layouts():
         assert side == (show != "pooled") and man["show"] == show
         # the arrays and the figures belong to one recording, whatever the layout
         for g in (B1 + "/posteriors/well A1/draws.npz", B2 + "/embeddings/C3, \"x\"/load.json",
-                  B1 + "/processing/well B2/map.png", B1 + "/dynamics/well A1/pca.npz"):
+                  B1 + "/processing/well B2/map.png", B1 + "/embeddings/well A1/load.npz"):
             assert g in got, g
         assert not any(g.startswith("pooled/") and not g.endswith(".csv") for g in got)
         if side:
@@ -466,11 +463,6 @@ def test_t94b_tables():
             for k in ("n", "q1", "med", "q3", "whislo", "whishi", "min", "max", "n_fliers")}))
         check(part("processing", "subregions"), {"subregion": [0, 1], "center": w["sub_center"],
                                                  "members": ["3 5", "11 12"]})
-        pca = rd("dynamics", "pca")["arrays"]
-        check(part("dynamics", "components"), {"component": [1, 2, 3], "eigenvalue": pca["lambda"],
-                                               "cumulative_share": pca["cum"], "k_star": [2] * 3})
-        nb = rd("dynamics", "rates")["arrays"]["network_bursts"]
-        check(part("dynamics", "network_bursts"), {"start_s": nb[:, 0], "end_s": nb[:, 1]})
         a, g = rd("posteriors", "draws")["arrays"], rd("posteriors", "gate")["arrays"]
         lo, hi = np.array(PARS["bounds"]).T
         want = {k: np.repeat(a[k], 2) for k in ("subregion", "window_idx", "t_start_s")}
@@ -522,7 +514,7 @@ def test_t94b_tables():
         assert tab[0] == list(want) + ["state"], tab[0]
         for k, v in want.items():
             same(col(tab, k), v)
-    print("[T94b] the 8 tables of three recordings (%d cells), side and pooled, and the nodes' "
+    print("[T94b] the 6 tables of three recordings (%d cells), side and pooled, and the nodes' "
           "three tables: every cell reads back to its array's value" % n_cells)
 
 
@@ -589,7 +581,7 @@ def test_t94d_manifest():
         assert f["sha256"] == (rec["digest"] if f["kind"] == "record"
                                else rec["outputs"]["npz_sha256"])
         n += 1
-    assert n == 2 * (3 * 3 + 2)             # pca, draws, load of three recordings; two samples
+    assert n == 2 * (3 * 2 + 2)             # draws, load of three recordings; two samples
     for k, r in man["records"].items():
         layout, subj, step = k.split("|")
         rec = R.read_record(prj, layout, subj, step)
@@ -884,15 +876,15 @@ def test_t94h_cancel():
     prj2, _n = hand("h2")
     data = os.path.join(_tmpdir("odd"), "odd")
     os.makedirs(os.path.join(data, "pool"))
-    for name in ("components.csv", "x"):
+    for name in ("windows.csv", "x"):
         with open(os.path.join(data, name + ".dat"), "wb") as f:
             f.write(name.encode())
     prj2.add_source("recordings", data, label="odd", adapter="spikeinterface", pattern="*.dat",
                     options={"reader": "binary"})
-    hand_recording(prj2, "odd/components.csv", 5)
-    s = the_set(batches=["odd"], contents=["dynamics"])
+    hand_recording(prj2, "odd/windows.csv", 5)
+    s = the_set(batches=["odd"], contents=["embeddings"])
     refused(lambda: X.write(prj2, s),
-            "Name: \"odd/dynamics/components.csv\" would be two things in the export")
+            "Name: \"odd/embeddings/windows.csv\" would be two things in the export")
     print("[T94h] cancelled at six points, a full disk, a record changed under way: the folder is "
           "as before; %d files otherwise; nodes left out; labels and names that collide" % n)
 
@@ -931,8 +923,8 @@ def test_t94i_sets():
     assert {k for k in after if after[k] != before[k]} == {"export"}
     # the Summary's selection
     assert X.read_summary(prj) == X.SUMMARY_DEFAULT and X.SUMMARY_DEFAULT["show"] == "side"
-    got = X.save_summary(prj, {"batches": [B2], "contents": ["dynamics", "configuration"]})
-    assert got == {"batches": [B2], "show": "side", "contents": ["dynamics", "configuration"]}
+    got = X.save_summary(prj, {"batches": [B2], "contents": ["embeddings", "configuration"]})
+    assert got == {"batches": [B2], "show": "side", "contents": ["embeddings", "configuration"]}
     for bad in ({"show": "all"}, {"batches": ["zz"]}, {"contents": ["zz"]}, {"x": 1}, [1]):
         refused(lambda: X.save_summary(prj, bad), name=X.NAME_SUMMARY)
     assert X.read_summary(prj) == got and X.save_summary(prj, {"batches": None})["batches"] is None
@@ -941,6 +933,56 @@ def test_t94i_sets():
     assert {k for k in last if last[k] != after[k]} == {"summary"}
     print("[T94i] four formats, ten set problems, five Summary problems refused; the other "
           "sections of project.json unchanged")
+
+
+# sections "summary" and "export" of project.json as saved before block X1 (commit 1087be7)
+OLD_SUMMARY = {"batches": None, "contents": ["processing", "dynamics", "configuration"],
+               "show": "side"}
+OLD_SETS = [{"batches": [B1], "contents": c, "destination": None, "formats":
+             {"arrays": "npz", "figures": "png", "tables": "csv"}, "name": n, "with_config": False,
+             "with_project_file": False} for n, c in (("both", ["processing", "dynamics"]),
+                                                      ("only", ["dynamics"]))]
+
+
+def _old_project(tag):
+    """The hand project with the two sections written straight into its file."""
+    prj, _nodes = hand(tag)
+    with open(prj.file) as f:
+        data = json.load(f)
+    data.update(summary=json.loads(json.dumps(OLD_SUMMARY)),
+                export={"sets": json.loads(json.dumps(OLD_SETS))})
+    with open(prj.file, "w") as f:
+        json.dump(data, f)
+    return P.open(prj.folder)
+
+
+def test_tx1_retired_summary():
+    prj = _old_project("x1a")
+    assert X.read_summary(prj) == dict(OLD_SUMMARY, contents=["processing", "configuration"])
+    assert prj.section("summary") == OLD_SUMMARY, "a read wrote"
+    got = X.save_summary(prj, {"show": "both"})
+    assert got == {"batches": None, "contents": ["processing", "configuration"], "show": "both"}
+    assert prj.section("summary") == got            # not written back
+    # the retired layout alone: an empty selection, which the Summary accepts as before
+    prj.set_section("summary", dict(OLD_SUMMARY, contents=["dynamics"]))
+    assert X.read_summary(prj)["contents"] == [] and X.save_summary(prj, {"contents": []})
+    prj.set_section("summary", dict(OLD_SUMMARY, contents=["dynamic"]))
+    refused(lambda: X.read_summary(prj), name=X.NAME_SUMMARY)       # unknown: refused as before
+
+
+def test_tx1_retired_sets():
+    prj = _old_project("x1b")
+    both, only = sets = X.read_sets(prj)
+    assert [s["contents"] for s in sets] == [["processing"], []]
+    assert prj.section("export")["sets"] == OLD_SETS, "a read wrote"
+    assert [X.validate_set(prj, s) for s in OLD_SETS] == [[], []]
+    assert X.plan(prj, both)["problems"] == []
+    # nothing left in it: a valid set with nothing to save, as an empty one was before
+    assert [p["name"] for p in X.plan(prj, only)["problems"]] == [X.NAME_NOTHING]
+    refused(lambda: X.write(prj, only), name=X.NAME_NOTHING)
+    assert X.save_sets(prj, OLD_SETS) == sets == prj.section("export")["sets"]  # not written back
+    bad = dict(both, contents=["dynamic"])
+    assert [p["key"] for p in X.validate_set(prj, bad)] == ["export.sets[].contents"]
 
 
 def test_t94j_digest():
@@ -970,19 +1012,15 @@ def test_t94k_real():
     eng, subjects = PR.Processing(prj), ("batch1/rec_A", "batch1/rec_B", "trains/trains_C")
     for x in subjects:
         TP._run_all(eng, x)
-        for step in ("rates", "pca"):
-            DE.run(prj, x, step, {"dynamics.pca.n_components": 2})
-    T.set_value(prj, "dynamics.pca.n_components", 2)
     X.save_summary(prj, {"show": "both"})
-    s = the_set(batches=["batch1", "trains"], contents=["processing", "dynamics"])
+    s = the_set(batches=["batch1", "trains"], contents=["processing"])
     before = snapshot(prj.folder)
     q = X.plan(prj, s, PANELS)
     assert snapshot(prj.folder) == before and q["stale"] == q["missing"] == q["problems"] == []
     assert len(q["figures"]) == 6
     root, man = export(prj, s, panels=PANELS, figures={f["name"]: png() for f in q["figures"]},
                        drawn_from={f["name"]: f["digests"] for f in q["figures"]})
-    els, comp, nb = (table(root, "pooled/%s.csv" % t) for t in (
-        "processing/electrodes", "dynamics/components", "dynamics/network_bursts"))
+    els = table(root, "pooled/processing/electrodes.csv")
     for x in subjects:
         lab, name = x.split("/")
 
@@ -1013,25 +1051,14 @@ def test_t94k_real():
         same(col(r, "center"), a["win"]["arrays"]["sub_center"])
         assert [[int(v) for v in t.split()] for t in col(r, "members")] \
             == a["win"]["arrays"]["sub_members"].tolist()
-        p = DE.read(prj, x, "pca")
-        same(col(of(comp), "eigenvalue"), p["arrays"]["lambda"])
-        same(col(of(comp), "cumulative_share"), p["arrays"]["cum"])
-        same(col(of(comp), "k_star"), [p["summary"]["k_star"]] * p["summary"]["q"])
-        w = DE.read(prj, x, "rates")["arrays"]["network_bursts"]
-        same(col(of(nb), "start_s"), w[:, 0])
-        same(col(of(nb), "end_s"), w[:, 1])
-        for ext in (".npz", ".json"):
-            with open(os.path.join(R.record_dir(prj, "dynamics", x), "pca" + ext), "rb") as f, \
-                    open(os.path.join(root, lab, "dynamics", name, "pca" + ext), "rb") as g:
-                assert f.read() == g.read()
     # a threshold changed: every step of the raw recordings and of the trains that uses it
     T.set_value(prj, TP.THR, 6.0)
     n = len(X.plan(prj, s)["stale"])
     refused(lambda: X.write(prj, s), "%d results are stale" % n)
-    assert n == 3 * 7                   # det, win, rates, bursts, stats; dynamics' two
-    print("[T94k] real Processing and Neuronal dynamics records of %d recordings: %d files, %d "
-          "electrode rows, %d components, %d network bursts, all equal to the records"
-          % (len(subjects), len(man["files"]) + 1, len(els[1]), len(comp[1]), len(nb[1])))
+    assert n == 3 * 5                   # det, win, rates, bursts, stats
+    print("[T94k] real Processing records of %d recordings: %d files, %d "
+          "electrode rows, all equal to the records"
+          % (len(subjects), len(man["files"]) + 1, len(els[1])))
 
 
 def test_t94l_diagnostics():
