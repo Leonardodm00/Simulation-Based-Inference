@@ -227,7 +227,7 @@ class Shell extends DCLogic {
     this.setState({ line: null, act: null, project: undefined });
     try {
       const d = await api.project();
-      this._store = newStore(api);
+      this._store = newStore(api, d.project ? d.project.folder : null);
       if (d.project) { addRecent({ name: d.project.name, folder: d.project.folder }); this._palette(d.project.settings.palette); }
       this.setState({ project: d.project, epoch: d.epoch });
     } catch (err) { if (err.status !== 401) this.setState({ line: api.problemOf(err).line, act: null }); }

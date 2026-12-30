@@ -140,31 +140,43 @@ if (cfg.mode === 'problems') {
   writeFileSync(cfg.out, JSON.stringify(out));
 }
 if (cfg.mode === 'own') {
-  const o = {}, P = function () { return c._params().excluded_electrodes; }, tool = function (p, id) { const a = c._actVals(c._P(p)).filter(function (t) { return t.tour === 'tool-' + p + '-' + id; })[0]; assert.ok(a && !a.dis, p + ' ' + id); a.run(); };
+  const o = {}, P = function () { return c._params().excluded_here; }, tool = function (p, id) { const a = c._actVals(c._P(p)).filter(function (t) { return t.tour === 'tool-' + p + '-' + id; })[0]; assert.ok(a && !a.dis, p + ' ' + id); a.run(); };
   const stored = function () { return api.call('config', 'stored', {}).then(function (v) { return v['processing.excluded_electrodes_by_recording'] || {}; }); }, st = function (u) { const r = {}; host.steps.forEach(function (q) { const a = host.state(q.id, u); r[q.id] = a && a.state; }); return r; };
   const settled = async function () { await host._flush(); await host._refresh(); F.render(c); }, rested = function () { return until(function () { return !c._running() && !host._turning && !Object.keys(host.runs).length; }, 'the page at rest'); };
   await check('the view at opening is the records\u2019', function () { assert.deepEqual([c._phase(), c._st().phase], ['results', undefined]); return 'every step has a record'; });
   await check('computed with, from the records', async function () { const w = c._ranWith(); o.ran = {}; saved.forEach(function (q) { o.ran[q] = { at: w[q].at, route: w[q].route, params: w[q].params }; }); o.opened = P().slice(); return saved.length + ' steps'; });
   await check('an electrode left out on the probe', async function () {
     c.kitSetPhase('results'); c.kitSelect(['e' + cfg.electrode], 'set'); F.render(c); tool('probe', 'exclude'); assert.deepEqual(P(), [cfg.electrode]);      // at once
-    await settled(); o.file1 = await stored(); o.states1 = st(); const b = c._rbar(); assert.equal(b.kind, 'old'); o.bar = [b.text, b.list]; o.reasons = host.state('win').reasons; assert.deepEqual(Object.keys(b.back), ['excluded_electrodes']);
+    await settled(); o.file1 = await stored(); o.states1 = st(); const b = c._rbar(); assert.equal(b.kind, 'old'); o.bar = [b.text, b.list]; o.reasons = host.state('win').reasons; assert.deepEqual(Object.keys(b.back), ['excluded_here']);
     return b.text + ': ' + b.list[0];
   });
   await check('a value that the server refuses goes back, with its line', async function () {
-    const before = P().slice(); c._mayset = { sets: ['excluded_electrodes'] }; c._setParam('excluded_electrodes', [cfg.electrode, -1]); c._mayset = null; assert.deepEqual(P(), [cfg.electrode, -1]); await settled(); await sleep(20);
-    assert.deepEqual(P(), before); o.line = c._st().numErr.excluded_electrodes; assert.ok(o.line); assert.deepEqual(await stored(), o.file1); return o.line;
+    const before = P().slice(); c._mayset = { sets: ['excluded_here'] }; c._setParam('excluded_here', [cfg.electrode, -1]); c._mayset = null; assert.deepEqual(P(), [cfg.electrode, -1]); await settled(); await sleep(20);
+    assert.deepEqual(P(), before); assert.deepEqual(await stored(), o.file1);
+    let R = F.render(c); assert.ok(R.rendered.has('refused-bar') && R.rendered.has('bar-close') && !R.rendered.has('changed-bar')); o.line = R.v.barText;      // in Results, in the bar's place (the kit's item 33)
+    c.renderVals().barGoTo(); R = F.render(c); assert.ok(!R.rendered.has('refused-bar') && R.rendered.has('changed-bar')); return o.line;
   });
   await check('the subregion under the pointer, run again', async function () {
     c._runStage('pre'); assert.ok(c._running(), c._stageWhy(c._stage('pre'), c._stagePlan(c._stage('pre')), c._problems())); o.ranSteps = c._running().steps; await rested(); await settled(); await sleep(50); o.states2 = st(); o.fail = c._st().runFail || {};
-    const W = c._results().win; o.status = W.status; o.subs = W.subs.map(function (q) { return [q.center, q.members]; }); o.given = [W.dropped, W.dropAbsent]; o.at = c._ranWith().win.at; assert.ok(!c._rbar() || c._rbar().stage === 'an');
+    const W = c._results().win; o.status = W.status; o.subs = W.subs.map(function (q) { return [q.center, q.members]; }); o.given = [W.dropped, W.dropAbsent]; assert.ok(!c._rbar() || c._rbar().stage === 'an');
     c.kitSetPhase('results'); c.kitSelect(W.subs[0].members.slice(0).map(function (e) { return 'e' + e; }), 'set'); F.render(c); tool('trace', 'exclude-region'); await settled(); o.file2 = await stored(); o.list2 = P().slice(); return 'the steps ' + o.ranSteps;
+  });
+  await check('a subregion discarded, run again, taken back', async function () {
+    const D1 = function () { return c._params().dropped_here; }, file = async function () { return (await api.call('config', 'stored', {}))['processing.excluded_subregions_by_recording'] || {}; }, legend = function () { return c._legendOf('trace').filter(function (g) { return g.form === 'line'; }).map(function (g) { return [g.name, g.color]; }); };
+    const again = async function () { c.kitSetPhase('settings'); c._runStage('pre'); assert.ok(c._running()); await rested(); await settled(); await sleep(50); c.kitSetPhase('results'); F.render(c); }, regions = function () { return c._L().probe.regions(c._S()).map(function (g) { return [g.members, g.note || null]; }); };
+    c.kitSelect([], 'set'); c.kitSetPhase('settings'); c._setParam('excluded_here', o.file1[KEY]); await settled(); c.kitSetPhase('results');      // the partition of the last run
+    const first = c._results().win.subs[0]; o.drop = { legend: legend(), regions: regions() }; c.kitSelect(first.members.map(function (e) { return 'e' + e; }), 'set'); F.render(c); tool('trace', 'drop-region'); assert.deepEqual(D1(), [first.center]); await settled();
+    o.drop.file = await file(); o.drop.states = st(); o.drop.bar = c._rbar().text; await again();
+    const W = c._results().win; o.drop.after = { subs: W.subs.map(function (q) { return [q.center, q.members]; }), n: W.traces.length, traces: plain(W.traces), dropped: W.dropped, legend: legend(), regions: regions(), hits: Array.from(new Set(shown(c._P('trace')).hits)).filter(function (h) { return /^r/.test(h); }) };
+    c.kitSelect(first.members.map(function (e) { return 'e' + e; }), 'set'); F.render(c); tool('trace', 'take-back'); assert.deepEqual(D1(), []); await settled(); assert.deepEqual(await file(), {}); assert.equal(c._rbar().kind, 'old'); await again();
+    o.at = c._ranWith().win.at; o.drop.back = { legend: legend(), subs: c._results().win.subs.map(function (q) { return [q.center, q.members]; }) }; c.kitSetPhase('settings'); c._setParam('excluded_here', o.list2); await settled(); return o.drop.after.legend[0][0] + ' is left';
   });
   await check('another recording has its own', async function () {
     c.setState({ subj: cfg.other }); await rested(); await settled(); o.other = { list: P().slice(), states: st(cfg.other), own: host.stored['processing.excluded_electrodes_by_recording'] };
-    c.kitSetPhase('results'); tool('probe', 'unexclude'); await settled(); o.file3 = await stored(); o.other.after = [P().slice(), c._stored(c._par('excluded_electrodes'))];
+    c.kitSetPhase('results'); tool('probe', 'unexclude'); await settled(); o.file3 = await stored(); o.other.after = [P().slice(), c._stored(c._par('excluded_here'))];
     c.setState({ subj: KEY }); await rested(); await settled(); o.back = P().slice(); return JSON.stringify(o.file3);
   });
-  await check('reset', async function () { c.kitSetPhase('settings'); c._resetParams(['excluded_electrodes']); await until(function () { return !('processing.excluded_electrodes_by_recording' in host.stored); }, 'the reset'); await settled(); o.file4 = await stored(); assert.deepEqual(P(), []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); return 'its list is empty'; });
+  await check('reset', async function () { c.kitSetPhase('settings'); c._resetParams(['excluded_here']); await until(function () { return !('processing.excluded_electrodes_by_recording' in host.stored); }, 'the reset'); await settled(); o.file4 = await stored(); assert.deepEqual(P(), []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); return 'its list is empty'; });
   writeFileSync(cfg.out, JSON.stringify(o));
 }
 

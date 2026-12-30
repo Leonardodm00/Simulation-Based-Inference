@@ -85,7 +85,8 @@ function kitLayout(kit) {
   // the same by name, for the information: the discarded are the indices that no window and no centre has
   function asideNames(E) { var g = count(E.dropped), k = count(E.centres), x = count(E.excluded), left = subs(E), gone = [], i;
     if (g && k === left.length) for (i = 0; i < k + g; i++) if (left.indexOf(i) < 0) gone.push(sub(i));
-    return (g ? ' Discarded in Processing: ' + (gone.length === g ? gone.join(', ') : many(g, 'subregion')) + '; the others keep their numbers.' : '') + (x ? ' Left out in Processing: ' + many(x, 'electrode') + '.' : ''); }
+    // a record written before the engine gave the centres (block E7) numbers the subregions that were LEFT: nothing is said of numbers then
+    return (g ? ' Discarded in Processing: ' + (gone.length === g ? gone.join(', ') : many(g, 'subregion')) + (k ? '; the others keep their numbers.' : '; run Projections again to see the others under their own numbers.') : '') + (x ? ' Left out in Processing: ' + many(x, 'electrode') + '.' : ''); }
   function wshort(w) { return 'window ' + (w.k + 1) + ' of ' + sub(w.c); }
   function pre(id) { return 'w' + (placeOf(id) + 1) + '_'; }   // a window's id: its recording's place in the project, its row
   function wid(id, j) { return pre(id) + (j + 1); }

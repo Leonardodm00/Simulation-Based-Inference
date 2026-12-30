@@ -81,10 +81,12 @@ DEPARTURES = {
         {"row": True, "fields": (), "decision": "D-280 Q21 (filter order 2)"},
     "processing.extraction.preprocessing.common_reference.by":
         {"row": True, "fields": (), "decision": "D-280 Q21 (by probe_row)"},
+    "processing.excluded_electrodes":
+        {"row": True, "fields": (), "decision": "block 107e, P1: the project's one list has no control"},
     "processing.excluded_electrodes_by_recording":
-        {"row": True, "fields": (), "decision": "D-337 (D1), block E1"},
+        {"row": False, "fields": ("kind", "default"), "decision": "D-337 (D1), block E1: a page shows its recording's own list"},
     "processing.excluded_subregions_by_recording":
-        {"row": True, "fields": (), "decision": "D-337 (D1), block E1"},
+        {"row": False, "fields": ("kind", "default"), "decision": "D-337 (D1), block E1: a page shows its recording's own list"},
     "inference.left_out_subregions_by_recording":
         {"row": False, "fields": ("kind", "default"), "decision": "D-337 (D2), block E2: the table's kind is by_recording; a "
                                                                   "page shows its recording's own list (params_for_kit: ids, [])"},
@@ -1007,7 +1009,7 @@ def test_t81g_contract():
     n = sum(len(fr["params"]) for fr in F.values())
     lacking = {r["key"] for r in T.KEYS} - seen
     later = {k for k, d in DEPARTURES.items() if d["row"]}
-    assert n == len(seen) and lacking <= later and len(T.KEYS) == 66 and len(later) == 10, lacking
+    assert n == len(seen) and lacking <= later and len(T.KEYS) == 66 and len(later) == 9, lacking
     # every row has an id, and no two of a layout the same one (block 96b, E-a)
     ids = [(r["layout"], r["param_id"]) for r in T.KEYS]
     assert None not in {i for _l, i in ids} and len(set(ids)) == 66

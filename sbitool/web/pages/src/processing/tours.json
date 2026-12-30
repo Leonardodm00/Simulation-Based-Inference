@@ -13,12 +13,12 @@
     {"target": "stage-foot-an", "title": "Run the analysis", "text": "Press Run analysis. It uses the electrodes that were kept.", "action": "runAn", "expect": "an", "open": {"phase": "settings"}},
     {"target": "info-map", "title": "Read a result", "text": "Each panel's i says what the result is, how to read it and where it comes from.", "open": {"phase": "results", "preset": "activity"}}
   ]},
-  {"id": "exclude", "title": "Leave something out", "about": "Exclude electrodes or a subregion on the pictures.", "minutes": 2, "steps": [
+  {"id": "exclude", "title": "Leave something out", "about": "Discard a subregion or leave out electrodes, on the pictures.", "minutes": 2, "steps": [
     {"target": "stage-foot-pre", "title": "The preprocessing first", "text": "There is something to choose from once the preprocessing has run.", "action": "runPre", "expect": "pre", "open": {"phase": "settings"}},
     {"target": "panel-trace", "title": "Choose a subregion", "text": "Click its line, or its name in Regions. Its electrodes are then selected on the probe too.", "action": "pickRegion", "expect": "region", "open": {"phase": "results", "preset": "check"}},
-    {"target": "tool-trace-exclude-region", "title": "Exclude the subregion", "text": "Its electrodes join the electrodes excluded by hand. The subregions are formed again at the next run, from the electrodes that are left.", "open": {"phase": "results", "preset": "check"}},
-    {"target": "tool-probe-exclude", "title": "Exclude electrodes", "text": "The same for single electrodes: click them on the probe, or drag a rectangle with Shift.", "open": {"phase": "results", "preset": "check"}},
-    {"target": "par-excluded_electrodes", "title": "Where it is written", "text": "The electrodes excluded by hand are a setting like the others, kept for each recording by itself. The preprocessing has to run again to use them.", "open": {"phase": "settings", "param": "excluded_electrodes"}}
+    {"target": "tool-trace-drop-region", "title": "Discard it", "text": "It gives no windows at the next run, and no other subregion takes its place. \"Take it back\" undoes it. The tour only shows the button: pressing it changes this recording's settings.", "open": {"phase": "results", "preset": "check"}},
+    {"target": "tool-probe-exclude", "title": "Leave out electrodes", "text": "For single electrodes: click them on the probe, or drag a rectangle with Shift. The subregions are then formed again without them.", "open": {"phase": "results", "preset": "check"}},
+    {"target": "par-dropped_here", "title": "Where it is written", "text": "Both lists are settings of this recording. The preprocessing has to run again to use them.", "open": {"phase": "settings", "param": "dropped_here"}}
   ]},
   {"id": "params", "title": "The settings", "about": "Read, change and restore a setting.", "minutes": 2, "steps": [
     {"target": "par-detect_threshold", "title": "One setting", "text": "A step opens on its settings. Type a value, press minus or plus, or take a suggested one. The i explains it and gives its default and its range.", "open": {"phase": "settings", "param": "detect_threshold"}},
@@ -27,9 +27,9 @@
     {"target": "rail-config", "title": "The configuration", "text": "Every setting is written to the processing section of the project's configuration file, shown here as it stands."}
   ]},
   {"id": "hpc", "title": "On the cluster", "about": "Write the job for the cluster and load its results back.", "minutes": 1, "steps": [
-    {"target": "set-where", "title": "Where", "text": "A job for the cluster runs the same steps with the same settings. Nothing runs here.", "open": {"phase": "settings"}},
-    {"target": "stage-foot-pre", "title": "Write the job", "text": "The job is written into a folder of the project. Copy that folder to the cluster and submit the job there.", "open": {"phase": "settings", "route": "hpc"}},
-    {"target": "stage-foot-pre", "title": "Load the results", "text": "When the job has ended and its folder is back, Load results reads its results from there.", "open": {"phase": "settings", "route": "hpc"}}
+    {"target": "set-where", "title": "Where", "text": "A job for the cluster runs the same steps with the same settings. Nothing runs here. The tour leaves the choice as it is: press The cluster to see the buttons it speaks of.", "open": {"phase": "settings"}},
+    {"target": "stage-foot-pre", "title": "Write the job", "text": "For the cluster this button writes the job into a folder of the project. Copy that folder to the cluster and submit the job there.", "open": {"phase": "settings"}},
+    {"target": "stage-foot-pre", "title": "Load the results", "text": "When the job has ended and its folder is back, Load results stands here and reads its results from there.", "open": {"phase": "settings"}}
   ]}
  ]
 }
