@@ -15,6 +15,8 @@ two views, Settings and Results).
     test_t101j_kit        the kit's own checks (the seam, what pages need, the two views) on the page with its adapter's values
     test_t101k_cluster    the stage Evaluation written as a job, run by the job's own command, loaded; the predictive check refused
                           on both routes
+    test_t101l_first      a project in which nothing has run, Processing's Detection neither: the first stage runs from its button
+                          and is then done, and Evaluation can run
     test_t101g_browser    headless Chrome, the real server, a real project (the suites' small case): Settings and Results, stage
                           by stage
 
@@ -680,6 +682,14 @@ def test_t101k_cluster():
     print("[T101k] %s: %d tasks; %s" % (lines[0], len(said) - 1, v["held"]["t"]))
 
 
+# ------------------------------------------------------------------ T101l
+def test_t101l_first():
+    _need()
+    o, lines = _node(_bare("t101l"), "first")
+    assert o["stale"] is False and o["stage"].startswith("Computed") and not o["next"], o
+    print("[T101l] %s" % lines[0])
+
+
 # ------------------------------------------------------------------ T101g
 # the refusals that Chrome writes in its console: the kept parts of a node, asked while its recording's draws are stale
 EXPECTED = [{"status": 400, "path": "/api/call/posteriors/parts$", "why": "asked while what the parts rest on is stale"}]
@@ -694,6 +704,11 @@ def test_t101g_browser():
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     prj, work = _bare("t101g"), _tmpdir("browser")
     _evaluation(prj)
+    # Processing's Detection of both recordings, as a user has it: it gives their durations and every electrode's place
+    from sbitool import processing as PR
+    for subject in (SUBJ, OTHER):
+        for step in ("filt", "ref", "det"):
+            PR.run(prj, subject, step)
     with open(os.path.join(WEB, "pages", "src", "posteriors", "tours.json")) as f:
         tours = [[t["id"], [q["target"] for q in t["steps"]]] for t in json.load(f)["tours"]]
     shots = os.environ.get("SBITOOL_PAGE_KEEP") or os.path.join(work, "shots")

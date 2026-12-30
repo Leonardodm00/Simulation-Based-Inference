@@ -13,6 +13,7 @@
  *                    problem with the layout's fixes, the fix taken; fix null: a problem that the page cannot fix
  *   mode "own"       a subregion left out of ONE recording (blocks E2, G4): `subject` with every record of its own, `other` with a
  *                    list; the frame's tools press, the server writes, the stage runs again. `leave`: the index of the subregion
+ *   mode "first"     the first stage of a project in which nothing has run, from its button
  *   mode "span"      the tool "Use the time shown as the span"
  *   mode "empty"     every subregion left out: what the page says before the run, and what the run answers
  *   mode "cluster"   the job of `steps` written, its folder told to the caller, who runs it (`hold`/job, `hold`/job-done), loaded
@@ -86,7 +87,7 @@ function told(R) {
 
 if (cfg.mode === 'values') {
   const D = host.data, o = { errors: host.errors, steps: c._L().steps.map(function (s) { return { id: s.id, name: s.name, needs: s.needs, unavailable: c._unav(s.id) }; }), rows: c._L().params.map(function (q) { return { id: q.id, key: q.key, name: q.name, range: q.range, default: q.default }; }), waiting: {}, results: whole(told(c._results())),
-    data: {}, choice: D.host.choice, answers: D.host.answers, state: {}, legends: {}, hits: {}, held: c._stageState(c._stage('ppc')), T: c._time().T, marks: c._L().time.marks(c._S()).length, problems: c._problems().map(function (q) { return [q.severity, q.name, q.line, q.fixes.length]; }) };
+    data: {}, choice: D.host.choice, answers: D.host.answers, state: {}, legends: {}, hits: {}, held: c._stageState(c._stage('ppc')), why: c._L().views.stages.reduce(function (r, g) { r[g.id] = c._stageWhy(g, c._stagePlan(g), c._problems()); return r; }, {}), T: c._time().T, marks: c._L().time.marks(c._S()).length, problems: c._problems().map(function (q) { return [q.severity, q.name, q.line, q.fixes.length]; }) };
   ['model', 'M', 'W', 'window_s', 'n_sub', 'batch_rows', 'gate', 'subject', 'subjects', 'T', 'localWhy', 'probe'].forEach(function (k) { o.data[k] = whole(D[k]); });
   Object.keys(host.records[KEY] || {}).forEach(function (s) { o.waiting[s] = Object.keys(host.records[KEY][s].waiting); });
   c.setState({ layer: 'author' }); F.render(c);
@@ -175,6 +176,12 @@ if (cfg.mode === 'own') {
     await until(function () { return !!c._results().windows; }, 'its windows'); c._P('strip').click('r' + (cfg.leave + 1), c._kitApi(), {}); F.render(c); tool('subs', 'put-back').run(); await settled(); o.file3 = await stored(KEYL); assert.deepEqual(out_(), []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); return 'its list is empty'; });
   writeFileSync(cfg.out, JSON.stringify(o));
 }
+
+if (cfg.mode === 'first') await check('the first stage of a new project', async function () {
+  c.kitSetPhase('settings'); F.render(c); const why = c._stageWhy(c._stage('win'), c._stagePlan(c._stage('win')), c._problems()); assert.ok(!why, why + ' ' + JSON.stringify(c._problems().filter(function (q) { return q.severity === 'refuse'; })));
+  c._runStage('win'); assert.ok(c._running()); await rested(); await settled(); await sleep(50); const o = { stage: c._stageState(c._stage('win')).t, stale: c._stale('windows'), next: c._stageWhy(c._stage('eval'), c._stagePlan(c._stage('eval')), c._problems()), span_b: c._params().span_b };
+  writeFileSync(cfg.out, JSON.stringify(o)); return JSON.stringify(o);
+});
 
 if (cfg.mode === 'span') await check('the time shown as the span', async function () {
   const tw = c._results().windows.tw; c.kitSetPhase('results', { preset: 'regions' }); c.kitSetTime(0, tw + 0.01); F.render(c); const t = tool('strip', 'span'); assert.ok(!t.dis); t.run(); await settled();
