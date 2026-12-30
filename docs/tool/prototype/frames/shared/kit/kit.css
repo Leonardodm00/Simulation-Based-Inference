@@ -329,6 +329,7 @@ button.kt-stico{cursor:pointer}
 .kt-rbar{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);background:var(--surface);font-size:12.5px;overflow:hidden}
 .kt-rbt{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kt-rbar .kt-btn{flex:none}
+.kt-rb-no .kt-rbt{color:var(--flag)}
 .kt-wst{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 4px;border:none;border-radius:4px;background:none;color:var(--ink);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
 .kt-wst:hover,.kt-wst:focus-visible{background:var(--sel)}
 .kt-wst svg{flex:none}

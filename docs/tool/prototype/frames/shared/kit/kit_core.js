@@ -87,7 +87,9 @@ _model() { return this._L().model || { name: '', parameters: [] }; }
 _pname(i) { var M = this._model(), q = (M.parameters || [])[i]; return q && q.name ? q.name : 'parameter ' + (i + 1); }
 // ------------------------------------------------------------------ parameters (GD4) and configuration (GD7)
 _params() { var s = this._st(), out = {}, self = this; this._L().params.forEach(function (q) { out[q.id] = s.params && s.params[q.id] !== undefined ? (s.params[q.id] === null && self._hasNone(q) ? q.none_at : s.params[q.id]) : (q.kind === 'ids' ? (q.default || []).slice() : q.default); }); return out; }
-_setParam(id, v) { var q = this._par(id), H = this._hs(), hv = {}; if (!q) return; v = this._clamp(q, v); if (H && H.setParam) { hv[id] = v; this._hostSet(hv, function () { return H.setParam(id, v); }); } this.setState(function (s) { var P = Object.assign({}, (s || {}).params || {}); P[id] = v; return { params: P }; }); }
+_setParam(id, v) { var self = this, q = this._par(id), H = this._hs(), hv = {}; if (!q) return; v = this._clamp(q, v); if (H && H.setParam) { hv[id] = v; this._hostSet(hv, function () { return H.setParam(id, v); }); } this.setState(function (s) { var P = Object.assign({}, (s || {}).params || {}); P[id] = v; return Object.assign({ params: P }, self._rowsClean(s, [id])); }); }
+// the typed texts and the refusals of the rows `ids` taken away: at any change of a row, and when its step is closed (README (28), 36)
+_rowsClean(s, ids) { s = s || {}; var D = s.numDraft || {}, E = s.numErr || {}, o = {}; if (ids.some(function (id) { return D[id] !== undefined; })) { D = o.numDraft = Object.assign({}, D); ids.forEach(function (id) { delete D[id]; }); } if (ids.some(function (id) { return E[id] !== undefined; })) { E = o.numErr = Object.assign({}, E); ids.forEach(function (id) { delete E[id]; }); } return o; }
 // a range's end (H4): null, or no range at all, is an open end: nothing is clamped to it or refused against it
 _end(q, k) { var v = q.range ? q.range[k] : null; return v === null || v === undefined ? (k ? Infinity : -Infinity) : v; }
 _open(q) { return (q.kind === 'int' || q.kind === 'float') && (this._end(q, 0) === -Infinity || this._end(q, 1) === Infinity); }
@@ -110,9 +112,13 @@ _cfgValue(q, v) { return q.list || q.kind === 'ids' ? JSON.stringify(v || []) : 
 // the configuration section as it stands: the keys of every parameter, in the order of the table
 _config() { var L = this._L(), P = this._params(), self = this;
   return L.params.map(function (q) { return { id: q.id, key: q.key, value: P[q.id], text: self._cfgValue(q, P[q.id]), differs: !self._eq(P[q.id], q.default) }; }); }
-_configText() { var L = this._L(), rows = this._config(), o = {}, sec = {};
-  rows.forEach(function (r) { var parts = r.key.split('.'), cur = o; parts.forEach(function (k, i) { if (i === parts.length - 1) cur[k] = r.value; else cur = cur[k] = cur[k] || {}; }); });
-  sec[L.section] = o[L.section] || o; return JSON.stringify(o[L.section] !== undefined ? (function () { var x = {}; x[L.section] = o[L.section]; return x; })() : o, null, 2); }
+// a key may lie under another key that holds a value (`a.b` and `a.b.c`): the rest of its path is then one dotted key beside the value, in whatever order the two come (README (28), 31).
+// A parameter kept per recording (`per: 'subject'`) is a mapping from the recording to its list, as the project's file holds it
+_configText() { var L = this._L(), self = this, rows = this._config(), o = {}, made = [o], x = {}, sub = this._skey(), by = this._st().parBy || {};
+  function put(at, parts, v) { var cur = at, i, k; for (i = 0; i < parts.length - 1; i++) { k = parts[i]; if (cur[k] === undefined) { cur[k] = {}; made.push(cur[k]); } else if (made.indexOf(cur[k]) < 0) { cur[parts.slice(i).join('.')] = v; return; } cur = cur[k]; }
+    k = parts[i]; var old = cur[k]; cur[k] = v; if (old !== undefined && made.indexOf(old) >= 0) (function flat(p, q) { Object.keys(q).forEach(function (n) { if (made.indexOf(q[n]) >= 0) flat(p + '.' + n, q[n]); else cur[p + '.' + n] = q[n]; }); })(k, old); }
+  rows.forEach(function (r) { var q = self._par(r.id), v = r.value, m; if (q.per === 'subject') { m = {}; Object.keys(by).concat([sub]).forEach(function (n) { var w = n === sub ? r.value : by[n][r.id]; if (w && w.length) m[n] = w; }); v = m; } put(o, r.key.split('.'), v); });
+  if (o[L.section] !== undefined) { x[L.section] = o[L.section]; o = x; } return JSON.stringify(o, null, 2); }
 // ------------------------------------------------------------------ steps, runs, staleness (GD4, GD6)
 _steps() { return this._L().steps || []; }
 _stepParams(sid) { var st = this._step(sid), ids = {}; (st.params || []).forEach(function (p) { ids[p] = true; });
@@ -121,6 +127,9 @@ _stepParams(sid) { var st = this._step(sid), ids = {}; (st.params || []).forEach
 // results and their parameters are kept per subject (added 2026-12-02 (2)); '_' when the layout has no subject chooser
 _subj() { var L = this._L(), sb = L.topbar && L.topbar.subject; if (!sb) return null; var v = this._st().subj || this.props.subject || sb.default; return sb.options.some(function (o) { return o.id === v; }) ? v : sb.default; }
 _skey() { return this._subj() || '_'; }
+// another recording: the parameters kept per recording (`params[].per: 'subject'`, README (28)) go with it. With a host the host keeps them and puts them in
+_subjSet(to) { var from = this._skey(), own = this._hs() ? [] : this._L().params.filter(function (q) { return q.per === 'subject'; }), P0 = this._params(); this.setState(function (s) { var u = { subj: to, tipP: null, pop: null, refused: null }, B, P; s = s || {}; if (own.length && to !== from) { B = Object.assign({}, s.parBy || {}); P = Object.assign({}, s.params || {}); B[from] = {};
+    own.forEach(function (q) { B[from][q.id] = P0[q.id]; var v = (B[to] || {})[q.id]; if (v === undefined) delete P[q.id]; else P[q.id] = v; }); u.params = P; u.parBy = B; } return u; }); }
 _results() { return ((this._resLatest || this._st().results || {})[this._skey()]) || {}; }
 _ranWith() { return ((this._ranLatest || this._st().ranWith || {})[this._skey()]) || {}; }
 // with a host the project's files say whether a step has a result and whether it is stale (H3): {state: 'done' | 'stale' |
@@ -155,10 +164,14 @@ _runSel() { var s = this._st(), route = this._route(), self = this, chosen = {},
 _running() { return this._st().running || null; }
 // what Run runs (D-245.7): the chosen steps that are not done or are stale
 _runList() { var R = this._runSel(), self = this; return this._steps().filter(function (st) { return R.chosen[st.id] && !self._done(st.id); }).map(function (st) { return st.id; }); }
+// a Problem that names its step (`step`, README (28), 35): the id, where the layout has that step
+_probStep(q) { return q.step && this._step(q.step) ? q.step : ''; }
+// the refusals that stop a run of the steps `list`: one that names its step, only while that step is in it
+_refusals(probs, list) { var self = this; return probs.filter(function (q) { return q.severity === 'refuse' && (!self._probStep(q) || list.indexOf(q.step) >= 0); }); }
 _problems() { var L = this._L(); if (!L.problems) return []; try { return L.problems(this._S()) || []; } catch (e) { return [{ id: 'error', severity: 'refuse', name: 'The check failed', line: String(e.message || e), what: String(e), why: '', fixes: [] }]; } }
 _runGo() {
   if (this._running()) return; var list = this._runList(), probs = this._problems();
-  if (!list.length || probs.some(function (q) { return q.severity === 'refuse'; })) return;
+  if (!list.length || this._refusals(probs, list).length) return;
   if (this._route() === 'hpc') { if (this._hs() && this._hs().writeJob) this._hostRun('write', list); else this.setState({ rp: true, pop: null }); return; }
   var self = this, steps = list.map(function (id) { var st = self._step(id); return { id: id, ms: st.ms || 1400 }; });
   this._runSubj = this._skey(); this.setState({ running: { steps: list, i: 0, frac: 0 }, pop: null, runFail: this._failKeep(list) }, function () { self._tick(steps, 0, 0); }); this._scrollRunCard();
@@ -433,10 +446,10 @@ _checkTyped(q, raw) { var parts = q.list ? String(raw).split(',') : [String(raw)
     out.push(self._fromD(q, x)); }
   return { v: q.list ? out : out[0] }; }
 _commitTyped(id) { var s = this._st(), d = Object.assign({}, s.numDraft || {}), E2 = Object.assign({}, s.numErr || {}); if (d[id] === undefined) return; var q = this._par(id), r = this._checkTyped(q, d[id]);
-  if (r.err) { E2[id] = r.err; this.setState({ numErr: E2 }); return false; }
+  if (r.err) { E2[id] = r.err; delete d[id]; this.setState({ numErr: E2, numDraft: d }); return false; }   // the row shows the value in force, the line names the one refused (README (28), 36)
   delete d[id]; delete E2[id]; this.setState({ numDraft: d, numErr: E2 }); this._setParam(id, r.v); return true; }
 _resetParams(ids) { var P = Object.assign({}, this._st().params || {}), self = this, H = this._hs(), hv = {}; ids.forEach(function (id) { var d = self._par(id).default; P[id] = Array.isArray(d) ? d.slice() : d; hv[id] = P[id]; });
-  if (H && H.reset && ids.length) this._hostSet(hv, function () { return H.reset(ids.slice()); }); this.setState({ params: P, numDraft: {} }); }
+  if (H && H.reset && ids.length) this._hostSet(hv, function () { return H.reset(ids.slice()); }); this.setState(function (s) { return Object.assign({ params: P }, self._rowsClean(s, ids), { numDraft: {} }); }); }
 // ------------------------------------------------------------------ popovers aligned to their buttons
 _openPop(kind, pid) { var s = this._st(); if (s.pop && s.pop.kind === kind && s.pop.panel === pid) { this._closePop(); return; } this._popFrom = { kind: kind, panel: pid }; this.setState({ pop: { kind: kind, panel: pid }, setOn: false, rp: false }); }
 _closePop() { var s = this._st(), f = s.pop; this.setState({ pop: null }); if (f) this._refocus('[data-tour="' + this._btnTour(f) + '"]'); }
@@ -699,7 +712,7 @@ renderVals() {
   // the right menu
   var probs = this._problems(), refuse = probs.filter(function (q) { return q.severity === 'refuse'; }).length, list = this._runList();
   var routes = [['local', this._routeName('local')], ['hpc', this._routeName('hpc')]].map(function (r) { var on = route === r[0]; return { tour: 'route-' + r[0], tourP: 'rp-route-' + r[0], label: r[0] === 'hpc' ? 'The cluster' : r[1], on: on ? 'true' : 'false', pick: function () { self.setState({ route: r[0], runSel: null }); } }; });
-  var runDis = !!run || !list.length || refuse > 0, runTitle = run ? (run.adopted && !run.canCancel ? 'A run is in progress' : run.async && !run.host ? 'A run is in progress: cancel it to start another' : 'Computing') : refuse ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? (this._hs() && this._hs().writeJob ? 'Writes the job to run on the cluster' : 'Shows the job to run on the cluster') : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
+  var stop = this._refusals(probs, list).length, runDis = !!run || !list.length || stop > 0, runTitle = run ? (run.adopted && !run.canCancel ? 'A run is in progress' : run.async && !run.host ? 'A run is in progress: cancel it to start another' : 'Computing') : stop ? 'A problem prevents the run: see Problems' : !list.length ? 'Nothing to run: every chosen step is done' : route === 'hpc' ? (this._hs() && this._hs().writeJob ? 'Writes the job to run on the cluster' : 'Shows the job to run on the cluster') : 'Runs ' + list.length + (list.length > 1 ? ' steps' : ' step') + ' on this computer';
   var progPct = run ? Math.round(100 * (run.i + run.frac) / run.steps.length) : 0;
   var RS = this._runSel(), rpSteps = this._steps().map(function (st) { var on = RS.chosen[st.id], forced = RS.forced[st.id], done = self._done(st.id), stale = self._has(st.id) && self._stale(st.id), hpcOnly = st.route === 'hpc' && route === 'local', un = self._unav(st.id), fl = !run && (s.runFail || {})[st.id];
     var dependents = self._steps().filter(function (o) { return RS.chosen[o.id] && o.id !== st.id && self._needsAll(o.id).indexOf(st.id) >= 0 && !done; });
@@ -741,7 +754,7 @@ renderVals() {
     kitCommit: KIT_COMMIT, subjOn: !!(L.topbar && L.topbar.subject), subjGroups: this._subjGroups(),
     modelOn: !!(L.model && L.model.name) && !(L.topbar && L.topbar.model === false), modelName: L.model && L.model.name ? String(L.model.name).replace(/\.[A-Za-z0-9]+$/, '') : '',
     layOn: !!s.layOn, layX: kitLayoutsX(s.layX || 300, vw), layToggle: function (e) { var on = !s.layOn, bt = e && e.currentTarget && e.currentTarget.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : null; self.setState({ layOn: on, layX: bt ? Math.round(bt.left) : 300, setOn: false, pop: null }); if (on) self._refocus('#layouts-menu a'); }, layClose: function () { self.setState({ layOn: false }); self._refocus('#layouts-open'); },
-    layItems: KIT_LAYOUTS.map(function (q) { var cur = self._isLayout(q); return { tour: 'layout-' + q.id, href: q.file, label: q.name, cur: cur, mark: cur ? '\u2713' : '' }; }), subjSet: function (e) { self.setState({ subj: e.target.value, tipP: null, pop: null }); }, subjName: L.topbar && L.topbar.subject ? L.topbar.subject.name || 'Recording' : '',
+    layItems: KIT_LAYOUTS.map(function (q) { var cur = self._isLayout(q); return { tour: 'layout-' + q.id, href: q.file, label: q.name, cur: cur, mark: cur ? '\u2713' : '' }; }), subjSet: function (e) { self._subjSet(e.target.value); }, subjName: L.topbar && L.topbar.subject ? L.topbar.subject.name || 'Recording' : '',
     tName: L.name, topItems: (L.topbar && L.topbar.items || []).filter(function (q) { return !(L.model && L.model.name && q.tour === 'model-name') && !(L.topbar.subject && q.tour === 'rec-name'); }).map(function (q, i) { var keep = q.keep || q.tour === 'model-name' || q.tour === 'rec-name'; return { tour: q.tour || ('top-item-' + i), text: q.text, title: (q.title ? q.title + ': ' : '') + q.text, shrink: keep ? '0.15' : '1' }; }),
     topLinks: [].map(function (q) { return { tour: q.tour || ('link-' + q.href.replace(/\.dc\.html$/, '').toLowerCase()), href: q.href, label: q.label, title: q.title || q.label }; }),
     layerName: this._layer().charAt(0).toUpperCase() + this._layer().slice(1),
@@ -781,7 +794,7 @@ renderVals() {
     rpLocal: route === 'local', rpLocalNote: run ? 'Computing' : list.length ? list.length + (list.length > 1 ? ' steps' : ' step') : 'Nothing to run', rpHpc: route === 'hpc',
     jobSim: !job.host, jobHost: !!job.host, jobTextOn: !job.host || !!job.text, jobCopyDis: !!job.host && !job.text, jobFolderOn: !!job.host && !!job.file, jobNote: !job.host ? '' : !job.text ? 'Run writes the job\u2019s folder in the project and shows its text here. Nothing is submitted.' : 'Copy this folder to the cluster, submit the job there, then load the results.',
     jobOldOn: !!job.old, jobFailOn: !!s.hostFail && route === 'hpc', jobFail: s.hostFail ? s.hostFail.name + (s.hostFail.line ? ': ' + s.hostFail.line : '') : '', jobLineOn: !!s.hostLine && route === 'hpc', jobLine: s.hostLine || '',
-    jobText: job.text, jobFile: job.file, jobCopy: function () { self._copy(job.text, 'jobCopied'); }, jobCopyLabel: s.jobCopied ? 'Copied' : 'Copy', loadDis: !list.length || refuse > 0, loadTitle: refuse ? 'A problem prevents the run' : 'Load the results the job wrote', loadResults: function () { self._loadResults(); },
+    jobText: job.text, jobFile: job.file, jobCopy: function () { self._copy(job.text, 'jobCopied'); }, jobCopyLabel: s.jobCopied ? 'Copied' : 'Copy', loadDis: !list.length || stop > 0, loadTitle: stop ? 'A problem prevents the run' : 'Load the results the job wrote', loadResults: function () { self._loadResults(); },
     ringOn: tv.on && ring.w > 0 && !ring.missing, ringX: ring.x, ringY: ring.y, ringW: ring.w, ringH: ring.h, cMissing: tv.on && !!ring.missing && this._li() >= 3, cMissingText: ring.missing ? 'This step\u2019s target \u201c' + ring.missing + '\u201d is not on the page.' : '',
     coachOn: tv.on, cTitle: tv.title, cCount: tv.count, cStepTitle: tv.stepTitle, cText: this._segs(tv.text), cWaiting: tv.waiting, cHasAction: tv.hasAction,
     cDo: function () { var st = tourStep(KIT_TOURS, s.tour), f = st && L.tourDo && L.tourDo[st.action]; if (f) f(self._kitApi(), self); }, cCanBack: tv.on && !tv.isFirst, cBack: function () { self._opened = null; self.setState({ tour: tourPrev(KIT_TOURS, s.tour) }); },
@@ -953,7 +966,7 @@ _stepperSteps() { var s = this._st(), run = this._running(), RS = this._runSel()
     if (run) state = i < run.i ? 'done' : i === run.i ? 'running' : 'waiting';
     else if (un && !self._has(id)) { state = 'blocked'; reason = un; off = true; }
     else if ((s.runFail || {})[id]) { state = 'failed'; reason = s.runFail[id].name + ': ' + s.runFail[id].line; }
-    else { var pr = probs.filter(function (q) { return q.cause && self._stepParams(id).indexOf(q.cause) >= 0; })[0];
+    else { var pr = probs.filter(function (q) { return self._probStep(q) ? q.step === id : q.cause && self._stepParams(id).indexOf(q.cause) >= 0; })[0];
       if (pr) { state = 'blocked'; reason = pr.name + ': ' + (pr.line || ''); }
       else if (self._has(id)) state = self._stale(id) ? 'stale' : 'done'; else state = 'notrun';
       if (route === 'hpc') hover = id in R && W[id] && W[id].route === 'hpc' ? (state === 'stale' ? 'loaded back, then a parameter changed' : 'loaded back') : state === 'blocked' ? 'blocked' : self._hs() && self._hs().writeJob && !s.hostJob ? 'no job written yet' : 'job written, not submitted'; }
@@ -1035,7 +1048,7 @@ _hs() { return typeof KIT_HOST !== 'undefined' && KIT_HOST ? KIT_HOST : null; }
 // H2: the host is told of a change and may refuse it: the value goes back to the last one it accepted and its line stands in the
 // row. vals: {id: new value}. Only the LAST change of a parameter speaks: an older one refused while a newer one is on its way
 // says nothing; an older one accepted after the newer was refused is the value that counts.
-_hostSet(vals, call) { var self = this, B = this._hostPar = this._hostPar || {}, P = this._params(), ids = Object.keys(vals), mine = {}, pr;
+_hostSet(vals, call) { var self = this, B = this._hostPar = this._hostPar || {}, P = this._params(), ids = Object.keys(vals), mine = {}, pr, seen = this._phase() === 'results', n = this._hostN = (this._hostN || 0) + 1;   // a write made in Results: its refusal is said there (README (28), 33)
   ids.forEach(function (id) { var b = B[id] = B[id] || { base: P[id], tok: 0, open: 0 }; b.tok++; b.open++; b.refused = false; mine[id] = b.tok; });
   this.setState(function (s) { var E = Object.assign({}, (s || {}).numErr || {}); ids.forEach(function (id) { delete E[id]; }); return { numErr: E }; });
   function settle(f) { var back = {}, line = {};
@@ -1046,7 +1059,7 @@ _hostSet(vals, call) { var self = this, B = this._hostPar = this._hostPar || {},
     if (Object.keys(back).length) self.setState(function (s) { s = s || {}; var P2 = Object.assign({}, s.params || {}), E = Object.assign({}, s.numErr || {}), D = Object.assign({}, s.numDraft || {});
       Object.keys(back).forEach(function (id) { P2[id] = back[id]; delete D[id]; }); Object.keys(line).forEach(function (id) { E[id] = line[id]; }); return { params: P2, numErr: E, numDraft: D }; }); }
   try { pr = Promise.resolve(call()); } catch (x) { pr = Promise.reject(x); }
-  pr.then(function () { settle(null); }, function (x) { var o = self._failOf(x); settle({ id: x && x.id, line: o.line || o.name }); }); }
+  pr.then(function () { settle(null); if (self._st().refused && n > self._hostNo) self.setState({ refused: null }); }, function (x) { var o = self._failOf(x), last = ids.some(function (id) { return B[id] && B[id].tok === mine[id]; }); settle({ id: x && x.id, line: o.line || o.name }); if (seen && last) { self._hostNo = self._hostN; self.setState({ refused: { name: o.name, line: o.line || '' } }); } }); }
 // H5: the cluster. kind 'write' (Run: the host writes the job's folder and gives {text, folder, id}) or 'load' (Load results: the
 // host reads a folder and gives what kitPatch takes, and a `line`; null when the user chose no folder)
 _jobSig(list) { return JSON.stringify([this._subj(), list, this._configText()]); }
@@ -1111,7 +1124,10 @@ _adoptWaiting() { var N = this._adoptNext; if (!N || this._running() || this._as
 _stored(q) { var H = this._hs(), S = H && (typeof H.stored === 'function' ? this._cb(function () { return H.stored(); }, [], null, 'KIT_HOST.stored') : H.stored); return !!S && (Array.isArray(S) ? S.indexOf(q.key) >= 0 : q.key in S); }
 _mark(q, differs) { var own = this._stored(q); return { vis: differs || own ? 'visible' : 'hidden', cls: 'kt-dot' + (own && !differs ? ' kt-own' : ''), title: own ? (differs ? 'Your own value: differs from the default' : 'Your own value: equal to the default') : 'Differs from the default' }; }
 // H11: where the run is performed, in the host's words: KIT_HOST.routeLines {local, hpc}, each optional
-_routeLines() { var H = this._hs(), T = (H && (typeof H.routeLines === 'function' ? this._cb(function () { return H.routeLines(); }, [], null, 'KIT_HOST.routeLines') : H.routeLines)) || {};
+_hostRoutes() { var H = this._hs(); return (H && (typeof H.routeLines === 'function' ? this._cb(function () { return H.routeLines(); }, [], null, 'KIT_HOST.routeLines') : H.routeLines)) || {}; }
+// the titles of the two 'where' buttons: the host's line where it gives one (README (28), 34)
+_whereTitle(r) { var t = this._hostRoutes()[r]; return t ? String(t).charAt(0).toUpperCase() + String(t).slice(1) : r === 'hpc' ? 'Write a job for the cluster' : 'Run on this computer'; }
+_routeLines() { var T = this._hostRoutes();
   return [{ k: 'This computer:', v: T.local || 'the steps run in this window, on the loaded data; the results appear as each step ends.' }, { k: 'The cluster:', v: T.hpc || 'the same steps and parameters as a job for the cluster; the results appear when they are loaded back.' }]; }
 // H7: what is kept between pages and saved with the project. KIT_HOST.changed(key, value) with the keys and forms of H1; the time
 // window and the view 250 ms after their last change (a drag is one change)
@@ -1187,8 +1203,12 @@ _stageFull(g) { var self = this, here = this._sRoute(g), can = g.steps.filter(fu
 _stageNeeds(g) { var self = this, can = g.steps.filter(function (x) { return !self._off(x); }); return this._waits(g, can.length ? can : g.steps); }
 // the stages whose results were looked at: {'<recording>|<stage>': the mark of those results}; computing a step of it again forgets it. Part of the view's state
 _seenKey(g) { return this._skey() + '|' + g.id; }
-_seenMark(g) { var W = this._ranWith(); return g.steps.map(function (x) { var w = W[x]; return w ? w.when || w.at || 1 : 0; }).join('.'); }
-_seen(g) { return !g.check || (this._st().opened || {})[this._seenKey(g)] === this._seenMark(g); }
+// when a result was made [ms]: `when`, which the page writes for a run of its own, else a record's `at` where that is a time and not the order of the runs (README (28), 32)
+_madeAt(w) { return w ? w.when || (w.at > 1e11 ? w.at : 0) : 0; }
+// the newest result of a stage, as one number: looked at then, the stage is seen while nothing newer is there. A run of this page and its record read after a reload differ by the time the
+// answer took, the record being the earlier, so the stage stays seen
+_seenMark(g) { var W = this._ranWith(), self = this; return g.steps.reduce(function (a, x) { var w = W[x]; return Math.max(a, w ? self._madeAt(w) || w.at || 1 : 0); }, 0); }
+_seen(g) { return !g.check || Number((this._st().opened || {})[this._seenKey(g)]) >= this._seenMark(g); }
 _look(gs) { var self = this, add = {}; gs.forEach(function (g) { if (self._stageFull(g) && g.steps.some(self._has, self) && !self._seen(g)) add[self._seenKey(g)] = self._seenMark(g); }); if (Object.keys(add).length) this.setState(function (z) { return { opened: Object.assign({}, (z || {}).opened || {}, add) }; }); }
 _lookAt(preset) { this._look(this._vw().stages.filter(function (g) { return g.check && g.check === preset; })); }
 _stage(id) { return this._vw().stages.filter(function (g) { return g.id === id; })[0]; }
@@ -1221,7 +1241,7 @@ _stepState(sid) { var run = this._running(), i = run ? run.steps.indexOf(sid) : 
 _whenText(ms) { var d = new Date(ms), n = new Date(this._host().now()), two = function (x) { return (x < 10 ? '0' : '') + x; }, hm = two(d.getHours()) + ':' + two(d.getMinutes());
   return (d.toDateString() === n.toDateString() ? 'today' : d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + (d.getFullYear() === n.getFullYear() ? '' : ' ' + d.getFullYear())) + ' at ' + hm; }
 // the time of a stage's last result, short: 17:26, or 27 Dec 17:26
-_stageWhen(g) { var self = this, W = this._ranWith(), t = g.steps.filter(function (x) { return self._has(x); }).reduce(function (a, x) { return Math.max(a, (W[x] || {}).when || 0); }, 0); return t ? this._whenText(t).replace('today at ', '').replace(' at ', ' ') : ''; }
+_stageWhen(g) { var self = this, W = this._ranWith(), t = g.steps.filter(function (x) { return self._has(x); }).reduce(function (a, x) { return Math.max(a, self._madeAt(W[x])); }, 0); return t ? this._whenText(t).replace('today at ', '').replace(' at ', ' ') : ''; }
 // the earlier stages (or steps) that some steps wait for
 // the words of a stage's Run button: its own (`run`, README (21)), else "Run " and its name; `runs(list)`: several in a sentence
 _runWords(g) { return g.run || 'Run ' + kitLowerFirst(g.name); }
@@ -1234,7 +1254,7 @@ _stageState(g) { var self = this, W = this._ranWith(), L = g.steps.map(function 
   if (of('stale').length) return { k: 'stale', t: 'Out of date: ' + this._staleText(of('stale').map(function (q) { return q.id; })) };
   if (!done.length) { if (!can.length) return { k: 'off', t: L[0].s.t }; w = this._waits(g, can.map(function (q) { return q.id; })); return w ? { k: 'off', t: 'Cannot run yet: needs ' + w.names } : { k: 'notrun', t: 'Not run' }; }
   last = done.reduce(function (a, q) { var r = W[q.id] || {}; return !a || (r.at || 0) > (a.at || 0) ? r : a; }, null) || {};
-  t = (last.route === 'hpc' ? 'loaded' : 'computed') + (last.when ? ' ' + this._whenText(last.when) : '') + (last.route === 'hpc' ? ', from a job on the cluster' : ', on this computer');
+  t = (last.route === 'hpc' ? 'loaded' : 'computed') + (this._madeAt(last) ? ' ' + this._whenText(this._madeAt(last)) : '') + (last.route === 'hpc' ? ', from a job on the cluster' : ', on this computer');
   if (done.length < can.length) return { k: 'part', t: done.length + ' of ' + can.length + ' steps ' + t };
   return { k: 'done', t: t.charAt(0).toUpperCase() + t.slice(1) }; }
 // a stage that waits, or whose steps cannot run, is not run: the hollow mark, its reason in the tooltip; a warning is for what went wrong (block 107b)
@@ -1245,7 +1265,7 @@ _stagePlan(g) { var self = this, s = this._st(), here = this._sRoute(g), ch = {}
   g.steps.forEach(function (sid) { var st = self._step(sid); on = s.runSel && s.runSel[sid] !== undefined ? s.runSel[sid] : !self._done(sid); if ((st.route === 'hpc' && here === 'local') || self._unav(sid)) on = false; ch[sid] = on; });
   g.steps.forEach(function (sid) { if (ch[sid]) self._needsAll(sid).forEach(function (n) { if (n in ch && !ch[n] && !self._done(n) && !(self._step(n).route === 'hpc' && here === 'local')) { ch[n] = true; forced[n] = sid; } }); });
   on = g.steps.filter(function (sid) { return ch[sid]; }); return { on: ch, forced: forced, list: on, wait: this._waits(g, on) }; }
-_stageProbs(g, probs) { var self = this, own = this._stageParams(g), at = this._rowsOf().at; return probs.filter(function (q) { return q.cause && at[q.cause] ? own.indexOf(q.cause) >= 0 : true; }); }
+_stageProbs(g, probs) { var self = this, own = this._stageParams(g), at = this._rowsOf().at; return probs.filter(function (q) { return self._probStep(q) ? g.steps.indexOf(q.step) >= 0 : q.cause && at[q.cause] ? own.indexOf(q.cause) >= 0 : true; }); }
 _stageWhy(g, P, probs) { var run = this._running(); if (run) return 'A run is in progress.'; if (this._stageProbs(g, probs).some(function (q) { return q.severity === 'refuse'; })) return 'A problem prevents the run: see Problems.';
   if (!P.list.length && g.steps.every(this._off, this)) { var w = this._waits(g, g.steps); return w ? w.first + ' first.' : this._unav(g.steps[0]); }
   if (!P.list.length) return g.steps.every(this._done, this) ? 'Every step is done: nothing to run.' : 'No step is chosen.'; if (P.wait) return P.wait.stale ? 'Run ' + P.wait.names + ' again first: its results are out of date.' : P.wait.first + ' first.'; return ''; }
@@ -1287,7 +1307,7 @@ _offOf(q, P) { if (!q || !q.off) return null; var S0 = this._tS(), t; if (P) S0.
 _changeText(id, was) { var q = this._par(id), v = this._params()[id], here = this._notes && id in this._notes ? ' here' : '', add, rem; if (q.kind !== 'ids' || q.empty) return q.name + ': ' + this._fmtVal(q, was) + ' \u2192 ' + this._fmtVal(q, v);
   add = v.filter(function (x) { return was.indexOf(x) < 0; }).length; rem = was.filter(function (x) { return v.indexOf(x) < 0; }).length; return q.name + ': ' + [add ? add + ' added' : '', rem ? rem + ' removed' : ''].filter(Boolean).join(', ') + here; }
 // the bar under the top bar: results older than the settings; else what to look at before the next stage
-_rbar() { if (this._phase() !== 'results') return null; var self = this, V = this._vw().stages, old = this._steps().filter(function (q) { return self._has(q.id) && self._stale(q.id); }).map(function (q) { return q.id; }), C, ids, g, n, t, then = '';
+_rbar() { if (this._phase() !== 'results') return null; var no = this._st().refused; if (no) return { kind: 'no', h: 40, text: no.name + (no.line ? ': ' + no.line : ''), list: [], stage: null, back: null }; var self = this, V = this._vw().stages, old = this._steps().filter(function (q) { return self._has(q.id) && self._stale(q.id); }).map(function (q) { return q.id; }), C, ids, g, n, t, then = '';
   if (old.length) { C = this._changed(); ids = Object.keys(C); g = this._stageOf(old[0]); var X = []; old.forEach(function (q) { self._shownOff(q).forEach(function (x) { X.push(Object.assign({ sid: q }, x)); }); }); n = ids.length + X.length;
     ids.forEach(function (id) { var f = (self._notes || {})[id]; if (f && !then) then = String(typeof f === 'function' ? self._cb(f, [self._S()], '', id + '.then') : f); });
     t = n ? n + (n > 1 ? ' settings' : ' setting') + ' changed' : 'Out of date';
@@ -1306,7 +1326,7 @@ _viewVals(rpProbs, probs, pop) { var self = this, V = this._vw(), ph = this._pha
   out = { viewsOn: !!V, notViews: !V, gearLabelOn: !V, gearTitle: V ? 'Layer, explanations, motion and palette' : '', gearAria: V ? 'Layer and look of the page' : 'Settings', runCardOn: !V, withOn: !!V, inSettings: ph === 'settings', notSettings: ph !== 'settings', arrNoteOn: ph === 'settings', phases: [], rbarOn: !!B, barPopOn: false, setStages: [], withStages: [], popWith: false, csw: this._cardSplit('with', 'Height of the card Computed with'), withCardH: (s.cardH || {}).with ? s.cardH.with + 'px' : 'auto', stGoOn: false, stGo: function () {}, stGoLabel: '' };
   if (!V) return out;
   out.phases = [['settings', 'Settings', 'Choose the parameters and run'], ['results', 'Results', 'Look at what was computed']].map(function (q) { var on = ph === q[0]; return { id: 'phase-' + q[0], label: q[1], title: q[2], on: on ? 'true' : 'false', tab: on ? '0' : '-1', pick: function () { if (!on) self.kitSetPhase(q[0]); } }; }); out.phaseKey = function (e) { self._phaseKey(e); };
-  if (B) Object.assign(out, { barCls: 'kt-rbar kt-rb-' + B.kind, barH: B.h, barTour: B.kind === 'old' ? 'changed-bar' : 'guide-line', barText: B.text, barInfoOn: B.list.length > 0, barInfoExp: s.barPop && B.list.length ? 'true' : 'false', barInfo: function (e) { var el = e && e.currentTarget, b = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 200, bottom: 80 }; self.setState({ barPop: s.barPop ? null : { x: b.left - 14, y: b.bottom + 8 } }); if (!s.barPop) self._refocus('[data-tour="bar-list-close"]'); }, barPopOn: !!s.barPop && B.list.length > 0, barPopStyle: s.barPop ? 'left: ' + Math.round(s.barPop.x) + 'px; top: ' + Math.round(s.barPop.y) + 'px; width: 340px' : '', barList: B.list.map(function (t) { return { t: t }; }), barPopClose: function () { self.setState({ barPop: null }); self._refocus('[data-tour="bar-info"]'); }, barGo: B.kind === 'old' ? 'Change settings' : 'Go to ' + B.next, barGoTour: B.kind === 'old' ? 'bar-change' : 'bar-next', barGoTo: function () { self.kitSetPhase('settings', { stage: B.stage }); },
+  if (B) Object.assign(out, { barCls: 'kt-rbar kt-rb-' + B.kind, barH: B.h, barTour: B.kind === 'no' ? 'refused-bar' : B.kind === 'old' ? 'changed-bar' : 'guide-line', barText: B.text, barInfoOn: B.list.length > 0, barInfoExp: s.barPop && B.list.length ? 'true' : 'false', barInfo: function (e) { var el = e && e.currentTarget, b = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 200, bottom: 80 }; self.setState({ barPop: s.barPop ? null : { x: b.left - 14, y: b.bottom + 8 } }); if (!s.barPop) self._refocus('[data-tour="bar-list-close"]'); }, barPopOn: !!s.barPop && B.list.length > 0, barPopStyle: s.barPop ? 'left: ' + Math.round(s.barPop.x) + 'px; top: ' + Math.round(s.barPop.y) + 'px; width: 340px' : '', barList: B.list.map(function (t) { return { t: t }; }), barPopClose: function () { self.setState({ barPop: null }); self._refocus('[data-tour="bar-info"]'); }, barGo: B.kind === 'no' ? 'Close' : B.kind === 'old' ? 'Change settings' : 'Go to ' + B.next, barGoTour: B.kind === 'no' ? 'bar-close' : B.kind === 'old' ? 'bar-change' : 'bar-next', barGoTo: function () { if (B.kind === 'no') { self.setState({ refused: null }); self._refocus('#phase-results'); return; } self.kitSetPhase('settings', { stage: B.stage }); },
     barBackOn: !!B.back, barBackDis: !!run, barBack: function () { var Q = B.back; self._notes = {}; Object.keys(Q).forEach(function (id) { self._setParam(id, Array.isArray(Q[id]) ? Q[id].slice() : Q[id]); }); (B.backShown || []).forEach(function (x) { var r = self._shownVals(x.sid)[x.key]; if (r && !self._eq(r.v, x.was)) r.set(x.was); }); self._refocus('#phase-results'); } });
   if (pop && pop.kind === 'params') { st0 = this._withRows(pop.panel); Object.assign(out, { popWith: true, withRows: st0.rows, withNoteOn: !!st0.note, withNote: st0.note }); }
   if (pop && pop.kind === 'status') { st0 = this._pSteps(this._P(pop.panel)).filter(function (q) { return !self._done(q); })[0]; if (st0 && !this._unav(st0)) Object.assign(out, { stGoOn: true, stGoLabel: 'Go to Settings', stGo: function () { self.kitSetPhase('settings', { stage: self._goStage(st0) }); } }); }
@@ -1335,7 +1355,7 @@ _viewVals(rpProbs, probs, pop) { var self = this, V = this._vw(), ph = this._pha
 // stage on a line, the stage's button at its end, and on to the next stage. At rest it shows names, values, units and buttons; an explanation
 // opens from an info button. State `bd`: {open: {stage: step}, par: the parameter whose suggested values show, pop: {k, id, x, y, from}}
 _bd() { return this._st().bd || {}; }
-_bdSet(o) { var self = this; this.setState(function (s) { return { bd: Object.assign({}, (s || {}).bd || {}, o) }; });
+_bdSet(o) { var self = this; this.setState(function (s) { var was = ((s || {}).bd || {}).open || {}, shut = o.open ? Object.keys(was).filter(function (g) { return was[g] && was[g] !== o.open[g]; }) : [], u = { bd: Object.assign({}, (s || {}).bd || {}, o) }; if (shut.length) Object.assign(u, self._rowsClean(s, shut.reduce(function (a, g) { return a.concat(self._bdOwn(was[g])); }, []))); return u; });
   // once the row has opened: its stage with its button is in the view, the row in the rows' box where there is one (20), and the setting it opened on in the step
   if (o.open && this._bdTo) { var to = this._bdTo; this._bdTo = null; this._host().timer.set(function () { var r = self._root, el = r && r.querySelector ? r.querySelector('#stage-' + to[0]) : null, bx, st, t; if (!el || (self._bd().open || {})[to[0]] !== to[1]) return; if (el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
     bx = el.querySelector('.kt-bdrs.box'); st = bx && bx.querySelector('[data-step="' + to[1] + '"]'); if (st) { t = st.offsetTop; if (t < bx.scrollTop + 12 || t + st.offsetHeight > bx.scrollTop + bx.clientHeight - 12) bx.scrollTop = t - 12; } }, 250); }
@@ -1414,7 +1434,7 @@ _bdStage(g, gi, S, probs) { var self = this, V = this._vw().stages, run = this._
     full = !P.list.length && g.steps.some(this._done, this), shut = full && !g.check, what = here ? 'cancel' : shut ? 'none' : full ? 'open' : 'run', main = next.stage === g.id && next.do === what, needs = this._stageNeeds(g), locked = !before && !here, opened = this._bdUnlock(g.id, locked), done = this._stageFull(g) && g.steps.some(this._done, this), base = gi * 2, hard = mine.some(function (x) { return x.severity === 'refuse'; }), jobNow = S.jobOn && !S.jobOldOn, whole = true;
   var openToo = !here && !full && some && !!g.check, loadOn = hpc && !here && !full && !act, sid0 = (B.open || {})[g.id], card0 = sid0 ? this._bdCard(sid0) : null, own0 = sid0 && g.steps.indexOf(sid0) >= 0 ? this._bdOwn(sid0) : []; if (!own0.length && !card0) sid0 = null;
   var fit = this._bdFit(g, gi, sid0, sid0 ? this._bdNeed(own0, card0, this._bdView(gi).w) : 0, openToo || loadOn || S.jobOn || this._bdSay(S).sayOn), hh = function (i) { return g.steps[i] === sid0 ? fit.own : fit.h; };
-  var steps = S.steps.map(function (z, i) { var sid = g.steps[i], st = self._step(sid), q = self._stepState(sid), own = self._bdOwn(sid), card = self._bdCard(sid), can = own.length > 0 || !!card, op = sid0 === sid, room = op ? fit.room : null, h = hh(i), refused = mine.filter(function (x) { return x.severity === 'refuse' && x.cause && self._rowsOf().at[x.cause] === sid; })[0], warn = q.k === 'failed' || (!!refused && q.k !== 'running'), k = warn ? 'warn' : q.k === 'running' ? 'run' : q.k === 'done' ? 'done' : q.k === 'stale' ? 'stale' : 'rest', word = refused ? refused.name : q.t, br = self._bdBrief(sid), f = 0; whole = whole && q.k === 'done'; if (whole) f = 1; else if (q.k === 'running' && !run.host) f = Math.max(0, Math.min(1, run.frac || 0));
+  var steps = S.steps.map(function (z, i) { var sid = g.steps[i], st = self._step(sid), q = self._stepState(sid), own = self._bdOwn(sid), card = self._bdCard(sid), can = own.length > 0 || !!card, op = sid0 === sid, room = op ? fit.room : null, h = hh(i), refused = mine.filter(function (x) { return x.severity === 'refuse' && (self._probStep(x) ? x.step === sid : x.cause && self._rowsOf().at[x.cause] === sid); })[0], warn = q.k === 'failed' || (!!refused && q.k !== 'running'), k = warn ? 'warn' : q.k === 'running' ? 'run' : q.k === 'done' ? 'done' : q.k === 'stale' ? 'stale' : 'rest', word = refused ? refused.name : q.t, br = self._bdBrief(sid), f = 0; whole = whole && q.k === 'done'; if (whole) f = 1; else if (q.k === 'running' && !run.host) f = Math.max(0, Math.min(1, run.frac || 0));
     var I = self._bdOpener('step', sid, 'i-step-' + sid);
     return Object.assign(z, { sid: sid, cls: 'kt-bdst' + (op ? ' open' : h < 48 ? ' mini' : '') + (h < 64 ? ' slim' : '') + (i === g.steps.length - 1 ? ' last' : ''), delay: '--i: ' + (base + i + 1) + (h < 64 ? '; --rh: ' + h + 'px' : '') + (i < g.steps.length - 1 && hh(i + 1) < 64 ? '; --nx: ' + (-4 - hh(i + 1) / 2) + 'px' : ''), fill: 'transform: scaleY(' + (f ? f.toFixed(3) : 0) + ')', can: can, flat: !can, cardOn: !!card, card: card ? card.rows.filter(function (y) { return !(act && y.btns.length === 1 && y.btns[0].tour === act.tour); }) : [], exp: op ? 'true' : 'false', roomCls: 'kt-bdo' + (room !== null ? ' tall' : ''), room: room !== null ? 'max-height: ' + room + 'px' : '', hitId: 'kt-row-' + sid, hitTour: 'row-' + sid, aria: st.name + (br.length ? ', ' + br.map(function (b) { return b.t; }).join(', ') : '') + '. ' + word, toggle: function () { self._bdToggle(sid); }, key: function (e) { self._bdKey(e, gi, i); }, stateTitle: refused ? refused.name : z.stateTitle,
       cirCls: 'kt-bdci ' + k, isRun: k === 'run', icoOn: k === 'run' || k === 'rest', isDone: k === 'done', isStale: k === 'stale', isWarn: k === 'warn', spin: self._spRef('bd-' + sid), icon: st.icon || 'M10 4a6 6 0 1 0 .01 0z M10 9.9h.01', brief: br, inf: I, info: I.open, infAria: 'About ' + st.name, ctl: own.map(function (p) { return self._bdRow(p, mine); }) }); });
@@ -1428,7 +1448,7 @@ _bdStage(g, gi, S, probs) { var self = this, V = this._vw().stages, run = this._
 // what a run has to say, beside the stage's button, only when there is something
 _bdSay(S) { var f = S.failOn ? ['job-fail', S.fail, true] : S.cancelLineOn ? ['cancel-line', S.cancelLine] : S.hostLineOn ? ['job-line', S.hostLine] : S.progOn && S.progText !== 'Computing' ? ['run-note', S.progText.replace(/^Computing: /, '')] : null; return { sayOn: !!f, sayTour: f ? f[0] : '', say: f ? f[1] : '', sayCls: 'kt-bdsay' + (f && f[2] ? ' hard' : '') }; }
 _bdVals(stages, probs) { var self = this, B = this._bd(), Pm = this._params(), run = !!this._running(), chg = this._L().params.filter(function (q) { return !self._fixed(q) && !self._eq(Pm[q.id], q.default); }), ic = ['M4 4.5h12v8H4z M2.5 15.5h15', 'M4 4h12v5H4z M4 11h12v5H4z M7 6.5h.01 M7 13.5h.01'];
-  return Object.assign({ cls: 'kt-bdin n' + stages.length + (stages.length === 4 && this._bdCols().n === 4 ? ' row' : ''), where: ['local', 'hpc'].map(function (r, i) { return { tour: 'route-' + r, label: i ? 'The cluster' : 'This computer', title: i ? 'Write a job for the cluster' : 'Run on this computer', icon: ic[i], on: self._route() === r ? 'true' : 'false', dis: run, pick: function () { self.setState({ route: r }); } }; }), chgOn: chg.length > 0, chg: chg.length + ' changed', chgO: this._bdOpener('changed', '', 'set-changed'),
+  return Object.assign({ cls: 'kt-bdin n' + stages.length + (stages.length === 4 && this._bdCols().n === 4 ? ' row' : ''), where: ['local', 'hpc'].map(function (r, i) { return { tour: 'route-' + r, label: i ? 'The cluster' : 'This computer', title: self._whereTitle(r), icon: ic[i], on: self._route() === r ? 'true' : 'false', dis: run, pick: function () { self.setState({ route: r }); } }; }), chgOn: chg.length > 0, chg: chg.length + ' changed', chgO: this._bdOpener('changed', '', 'set-changed'),
     down: function () { self._bdHeld = self._host().now(); self._bdNext = null; }, up: function () { self._bdHeld = 0; var n = self._bdNext; self._bdNext = null; if (n) self._host().timer.set(function () { self._bdSet({ par: n }); }, 0); }, close: function () { self._bdClose(); } }, this._bdPopVals(B.pop, stages, chg)); }
 _bdPopVals(p, stages, chg) { var self = this, out = { popOn: !!p, pInfo: false, pChanged: false, pSteps: false, pProbs: false, pJob: false, pTitle: '', pStyle: '', pParas: [], pFacts: [], pLinks: [], pLinksOn: false, pRows: [], pG: [], pLocked: !!this._running(), pAll: function () {} }, W, vw, vh, q, st, g, x, y, below, R = this._rowsOf(); if (!p) return out;
   function fact(k, v, t) { return { k: k, v: v, tour: 'fact-' + (t || k) }; } function plain(t) { return { cls: 'kt-dp', segs: self._segs(t) }; } function kept(ids) { self._resetParams(ids); if (ids.length === chg.length) { self._bdSet({ pop: null }); self._refocus('#phase-settings'); } else self._refocus('.kt-bdpp button'); }
