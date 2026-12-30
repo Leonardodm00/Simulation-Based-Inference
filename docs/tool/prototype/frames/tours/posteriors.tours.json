@@ -117,7 +117,7 @@
      "text": "This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.",
      "open": {
       "phase": "settings",
-      "param": "node_candidates"
+      "param": "node_exclude_flagged"
      }
     }
    ]

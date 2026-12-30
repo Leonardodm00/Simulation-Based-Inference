@@ -48,7 +48,7 @@ TOURS = [
          st('panel-windows', 'The windows along the recording', 'Each window\'s median and interval for one parameter. Click a window to see it alone.', 'selectWin', 'selWin', EVAL),
          st('stage-foot-node', 'The node', 'A node is a group of windows taken as recordings of one parameter set. It starts as the whole well.', 'runNode', 'node', SET),
          st('panel-corr', 'Its structure', 'Which parameters move together in the posterior of the node.', open_=res('structure', 'guided')),
-         st('row-node', 'Another node', 'This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.', open_=dict(SET, param='node_candidates'))]},
+         st('row-node', 'Another node', 'This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.', open_=dict(SET, param='node_exclude_flagged'))]},
     {'id': 'regions', 'title': 'Leave a subregion out', 'minutes': 2, 'about': 'choose what the posterior is drawn from',
      'steps': [
          st('stage-foot-win', 'The windows first', 'There is something to choose from once the windows are cut.', 'runWin', 'win', SET),
