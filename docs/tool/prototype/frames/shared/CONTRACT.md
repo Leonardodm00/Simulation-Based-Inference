@@ -1242,7 +1242,7 @@ the canvas size is otherwise wrong; reported to the user.
 ## The general directives and the review of 2026-12-02 (D-240, the user) -- binding; they override everything above wherever they differ
 
 Read the user's words in D-240 of the decision log first. "All the directives that I say 'in general' apply to
-ALL the layouts": the rules GD below bind Processing, Dynamics, Network diagnostics, Posteriors and Embeddings
+ALL the layouts": the rules GD below bind Processing, Network diagnostics, Posteriors and Embeddings
 alike. The model builder (approved, D-235) is not a panel layout and is not changed; the front page takes V11.
 
 ### GD -- one kit, one set of principles
@@ -1302,9 +1302,9 @@ GD6 THE RUN CARD AND PANEL (the same everywhere there is something to compute). 
     grouped by step (GD4), and what will be run -- locally the Run button; on the HPC the job as text with
     Copy and "Load results" (V8.2's rules). Posteriors: windows of the span, posterior draws, the
     misspecification gate, summaries, the conditional distributions, the posterior predictive check (HPC
-    only: it needs the simulator); Processing, Dynamics, Diagnostics, Embeddings: their own steps.
+    only: it needs the simulator); Processing, Diagnostics, Embeddings: their own steps.
 GD7 CONFIGURATION. Everything chosen in a layout that feeds a computation is written to the project's
-    configuration file, in the layout's section (`processing`, `dynamics`, `diagnostics`, `inference`,
+    configuration file, in the layout's section (`processing`, `diagnostics`, `inference`,
     `embeddings`), under the key its parameter row names; the route only changes where the file is read.
     The rail's "Configuration" page shows that section as it stands (the file's path, the keys, the values,
     the ones that differ from the defaults marked), read-only, with Copy; it updates as a parameter changes.
@@ -1326,8 +1326,8 @@ GD9 COLOUR ONLY. Things are told apart by colour alone: no marker shapes, no das
     set checked numerically and its smallest differences reported); density and magnitude by one sequential
     ramp, signed quantities by the diverging ramp with a neutral midpoint. The name of the thing is in the
     legend and in the hover and focus text of every mark.
-GD10 DIMENSIONS. Any view of points or paths in a reduced space (PCA, the contrast plane, t-SNE, the
-    dynamics' space, and every field drawn over such a view: the witness, the null-referenced map, the
+GD10 DIMENSIONS. Any view of points or paths in a reduced space (PCA, the contrast plane, t-SNE,
+    and every field drawn over such a view: the witness, the null-referenced map, the
     density) is ONE kit component that shows 1, 2 or 3 dimensions, chosen by a control in the panel's head
     area ("1D 2D 3D"): 1D -- the distribution along the chosen axis (points as a strip, groups as
     densities), zoom and pan along it; 2D -- the plane, wheel zoom about the pointer, drag to pan, a dragged
@@ -1355,11 +1355,11 @@ GD11 NAMES. Parameters carry names, never bare indices: the kit holds ONE table 
 ### V12 -- Processing (`frames/processing/`), on the kit
 1. The regions' dots are slightly smaller (about four fifths of their present diameter), in the probe, the
    picker and the expanded view.
-2. A link "Neuronal dynamics" in the top bar and in the Analysis card opens `Dynamics.dc.html` (V13).
+2. [withdrawn 2026-12-30, D-344: the link to a layout that left the tool; the others are reached through the "Layouts" menu (U6)]
 3. Everything of V2, V5 and V8 that GD does not change stays; the statistics' and histograms' parameters
    (binning, smoothing, thresholds) move from the cards into their panels' parameters (GD4) and the Run panel.
 
-### V13 -- the Neuronal dynamics layout (`frames/dynamics/`, new: `Dynamics.dc.html`), on the kit
+### V13 -- the Neuronal dynamics layout (`frames/dynamics/`, new: `Dynamics.dc.html`), on the kit [history: the layout left the tool on 2026-12-30, D-344]
 Reached from Processing; it needs a recording with detected spikes. It shows the population's activity as a
 path in a reduced space. The method, stated in the information panels: with x_e(t) the smoothed firing rate
 of electrode e at time bin t (bin width and smoothing width are parameters; the chosen electrodes are
@@ -1442,7 +1442,7 @@ kit is extended ONCE, for every layout, and stays the only owner of markup and b
 3. `panel.companions`: popovers that stay open beside the picture while the panel is EXPANDED (the probe at
    the right, the regions list to its left); the expanded picture keeps the remaining width.
 4. Steps may be grouped (`steps[].group`, `stepGroups` with a name and optional links) so that the Run
-   card and panel show, for instance, "Preprocessing" and "Analysis" with a link "Neuronal dynamics".
+   card and panel show, for instance, "Preprocessing" and "Analysis" with a link to another layout.
 5. "more" options take a disabled state with its reason (a trace stage that does not exist yet).
 6. A drawn panel may declare a content height larger than its box and scroll inside itself (wheel, keys,
    a thin scrollbar of the kit), for stacks of rows (traces, statistics).
@@ -1596,7 +1596,7 @@ copied or traced).
    and drops the others (`own`, `docs`, ...). The provenance of what is not shown stays in the repository
    (each layout's README and `docs/tool/RESULTS_LAYOUTS_WHAT_TO_SHOW.md`), where it is kept current.
 
-## Neuronal dynamics reviewed (D-244, the user, 2026-12-02 16:17) -- binding; it overrides V13 wherever they differ
+## Neuronal dynamics reviewed (D-244, the user, 2026-12-02 16:17) [history: the layout left the tool on 2026-12-30, D-344; what it brought to the kit stays: `path.width`, `time.speeds`, `path.reveal`, `kit_probe.js`]
 
 1. The panel "The path" is named "Trajectories" everywhere (head, View list, presets, tours, information,
    legends: "trajectory, by time"). Its id may stay.
@@ -1658,8 +1658,8 @@ copied or traced).
     from the kit: `kit_stepper` is usable outside a kit layout).
 
 ### One look for all -- the audit
-An agent that built none of the frames compares ALL of them (front page, model builder, Processing, Neuronal
-dynamics, Network diagnostics, Posteriors, Embeddings, the loading screen) aspect by aspect and lists every
+An agent that built none of the frames compares ALL of them (front page, model builder, Processing,
+Network diagnostics, Posteriors, Embeddings, the loading screen) aspect by aspect and lists every
 difference that is not a difference of content. The orchestrator decides each one ONCE, writes it here, and
 it is fixed in the kit (or by bringing a frame onto the kit's parts), never layout by layout.
 
@@ -1725,8 +1725,7 @@ sources must change. The model builder and the front page take every rule that d
   "The cluster" where one of the two is chosen, "A job for the cluster" where a run or its state is named (until
   2026-12-29: "The HPC"; D7 of D-337); in a sentence "on the cluster"; "Example" for illustrative data; "Panels", "Presets", "View"; a content card is named for what
   it holds, never "Visualization"; a run has "steps", never "stages"; the builder's page is "Model builder";
-  two steps of two layouts never share a name unless they compute the same thing (Neuronal dynamics'
-  "Firing rates" becomes "Smoothed rates").
+  two steps of two layouts never share a name unless they compute the same thing.
 - U11b (2026-12-29; D-330, D-333, D-337). A layout with `views` has two views, Settings and Results. SETTINGS is the kit's board:
   one to four stages, each a lane of steps on one line with one button at its end; one main button for the page, the next thing to
   do. It shows names, values, units and buttons; what explains stands behind an info button. RESULTS is for looking: no sentence at
