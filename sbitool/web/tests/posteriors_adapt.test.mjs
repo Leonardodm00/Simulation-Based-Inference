@@ -14,8 +14,10 @@
  *   mode "own"       a subregion left out of ONE recording (blocks E2, G4): `subject` with every record of its own, `other` with a
  *                    list; the frame's tools press, the server writes, the stage runs again. `leave`: the index of the subregion
  *   mode "first"     the first stage of a project in which nothing has run, from its button
+ *   mode "notice"    a tool of Results whose write the server refuses (kit item 33): the value put back, the notice, Close
  *   mode "span"      the tool "Use the time shown as the span"
- *   mode "empty"     every subregion left out: what the page says before the run, and what the run answers
+ *   mode "empty"     every subregion left out: the Problem before the run, the stage it stands at, its fix taken
+ *   mode "refused"   the stage run although no record tells that nothing is left: what the run answers
  *   mode "cluster"   the job of `steps` written, its folder told to the caller, who runs it (`hold`/job, `hold`/job-done), loaded
  *   mode "record"    what the page holds after a whole run, for posteriors_kit_check.mjs
  * One PASS or FAIL line per check. Pure ASCII, LF only. */
@@ -88,7 +90,7 @@ function told(R) {
 if (cfg.mode === 'values') {
   const D = host.data, o = { errors: host.errors, steps: c._L().steps.map(function (s) { return { id: s.id, name: s.name, needs: s.needs, unavailable: c._unav(s.id) }; }), rows: c._L().params.map(function (q) { return { id: q.id, key: q.key, name: q.name, range: q.range, default: q.default }; }), waiting: {}, results: whole(told(c._results())),
     data: {}, choice: D.host.choice, answers: D.host.answers, state: {}, legends: {}, hits: {}, held: c._stageState(c._stage('ppc')), why: c._L().views.stages.reduce(function (r, g) { r[g.id] = c._stageWhy(g, c._stagePlan(g), c._problems()); return r; }, {}), T: c._time().T, marks: c._L().time.marks(c._S()).length, problems: c._problems().map(function (q) { return [q.severity, q.name, q.line, q.fixes.length]; }) };
-  ['model', 'M', 'W', 'window_s', 'n_sub', 'batch_rows', 'gate', 'subject', 'subjects', 'T', 'localWhy', 'probe'].forEach(function (k) { o.data[k] = whole(D[k]); });
+  ['model', 'M', 'W', 'window_s', 'n_sub', 'batch_rows', 'gate', 'subject', 'subjects', 'T', 'localWhy', 'probe', 'probeWhy'].forEach(function (k) { o.data[k] = whole(D[k]); });
   Object.keys(host.records[KEY] || {}).forEach(function (s) { o.waiting[s] = Object.keys(host.records[KEY][s].waiting); });
   c.setState({ layer: 'author' }); F.render(c);
   panels().forEach(function (p) { const q = shown(p); o.state[p.id] = [q.drawn, q.none, q.status, q.says, q.info]; o.legends[p.id] = q.none ? [] : c._legendOf(p.id).map(function (g) { return g.name; }); o.hits[p.id] = (c._hits[p.id] || []).map(function (h) { return h.id; }); });
@@ -170,7 +172,7 @@ if (cfg.mode === 'own') {
   await check('another recording has its own', async function () {
     c.setState({ subj: cfg.other }); await rested(); await settled(); await until(function () { return !!c._results().windows; }, 'its windows'); o.other = { list: out_().slice(), states: st(cfg.other), probe: host.data.probe };
     const q = c._results().windows.subregions[0]; c._P('strip').click('r1', c._kitApi(), {}); F.render(c); assert.ok(!tool('strip', 'put-back').dis, 'S1 is left out there'); tool('strip', 'put-back').run(); await settled(); o.other.after = out_().slice(); o.other.center = q.center; o.file2 = await stored(KEYL);
-    c.setState({ subj: KEY }); await rested(); await settled(); o.back = out_().slice(); return JSON.stringify(o.file2);
+    c.setState({ subj: KEY }); await rested(); await settled(); o.back = out_().slice(); o.backProbe = host.data.probe; return JSON.stringify(o.file2);
   });
   await check('put back', async function () {
     await until(function () { return !!c._results().windows; }, 'its windows'); c._P('strip').click('r' + (cfg.leave + 1), c._kitApi(), {}); F.render(c); tool('subs', 'put-back').run(); await settled(); o.file3 = await stored(KEYL); assert.deepEqual(out_(), []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); return 'its list is empty'; });
@@ -189,8 +191,20 @@ if (cfg.mode === 'span') await check('the time shown as the span', async functio
 });
 
 if (cfg.mode === 'empty') await check('every subregion left out', async function () {
-  const all = c._results().windows.subregions.map(function (q) { return q.center; }), o = {}; c.kitSetPhase('settings'); c._setParam('left_out_here', all); await settled();
-  o.before = c._problems().map(function (q) { return [q.severity, q.name]; }); c._runStage('win'); await rested(); await settled(); o.fail = c._st().runFail; o.states = st(); o.has = !!c._results().windows; writeFileSync(cfg.out, JSON.stringify(o)); return JSON.stringify(o.fail);
+  const NAME = 'No subregion is left', all = c._results().windows.subregions.map(function (q) { return q.center; }), o = { at: {}, tags: {} }; c.kitSetPhase('settings'); c._setParam('left_out_here', all); await settled();
+  const found = function () { return c._problems().filter(function (q) { return q.name === NAME; }); }, p = found()[0]; assert.ok(p, JSON.stringify(c._problems().map(function (q) { return q.name; })));
+  c._L().views.stages.forEach(function (g) { o.at[g.id] = c._stageProbs(g, c._problems()).filter(function (q) { return q.severity === 'refuse'; }).map(function (q) { return q.name; }); });
+  o.problem = { line: p.line, what: p.what, step: p.step, cause: p.cause, severity: p.severity }; o.why = c._stageWhy(c._stage('win'), c._stagePlan(c._stage('win')), c._problems()); c._runStage('win'); o.ran = !!c._running();
+  assert.deepEqual(p.fixes[0].patch, { left_out_here: [] }); c._setParam('left_out_here', p.fixes[0].patch.left_out_here); await settled(); o.after = [found().length, st().windows, await stored(KEYL)]; writeFileSync(cfg.out, JSON.stringify(o)); return p.line + ' -> ' + p.fixes[0].label;
+});
+
+if (cfg.mode === 'refused') await check('nothing left, known at the run alone', async function () {
+  c.kitSetPhase('settings'); F.render(c); assert.ok(!c._problems().some(function (q) { return q.name === 'No subregion is left'; })); c._runStage('win'); assert.ok(c._running()); await rested(); await settled(); writeFileSync(cfg.out, JSON.stringify({ fail: c._st().runFail, has: !!c._results().windows })); return JSON.stringify(c._st().runFail);
+});
+
+if (cfg.mode === 'notice') await check('a refused write of a tool', async function () {
+  c.kitSetPhase('results', { preset: 'regions' }); c._P('strip').click('r1', c._kitApi(), {}); F.render(c); tool('strip', 'leave-out').run(); const at = out_().slice(); await settled(); await sleep(30);
+  let v = F.render(c); const o = { at: at, back: out_().slice(), file: await stored(KEYL), shown: v.rendered.has('refused-bar'), text: v.v.barText, go: v.v.barGo, phase: c._phase() }; v.v.barGoTo(); v = F.render(c); o.closed = !v.rendered.has('refused-bar'); writeFileSync(cfg.out, JSON.stringify(o)); return o.text;
 });
 
 if (cfg.mode === 'cluster') await check('a stage for the cluster', async function () {

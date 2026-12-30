@@ -68,7 +68,8 @@ async function run() {
   await click(T('preset-ensemble')); await sleep(400); await shot('ensemble');
   await click(T('preset-predictive')); await sleep(300); S.ppc = await status('ppc'); await shot('predictive'); await click(T('preset-verdict')); await sleep(300);
   // ---- a reload keeps the view and the results
-  S.before = await at(); await page.reload({ waitUntil: 'load' }); await ready(); await has(REC.concat(NODE)); S.reloaded = Object.assign(await ev(look), { at: await at(), withs: await withs() });
+  const mains = async function () { await d.toView('settings'); await sleep(300); const m = await ev(function () { return Array.from(document.querySelectorAll('.kt-bdgo.main')).map(function (b) { return [b.closest('[data-tour^="stage-foot-"]').getAttribute('data-tour').replace('stage-foot-', ''), b.textContent.trim()]; }); }); await d.toView('results'); return m; };
+  S.looked = await mains(); S.before = await at(); await page.reload({ waitUntil: 'load' }); await ready(); await has(REC.concat(NODE)); S.reloaded = Object.assign(await ev(look), { at: await at(), withs: await withs(), main: await mains() });
   // ---- the time of a step, asked for in the stage's list of steps: a line, no record
   await d.toView('settings'); await click(T('stage-steps-node')); await sleep(200);
   for (const s of ['ccorr', 'cond']) { await click(T('step-act-' + s + '-estimate')); await until(function (q) { const a = __app.shell.host().data.host.actions['cost_' + q]; return !a.running && (a.value || a.problem); }, 'the estimate of ' + s, 60000, s); await sleep(200); }
@@ -97,6 +98,9 @@ async function run() {
   await quiet(); await ev(function () { __app.shell.host().kit.select([], 'set'); }); await d.toView('settings'); await click(T('route-local'));
   // ---- the time shown as the span, by the tool under the windows fed
   await d.toView('results'); await click(T('preset-regions')); await ev(function () { const h = __app.shell.host(), t = h.kit.state().results.windows.tw; h.kit.setTime(0, t + 0.01); }); await sleep(300); await click(T('tool-strip-span')); await settled({ windows: 'stale', draws: 'stale' }, 'the span changed', SUBJ); S.span = (await ev(look)).params; await shot('span');
+  S.later = await ev(function () { const h = __app.shell.host(), t = h.kit.state().results.windows.tw, a = Math.round(100 * (t + 0.1)) / 100, b = Math.round(100 * (2 * t + 0.2)) / 100; h.kit.setTime(a, b); return { asked: [a, b] }; }); await sleep(300); await click(T('tool-strip-span')); await until(function (b) { const h = __app.shell.host(); return h.stored['inference.span.end_s'] === b && !h._queue.size && !h._sending; }, 'the later span', 15000, S.later.asked[1]); await sleep(300);
+  S.later.params = (await ev(look)).params; S.later.notice = await text(T('refused-bar')); await shot('later'); if (S.later.notice) { await click(T('bar-close')); await sleep(200); S.later.closed = await text(T('refused-bar')) === null; }
+  await ev(function () { const h = __app.shell.host(), t = h.kit.state().results.windows.tw; h.kit.setTime(0, t + 0.01); }); await sleep(300); if (!await ev(function (s) { const e = document.querySelector(s); return e.disabled || e.getAttribute('aria-disabled') === 'true'; }, T('tool-strip-span'))) await click(T('tool-strip-span')); await until(function (b) { const h = __app.shell.host(); return h.stored['inference.span.end_s'] === b && !h._queue.size && !h._sending; }, 'the span as before', 15000, S.span.span_b);
   // ---- pictures exported, from the records
   S.picture = await ev(async function (u) {
     const all = await __app.shell.panels({ subject: u.rec }), a = __app.shell.api, sent = {}, api = Object.assign({}, a, { newUpload: async function () { return 'none'; }, putUpload: async function (id, name, blob, drawn) { const m = await createImageBitmap(blob); sent[name] = { w: m.width, h: m.height, bytes: blob.size, drawn: drawn }; } });

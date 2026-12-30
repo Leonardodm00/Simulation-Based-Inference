@@ -12,11 +12,13 @@
  * its index; `summaries`, `local` and `gate` are rows of the windows their own record was made from, so without that record their
  * windows have no name and the layout says what is missing. The embeddings and the draws are never asked for: nothing draws them.
  *
- * THE PROBE (kit.data.probe: each electrode's row and column, for the panel Subregions): no record of this layout holds places.
- * They are those of Processing's Detection, when it has a record of the recording (its `grid`, sbitool/panels.py grid). Without
- * one, a recording whose file gives its grid (width, first index) has its electrodes placed by it, row and column the quotient
- * and the rest of (e - first index) / width, as panels.grid does; the electrodes known are then those that the record `windows`
- * names: the members of its subregions and those excluded. Otherwise the probe is null and the panel says that it is missing.
+ * THE PROBE (kit.data.probe: each electrode's row and column, for the panel Subregions) is the one of the record `windows`
+ * (block E7: `probe`, sbitool/panels.py grid of every electrode of the recording), its map of cells listed; when that is null
+ * its reason, `probe_why_none`, stands in kit.data.probeWhy. A record made before that block has neither. Its places are then
+ * those of Processing's Detection, when it has a record of the recording (its `grid`, the same function's); without one, a
+ * recording whose file gives its grid (width, first index) has its electrodes placed by it, row and column the quotient and the
+ * rest of (e - first index) / width, as panels.grid does, and the electrodes known are those that the record names: the members
+ * of its subregions and those excluded. Otherwise the probe is null and the panel says that it is missing.
  *
  * LEFT OUT OF THE POSTERIOR: `left_out_here` is L_r, the list of THIS recording r (block E2; host/kit_host.js, perRecording).
  *
@@ -37,11 +39,15 @@ var kitAdapt = (function () {
   function gateOf(man) { var g = man && man.gate; return g ? { alpha: g.alpha, n_null: given(g.n_null), n_rank: given(g.n_rank), level: given(g.level) } : null; }
 
   // ---- the probe
-  function detected(grid) { return grid ? { rows: grid.rows, cols: grid.cols, list: Object.keys(grid.cell).map(function (e) { return { id: +e, row: grid.cell[e][0], col: grid.cell[e][1] }; }) } : null; }
+  function listed(grid) { return grid ? { rows: grid.rows, cols: grid.cols, list: Object.keys(grid.cell).map(function (e) { return { id: +e, row: grid.cell[e][0], col: grid.cell[e][1] }; }) } : null; }
   // lattice: {width, base}, the grid that the recording's own file gives; s: the summary of the record `windows`
   function placed(lattice, s) { var ids = [].concat.apply(s.excluded || [], (s.subregions || []).map(function (q) { return q.members; })).sort(function (a, b) { return a - b; });
     if (!ids.length || ids[0] < lattice.base) return null;
     var list = ids.map(function (e) { var i = e - lattice.base; return { id: e, row: Math.floor(i / lattice.width), col: i % lattice.width }; }); return { rows: 1 + list[list.length - 1].row, cols: lattice.width, list: list }; }
+
+  // the probe as the record `windows` tells it, kept for its recording; nothing where neither it nor the file's grid does
+  function told(D, subj, s) { var q = 'probe' in s ? { probe: listed(s.probe), why: given(s.probe_why_none) } : D.lattice ? { probe: placed(D.lattice, s), why: null } : null;
+    if (q) { (D.probes = D.probes || {})[subj] = q; D.probe = q.probe; D.probeWhy = q.why; } }
 
   // ---- the records
   // the partition before any removal; without a state (a record made before block E2) the layout says that it is missing
@@ -100,15 +106,15 @@ var kitAdapt = (function () {
       pick: function (c) { return c.answers[3].spec; } },
     extra: [['processing', 'metadata', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }], ['posteriors', 'problems', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }],
       { record: ['processing', 'det'], arrays: [], subject: function (c) { return isNode(c.subj) ? null : c.subj; } }],
-    data: function (project, extra, c) { var man = c.model && c.model.manifest, x = man && man.extraction, rec = extra[0] && extra[0].recording, own = rec && rec.grid, probe = extra[2] ? detected(extra[2].summary.grid) : null, no = (extra[1] || []).filter(function (q) { return q.name === NO_LOCAL; })[0];
+    data: function (project, extra, c) { var man = c.model && c.model.manifest, x = man && man.extraction, rec = extra[0] && extra[0].recording, own = rec && rec.grid, probe = extra[2] ? listed(extra[2].summary.grid) : null, told = (c.data && c.data.probes || {})[c.subj], no = (extra[1] || []).filter(function (q) { return q.name === NO_LOCAL; })[0];
       return { model: model(man), M: man ? given(man.M) : null, W: man ? given(man.W) : null, window_s: x && man.W ? man.W * x.w_size_s : null, n_sub: x ? given(x.n_subsets) : null, batch_rows: man && man.sample ? given(man.sample.batch_rows) : null, gate: gateOf(man),
         subject: c.recordings.length ? c.recordings[0].subject : null, subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }).concat(isNode(c.subj) ? [{ id: c.subj, name: c.answers[3].name, batch: '' }] : []),   // the kit shows no subject that is not listed
-        lattice: !probe && own ? { width: own[0], base: own[1] } : null, probe: probe || (own && c.data && c.data.probeOf === c.subj ? c.data.probe : null),
+        lattice: !probe && own ? { width: own[0], base: own[1] } : null, probe: told ? told.probe : probe, probeWhy: told ? told.why : null,   // told: by the record of the windows, for each recording
         T: rec ? given(rec.duration_s) : null, localWhy: no ? no.line + '. ' + no.what : null }; },
     arrays: { windows: ['subregion', 'window_idx', 't_start_s', 'x', 'trace'], draws: ['subregion', 'window_idx', 't_start_s', 'mix_sd'], gate: ['gate_T', 'gate_p', 'gate_flag', 'T_null'],
       summaries: ['q05', 'q50', 'q95', 'mix_counts', 'mix_q05', 'mix_q50', 'mix_q95', 'member_q05', 'member_q50', 'member_q95', 'member_spread'], local: ['alpha_grid', 'curves', 'lo', 'hi', 'p_value', 'inside'], node: ['best_u'], sample: [],
       structure: ['q05', 'q50', 'q95', 'sd', 'contraction', 'counts', 'mix_counts', 'mix_q05', 'mix_q50', 'mix_q95', 'lim', 'pair_hist', 'r', 'order_contraction', 'order_angular', 'lambda', 'V', 'prior_var'], cond: ['grid', 'one', 'two', 'u_star', 'narrow_one', 'narrow_two'], ccorr: ['Rc'] },
-    result: function (step, record, arrays, results, c) { var D = c && c.data; if (step === 'windows' && D && D.lattice) { D.probe = placed(D.lattice, record.summary); D.probeOf = c.subj; }
+    result: function (step, record, arrays, results, c) { var D = c && c.data; if (step === 'windows' && D) told(D, c.subj, record.summary);
       return Object.assign(MAKE[step](record.summary, arrays, record, results || {}), { digest: record.digest }); },
     live: { parts_sample: parts('sample', 'node'), parts_ccorr: parts('ccorr', 'sample') },
     actions: actions };

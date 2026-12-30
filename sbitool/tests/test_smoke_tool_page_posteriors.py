@@ -530,6 +530,13 @@ def _recording(prj, subject):
     return session.Session(TP.ctx().model, e["path"], e["adapter"], e["options"])._recording
 
 
+def _again(prj, without, **more):
+    """The record `windows` written again, its summary without the fields `without` and with `more`."""
+    r = R.read(prj, "posteriors", SUBJ, "windows")
+    summary = dict({k: x for k, x in r["summary"].items() if k not in without}, **more)
+    R.write(prj, "posteriors", SUBJ, "windows", r["arrays"], summary, r["params"], r["inputs"], r["needs"], "local", r["timing"])
+
+
 def test_t101i_regions():
     """Blocks E2 and G4: the regions and the windows that are fed, and what is left out of ONE recording."""
     _need()
@@ -560,6 +567,7 @@ def test_t101i_regions():
     theirs = PN.grid(_recording(prj, OTHER))["cell"]
     assert _ids(q["probe"]) == {e: theirs[e] for e in _ids(q["probe"])} and set(_ids(q["probe"])) >= {
         e for x in PO.read(prj, OTHER, "windows")["summary"]["subregions"] for e in x["members"]}, q["probe"]
+    assert _ids(o["backProbe"]) == {int(e): list(x) for e, x in PN.grid(_recording(prj, SUBJ))["cell"].items()}, o["backProbe"]
     assert o["file2"].get(SUBJ) == [cen[1]] == o["back"] and not o["file2"].get(OTHER), o["file2"]
     assert not (o["file3"] or {}).get(SUBJ), o["file3"]
     # discarded in Processing and excluded electrodes: Processing's, in the record and on the page; the index is that of before
@@ -569,25 +577,33 @@ def test_t101i_regions():
     v, _g = _node(disc, "values")
     W = v["results"]["windows"]
     assert [x["state"] for x in W["subregions"]] == ["discarded", "fed"] and {x["c"] for x in W["win"]} == {1} and "1 discarded in Processing" in v["legends"]["subs"], v["legends"]
-    # the probe: without Detection's record the file's own grid, on the electrodes that the record names; with it every electrode;
-    # both are panels.grid's
+    # the probe, three ways, each panels.grid's: of the record; of a record made before block E7 without Detection's (the file's own
+    # grid, on the electrodes that the record names); of such a record with Detection's
     grid = PN.grid(_recording(prj, SUBJ))
+    every = {int(e): list(c) for e, c in grid["cell"].items()}
     known = sorted({e for x in s0["subregions"] for e in x["members"]} | set(s0["excluded"]))
+    assert set(known) < set(every), "no electrode outside the subregions: the three ways are not told apart"
     P = v["data"]["probe"]
-    assert _ids(P) == {e: grid["cell"][e] for e in known} and P["cols"] == grid["cols"] and P["rows"] == 1 + max(grid["cell"][e][0] for e in known), (P, grid)
+    assert _ids(P) == every and (P["rows"], P["cols"]) == (grid["rows"], grid["cols"]) and v["data"]["probeWhy"] is None, (P, grid)
+    assert v["state"]["subs"][0] and sorted(v["hits"]["subs"]) == sorted("e%d" % e for e in every), v["hits"]["subs"]
+    _again(disc, ("probe", "probe_why_none"))
+    v, _g = _node(disc, "values")
+    P = v["data"]["probe"]
+    assert _ids(P) == {e: every[e] for e in known} and P["cols"] == grid["cols"] and P["rows"] == 1 + max(every[e][0] for e in known), (P, grid)
     assert v["state"]["subs"][0] and sorted(v["hits"]["subs"]) == sorted("e%d" % e for e in known), v["hits"]["subs"]
     from sbitool import processing as PR
     for step in ("filt", "ref", "det"):
         PR.run(disc, SUBJ, step)
     v, _g = _node(disc, "values")
     P = v["data"]["probe"]
-    assert _ids(P) == {int(e): list(c) for e, c in grid["cell"].items()} and (P["rows"], P["cols"]) == (grid["rows"], grid["cols"]), (P, grid)
+    assert _ids(P) == every and (P["rows"], P["cols"]) == (grid["rows"], grid["cols"]), (P, grid)
+    # no place on a grid: the record says why, and that is what the page holds, also beside a record of Detection
+    _again(disc, (), probe=None, probe_why_none="its positions are not a lattice")
+    v, _g = _node(disc, "values")
+    assert (v["data"]["probe"], v["data"]["probeWhy"]) == (None, "its positions are not a lattice") and not v["state"]["subs"][0] and "the probe" in v["state"]["subs"][1] and v["state"]["strip"][0], v["state"]["subs"]
     # a record of before block E2: no state, no count of the span: the two panels are empty and say what is missing
     old = _done("t101i2")
-    r = R.read(old, "posteriors", SUBJ, "windows")
-    summary = {k: x for k, x in r["summary"].items() if k not in ("n_span", "excluded")}
-    summary["subregions"] = [{k: x[k] for k in ("index", "center", "members")} for x in summary["subregions"]]
-    R.write(old, "posteriors", SUBJ, "windows", r["arrays"], summary, r["params"], r["inputs"], r["needs"], "local", r["timing"])
+    _again(old, ("n_span", "excluded", "probe", "probe_why_none"), subregions=[{k: x[k] for k in ("index", "center", "members")} for x in s0["subregions"]])
     v, _g = _node(old, "values")
     assert all(not v["state"][p][0] and "the subregions" in v["state"][p][1] for p in ("subs", "strip")) and v["state"]["window1"][0], v["state"]
     # the time shown as the span: both ends in the file
@@ -595,18 +611,26 @@ def test_t101i_regions():
     v, _g = _node(span, "span")
     assert v["file"] == [None if v["a"] == 0 and v["file"][0] is None else 0, v["b"]] and abs(v["b"] - (v["tw"] + 0.01)) <= 0.005 and v["again"], v
     assert v["states"]["windows"] == v["states"]["draws"] == "stale", v["states"]
-    # nothing left: the engine's `problems` does not foresee it (reported, block G4), so the run answers, in the engine's words
+    # a tool's write that the server refuses (here by a value put in its way): the last list back, a notice in Results until closed
+    noted, put = _done("t101i6"), T.set_value
+
+    def refuses(prj_, k, v, *a, **kw):
+        return put(prj_, k, {SUBJ: [-1]} if k == key and isinstance(v, dict) else [-1] if k == key else v, *a, **kw)
+    v, _g = _node(noted, "notice", patches=(mock.patch.object(T, "set_value", refuses),))
+    assert (v["at"], v["back"]) == ([cen[0]], []) and not (v["file"] or {}).get(SUBJ) and v["shown"] and v["go"] == "Close" and v["closed"] and v["phase"] == "results" and v["text"].startswith("Configuration: ") and key in v["text"], v
+    # nothing left: foreseen, at the stage Regions and windows alone, with the engine's words; its fix puts the subregions back
     none = _done("t101i4")
     v, _g = _node(none, "empty")
-    try:
-        PO.run(none, SUBJ, "windows")
-        raise AssertionError("the engine accepted no subregion")
-    except PO.PosteriorsRefused as exc:
-        want = exc.line
-    foreseen = [q for q in PO.problems(none, SUBJ) if q["name"] == "No subregion is left"]
-    assert bool(foreseen) == (["refuse", "No subregion is left"] in v["before"]), (foreseen, v["before"])
-    assert foreseen or want in json.dumps(v["fail"]), (want, v["fail"])
-    print("[T101i] %s; every subregion left out: %s" % ("; ".join(ln.split("posteriors/", 1)[1] for ln in lines), "foreseen" if foreseen else "refused at the run: " + want))
+    want, = [q for q in PO.problems(none, SUBJ, {key: {SUBJ: cen}}) if q["name"] == "No subregion is left"]
+    assert v["problem"] == {"line": want["line"], "what": want["what"], "step": "windows", "cause": "left_out_here", "severity": "refuse"} and want["key"] == key, (v["problem"], want)
+    assert v["at"]["win"] == ["No subregion is left"] and all("No subregion is left" not in v["at"][g] for g in ("eval", "node", "ppc")), v["at"]
+    assert v["why"].startswith("A problem prevents the run") and v["ran"] is False and v["after"][:2] == [0, "done"] and not (v["after"][2] or {}).get(SUBJ), v
+    # where no record tells the partition the run answers, in the same words
+    blind = _bare("t101i5")
+    T.set_value(blind, key, {SUBJ: cen})
+    v, _g = _node(blind, "refused")
+    assert want["line"] in json.dumps(v["fail"]) and not v["has"], v
+    print("[T101i] %s; every subregion left out: foreseen (%s)" % ("; ".join(ln.split("posteriors/", 1)[1] for ln in lines), want["line"]))
 
 
 # ------------------------------------------------------------------ T101j
@@ -798,7 +822,9 @@ def test_t101g_browser():
     # after a reload: the same view, the results, what each stage was computed with
     q = s["reloaded"]
     assert q["at"] == s["before"] == {"hash": "#/posteriors/results", "view": "results"} and q["digests"] == g["digests"] and q["choice"] == WELL and q["rc"] == g["rc"], (q["at"], s["before"])
-    assert all("omputed" in x and "on this computer" in x for x in q["withs"][:3]), q["withs"]
+    assert all(re.search(r"Computed today at \d\d:\d\d, on this computer", x) for x in q["withs"][:3]) and q["withs"] == g["withs"], (q["withs"], g["withs"])
+    # what was looked at before the reload is not offered again: no stage's filled button is 'Open the results'
+    assert s["looked"] == s["reloaded"]["main"] and "Open the results" not in [x[1] for x in q["main"]], (s["looked"], q["main"])
     # the estimate: a line, no record, the other steps' lines untouched
     c = s["cost"]
     assert c["value"]["problem"] is None and c["value"]["value"]["seconds"] > 0 and "Expected on this computer: about" in c["line"] and "Expected" not in c["other"], c
@@ -824,6 +850,13 @@ def test_t101g_browser():
     # a tour step's target is on the page when the tour stands on it
     assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in cfg["tours"]] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]
     assert s["span"]["span_a"] == 0 and 0 < s["span"]["span_b"] < g["T"], s["span"]
+    # a later stretch, past the span's present end: taken whole; or, while the frame's tool writes the start before the end, its start
+    # refused with the notice of it (block G4b's report; the frame's to mend)
+    q = s["later"]
+    whole = [q["params"]["span_a"], q["params"]["span_b"]] == q["asked"]
+    assert (whole and not q["notice"]) or (q["notice"] and "is not after the start" in q["notice"] and q["closed"] and q["params"]["span_a"] == 0), q
+    if not whole:
+        print("[T101g] KNOWN GAP (the frame's): the time shown %s, taken as the span, gave %s: %s" % (q["asked"], [q["params"]["span_a"], q["params"]["span_b"]], q["notice"]))
     x = s["picture"]
     assert {q["id"] for q in x["panels"]} >= {"subs", "strip", "misspec", "windows"} and x["missing"] == [] and set(x["sent"]) == {"misspec", "windows", "pairs", "cond"}, x
     assert all(v["w"] == 1920 and v["bytes"] > 5000 for v in x["sent"].values()), x["sent"]
