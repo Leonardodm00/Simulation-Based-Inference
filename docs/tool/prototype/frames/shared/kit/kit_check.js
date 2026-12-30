@@ -685,7 +685,7 @@ function parts(F) { const need = F.need, X = partsEnv(), doc = X.doc, N = JSON.p
   const root = doc.createElement('div'); X.kitApplySettings(root, { palette: 'teal', motion: false }); doc.body.appendChild(root);
   need(/\bkt-tokens\b/.test(root.className) && /\bpal-teal\b/.test(root.className) && /\bkt-calm\b/.test(root.className), 'parts: kitApplySettings puts the tokens, the palette and Motion off on the root');
   // U11: names.json holds the Layouts menu and the states' names; the kit reads them (in the parts and in the frame)
-  need(Array.isArray(N.layouts) && N.layouts.length === 5 && N.states && Object.keys(N.states).length === 8, 'U11: names.json holds the six Layouts and the eight states');
+  need(Array.isArray(N.layouts) && N.layouts.length === 5 && N.states && Object.keys(N.states).length === 8, 'U11: names.json holds the five Layouts and the eight states');
   need(JSON.stringify(X.KIT_LAYOUTS) === JSON.stringify(N.layouts) && Object.keys(N.states).every(k => X.KIT_STATES[k].name === N.states[k]), 'U11: kit_parts.js reads names.json');
   const c = F.mk({}); F.render(c); c.renderVals().layToggle(); const v = c.renderVals();
   need(v.layItems.map(q => q.label).join() === N.layouts.map(q => q.name).join() && v.layItems.map(q => q.href).join() === N.layouts.map(q => q.file).join(), 'U11: the frame\'s Layouts menu is names.json\'s');
