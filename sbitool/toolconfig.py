@@ -96,8 +96,8 @@ SECTIONS = ("processing", "diagnostics", "inference", "embeddings")
 # sections of layouts that left the tool (D-344): a file or a saved selection written before may
 # still name one; it is ignored when read and not written back
 RETIRED_SECTIONS = ("dynamics",)
-LAYOUT_OF_SECTION = {"processing": "processing", "diagnostics": "diagnostics", "inference": "posteriors",
-                     "embeddings": "embeddings"}
+LAYOUT_OF_SECTION = {"processing": "processing", "diagnostics": "diagnostics",
+                     "inference": "posteriors", "embeddings": "embeddings"}
 BY_RECORDING = "by_recording"        # {subject: sorted distinct electrode ids} (block E1)
 KINDS = ("int", "float", "bool", "choice", "ids", BY_RECORDING)
 EXCLUDED = "processing.excluded_electrodes"     # left out in every recording of the project
