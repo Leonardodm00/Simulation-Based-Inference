@@ -1,0 +1,171 @@
+{
+ "frame": "/home/claude/work/frames_d232/emb/Embeddings.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 500
+  },
+  {
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "culture_01"
+   },
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "click": "tour:run-load",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "click": "tour:run-cmp",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "name": "whole-settings",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "name": "whole-space",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-space",
+   "wait": 1200
+  },
+  {
+   "name": "whole-witness",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-witness",
+   "wait": 1000
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 800
+  },
+  {
+   "name": "whole-overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('path','sub','all')",
+   "wait": 600
+  },
+  {
+   "set": {
+    "target": "tour:subject-chooser",
+    "value": "culture_02"
+   },
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "click": "tour:run-load",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "click": "tour:run-cmp",
+   "waitMax": 120000,
+   "wait": 1500
+  },
+  {
+   "name": "discard-settings",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 500
+  },
+  {
+   "name": "discard-space",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-space",
+   "wait": 1200
+  },
+  {
+   "name": "discard-witness",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-witness",
+   "wait": 1000
+  },
+  {
+   "click": "tour:preset-overview",
+   "wait": 800
+  },
+  {
+   "name": "discard-overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.kitSetView('path','sub','all')",
+   "wait": 600
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetView('path','sub',0);return 1})()",
+   "wait": 500
+  },
+  {
+   "name": "discard-more",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-path",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "discard-info-path",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-path",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "discard-info-map",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-map",
+   "wait": 300
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "discard-info-card",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:explain-card-mapview",
+   "wait": 400
+  }
+ ]
+}

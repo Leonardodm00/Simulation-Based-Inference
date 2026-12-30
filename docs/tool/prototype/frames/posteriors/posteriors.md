@@ -22,13 +22,13 @@ Check the regions and the windows, evaluate them, then ask for the posterior of 
 1. **Two views.** Settings is where every parameter is chosen and a run is started. Results is for looking. Nothing switches by itself.
 2. **Four stages.** First the windows, then what each says, then a group of them together. The predictive check is not available yet.
 3. **Cut the windows.** The filled button is always the next thing to do. This one runs no network.
-4. **Check the subregions.** The outline of an electrode says whether its subregion is fed to the networks. One was discarded in Processing.
+4. **Check the subregions.** The outline of an electrode says whether its subregion is fed to the networks. A subregion discarded in Processing is drawn faint.
 5. **Check the windows.** The bands are the windows that will be used, between the two limits of the span.
 6. **Go on.** When they are right, go on to the evaluation.
 7. **Evaluate.** It checks the windows, then draws the posterior of each.
 8. **The check comes first.** The bars are the statistic of simulated windows, the dots under them this recording's windows. Read it before any posterior.
 9. **The windows along the recording.** Each window's median and interval for one parameter. Click a window to see it alone.
-10. **The node.** A node is a group of windows taken as recordings of one parameter set. It starts as the whole well.
+10. **The node.** A node is a group of windows taken as recordings of one parameter set. It starts as the whole well, unless the project names another level.
 11. **Its structure.** Which parameters move together in the posterior of the node.
 12. **Another node.** This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.
 

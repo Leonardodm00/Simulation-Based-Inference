@@ -2,7 +2,8 @@
 sc_walk.json (the screens of the report, 1440 x 900) and sc_<layer>.json (every layer at the three sizes, in both views:
 Settings with nothing run, changed, with a problem, while a stage runs and after each stage; Results with nothing computed,
 on the space, on the witness and the other presets; the popovers, the rail's pages, the examples, the other recording);
-sc_colours.json (the four palettes, both views) and sc_tours.json (every tour, step by step).
+sc_colours.json (the four palettes, both views) and sc_tours.json (every tour, step by step); sc_aside_<palette>.json
+(block V4b: a recording with a subregion discarded and one without).
 Usage: python3 make_scenarios.py [frame [folder]]; then, in the render tool's folder,
 flock /tmp/heavy.lock node render.js <folder>/sc_walk.json --out <out>/walk"""
 import json
@@ -106,6 +107,16 @@ def pals(name):
 
 write('colours', SIZES, {'layer': 'standard'}, [S('set-rest')] + pals('set-rest') + [run('load', 'set-ran-load')] + pals('set-ran-load') + [{'click': 'tour:open-results-load', 'wait': 800}] + pals('space')
       + [view('settings'), run('cmp', 'set-ran-cmp')] + pals('set-ran-cmp') + [{'click': 'tour:open-results-cmp', 'wait': 800}] + pals('witness') + [{'click': 'tour:preset-overview', 'wait': 800}] + pals('overview'))
+# what Processing has set aside (block V4b): the whole recording, then the one with a discard; Settings, both stages' presets, the path
+def aside(tag, rec):
+    return [{'set': {'target': 'tour:subject-chooser', 'value': rec}, 'wait': 500}, view('settings'), run('load'), run('cmp'), S(tag + '-settings'), view('results'),
+            S(tag + '-space', click='tour:preset-space', wait=1200), S(tag + '-witness', click='tour:preset-witness', wait=1000), {'click': 'tour:preset-overview', 'wait': 800},
+            S(tag + '-overview', eval="%s.kitSetView('path','sub','all')" % I, wait=600)]
+
+
+for q in ('forest', 'olive'):
+    write('aside_' + q, ['1440x900', '1100x760'], {'layer': 'standard'}, [ev("c.setState({pal:'%s'})" % q, wait=500)] + aside('whole', 'culture_01') + aside('discard', 'culture_02')
+          + [ev("c.kitSetView('path','sub',0)", wait=500)] + pop('discard-more', 'more-path') + pop('discard-info-path', 'info-path') + pop('discard-info-map', 'info-map') + [ev("c.setState({explain:true})", wait=300), S('discard-info-card', click='tour:explain-card-mapview', wait=400)])
 # every tour walked from a fresh frame's state, each step measured (the kit's demo/render/tour_measure.js)
 T = json.load(open(os.path.join(HERE, '..', 'embeddings.tours.json')))
 MEAS = ("(function(){var t=document.querySelector('[data-tour=\"%s\"]'),r=document.querySelector('.kt-ring'),c=document.querySelector('.kt-coach');"
