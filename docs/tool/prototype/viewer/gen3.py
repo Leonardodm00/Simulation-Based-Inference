@@ -272,7 +272,6 @@ SUBICON_TABLE = [   # step, substep (its name on the page), icon key, what the i
     ("arch", "Training", "train", "a loss curve falling on its axes"),
     ("arch", "Encoder", "senc", "columns that shorten into a small block: the window reduced to the embedding"),
     ("arch", "Flow", "sflow", "an S-shaped curve with an arrowhead: a monotonic transform"),
-    ("run", "Route", "sroute", "a screen on its stand: where the run happens"),
     ("run", "Search", "sfind", "a magnifying glass with a cross: the search's trials"),
     ("run", "Training", "train", "a loss curve falling on its axes"),
     ("run", "Evaluation", "sdry", "a clipboard with a tick: the trained networks checked"),
@@ -1991,8 +1990,8 @@ const entKey = { proc: recsOn ? 'done' : 'notrun', dyn: !recsOn ? 'norec' : syn 
 const ENTN = { proc: ['Processing', 'Processing.dc.html', 'proc'], dyn: ['Neuronal dynamics', 'Dynamics.dc.html', 'sdyn'], emb: ['Embeddings', 'Embeddings.dc.html', 'remb'], post: ['Posteriors', 'Posteriors.dc.html', 'rpost'],
   diag: ['Network diagnostics', 'Diagnostics.dc.html', 'rdiag'], builder: ['Model builder', 'Builder.dc.html', 'arch'] };
 const entry = (id, q, main) => { const n = ENTN[id], ok = q[0] !== 'blocked' && !(id === 'diag' && !modelReady), res = ok && !!q[3];
-  return { id, name: n[0], href: n[1], hrefSet: n[1] + '#settings', hrefRes: n[1] + '#results', icon: ICON[n[2]], code: q[0], word: q[2], why: q[4], ok, no: !ok, main: ok && main, quiet: ok && !main, setOk: ok, resOk: res, resNo: !res, resTip: ok ? 'Nothing computed yet' : q[4],
-    openAria: 'Open ' + n[0], setAria: n[0] + ': settings', resAria: n[0] + ': results', tour: 'ent-' + id, tSet: 'ent-' + id + '-settings', tRes: 'ent-' + id + '-results', tOpen: 'ent-' + id + '-open', o: ok ? 1 : 0.72,
+  return { id, name: n[0], href: n[1], hrefSet: n[1] + '#settings', hrefRes: n[1] + '#results', icon: ICON[n[2]], code: q[0], word: q[2], why: q[4], ok, no: !ok, main: ok && main, sec: ok && !main, setOk: ok, resOk: res, resNo: !res, resTip: ok ? 'Nothing computed yet' : q[4],
+    openAria: 'Open ' + n[0], setAria: n[0] + ': settings', resAria: n[0] + ': results', tour: 'ent-' + id, tInfo: 'i-ent-' + id, tSet: 'ent-' + id + '-settings', tRes: 'ent-' + id + '-results', tOpen: 'ent-' + id + '-open', o: ok ? 1 : 0.72,
     setMark: this._stMark('ent-' + id, q[1] === 'notrun' ? 'todo' : q[1] === 'flagged' ? 'attn' : q[1], q[4]), info: this._infoFn('ent-' + id, n[0], INFO_ENT[id], id === 'proc' ? { link: ['How preprocessing works', 'Preprocess.dc.html'] } : null) }; };
 const entries = (ids) => { const L = ids.map((id) => [id, E_[entKey[id]]]), open = L.filter((q) => q[1][0] !== 'blocked' && !(q[0] === 'diag' && !modelReady)), first = open.filter((q) => q[1][0] !== 'done' && q[1][1] !== 'waiting')[0] || open[0]; return L.map((q) => entry(q[0], q[1], !!first && q[0] === first[0])); };
 const INFO_ENT = { proc: 'Cleans the voltage, finds the spikes of each electrode and forms the regions and the windows the model reads. Look at its results first: the electrodes and regions left out there do not enter the analyses.',
@@ -2017,7 +2016,7 @@ const BADGE = { done: ['var(--st-done)', 'var(--st-done-ink)'], attn: ['var(--st
 // same four; the step's state follows from them: blocked iff it cannot start (its first substep is blocked), else needs
 // attention iff one of them does, else done iff all are done, else not started
 const B_ = (names) => names.map((n) => [n, 'blocked']);
-const procOn = !!(loaded.recs || pfile), simOn = !!(loaded.sims || pfile), routeOn = !!route;
+const procOn = !!(loaded.recs || pfile), simOn = !!(loaded.sims || pfile);
 const SUB = {
   proc: procOn ? [['Recording', 'done'], ['Detection', 'done'], ['Regions', 'done'], ['Preprocessing', 'done']]
     : [['Recording', 'todo'], ['Detection', 'blocked'], ['Regions', 'blocked'], ['Preprocessing', 'blocked']],
@@ -2025,7 +2024,7 @@ const SUB = {
   arch: inWf('run') ? [['Ranges', 'attn'], ['GP’s search', 'done'], ['Training', 'done']]
     : modelReady ? [['Encoder', 'todo'], ['Flow', 'todo']] : B_(['Encoder', 'Flow']),
   run: (() => { const all = !!plModel, lane = (k, free) => all || laneSt(k) === 'done' ? 'done' : laneSt(k) === 'attn' ? 'attn' : free ? 'todo' : 'blocked', loc = route === 'local';
-    return [['Route', routeOn || all ? 'done' : 'todo'], ['Search', loc ? lane('search', true) : all ? 'done' : routeOn ? 'todo' : 'blocked'], ['Training', loc ? lane('train', laneSt('search') === 'done') : all ? 'done' : 'blocked'],
+    return [['Search', loc ? lane('search', true) : all ? 'done' : 'todo'], ['Training', loc ? lane('train', laneSt('search') === 'done') : all ? 'done' : 'blocked'],
       ['Evaluation', loc ? lane('eval', laneSt('train') === 'done') : all ? 'done' : 'blocked'], ['Model', all ? 'done' : canLoad ? 'attn' : 'blocked']]; })(),
   // the results' three substeps (D-238, V9.2): the diagnostics need only the networks, the posteriors and the embeddings a
   // processed recording as well
@@ -2520,7 +2519,7 @@ _bgSync() { if (!this._op) return; const st = this._bgState(), o = this._bgPrev 
 // state's name from names.json; the dots of steps and substeps keep their state by colour and fill alone (GD9)
 // o: {parts (the kit's, in place of the one text), more (paragraphs added), link: [words, file] (a page of the tool, at the end)}
 _infoFn(id, title, text, o) { this._infF = this._infF || {}; const k = id + '|' + String(text).length + '|' + String(text).slice(0, 24) + String(text).slice(-24); if (!this._infF[k]) this._infF[k] = (el) => { if (!el) return; el.innerHTML = '';
-    const b = kitInfoButton(el, { title, small: true, popTour: 'info-panel', parts: (o && o.parts) || [{ head: 'What it is', paras: [text].concat((o && o.more) || []) }] }); b.id = 'info-' + id.replace(/[^\w-]/g, '-'); kitTour(b, 'i-' + id); el.appendChild(b);
+    const b = kitInfoButton(el, { title, small: true, popTour: 'info-panel', parts: (o && o.parts) || [{ head: 'What it is', paras: [text].concat((o && o.more) || []) }] }); b.id = 'info-' + id.replace(/[^\w-]/g, '-'); el.appendChild(b);
     if (o && o.link) b.addEventListener('click', () => { const pop = this._root && this._root.querySelector('.kt-pop[data-tour="info-panel"]'); if (!pop) return;
       const a = kitEl(kitDoc(el), 'a', '', o.link[0]); a.href = o.link[1]; a.setAttribute('href', o.link[1]); kitTour(a, 'prep-link'); a.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;color:inherit'; pop.appendChild(a); }); }; return this._infF[k]; }
 _stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun', listed: 'listed', notlisted: 'notlisted', stale: 'stale', waiting: 'waiting', running: 'running', failed: 'failed' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
@@ -2901,7 +2900,7 @@ def interactive(pal):
                 '<span style="padding: 0 6px; border: 1px solid var(--line); border-radius: 8px">proposed</span></span></sc-if>' % (key, G.MONO, key, extra))
     # the small "i" of this page's own controls (U13): the kit's (kitInfoButton), built into its span
     def infop(v):
-        return '<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><span ref="{{ %s.mount }}" style="flex: none; display: inline-flex"></span></sc-if>' % (v, v)
+        return '<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><span ref="{{ %s.mount }}" data-tour="%s" style="flex: none; display: inline-flex"></span></sc-if>' % (v, v, "i-" + v[4:].lower())
     # the list of sources (V16.3): one row per source -- its state's colour, its label (editable in place), its path, what
     # was found -- with up, down and remove; the list scrolls; "Add a source" opens a row to type or pick a folder
     def srclist(V, title, icon_key, exid=None, compact=False):
@@ -3053,13 +3052,13 @@ def interactive(pal):
                '<span aria-hidden="true" style="flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--accent); box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: var(--accent); opacity: {{ V.o }}">'
                '<svg viewBox="0 0 20 20" style="width: 22px; height: 22px"><path d="{{ V.icon }}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
                '<span style="flex: 1 1 230px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="display: flex; align-items: center; gap: 4px"><span style="font-size: 17px; font-weight: 600">{{ V.name }}</span>'
-               '<span ref="{{ V.info }}" style="flex: none; display: inline-flex"></span></span>'
+               '<span ref="{{ V.info }}" data-tour="{{ V.tInfo }}" style="flex: none; display: inline-flex"></span></span>'
                '<span data-role="ent-state" title="{{ V.why }}" style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted)"><span ref="{{ V.setMark }}" class="kt-tokens" style="display: inline-flex"></span><span>{{ V.word }}</span></span></span>'
                '<span style="flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px">'
                + lk("setOk", "hrefSet", "setAria", "Settings", "tSet", quiet + "color: var(--ink)") + off("no", "tSet", quiet + "color: var(--muted); cursor: default", "Settings", "why")
                + lk("resOk", "hrefRes", "resAria", "Results", "tRes", quiet + "color: var(--ink)") + off("resNo", "tRes", quiet + "color: var(--muted); cursor: default", "Results", "resTip")
                + lk("main", "href", "openAria", "Open {{ V.name }}", "tOpen", pillb + "margin-left: 8px; color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent)")
-               + lk("quiet", "href", "openAria", "Open {{ V.name }}", "tOpen", pillb + "margin-left: 8px; color: var(--ink); border: 1px solid var(--muted)")
+               + lk("sec", "href", "openAria", "Open {{ V.name }}", "tOpen", pillb + "margin-left: 8px; color: var(--ink); border: 1px solid var(--muted)")
                + off("no", "tOpen", pillb + "margin-left: 8px; color: var(--muted); border: 1px dashed var(--line); cursor: default", "Open {{ V.name }}", "why") + '</span></div>').replace("V.", v + ".")
         return '<div role="list" aria-label="%s" data-role="entries" style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{ %s }}" as="%s" hint-placeholder-count="2">%s</sc-for></div>' % (aria, lst, v, row)
     def stephead(text, info):
