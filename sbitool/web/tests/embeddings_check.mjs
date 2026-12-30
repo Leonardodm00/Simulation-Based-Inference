@@ -101,8 +101,8 @@ async function run() {
   }
   // ---- the cluster: the comparison's job written, run apart (by the suite), its results loaded
   await d.typeRow('n_ref', 70); await settled({ load: 'done', test: 'stale', witness: 'stale' }, 'out of date again', SUBJ); await click(T('route-hpc')); S.cluster = { before: await d.stage('cmp') };
-  await click(T('stage-steps-cmp')); await sleep(200); await shot('steps_to_run'); await page.keyboard.press('Escape');
-  await d.press('cmp'); await until(function (q) { const e = document.querySelector(q); return e && e.textContent.length > 40; }, 'the job\'s text', 20000, T('job-text')); S.cluster.folder = await text(T('job-folder')); await shot('job'); await click(T('set-pop-close'));
+  await click(T('stage-steps-cmp')); await sleep(500); await shot('steps_to_run'); await page.keyboard.press('Escape');
+  await d.press('cmp'); await until(function (q) { const e = document.querySelector(q); return e && e.textContent.length > 40; }, 'the job\'s text', 20000, T('job-text')); S.cluster.folder = await text(T('job-folder')); await sleep(500); await shot('job'); await click(T('set-pop-close'));
   S.cluster.written = await d.stage('cmp'); writeFileSync(join(cfg.cluster, 'job'), S.cluster.folder);
   for (const end = Date.now() + 120000; !existsSync(join(cfg.cluster, 'job-done'));) { if (Date.now() > end) throw new Error('the job was not run'); await sleep(100); }
   await click(T('load-cmp')); await until(function () { const e = document.querySelector('.fd .fd-path'); return e && e.value; }, 'the folder dialog'); await until(function () { return !document.querySelector('[data-fd="choose"]').disabled; }, 'the folder to load'); await click('[data-fd="choose"]');
