@@ -19,24 +19,25 @@ The tutorial data, the flowchart and the state of each step, the workflows, the 
 1. **Load the tutorial data.** Do it for me switches the data source to the Synthetic tutorial data, the guided layer, the workflow Infer from a recording and the whole flowchart.
 2. **What the tutorial data are.** The synthetic project is a test with known answers: its windows are simulated, so the true parameters behind every window are known. Two synthetic cohorts stand in for recordings. The bench burst generator simulates 100 neurons per well and pools them into one trace; 10 parameters set its bursts. The simulated arm has 20,000 parameter vectors; cohorts R0 (no gap) and R3 (gap 0.3) have 324 windows each, and their true parameters are recorded but withheld from training.
 3. **The flowchart.** The analysis is a chain of steps, from the recording to the results. This workflow has 3 steps. Each circle is a step with its own window; the workflow, chosen in the workflows' menu at the top, decides which steps appear and in which order.
-4. **The state of each step.** The small disc on each circle says where the step stands, by its colour: Done, Flagged, Blocked or Not run. Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, run the inference.
-5. **Its substeps.** Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, each holding its own icon, listed above it; the step's reason appears under the flowchart. Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot takes the colour of its state, as the steps' marks do.
-6. **The workflows' menu.** Press the workflow's name at the top right, beside Project file: the menu of the workflows opens. It lists every workflow with its number of steps, then the layouts this page leads to.
-7. **Where the page leads.** The layouts this page opens: Processing, the model builder, the explanation of preprocessing, and the results' three layouts. The network diagnostics, the posteriors and the embeddings each have a layout of their own, also opened from the Results step.
-8. **The workflows.** Choose Full pipeline, with training. A workflow is a chain of steps, as long as the analysis needs: from 1 step to 6.
-9. **Open the first step.** Click the first circle, Processing. Opening a step condenses the flowchart into a row of dots at the top, so the step's window has the room. Each dot keeps its state's mark.
-10. **The step bar.** The bar shows where you are, a Settings button when the step has settings, and Back and Next. The dots after the current step are faded. Settings opens the settings of this step; Back and Next move along the workflow.
-11. **Go to the next step.** Press Next. Next opens the following step of the workflow: here, Simulation.
-12. **Back to the whole flow.** Press the button at the left of the dots to see the whole flowchart again. The whole flow returns with its labels and descriptions.
-13. **The project file.** Press Project file at the top. It shows what the analysis has set so far. One file describes the whole project: the data, the preprocessing, the architecture and search, the training, and where it runs.
-14. **Parts set and open.** The parts the example project has set, and those still open until a step writes them. In a workflow that loads a model file, the preprocessing, the architecture and the training come from that file.
-15. **Where the file is.** The project file is project.json, in the project's folder. Every project has its project file. To start from a project file you already have, use Open a project in the project menu.
-16. **The project's folder.** Everything the tool writes on this computer goes into the project's folder. The configuration, the processed traces of each batch, the analyses, the results, the exports, the job files and the logs each have their folder.
-17. **Close the panel.** Close the panel. It opens from every step.
-18. **Open the list of tutorials.** Tutorials, at the top, lists every tutorial of this screen. Open it. Each tutorial says what it covers, how long it takes and how many steps it has. Pick one to start it.
-19. **The list of tutorials.** Pick a tutorial to start it. Each one starts by loading what it needs. Each entry gives its title, what it covers, the minutes and the number of steps. The texts follow your layer.
+4. **The state of each step.** The small disc on each circle says where the step stands, by its colour: Done, Flagged, Blocked or Not run. Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, compute an analysis.
+5. **Its substeps.** Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, each holding its own icon, listed above it; the step's reason appears under the flowchart. Results has three substeps, each opening a layout of its own: the embeddings, the posteriors and the network diagnostics. Each dot takes the colour of its state, as the steps' marks do.
+6. **The workflows' menu.** Press the workflow's name at the top right, beside Project file: the menu of the workflows opens. It lists every workflow with its number of steps, then the page on how preprocessing works.
+7. **The workflows.** Choose Full pipeline, with training. A workflow is a chain of steps, as long as the analysis needs: from 1 step to 6.
+8. **The Layouts menu.** Press Layouts at the top. It leads to every layout of the tool, the same list in every layout.
+9. **Where the page leads.** The layouts: Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on. Each is also opened from the step that uses it: Processing and Neuronal dynamics from Processing, the other three from Results.
+10. **Open the first step.** Click the first circle, Processing. Opening a step condenses the flowchart into a row of dots at the top, so the step's window has the room. Each dot keeps its state's mark.
+11. **The step bar.** The bar shows where you are, a Settings button when the step has settings, and Back and Next. The dots after the current step are faded. Settings opens the settings of this step; Back and Next move along the workflow.
+12. **Go to the next step.** Press Next. Next opens the following step of the workflow: here, Simulation.
+13. **Back to the whole flow.** Press the button at the left of the dots to see the whole flowchart again. The whole flow returns with its labels and descriptions.
+14. **The project file.** Press Project file at the top. It shows what the analysis has set so far. One file describes the whole project: the data, the preprocessing, the architecture and search, the training, and where it runs.
+15. **Parts set and open.** The parts the example project has set, and those still open until a step writes them. In a workflow that loads a model file, the preprocessing, the architecture and the training come from that file.
+16. **Where the file is.** The project file is project.json, in the project's folder. Every project has its project file. To start from a project file you already have, use Open a project in the project menu.
+17. **The project's folder.** Everything the tool writes on this computer goes into the project's folder. The configuration, the processed traces of each batch, the analyses, the results, the exports, the job files and the logs each have their folder.
+18. **Close the panel.** Close the panel. It opens from every step.
+19. **Open the list of tutorials.** Tutorials, at the top, lists every tutorial of this screen. Open it. Each tutorial says what it covers, how long it takes and how many steps it has. Pick one to start it.
+20. **The list of tutorials.** Pick a tutorial to start it. Each one starts by loading what it needs. Each entry gives its title, what it covers, the minutes and the number of steps. The texts follow your layer.
 
-In more detail: The data source is a state of the viewer (`src`): with the synthetic tutorial data every value the synthetic project fixes is the project's own, read from its configuration (synth.json), its recorded-path evaluation (synth_rec_eval.json) and the bench generator's axis table when the frame is generated. The simulated arm draws theta uniformly on (0, 1)^10 with two wells per theta; each cohort has 3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's (illustrative): Processing is done when the list of the recordings' sources holds one, Simulation when the simulations' list does, Run when its three steps are done; Results is blocked by Run until then, and Summary by Results.
+In more detail: The data source is a state of the viewer (`src`): with the synthetic tutorial data every value the synthetic project fixes is the project's own, read from its configuration (synth.json), its recorded-path evaluation (synth_rec_eval.json) and the bench generator's axis table when the frame is generated. The simulated arm draws theta uniformly on (0, 1)^10 with two wells per theta; each cohort has 3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's (illustrative): Processing is done when the list of the recordings' sources holds one, Simulation when the simulations' list does, Run when its model is loaded; Results is blocked by Run until then, and Summary by Results.
 
 ## Tour 2: Projects
 
@@ -77,7 +78,7 @@ The sources of the recordings and their labels, one recording at a time, the set
 4. **Another one.** Add a second source. Do it for me adds the next folder. There is no limit: the list scrolls.
 5. **A label.** Click the first label and rename it R0. Do it for me renames it. The label names the batch everywhere after: the counts, the Summary, the folders of what is saved.
 6. **One label, one source.** Try to give the second source the same label. Do it for me tries. A label already used in the project is refused, and the row says why.
-7. **The same settings for all.** All sources are processed with the same settings. There is no per-source setting anywhere.
+7. **The same settings for all.** All sources are processed with the same settings. The i beside the step's name says so. There is no per-source setting anywhere.
 8. **What a source is.** Press the i beside Add a source. Every value and input has its explanation, at the detail of your layer.
 9. **The explanation.** What the sources of the recordings are, at the guided layer. More layers add what it works with, what it changes and typical values.
 10. **Close the explanation.** Close it. Close the panel.
@@ -85,8 +86,10 @@ The sources of the recordings and their labels, one recording at a time, the set
 12. **The settings of the step.** Press Settings in the step bar. Every setting of the step in one window: the spike detection, the regions and the preprocessing, each read only here.
 13. **How a setting works.** Press How it works on Excluded electrodes. Three texts: what it does, what it works with, what it changes.
 14. **Close the settings.** Close the settings. Close the window.
-15. **Processing.** Open Processing opens the layout where the recording is processed. It is a separate screen with its own tutorials.
-16. **How preprocessing works.** How preprocessing works opens the explanation of each stage of the preprocessing, a separate screen. That window draws the path from spikes to windows, stage by stage.
+15. **Processing, one entry.** Each analysis has one entry: its state for the recording shown, and one button that opens it. It opens in Settings while nothing is computed, in Results otherwise.
+16. **Straight to one view.** Settings and Results open the layout in that view. Results is off while nothing is computed. Settings is where everything is chosen and started; Results shows what was computed.
+17. **Neuronal dynamics.** After Processing: look at its results, leave out electrodes or regions, then go on to the analyses. Neuronal dynamics needs a processed recording, not a model. The Synthetic tutorial data have no electrodes, so it is off here.
+18. **How preprocessing works.** The i beside an entry's name says what the layout does; Processing's also leads to How preprocessing works. That page draws the path from spikes to windows, stage by stage.
 
 In more detail: The Processing step replaces the Recording, Regions and Preprocessing steps: the recording, its electrodes and regions, and its preprocessing are set in one layout, Processing, where the data are always shown and the results of the preprocessing and of the analysis are drawn on them. The step's settings window lists the spike detection (method, peak sign, threshold, peak isolation window), the regions (excluded electrodes, rate threshold, electrodes per region) and the preprocessing (bin width, smoothing width, window length), read only. The synthetic project's windows are x[s] = R~[s] / N: the population count per bin of 1 / f_s (f_s = 100 Hz), smoothed by a Gaussian of sd 40 ms and divided by N = 100 neurons; a window is 180 s, 18,000 bins.
 
@@ -97,7 +100,7 @@ The sources of the simulations and the simulated data of the full pipeline, with
 1. **Open the Simulation step.** Switches to the workflow Full pipeline, with training, and opens Simulation, with no source of simulations yet.
 2. **The simulated data.** The networks learn from simulated data: 40,000 windows simulated from 20,000 parameter vectors in the synthetic project. Each parameter vector is drawn uniformly on the box of the 10 parameters and simulated in 2 wells, one 180-s window each.
 3. **Add the simulations.** Press Add a source and choose a folder of simulations. Do it for me adds the first one. The simulations are a list of labelled sources too: the tool lists them and reads them on demand.
-4. **The same settings for all.** All sources are processed with the same settings. A second bank is added the same way; its label names it.
+4. **The same settings for all.** All sources are processed with the same settings. The i beside the step's name says so. A second bank is added the same way; its label names it.
 
 In more detail: Arm S has 20,000 parameter vectors, two realisations each (the wells), one window per well: 40,000 windows. The search and the training that learn from them are the architecture step's (the GP's search and the Training information): there is no step of their own.
 
@@ -119,74 +122,74 @@ The drawing of the encoder and the flow, read only; the search's ranges, read on
 12. **Hide the explanations.** Open Settings, turn Explanations off, then close the menu. The texts go; the drawing, its numbers and the part's title stay.
 13. **Show them again.** Open Settings and turn Explanations on again. The texts of the selected part return.
 14. **Back to the whole model.** Click Model in the path above the drawing. The path shows where you are; each name takes you back to it.
-15. **Setting up a training.** In a workflow that sets up a training, this button opens the model builder, where the search's space is set. The model builder is a separate screen: there the ranges of the search are set, with a slider of two heads for each.
+15. **Setting up a training.** In a workflow that sets up a training, this entry opens the model builder, where the search's space is set. The model builder is a separate screen: there the ranges of the search are set, with a slider of two heads for each.
 16. **A loaded model.** Press Do it for me: the workflow becomes Diagnose a model and Architecture opens. In a workflow that loads a model file, this layout draws that model and shows its values, not ranges.
-17. **Inspected, not changed.** A loaded model can be inspected, not changed. To explore it fully, open the model builder (expert). The line above the button says so; the button opens the full, explorable model builder.
+17. **Inspected, not changed.** A loaded model can be inspected, not changed. To explore it fully, open the model builder. Settings shows the architecture and the search's space; Results the trials and the training.
 
 In more detail: The joint model is q_omega(theta | h_psi(x)): a 1-D residual convolutional encoder h_psi and a neural spline flow q_omega trained together. The layout is read only in every layer and workflow. Where the architecture is searched and trained, its left column shows the search's ranges, computed by the model builder's own space (default_joint_space for the shape p = d_theta = 10 and the E anchor 64, then the synthetic project's overrides: depth 3 to 5, embedding 16 to 64, both poolings); the expert and author layers add the loss terms' ranges (searched only by the arm that has the term). Under the drawing, "The GP's search" gives the budget (20 initial trials, then 4 rounds of 10; from the expert layer also the trials at once, the time limit, the seeds, the noise and the tuner's anchors) and "Training" the computed numbers: 60 trials per search, 5 searches, 300 trials in all, 5 members, 25 final trainings; epochs 20 per trial and 40 per member, patience 10, the batch size searched among 256, 512 and 1024. Each row names its configuration key; the steps per epoch are not shown, because the configuration has no key for the number of training rows. Where a model is loaded, it shows that model's values. Explanations, in the settings menu, hides the three texts of the selected part and keeps the drawing, its numbers and the part's title.
 
 ## Tour 6: Running on this computer
 
-The two routes, and the three steps in their fixed order, each started by you and opened only by the one before, with their progress. About 5 minutes.
+The two places, the estimate for this computer, a dry run, the start, the stages, a stop, going on, the evaluation's settings and the model that comes back. About 5 minutes.
 
-1. **Open the Run step.** Do it for me switches to the Synthetic tutorial data and opens the Run step of the full pipeline, with every panel closed.
-2. **Two routes.** The search and the training run either here or on the HPC. This computer the tool runs every step and shows its progress; on the HPC it writes the project file for you to run there.
-3. **Choose this computer.** Click This computer. The three steps appear.
-4. **Three steps in order.** First the smoke tests, then the dry runs, then the whole chain. A step opens only when the one before is done. The smoke tests check the installation; the dry runs show what would be done; the whole chain does it.
-5. **Run the smoke tests.** Press Run next to Smoke tests. The progress appears below the steps.
-6. **Wait for them to finish.** Wait until they are done, or press Do it for me. Then the dry runs open.
-7. **More detail.** Open Settings at the top right, choose Standard under Layer, then close the menu. The standard level shows the parts of each step and their counts.
-8. **Run the dry runs.** Press Run next to Dry runs. The dry run reads the project file and shows the plan.
-9. **The parts of a step.** The bar shows how far the step is. Below it, the parts of the step, the current one in bold, and the count.
-10. **Wait for the dry runs.** Wait, or press Do it for me. Then the whole chain opens.
-11. **Every number.** Open Settings at the top right, choose Expert under Layer, then close the menu. The expert level adds the log.
-12. **Run the whole chain.** Press Run next to The whole chain. It builds the banks, runs the searches and fits the ensembles.
-13. **The log.** Every part has its line. The lines count what each part has done.
-14. **Wait for the end.** Wait, or press Do it for me. All three steps are done.
+1. **Open the Run step.** Switches to the Synthetic tutorial data and opens the Run step with nothing run.
+2. **Two places.** The search, the training and the evaluation run on this computer or on the cluster. The code is the same in both.
+3. **The cluster is recommended.** The cluster is recommended: a search takes long. Beside it, the time on this computer when it is known. It is known once an earlier run has timed a trial here. Nothing stops you from running here.
+4. **Choose this computer.** Click This computer. Start and the stages appear.
+5. **A dry run first.** Press Dry run. It prints what would run and what is refused; it trains nothing.
+6. **Wait for it.** Wait until it is done, or press Do it for me. The button says so.
+7. **Start.** Press Start. The run goes on when this page is closed: the page only follows it.
+8. **The stages.** Four columns: Data, Search, Training, Evaluation. Each line is a stage with its state and its jobs. A stage is Not run, Starting, Running, Done or Failed.
+9. **The search under way.** Wait for the first search, or press Do it for me. A running search says how many trials are done and the best value so far.
+10. **Stop.** Press Stop. The jobs that run come to their end; those that wait are not run.
+11. **Go on.** Press Start again: the run goes on from where it stopped. Nothing is computed twice.
+12. **Wait for the end.** Wait, or press Do it for me. Every stage is done.
+13. **Load results.** Press Load results. The model becomes the project's; Results opens.
+14. **The model.** Its name, its date and its file. A run can give several models: load another one from here.
+15. **The evaluation's settings.** Press Show all beside Evaluation. What the evaluation needs: the draws, the checks, the gate, the files, the jobs. Proposed: today this file is written by hand.
+16. **Each one explained.** Each setting has its value, its unit and an i. Nothing here can be changed yet.
 
-In more detail: The order is fixed on both routes: smoke tests, dry runs, the whole chain. A dry run (today pipeline.py run --dry-run) prints the plan and the refusals -- the stage table, every job and command line it would submit, the cores -- and submits or trains nothing. With the synthetic project the whole chain is its graph: the simulated bank (20 shards), the two cohorts' banks, five searches of 60 trials and five best fits of 5 members. Running it on this computer through the tool is proposed: today the sequencer submits to a PBS cluster only, and the prototype simulates the progress.
+In more detail: The window shows what the engine sbitool/pipeline_run.py returns: describe (the stages in the pipeline's order, each not run, running, done or failed, with its jobs and a line of detail; the search's trials and best value; the run in progress; the model), estimate (the trials, the epochs at most, the simulated windows, the cores and, when an earlier run on this computer recorded the time of a trial, the seconds) and problems. Start is start(route = local, until = evaluation): the pipeline's own code in a process that survives the page; Dry run is until = dry. With the synthetic project the stages are its graph: the simulated bank (20 shards), the two cohorts' banks, five searches of 60 trials, five best fits of 5 members, then the evaluation. A stop lets the jobs that run come to their end; a new start goes on from there. In this prototype the progress is simulated. The Evaluation's settings are proposed: they are the keys of the pipeline's file <dataset>_rec_eval.json, written by hand today.
 
-## Tour 7: Running on the HPC
+## Tour 7: Running on the cluster
 
-The folders on the cluster, the environments, the submission settings and their rule, the project file, its copy, and the three steps to run there. About 6 minutes.
+The job's folder, the submission's settings and their rule, the pipeline's file, writing the job, and loading its results. About 5 minutes.
 
-1. **Open the Run step.** Do it for me switches to the Synthetic tutorial data and opens the Run step of the full pipeline, with every panel closed.
-2. **Choose the HPC.** Click The HPC. A server or HPC where the package is installed in a Python environment.
-3. **The folders on the cluster.** Where the simulations, the recordings and the work folders are on the cluster. Under each, the key of the project file it is written as.
-4. **What this folder is.** Press the i next to Folder of the recordings. Every setting has an i that opens its explanation, at your level of detail.
-5. **The explanation.** The panel on the right explains the folder of the recordings in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
-6. **Close the explanation.** Close the panel. The panel closes; the setting keeps its value.
-7. **The submission settings.** How many cores the project may use, and what each job asks for. Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.
-8. **Too few cores.** Press Do it for me to set the cores in total to 10. The settings now break a rule, and the tool says which.
-9. **The rule.** The cores in total must hold the sequencer's job and the largest single job. With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the file cannot be copied and the steps stay locked.
-10. **Back to the project's value.** Press Do it for me to restore 120 cores. The problem disappears.
-11. **What the cores in total are.** Press the i next to Cores in total. Every setting has an i that opens its explanation, at your level of detail.
-12. **The explanation.** The panel on the right explains the cores in total in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
-13. **Close the explanation.** Close the panel. The panel closes; the setting keeps its value.
-14. **The project file.** This is the part of the project file the step writes. It uses the pipeline's own configuration keys.
-15. **Copy it.** Press Copy and paste the file on the cluster. Copy is disabled while a setting breaks the rule.
-16. **Then, on the cluster.** Three things to run there, in this order. Mark each one when it is done; the next one opens.
-17. **The smoke tests done.** Mark the smoke tests as done. The dry run opens.
-18. **The dry run done.** Mark the dry run as done. The whole chain opens.
-19. **The whole chain.** Mark the whole chain when it has run. Its progress is followed on the cluster.
-20. **One call, proposed.** In the future one call will start everything. python -m sbitool run <project>.json, or sbitool.run("<project>.json") from Python.
+1. **Open the Run step.** Switches to the Synthetic tutorial data and opens the Run step with nothing run.
+2. **Choose the cluster.** Click The cluster. The tool connects to nothing: it writes a folder that you copy there.
+3. **The submission.** Press Show all beside Submission. What each job asks the cluster for, and where the folders are there.
+4. **The settings.** Cores, memory, time, queue; each with its i and its two buttons. Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.
+5. **The folders on the cluster.** Where the simulations, the recordings and the work folders are on the cluster. The two Python environments are named here too.
+6. **Too few cores.** Press Do it for me to set the cores in total to 10. The settings now break a rule, and the tool says which.
+7. **The rule.** The cores in total must hold the sequencer's job and the largest single job. With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the job cannot be written.
+8. **Back to the project's value.** Press Do it for me to restore 120 cores. The problem disappears.
+9. **What the cores in total are.** Press the i next to Cores in total. Every setting has an i that opens its explanation, at your level of detail.
+10. **The explanation.** The cores in total in plain words. At the standard level it also says what the setting works together with, what it changes and its typical values.
+11. **Close the explanation.** Close it. The setting keeps its value.
+12. **The pipeline's file.** Press Show all beside The pipeline's file. The part of the project's file that the run reads, in the pipeline's own keys.
+13. **Copy it.** Press Copy to take the text with you. Copy is off while a setting breaks the rule.
+14. **The job's folder.** Where the job is written on this computer. A new or empty folder: nothing is written over.
+15. **Write the job.** Press Write the job. The pipeline's file, the evaluation's file and COMMANDS.txt, which says what to run there.
+16. **A job for the cluster.** Copy the folder to the cluster and run its commands there, in their order. When they are done, copy the folder back to the same place.
+17. **Load results.** With the folder back, press Load results. It is checked first; its model becomes the project's.
+18. **The model.** Its name, its date and its file. Results opens. A run can give several models: load another one from here.
 
-In more detail: The block uses the pipeline's configuration keys (config.py SCHEMA): paths.*, envs.*, search.trial.*, search.max_concurrent_trials, search.max_total_walltime_h, best_fit.*, driver.*, resources.max_cores, and for the synthetic kind synthetic.bank_job.ncpus. The rule is the one config.validate applies: resources.max_cores must be at least driver.ncpus plus the largest of search.trial.ncpus, best_fit.ncpus and the bank job's cores (for recordings: sim.ncpus and bank.verify.ncpus as well); with a list of searches, each search's own cap must hold its largest job and fit in max_cores less driver.ncpus. Today the three stages are the smoke tests (separate files), pipeline.py run --dry-run and pipeline.py submit; the single call python -m sbitool run <project>.json is proposed.
+In more detail: Write the job is job_folder: the pipeline's configuration, the evaluation's configuration and COMMANDS.txt, whose commands are run on the cluster by hand (a dry run, the run, the evaluation, the export of the model file); the tool connects to nothing. Load results is load: the folder copied back is checked and its model becomes the project's. The settings are the pipeline's own configuration keys (config.py SCHEMA): paths.*, envs.*, search.trial.*, search.max_concurrent_trials, search.max_total_walltime_h, best_fit.*, driver.*, resources.max_cores. The rule is the one config.validate applies: resources.max_cores must be at least driver.ncpus plus the largest of search.trial.ncpus, best_fit.ncpus and the bank job's cores (for recordings: sim.ncpus and bank.verify.ncpus as well); with a list of searches, each search's own cap must hold its largest job and fit in max_cores less driver.ncpus.
 
 ## Tour 8: Results
 
-The model file, and the results' three layouts: the network diagnostics, the posteriors, the embeddings. About 3 minutes.
+The model file, and the three analyses that need the networks: the embeddings, the posteriors, the network diagnostics. About 3 minutes.
 
 1. **Open the Results step.** Opens Results in Infer from a recording, the recording processed, no model file.
 2. **Choose the model file.** Click the card to choose the model file. A model file is one bundle: the trained networks, their card and their checks. In the full pipeline the networks come from the Run step instead.
-3. **Network diagnostics.** The diagnostics of the encoder and of the NPE need only the networks: its layout can be opened now. Its own layout, a separate screen.
-4. **Posteriors.** The posteriors need the networks and a processed recording. The inference's span and draws are set in their layout. Its own layout, a separate screen.
-5. **Embeddings.** Where the recording's windows fall in the encoder's embedding: the same needs as the posteriors. Its own layout, a separate screen.
+3. **Embeddings.** Where the recording's windows fall in the encoder's embedding, beside the simulated ones. It needs the networks and a processed recording.
+4. **Posteriors.** The entry says when the regions and the windows have not been checked yet: look at them before the posterior is computed. It needs the networks and a processed recording. The span and the draws are set in its Settings.
+5. **Network diagnostics.** The diagnostics of the encoder and of the NPE need only the networks. Its own layout, a separate screen.
 6. **Without a recording.** Press Do it for me: the workflow becomes Diagnose a model, which has no Processing step. The diagnostics stay open; the posteriors and the embeddings are blocked and say what they wait for.
 7. **Go to the summary.** Press Next: the summary comes after the results. Summary is the last step of every workflow that has results.
 8. **Everything on one page.** The batches, the contents and what is saved, on one page. It is ready once the networks are there.
 
-In more detail: The Results step replaces the Model, Inference and Posterior steps. Its three substeps each open a layout of their own: the network diagnostics (Diagnostics.dc.html), which need only the networks; the posteriors (Posteriors.dc.html) and the embeddings (Embeddings.dc.html), which also need a recording processed into its smoothed trace by the Processing step. The networks are there once the Run step's whole chain has trained them, or once a model file is chosen in this step. The inference's own settings (the span, the draws, the run) are the Posteriors layout's.
+In more detail: The Results step replaces the Model, Inference and Posterior steps. Its three substeps each open a layout of their own: the network diagnostics (Diagnostics.dc.html), which need only the networks; the posteriors (Posteriors.dc.html) and the embeddings (Embeddings.dc.html), which also need a recording processed into its smoothed trace by the Processing step. Every entry opens its layout in Settings while nothing is computed and in Results otherwise; its two links open one view. The networks are there once the Run step's model is loaded, or once a model file is chosen in this step. The inference's own settings (the span, the draws, the run) are the Posteriors layout's.
 
 ## Tour 9: Summary and saving
 
@@ -205,7 +208,7 @@ In more detail: The Summary chooses the batches (summary.batches), how they are 
 
 ## Tour 10: Settings
 
-The settings menu: the layer, the explanations, the motion and the palette, then the front page's own: the opening logo. About 3 minutes.
+The settings menu: the layer, the explanations, the motion and the palette, the same in every layout. About 3 minutes.
 
 1. **Start.** Starts from the flowchart of Infer from a recording, at the guided layer.
 2. **Open the settings.** Press Settings at the top right. The current layer's name is written beside it. One menu holds what every layout shares: the layer, the explanations, the motion and the palette.
@@ -215,22 +218,6 @@ The settings menu: the layer, the explanations, the motion and the palette, then
 6. **Motion.** Turn Motion off. With it off nothing moves: no transition, no playback, and the opening logo stands still.
 7. **Motion on.** Turn Motion on again. The page moves again.
 8. **Palette.** Choose another palette. Two light palettes, Forest and Teal, and two dark ones, Rose and Olive.
-9. **The opening logo.** Play the opening logo again shows the first page once more. The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.
-10. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
+9. **Close the settings.** Press Settings again, or Escape, or click outside the menu. The focus returns to the gear.
 
 In more detail: The settings menu is common to every layout: Layer, Explanations, Motion and Palette, in this order. The layer sets which panels each step shows, how much each explanation says and which text of each tutorial step is shown. The workflows, chosen on the page, have 3, 6, 3 and 1 steps; they are chosen in the workflows' menu of the top bar, with the layouts the page leads to. The data source switches every value the synthetic project fixes.
-
-## Tour 11: Layouts
-
-The layouts editor: what each step shows and in which order. About 4 minutes.
-
-1. **Start.** Opens the settings menu at the whole flow, with every layout at its preset.
-2. **Open the layouts.** Press Edit the layouts. The editor covers the screen.
-3. **Choose a step.** Choose Run on the left. Each step says whether its layout is the preset or yours.
-4. **Add an element.** Click Progress of the job on the right, or drag it into the middle. The right column lists what this step can show, each with a preview.
-5. **Move it up.** Press the arrow on Progress of the job to move it up. You can also drag a card onto another to place it before it.
-6. **Remove it.** Press the minus on Progress of the job. Removing an element only hides it in this step.
-7. **Back to the preset.** Press Back to the preset. The step returns to the layout of your level of detail.
-8. **Done.** Press Done. The editor closes.
-
-In more detail: A layout is kept per step of the workflow; an element added by a click goes last; dragging a card onto another places it before it. Changing the layer resets every layout to the preset of that layer.

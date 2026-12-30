@@ -45,7 +45,7 @@
      "title": "The state of each step",
      "text": {
       "guided": "The small disc on each circle says where the step stands, by its colour: Done, Flagged, Blocked or Not run.",
-      "standard": "Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, run the inference.",
+      "standard": "Point at a step to read its state in words. The states here are an example project's, and they follow what you do: add a source, run the stages, compute an analysis.",
       "expert": "Four states: Done, Flagged, Blocked (always with the step that blocks it), Not run. With Explanations on, the i under the flowchart shows the four marks with their names.",
       "author": "A step is blocked only by a step of the same workflow; the reason names it."
      }
@@ -55,7 +55,7 @@
      "title": "Its substeps",
      "text": {
       "guided": "Point at Results (or move the focus to it with the Tab key): the circle grows a little and a dot appears on its outline for each of its substeps, each holding its own icon, listed above it; the step's reason appears under the flowchart.",
-      "standard": "Results has three substeps, each opening a layout of its own: the network diagnostics, the posteriors and the embeddings. Each dot takes the colour of its state, as the steps' marks do.",
+      "standard": "Results has three substeps, each opening a layout of its own: the embeddings, the posteriors and the network diagnostics. Each dot takes the colour of its state, as the steps' marks do.",
       "expert": "The dots start at the top and go clockwise in the substeps' order. A step is done when all its substeps are, Flagged when one of them does, and is blocked when it cannot start.",
       "author": "Point at each step in turn to read the whole project's state."
      },
@@ -67,22 +67,12 @@
      "title": "The workflows' menu",
      "text": {
       "guided": "Press the workflow's name at the top right, beside Project file: the menu of the workflows opens.",
-      "standard": "It lists every workflow with its number of steps, then the layouts this page leads to.",
+      "standard": "It lists every workflow with its number of steps, then the page on how preprocessing works.",
       "expert": "It closes on Escape, on a click outside and on its own button, as the settings do.",
       "author": "Open it."
      },
      "action": "openWf",
      "expect": "wfOpen"
-    },
-    {
-     "target": "dests",
-     "title": "Where the page leads",
-     "text": {
-      "guided": "The layouts this page opens: Processing, the model builder, the explanation of preprocessing, and the results' three layouts.",
-      "standard": "The network diagnostics, the posteriors and the embeddings each have a layout of their own, also opened from the Results step.",
-      "expert": "Each is a link to its frame: Processing, Builder, Preprocess, Diagnostics, Posteriors, Embeddings.",
-      "author": "Each step also leads to its own layout: Processing to Processing, Architecture to the model builder."
-     }
     },
     {
      "target": "workflows",
@@ -95,6 +85,30 @@
      },
      "action": "wfFull",
      "expect": "wfFull"
+    },
+    {
+     "target": "layouts-open",
+     "title": "The Layouts menu",
+     "text": {
+      "guided": "Press Layouts at the top.",
+      "standard": "It leads to every layout of the tool, the same list in every layout.",
+      "expert": "Escape or a click outside closes it, and the focus returns to its button.",
+      "author": "Open it."
+     },
+     "action": "openLay",
+     "expect": "lmOpen"
+    },
+    {
+     "target": "layouts-menu",
+     "title": "Where the page leads",
+     "text": {
+      "guided": "The layouts: Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on.",
+      "standard": "Each is also opened from the step that uses it: Processing and Neuronal dynamics from Processing, the other three from Results.",
+      "expert": "Each is a link to its frame.",
+      "author": "Each step also leads to its own layout: Processing to Processing, Architecture to the model builder."
+     },
+     "action": "closeLay",
+     "expect": "lmClosed"
     },
     {
      "target": "step-proc",
@@ -551,10 +565,10 @@
      "expect": "dupRefused"
     },
     {
-     "target": "same-recs",
+     "target": "i-proc",
      "title": "The same settings for all",
      "text": {
-      "guided": "All sources are processed with the same settings.",
+      "guided": "All sources are processed with the same settings. The i beside the step's name says so.",
       "standard": "There is no per-source setting anywhere.",
       "expert": "The settings are Processing's, one set for the project.",
       "author": "That is the rule."
@@ -566,7 +580,7 @@
      "text": {
       "guided": "Press the i beside Add a source.",
       "standard": "Every value and input has its explanation, at the detail of your layer.",
-      "expert": "The explanation opens in the panel on the right.",
+      "expert": "The explanation opens beside its i.",
       "author": "Press the i."
      },
      "action": "ex_data_folder_recordings",
@@ -583,7 +597,7 @@
      }
     },
     {
-     "target": "explain-close",
+     "target": "pop-close",
      "title": "Close the explanation",
      "text": {
       "guided": "Close it.",
@@ -643,23 +657,43 @@
      "expect": "cfgClosed"
     },
     {
-     "target": "proc-link",
-     "title": "Processing",
+     "target": "ent-proc",
+     "title": "Processing, one entry",
      "text": {
-      "guided": "Open Processing opens the layout where the recording is processed.",
-      "standard": "It is a separate screen with its own tutorials.",
-      "expert": "A link to the frame Processing.",
-      "author": "Open it to set the processing of a model."
+      "guided": "Each analysis has one entry: its state for the recording shown, and one button that opens it.",
+      "standard": "It opens in Settings while nothing is computed, in Results otherwise.",
+      "expert": "The state is one mark and at most three words; point at it for the reason.",
+      "author": "The same entry stands for every layout of the tool."
      }
     },
     {
-     "target": "prep-link",
+     "target": "ent-proc-settings",
+     "title": "Straight to one view",
+     "text": {
+      "guided": "Settings and Results open the layout in that view. Results is off while nothing is computed.",
+      "standard": "Settings is where everything is chosen and started; Results shows what was computed.",
+      "expert": "Two links to the same frame, each naming its view.",
+      "author": "Both views belong to one layout."
+     }
+    },
+    {
+     "target": "ent-dyn",
+     "title": "Neuronal dynamics",
+     "text": {
+      "guided": "After Processing: look at its results, leave out electrodes or regions, then go on to the analyses.",
+      "standard": "Neuronal dynamics needs a processed recording, not a model. The @synth@ have no electrodes, so it is off here.",
+      "expert": "The other analyses are in Results, because they need the networks.",
+      "author": "Processing comes before every analysis."
+     }
+    },
+    {
+     "target": "i-ent-proc",
      "title": "How preprocessing works",
      "text": {
-      "guided": "How preprocessing works opens the explanation of each stage of the preprocessing, a separate screen.",
-      "standard": "That window draws the path from spikes to windows, stage by stage.",
-      "expert": "It is the frame Preprocess; it has its own tutorials.",
-      "author": "Use it to explain the stages; the workbench is where they are tried on the data."
+      "guided": "The i beside an entry's name says what the layout does; Processing's also leads to How preprocessing works.",
+      "standard": "That page draws the path from spikes to windows, stage by stage.",
+      "expert": "A link to the frame Preprocess.",
+      "author": "Explanations are behind an i, never written on the page."
      }
     }
    ]
@@ -705,10 +739,10 @@
      "expect": "sims1"
     },
     {
-     "target": "same-sims",
+     "target": "i-sim",
      "title": "The same settings for all",
      "text": {
-      "guided": "All sources are processed with the same settings.",
+      "guided": "All sources are processed with the same settings. The i beside the step's name says so.",
       "standard": "A second bank is added the same way; its label names it.",
       "expert": "No setting belongs to one bank.",
       "author": "That is the rule."
@@ -881,10 +915,10 @@
      }
     },
     {
-     "target": "arch-tune",
+     "target": "ent-builder",
      "title": "Setting up a training",
      "text": {
-      "guided": "In a workflow that sets up a training, this button opens the model builder, where the search's space is set.",
+      "guided": "In a workflow that sets up a training, this entry opens the model builder, where the search's space is set.",
       "standard": "The model builder is a separate screen: there the ranges of the search are set, with a slider of two heads for each.",
       "expert": "The route is a link to the frame Builder; this layout itself stays read only.",
       "author": "Tune the search in the model builder before the searches are launched."
@@ -903,11 +937,11 @@
      "expect": "diag"
     },
     {
-     "target": "arch-builder",
+     "target": "ent-builder-results",
      "title": "Inspected, not changed",
      "text": {
-      "guided": "A loaded model can be inspected, not changed. To explore it fully, open the model builder (expert).",
-      "standard": "The line above the button says so; the button opens the full, explorable model builder.",
+      "guided": "A loaded model can be inspected, not changed. To explore it fully, open the model builder.",
+      "standard": "Settings shows the architecture and the search's space; Results the trials and the training.",
       "expert": "Diagnose a model and every workflow that loads a model file show this route.",
       "author": "A model is changed only by training a new one."
      }
@@ -917,199 +951,243 @@
   {
    "id": "runlocal",
    "title": "Running on this computer",
+   "about": "The two places, the estimate for this computer, a dry run, the start, the stages, a stop, going on, the evaluation's settings and the model that comes back.",
    "minutes": 5,
-   "about": "The two routes, and the three steps in their fixed order, each started by you and opened only by the one before, with their progress.",
    "steps": [
     {
      "target": "route",
      "title": "Open the Run step",
-     "action": "setup_runlocal",
-     "expect": "ready_runlocal",
      "text": {
-      "guided": "Press Do it for me to open the Run step of the full pipeline with the @synth@.",
-      "standard": "Do it for me switches to the @synth@ and opens the Run step of the full pipeline, with every panel closed.",
-      "expert": "Sets workflow full, step run, no route, no step done.",
-      "author": "Opens the Run step of the full pipeline on the synthetic project, whose true parameters are known, so every screen can be compared with the truth."
-     }
+      "guided": "Press Do it for me to open Run in the full pipeline.",
+      "standard": "Switches to the @synth@ and opens the Run step with nothing run.",
+      "expert": "Sets workflow full, step run, no place chosen, no run.",
+      "author": "Opens Run."
+     },
+     "action": "setup_runlocal",
+     "expect": "ready_runlocal"
     },
     {
      "target": "route-choice",
-     "title": "Two routes",
+     "title": "Two places",
      "text": {
-      "guided": "The search and the training run either here or on the HPC.",
-      "standard": "This computer the tool runs every step and shows its progress; on the HPC it writes the project file for you to run there.",
-      "expert": "Running through the tool on this computer is proposed: today the sequencer submits to a PBS cluster only.",
-      "author": "Both routes run the same steps in the same order."
+      "guided": "The search, the training and the evaluation run on this computer or on the cluster.",
+      "standard": "The code is the same in both.",
+      "expert": "The place is not written in the pipeline's file.",
+      "author": "Choose per run."
+     }
+    },
+    {
+     "target": "pl-advice",
+     "title": "The cluster is recommended",
+     "text": {
+      "guided": "The cluster is recommended: a search takes long. Beside it, the time on this computer when it is known.",
+      "standard": "It is known once an earlier run has timed a trial here. Nothing stops you from running here.",
+      "expert": "The estimate covers the search and the training, on every core but one.",
+      "author": "Advice, never a limit."
      }
     },
     {
      "target": "route-local",
      "title": "Choose this computer",
-     "action": "pickLocal",
-     "expect": "routeLocal",
      "text": {
       "guided": "Click This computer.",
-      "standard": "The three steps appear.",
-      "expert": "State route = local.",
-      "author": "Choose the route."
-     }
+      "standard": "Start and the stages appear.",
+      "expert": "Sets route local.",
+      "author": "Choose it."
+     },
+     "action": "pickLocal",
+     "expect": "routeLocal"
     },
     {
-     "target": "rs-list",
-     "title": "Three steps in order",
+     "target": "pl-dry",
+     "title": "A dry run first",
      "text": {
-      "guided": "First the smoke tests, then the dry runs, then the whole chain. A step opens only when the one before is done.",
-      "standard": "The smoke tests check the installation; the dry runs show what would be done; the whole chain does it.",
-      "expert": "A dry run prints the plan and the refusals; nothing is submitted or trained.",
-      "author": "The order protects a long run from a broken installation or a wrong file."
-     }
+      "guided": "Press Dry run.",
+      "standard": "It prints what would run and what is refused; it trains nothing.",
+      "expert": "The pipeline's own dry run; its report is kept with the run's logs.",
+      "author": "Run it after every change of the file."
+     },
+     "action": "plDry",
+     "expect": "plDry"
     },
     {
-     "target": "rs-smoke",
-     "title": "Run the smoke tests",
-     "action": "start_smoke",
-     "expect": "started_smoke",
+     "target": "pl-dry",
+     "title": "Wait for it",
      "text": {
-      "guided": "Press Run next to Smoke tests.",
-      "standard": "The progress appears below the steps.",
-      "expert": "In the prototype the progress is simulated; nothing runs.",
-      "author": "Today the smoke tests are separate files with no single command yet."
-     }
+      "guided": "Wait until it is done, or press Do it for me.",
+      "standard": "The button says so.",
+      "expert": "No stage changes.",
+      "author": "It takes seconds."
+     },
+     "action": "plDryEnd",
+     "expect": "plDryEnd"
     },
     {
-     "target": "rs-smoke",
-     "title": "Wait for them to finish",
-     "action": "finish_smoke",
-     "expect": "passed_smoke",
+     "target": "pl-start",
+     "title": "Start",
      "text": {
-      "guided": "Wait until they are done, or press Do it for me.",
-      "standard": "Then the dry runs open.",
-      "expert": "Do it for me ends the simulated step at once.",
-      "author": "Wait for the step."
-     }
+      "guided": "Press Start.",
+      "standard": "The run goes on when this page is closed: the page only follows it.",
+      "expert": "From the data to the evaluation, in the pipeline's order.",
+      "author": "One run at a time."
+     },
+     "action": "plStart",
+     "expect": "plStart"
     },
     {
-     "target": "settings-open",
-     "title": "More detail",
-     "action": "layer_standard",
-     "expect": "layer_standard",
+     "target": "pl-stages",
+     "title": "The stages",
      "text": {
-      "guided": "Open Settings at the top right, choose Standard under Layer, then close the menu.",
-      "standard": "The standard level shows the parts of each step and their counts.",
-      "expert": "Sets layer standard.",
-      "author": "Choose Standard."
+      "guided": "Four columns: Data, Search, Training, Evaluation. Each line is a stage with its state and its jobs.",
+      "standard": "A stage is Not run, Starting, Running, Done or Failed.",
+      "expert": "The stages come from the pipeline, in its own order.",
+      "author": "One search and one training per arm and cohort."
      }
     },
     {
-     "target": "rs-dry",
-     "title": "Run the dry runs",
-     "action": "start_dry",
-     "expect": "started_dry",
+     "target": "pl-lane-search",
+     "title": "The search under way",
      "text": {
-      "guided": "Press Run next to Dry runs.",
-      "standard": "The dry run reads the project file and shows the plan.",
-      "expert": "Its parts: read and check the file, the table of steps, every submission and its cores, every refusal.",
-      "author": "Run the dry runs."
-     }
+      "guided": "Wait for the first search, or press Do it for me.",
+      "standard": "A running search says how many trials are done and the best value so far.",
+      "expert": "The value is the negative log-likelihood in nats per simulated window: smaller is better.",
+      "author": "A trial counts once it has its record."
+     },
+     "action": "plSearch",
+     "expect": "plSearch"
     },
     {
-     "target": "rs-progress",
-     "title": "The parts of a step",
+     "target": "pl-stop",
+     "title": "Stop",
      "text": {
-      "guided": "The bar shows how far the step is.",
-      "standard": "Below it, the parts of the step, the current one in bold, and the count.",
-      "expert": "Counts per part; the time left is estimated after the first few per cent.",
-      "author": "The same record feeds every level of detail."
-     }
+      "guided": "Press Stop.",
+      "standard": "The jobs that run come to their end; those that wait are not run.",
+      "expert": "What is done stays done.",
+      "author": "Stop it."
+     },
+     "action": "plStop",
+     "expect": "plStop"
     },
     {
-     "target": "rs-dry",
-     "title": "Wait for the dry runs",
-     "action": "finish_dry",
-     "expect": "passed_dry",
+     "target": "pl-start",
+     "title": "Go on",
      "text": {
-      "guided": "Wait, or press Do it for me.",
-      "standard": "Then the whole chain opens.",
-      "expert": "Ends the simulated step.",
-      "author": "Wait for the step."
-     }
+      "guided": "Press Start again: the run goes on from where it stopped.",
+      "standard": "Nothing is computed twice.",
+      "expert": "The pipeline's state is kept in its work folder.",
+      "author": "Start it."
+     },
+     "action": "plAgain",
+     "expect": "plAgain"
     },
     {
-     "target": "settings-open",
-     "title": "Every number",
-     "action": "layer_expert",
-     "expect": "layer_expert",
-     "text": {
-      "guided": "Open Settings at the top right, choose Expert under Layer, then close the menu.",
-      "standard": "The expert level adds the log.",
-      "expert": "Sets layer expert.",
-      "author": "Choose Expert."
-     }
-    },
-    {
-     "target": "rs-full",
-     "title": "Run the whole chain",
-     "action": "start_full",
-     "expect": "started_full",
-     "text": {
-      "guided": "Press Run next to The whole chain.",
-      "standard": "It builds the banks, runs the searches and fits the ensembles.",
-      "expert": "With the @synth@: the simulated bank of 20 shards, the 2 cohorts' banks, 5 searches of 60 trials, 5 ensembles of 5 networks.",
-      "author": "These are the steps of the synthetic project's graph in the pipeline."
-     }
-    },
-    {
-     "target": "rs-progress",
-     "title": "The log",
-     "text": {
-      "guided": "Every part has its line.",
-      "standard": "The lines count what each part has done.",
-      "expert": "One line per part: done / total.",
-      "author": "The log is what a run prints."
-     }
-    },
-    {
-     "target": "rs-full",
+     "target": "pl-stages",
      "title": "Wait for the end",
-     "action": "finish_full",
-     "expect": "passed_full",
      "text": {
       "guided": "Wait, or press Do it for me.",
-      "standard": "All three steps are done.",
-      "expert": "Ends the simulated step.",
-      "author": "Wait for the end."
+      "standard": "Every stage is done.",
+      "expert": "The evaluation comes last.",
+      "author": "The model file needs the evaluation."
+     },
+     "action": "plEnd",
+     "expect": "plEnd"
+    },
+    {
+     "target": "pl-load",
+     "title": "Load results",
+     "text": {
+      "guided": "Press Load results.",
+      "standard": "The model becomes the project's; Results opens.",
+      "expert": "The run's folder is checked, then the model file is made.",
+      "author": "Load it."
+     },
+     "action": "plLoad",
+     "expect": "plLoad"
+    },
+    {
+     "target": "pl-model",
+     "title": "The model",
+     "text": {
+      "guided": "Its name, its date and its file.",
+      "standard": "A run can give several models: load another one from here.",
+      "expert": "The first one evaluated is taken.",
+      "author": "One model file per best fit."
+     }
+    },
+    {
+     "target": "pl-eval",
+     "title": "The evaluation's settings",
+     "text": {
+      "guided": "Press Show all beside Evaluation.",
+      "standard": "What the evaluation needs: the draws, the checks, the gate, the files, the jobs. Proposed: today this file is written by hand.",
+      "expert": "The keys are the pipeline's own; it has no default for any of them.",
+      "author": "Shown to be judged, not yet in use."
+     },
+     "action": "openEval",
+     "expect": "openEval"
+    },
+    {
+     "target": "ev-groups",
+     "title": "Each one explained",
+     "text": {
+      "guided": "Each setting has its value, its unit and an i.",
+      "standard": "Nothing here can be changed yet.",
+      "expert": "From Expert on, each shows its key in the file.",
+      "author": "The values are the synthetic evaluation's."
      }
     }
    ]
   },
   {
    "id": "runcluster",
-   "title": "Running on the HPC",
-   "minutes": 6,
-   "about": "The folders on the cluster, the environments, the submission settings and their rule, the project file, its copy, and the three steps to run there.",
+   "title": "Running on the cluster",
+   "about": "The job's folder, the submission's settings and their rule, the pipeline's file, writing the job, and loading its results.",
+   "minutes": 5,
    "steps": [
     {
      "target": "route",
      "title": "Open the Run step",
-     "action": "setup_runcluster",
-     "expect": "ready_runcluster",
      "text": {
-      "guided": "Press Do it for me to open the Run step of the full pipeline with the @synth@.",
-      "standard": "Do it for me switches to the @synth@ and opens the Run step of the full pipeline, with every panel closed.",
-      "expert": "Sets workflow full, step run, no route, the synthetic project's settings.",
-      "author": "Opens the Run step of the full pipeline on the synthetic project, whose true parameters are known, so every screen can be compared with the truth."
-     }
+      "guided": "Press Do it for me to open Run in the full pipeline.",
+      "standard": "Switches to the @synth@ and opens the Run step with nothing run.",
+      "expert": "Sets workflow full, step run, no place chosen, no job.",
+      "author": "Opens Run."
+     },
+     "action": "setup_runcluster",
+     "expect": "ready_runcluster"
     },
     {
      "target": "route-cluster",
-     "title": "Choose the HPC",
-     "action": "pickCluster",
-     "expect": "routeCluster",
+     "title": "Choose the cluster",
      "text": {
-      "guided": "Click The HPC.",
-      "standard": "A server or HPC where the package is installed in a Python environment.",
-      "expert": "State route = cluster.",
-      "author": "Choose the route."
+      "guided": "Click The cluster.",
+      "standard": "The tool connects to nothing: it writes a folder that you copy there.",
+      "expert": "Sets route cluster.",
+      "author": "Choose it."
+     },
+     "action": "pickCluster",
+     "expect": "routeCluster"
+    },
+    {
+     "target": "cl-sub",
+     "title": "The submission",
+     "text": {
+      "guided": "Press Show all beside Submission.",
+      "standard": "What each job asks the cluster for, and where the folders are there.",
+      "expert": "Every value is a key of the pipeline's file.",
+      "author": "Open it."
+     },
+     "action": "openSub",
+     "expect": "openSub"
+    },
+    {
+     "target": "cl-settings",
+     "title": "The settings",
+     "text": {
+      "guided": "Cores, memory, time, queue; each with its i and its two buttons.",
+      "standard": "Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.",
+      "expert": "search.trial.*, best_fit.*, driver.*, resources.max_cores.",
+      "author": "The values are the synthetic project's."
      }
     },
     {
@@ -1117,199 +1195,155 @@
      "title": "The folders on the cluster",
      "text": {
       "guided": "Where the simulations, the recordings and the work folders are on the cluster.",
-      "standard": "Under each, the key of the project file it is written as.",
-      "expert": "The pipeline's file has no folder keys: the folders you named are mapped onto paths.banks_root here (the synthetic banks), or real.extract_root, real.cohort_config, sim.sim_main and sim.out_root for recordings.",
-      "author": "The paths shown are illustrative; the values of the synthetic project are its own."
-     }
-    },
-    {
-     "target": "clf-data_folder_recordings",
-     "title": "What this folder is",
-     "action": "ex_data_folder_recordings",
-     "expect": "ex_data_folder_recordings",
-     "text": {
-      "guided": "Press the i next to Folder of the recordings.",
-      "standard": "Every setting has an i that opens its explanation, at your level of detail.",
-      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
-      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
-     }
-    },
-    {
-     "target": "explain-panel",
-     "title": "The explanation",
-     "text": {
-      "guided": "The panel on the right explains the folder of the recordings in plain words.",
-      "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
-      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
-      "author": "At the author level it adds what the setting means for a model file and what must match."
-     }
-    },
-    {
-     "target": "explain-close",
-     "title": "Close the explanation",
-     "action": "closeEx",
-     "expect": "exClosed",
-     "text": {
-      "guided": "Close the panel.",
-      "standard": "The panel closes; the setting keeps its value.",
-      "expert": "Clears the selected explanation (state ex).",
-      "author": "Close the panel."
-     }
-    },
-    {
-     "target": "cl-settings",
-     "title": "The submission settings",
-     "text": {
-      "guided": "How many cores the project may use, and what each job asks for.",
-      "standard": "Cores in total, the sequencer's cores, cores, memory, wall time and queue of a trial, trials at once, resubmissions, the search's time limit, the cores of a best-fit member.",
-      "expert": "The synthetic project's values: 120 cores in total, a sequencer of 4, trials of 8 cores, 96gb and 24 h on queue cpu, 25 at once, 2 resubmissions, 400 h per search, best-fit members of 8 cores.",
-      "author": "One queue is written for the trials, the members and the sequencer."
+      "standard": "The two Python environments are named here too.",
+      "expert": "From Expert on, each shows its key.",
+      "author": "They must be on a file system the jobs can reach."
      }
     },
     {
      "target": "cl-max_cores",
      "title": "Too few cores",
-     "action": "lowerCores",
-     "expect": "clBad",
      "text": {
       "guided": "Press Do it for me to set the cores in total to 10.",
       "standard": "The settings now break a rule, and the tool says which.",
-      "expert": "Sets max_cores = 10.",
-      "author": "Set the cores in total too low."
-     }
+      "expert": "Sets cl.max_cores = 10.",
+      "author": "Break the rule."
+     },
+     "action": "lowerCores",
+     "expect": "clBad"
     },
     {
      "target": "cl-problem",
      "title": "The rule",
      "text": {
       "guided": "The cores in total must hold the sequencer's job and the largest single job.",
-      "standard": "With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the file cannot be copied and the steps stay locked.",
-      "expert": "The pipeline's own check: max_cores >= driver.ncpus + the largest of the trial, the best-fit member and the bank job; with several searches, each search's own cap must hold its largest job and fit in what is left after the sequencer.",
-      "author": "The same check refuses the file when it is loaded on the cluster."
+      "standard": "With a sequencer of 4 cores and trials of 8, 10 cores cannot hold both; the job cannot be written.",
+      "expert": "The rule is the pipeline's own check of its file.",
+      "author": "Open the problem for its fix."
      }
     },
     {
      "target": "cl-max_cores",
      "title": "Back to the project's value",
-     "action": "restoreCores",
-     "expect": "clOk",
      "text": {
       "guided": "Press Do it for me to restore 120 cores.",
       "standard": "The problem disappears.",
-      "expert": "Clears the override.",
-      "author": "Restore the value."
-     }
+      "expert": "Removes the change.",
+      "author": "Restore it."
+     },
+     "action": "restoreCores",
+     "expect": "clOk"
     },
     {
      "target": "cl-max_cores",
      "title": "What the cores in total are",
-     "action": "ex_max_cores",
-     "expect": "ex_max_cores",
      "text": {
       "guided": "Press the i next to Cores in total.",
       "standard": "Every setting has an i that opens its explanation, at your level of detail.",
-      "expert": "Opens the explanation of this setting through the shared texts (explainFor, at the current layer).",
-      "author": "The same texts serve every window of the tool, so a setting reads the same everywhere."
-     }
+      "expert": "The explanation opens beside its i.",
+      "author": "Press the i."
+     },
+     "action": "ex_max_cores",
+     "expect": "ex_max_cores"
     },
     {
      "target": "explain-panel",
      "title": "The explanation",
      "text": {
-      "guided": "The panel on the right explains the cores in total in plain words.",
+      "guided": "The cores in total in plain words.",
       "standard": "At the standard level it also says what the setting works together with, what it changes and its typical values.",
-      "expert": "At the expert level it adds the formulas, the range the code accepts and where the code reads it.",
-      "author": "At the author level it adds what the setting means for a model file and what must match."
+      "expert": "Expert adds the formula and where the code reads it.",
+      "author": "Author adds what must match."
      }
     },
     {
-     "target": "explain-close",
+     "target": "pop-close",
      "title": "Close the explanation",
-     "action": "closeEx",
-     "expect": "exClosed",
      "text": {
-      "guided": "Close the panel.",
-      "standard": "The panel closes; the setting keeps its value.",
-      "expert": "Clears the selected explanation (state ex).",
-      "author": "Close the panel."
-     }
+      "guided": "Close it.",
+      "standard": "The setting keeps its value.",
+      "expert": "State ex.",
+      "author": "Close it."
+     },
+     "action": "closeEx",
+     "expect": "exClosed"
     },
     {
      "target": "cl-file",
-     "title": "The project file",
+     "title": "The pipeline's file",
      "text": {
-      "guided": "This is the part of the project file the step writes.",
-      "standard": "It uses the pipeline's own configuration keys.",
-      "expert": "Keys: paths, envs, the bank job, search.trial, search.max_concurrent_trials and max_total_walltime_h, best_fit, driver, resources.max_cores.",
-      "author": "Only this block carries the code's identifiers, because the pipeline needs them."
-     }
+      "guided": "Press Show all beside The pipeline's file.",
+      "standard": "The part of the project's file that the run reads, in the pipeline's own keys.",
+      "expert": "It goes into the job's folder.",
+      "author": "Open it."
+     },
+     "action": "openFile",
+     "expect": "openFile"
     },
     {
      "target": "cl-copy",
      "title": "Copy it",
+     "text": {
+      "guided": "Press Copy to take the text with you.",
+      "standard": "Copy is off while a setting breaks the rule.",
+      "expert": "To the clipboard.",
+      "author": "Copy it."
+     },
      "action": "copy",
-     "expect": "copied",
+     "expect": "copied"
+    },
+    {
+     "target": "pl-dest",
+     "title": "The job's folder",
      "text": {
-      "guided": "Press Copy and paste the file on the cluster.",
-      "standard": "Copy is disabled while a setting breaks the rule.",
-      "expert": "Writes the block to the clipboard.",
-      "author": "Copy the block."
+      "guided": "Where the job is written on this computer.",
+      "standard": "A new or empty folder: nothing is written over.",
+      "expert": "An absolute path.",
+      "author": "Inside the project's folder by default."
      }
     },
     {
-     "target": "cs-list",
-     "title": "Then, on the cluster",
+     "target": "pl-write",
+     "title": "Write the job",
      "text": {
-      "guided": "Three things to run there, in this order.",
-      "standard": "Mark each one when it is done; the next one opens.",
-      "expert": "Today's commands: the smoke tests (separate files, no single command yet), pipeline.py run --dry-run (prints the plan and the refusals; nothing is submitted or trained), pipeline.py submit.",
-      "author": "The same order as on this computer."
+      "guided": "Press Write the job.",
+      "standard": "The pipeline's file, the evaluation's file and COMMANDS.txt, which says what to run there.",
+      "expert": "Plain text files; the tool connects to nothing.",
+      "author": "Write it."
+     },
+     "action": "plWrite",
+     "expect": "plWrite"
+    },
+    {
+     "target": "pl-job",
+     "title": "A job for the cluster",
+     "text": {
+      "guided": "Copy the folder to the cluster and run its commands there, in their order.",
+      "standard": "When they are done, copy the folder back to the same place.",
+      "expert": "The last commands put the model file in the folder.",
+      "author": "The job waits here until its results are loaded."
      }
     },
     {
-     "target": "cs-smoke",
-     "title": "The smoke tests done",
-     "action": "mark_smoke",
-     "expect": "marked_smoke",
+     "target": "pl-load",
+     "title": "Load results",
      "text": {
-      "guided": "Mark the smoke tests as done.",
-      "standard": "The dry run opens.",
-      "expert": "State clDone.smoke.",
-      "author": "Mark it."
-     }
+      "guided": "With the folder back, press Load results.",
+      "standard": "It is checked first; its model becomes the project's.",
+      "expert": "The search's and the training's records come with the model file.",
+      "author": "Load it."
+     },
+     "action": "plLoad",
+     "expect": "plLoad"
     },
     {
-     "target": "cs-dry",
-     "title": "The dry run done",
-     "action": "mark_dry",
-     "expect": "marked_dry",
+     "target": "pl-model",
+     "title": "The model",
      "text": {
-      "guided": "Mark the dry run as done.",
-      "standard": "The whole chain opens.",
-      "expert": "State clDone.dry.",
-      "author": "Mark it."
-     }
-    },
-    {
-     "target": "cs-full",
-     "title": "The whole chain",
-     "action": "mark_full",
-     "expect": "marked_full",
-     "text": {
-      "guided": "Mark the whole chain when it has run.",
-      "standard": "Its progress is followed on the cluster.",
-      "expert": "State clDone.full.",
-      "author": "Mark it."
-     }
-    },
-    {
-     "target": "cl-call",
-     "title": "One call, proposed",
-     "text": {
-      "guided": "In the future one call will start everything.",
-      "standard": "python -m sbitool run <project>.json, or sbitool.run(\"<project>.json\") from Python.",
-      "expert": "Proposed, not built: the package has no run command yet.",
-      "author": "Until then the three commands above are the route."
+      "guided": "Its name, its date and its file. Results opens.",
+      "standard": "A run can give several models: load another one from here.",
+      "expert": "The first one evaluated is taken.",
+      "author": "The same as after a run on this computer."
      }
     }
    ]
@@ -1317,7 +1351,7 @@
   {
    "id": "results",
    "title": "Results",
-   "about": "The model file, and the results' three layouts: the network diagnostics, the posteriors, the embeddings.",
+   "about": "The model file, and the three analyses that need the networks: the embeddings, the posteriors, the network diagnostics.",
    "minutes": 3,
    "steps": [
     {
@@ -1345,33 +1379,33 @@
      "expect": "loadedModel"
     },
     {
-     "target": "res-rdiag",
-     "title": "Network diagnostics",
+     "target": "ent-emb",
+     "title": "Embeddings",
      "text": {
-      "guided": "The diagnostics of the encoder and of the NPE need only the networks: its layout can be opened now.",
-      "standard": "Its own layout, a separate screen.",
-      "expert": "A link to the frame Diagnostics.",
-      "author": "What the layout shows is grounded in the literature by its own implementer."
+      "guided": "Where the recording's windows fall in the encoder's embedding, beside the simulated ones.",
+      "standard": "It needs the networks and a processed recording.",
+      "expert": "Its own layout, a separate screen.",
+      "author": "Compared there with the simulated windows."
      }
     },
     {
-     "target": "res-rpost",
+     "target": "ent-post",
      "title": "Posteriors",
      "text": {
-      "guided": "The posteriors need the networks and a processed recording. The inference's span and draws are set in their layout.",
-      "standard": "Its own layout, a separate screen.",
-      "expert": "A link to the frame Posteriors.",
+      "guided": "The entry says when the regions and the windows have not been checked yet: look at them before the posterior is computed.",
+      "standard": "It needs the networks and a processed recording. The span and the draws are set in its Settings.",
+      "expert": "Its own layout, a separate screen.",
       "author": "The recording's windows go through the networks there."
      }
     },
     {
-     "target": "res-remb",
-     "title": "Embeddings",
+     "target": "ent-diag",
+     "title": "Network diagnostics",
      "text": {
-      "guided": "Where the recording's windows fall in the encoder's embedding: the same needs as the posteriors.",
+      "guided": "The diagnostics of the encoder and of the NPE need only the networks.",
       "standard": "Its own layout, a separate screen.",
-      "expert": "A link to the frame Embeddings.",
-      "author": "Compared there with the simulated windows."
+      "expert": "It does not change with the recording shown.",
+      "author": "What the layout shows is grounded in the literature by its own implementer."
      }
     },
     {
@@ -1509,7 +1543,7 @@
   {
    "id": "settings",
    "title": "Settings",
-   "about": "The settings menu: the layer, the explanations, the motion and the palette, then the front page's own: the opening logo.",
+   "about": "The settings menu: the layer, the explanations, the motion and the palette, the same in every layout.",
    "minutes": 3,
    "steps": [
     {
@@ -1537,7 +1571,7 @@
      "expect": "menuOpen"
     },
     {
-     "target": "settings-layer",
+     "target": "settings-layer-standard",
      "title": "Layer",
      "text": {
       "guided": "Choose Standard.",
@@ -1597,7 +1631,7 @@
      "expect": "menuMotionOn"
     },
     {
-     "target": "settings-palette",
+     "target": "settings-palette-teal",
      "title": "Palette",
      "text": {
       "guided": "Choose another palette.",
@@ -1607,16 +1641,6 @@
      },
      "action": "nextPal",
      "expect": "palChanged"
-    },
-    {
-     "target": "menu-logo",
-     "title": "The opening logo",
-     "text": {
-      "guided": "Play the opening logo again shows the first page once more.",
-      "standard": "The logo takes, in turn, the forms of the analysis: the probe, its spikes, the encoder and the flow, the posterior; then it returns to the probe.",
-      "expert": "Four forms of one cloud of points; each point keeps its place from one form to the next by an optimal assignment, and moves with a minimum-jerk profile. In the encoder and the flow the neutral points draw the network and hold still, while the coloured points pass through it together, stage by stage, a forward pass, and are projected out of its output side into the posterior; the view pans to follow them, so the posterior ends at the centre, while the network slides away and fades out; then the rest of the posterior fades in where it stands, densest region first. Illustrative: nothing in the logo is computed from data.",
-      "author": "The logo has no controls: it plays once and the interface opens, or Skip opens it at once. With reduced motion the logo is still, the network shown with its coloured points placed along their path, and Start opens the interface."
-     }
     },
     {
      "target": "settings-menu",
@@ -1629,110 +1653,6 @@
      },
      "action": "closeMenu",
      "expect": "menuClosed"
-    }
-   ]
-  },
-  {
-   "id": "layouts",
-   "title": "Layouts",
-   "minutes": 4,
-   "about": "The layouts editor: what each step shows and in which order.",
-   "steps": [
-    {
-     "target": "menu-layouts",
-     "title": "Start",
-     "action": "setup_layouts",
-     "expect": "ready_layouts",
-     "text": {
-      "guided": "Press Do it for me to open the settings menu with the preset layouts.",
-      "standard": "Opens the settings menu at the whole flow, with every layout at its preset.",
-      "expert": "Clears every layout of yours.",
-      "author": "Start."
-     }
-    },
-    {
-     "target": "menu-layouts",
-     "title": "Open the layouts",
-     "action": "openLayout",
-     "expect": "layoutOpen",
-     "text": {
-      "guided": "Press Edit the layouts.",
-      "standard": "The editor covers the screen.",
-      "expert": "It edits the steps of the current workflow.",
-      "author": "Open the editor."
-     }
-    },
-    {
-     "target": "lay-steps",
-     "title": "Choose a step",
-     "action": "layRun",
-     "expect": "layRun",
-     "text": {
-      "guided": "Choose Run on the left.",
-      "standard": "Each step says whether its layout is the preset or yours.",
-      "expert": "A layout is kept per step.",
-      "author": "Choose Run."
-     }
-    },
-    {
-     "target": "lay-palette",
-     "title": "Add an element",
-     "action": "layAdd",
-     "expect": "layAdded",
-     "text": {
-      "guided": "Click Progress of the job on the right, or drag it into the middle.",
-      "standard": "The right column lists what this step can show, each with a preview.",
-      "expert": "An element added by a click goes last.",
-      "author": "Add Progress of the job."
-     }
-    },
-    {
-     "target": "lay-placed",
-     "title": "Move it up",
-     "action": "layUp",
-     "expect": "layUp",
-     "text": {
-      "guided": "Press the arrow on Progress of the job to move it up.",
-      "standard": "You can also drag a card onto another to place it before it.",
-      "expert": "The order of the cards is the order on the screen.",
-      "author": "Move it up."
-     }
-    },
-    {
-     "target": "lay-placed",
-     "title": "Remove it",
-     "action": "layRemove",
-     "expect": "layRemoved",
-     "text": {
-      "guided": "Press the minus on Progress of the job.",
-      "standard": "Removing an element only hides it in this step.",
-      "expert": "The layout stays yours until reset.",
-      "author": "Remove it."
-     }
-    },
-    {
-     "target": "lay-reset",
-     "title": "Back to the preset",
-     "action": "layReset",
-     "expect": "layReset",
-     "text": {
-      "guided": "Press Back to the preset.",
-      "standard": "The step returns to the layout of your level of detail.",
-      "expert": "Changing the level of detail also resets every layout.",
-      "author": "Reset."
-     }
-    },
-    {
-     "target": "lay-done",
-     "title": "Done",
-     "action": "closeLayout",
-     "expect": "layoutClosed",
-     "text": {
-      "guided": "Press Done.",
-      "standard": "The editor closes.",
-      "expert": "Close the editor.",
-      "author": "Close the editor."
-     }
     }
    ]
   }

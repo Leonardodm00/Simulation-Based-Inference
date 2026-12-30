@@ -131,6 +131,8 @@ function mountPage(cc) { const doc = fakeDom(1440, 900), root = doc.createElemen
   const v = cc.renderVals(); v.setRoot(root); const pill = (id) => { const e = doc.createElement('button'); e.id = id; e.className = 'ib'; e.setAttribute('data-tour', id); root.appendChild(e); return e; }, set = pill('settings-open'), lay = pill('layouts-open'); v.setGear(set); v.setLayBtn(lay);
   return { doc, root, tgt, set, lay, layMenu: () => own('#layouts-menu'), ex: () => own('[data-tour="explain-panel"]'), sync: () => { cc.renderVals(); cc.componentDidUpdate(); }, menu: () => own('#settings-menu'), card: () => own('.kt-coach'), ring: () => own('.kt-ring'),
     off: () => { cc.renderVals().setGear(null); cc.renderVals().setLayBtn(null); cc.renderVals().setRoot(null); } }; }
+// the text an information button of the page opens (by the name of its value, or by its ref function)
+function infoText(cc, name, mount) { const pg = mountPage(cc), box = pg.doc.createElement('span'); pg.root.appendChild(box); (mount || cc.renderVals()[name].mount)(box); box.childNodes[0].click(); const P = pg.root.querySelector('.kt-pop'), x = P ? P.textContent : ''; if (P) pg.root.querySelector('[data-tour="pop-close"]').click(); pg.off(); return x; }
 const ALLT = new Set();          // every data-tour target rendered visibly in some state
 const EXSEEN = new Set();        // every explanation opened through a rendered "i"
 const PARAMS = new Set(), NOEX = new Set(), DISPLAYS = new Set();   // parameters shown; shown without an explanation; display controls
@@ -142,7 +144,8 @@ function R(c, tag) { const v = c.renderVals(); const info = render(TOK, v); reso
   if (v.appOn) { const has = (href, tr) => info.hrefs.some((h) => h.href === href && (!tr || h.tour === tr)), data = v.dInspect !== 'none';
     need(!data || info.hrefs.some((h) => h.href === 'Processing.dc.html' && !h.tour), tag + ': the Processing layout is linked where a data panel is shown');
     if (data) LINKS.inspect++;
-    if (v.dProc !== 'none') { LINKS.prep++; need(has('Processing.dc.html', 'proc-link') && has('Preprocess.dc.html', 'prep-link'), tag + ': the Processing step links to the Processing layout and to How preprocessing works'); }
+    if (v.dProc !== 'none') { LINKS.prep++; need(has('Processing.dc.html', 'ent-proc-open') && has('Processing.dc.html#settings', 'ent-proc-settings') && !info.hrefs.some((h) => h.href === 'Preprocess.dc.html' && h.tour), tag + ': V5.1: the Processing step leads to Processing by its entry; How preprocessing works is no button of its own'); }
+    checkEntries(v, info, tag); checkWords(v, info, tag);
     // V3.5 and the retired frames: no link to the arms, the workbench, the data analysis or the old layer frames, in any state
     const bad = info.hrefs.filter((h) => /^(Arms|PrepBench|Analysis|Inspect|Standard|Expert|Author)\.dc\.html$/.test(h.href));
     need(bad.length === 0, tag + ': no link to a retired frame (V3.5): ' + JSON.stringify(bad.slice(0, 3)));
@@ -150,6 +153,26 @@ function R(c, tag) { const v = c.renderVals(); const info = render(TOK, v); reso
     // V3.6: a layout not built yet is never a link
     NB.forEach((nb) => { if (info.texts.includes(nb)) NBSEEN.add(nb); }); }
   return { v, info }; }
+// ---- wave V, block V5. Point 1: ONE kind of entry wherever the page leads to a layout: name, one mark, at most three words, one main
+// button 'Open <name>', the two links to the views (Results off while nothing is computed), an information; never two primary
+// buttons in a window; every link to a layout belongs to an entry
+const LAYOUT = /^(Processing|Dynamics|Diagnostics|Posteriors|Embeddings|Builder)\.dc\.html/, WORDS = new Set(), ENTSEEN = {}, RESON = new Set(['Done', 'Out of date', 'Model loaded', 'Search under way']);
+const FILES = { proc: ['Processing', 'Processing'], dyn: ['Neuronal dynamics', 'Dynamics'], emb: ['Embeddings', 'Embeddings'], post: ['Posteriors', 'Posteriors'], diag: ['Network diagnostics', 'Diagnostics'], builder: ['Model builder', 'Builder'] };
+function checkEntries(v, info, tag) {
+  const L = [].concat(v.dProc !== 'none' ? v.entProc : [], v.dResults !== 'none' ? v.entRes : [], v.dArch !== 'none' ? v.entBuild : []), at = (h) => info.hrefs.filter((x) => x.href === h && /^ent-/.test(x.tour || ''));
+  need(info.hrefs.filter((h) => LAYOUT.test(h.href)).every((h) => /^ent-/.test(h.tour || '')), tag + ': V5.1: every link to a layout is an entry\'s');
+  if (v.projOn) need(['proc', 'dyn', 'emb', 'post', 'diag', 'builder'].filter((id) => L.some((q) => q.id === id)).join() === L.map((q) => q.id).join(), tag + ': V5.1: Processing, Neuronal dynamics, Embeddings, Posteriors, Network diagnostics, in this order (D-328)');
+  if (v.projOn && L.length) need(L.filter((q) => q.main).length === (L.some((q) => q.ok) ? 1 : 0), tag + ': V5.1: one main button in the window');
+  if (v.projOn) L.forEach((q) => { const [name, file] = FILES[q.id], f = file + '.dc.html'; WORDS.add(q.word); (ENTSEEN[q.id] = ENTSEEN[q.id] || new Set()).add(q.word);
+    need(q.name === name && q.word.length > 0 && q.word.split(' ').length <= 3 && q.why.length > 10 && info.tours.has('ent-' + q.id), tag + ': V5.1: ' + name + ': its state in at most three words (' + q.word + ')');
+    need((at(f).length === 1) === q.ok && (at(f + '#settings').length === 1) === q.ok && (at(f + '#results').length === 1) === (q.ok && RESON.has(q.word)) && q.resOk === (q.ok && RESON.has(q.word)), tag + ': V5.1: ' + name + ' (' + q.word + '): Open and Settings when it can be opened, Results only when something is computed');
+    need(info.texts.includes('Open {{ V.name }}'.replace('{{ V.name }}', name)) && info.texts.filter((x) => x === 'Results').length >= 1 && typeof q.info === 'function' && typeof q.setMark === 'function', tag + ': V5.1: ' + name + ': its button names it; its mark and its information'); }); }
+// Point 4: no paragraph stands written in a step's window: outside the panels, the dialogs and the drawing's own texts, no text of the
+// windows (Explanations off) is a sentence -- more than eight words, or a full stop after a word. A stage's detail and a Problem
+// are the engine's own lines; a refusal of a label and the notice of a destination outside the project appear only when they apply
+const MAIN0 = TOK.findIndex((q) => q.tag === 'main'), SENT = new Set();
+function checkWords(v, info, tag) { if (!v.projOn || v.xpOn) return; const own = new Set(['This computer: ' + v.pl.est].concat(v.clFolders.map((q) => q.value), v.rangeRows.reduce((a, q) => a.concat([q.value, q.note]), []), (v.pl.lanes || []).reduce((a, l) => a.concat(l.rows.map((q) => q.detail)), []))), sc = render(TOK.slice(MAIN0), v).texts;
+  sc.forEach((x) => { if (own.has(x) || v.srcRecs.rows.concat(v.srcSims.rows).some((q) => q.err === x) || /^Writes outside the project/.test(x) || x === v.clJson.trim() || x === v.partsShort || x === v.shortcut || /^[/<~]/.test(x) || v.partItems.some((q) => q.sub === x) || x === v.fxLine.trim()) return; if (x.split(/\s+/).length > 8 || /[a-z]{2}\.(\s|$)/.test(x)) SENT.add(tag + ': ' + x.slice(0, 90)); }); }
 const LINKS = { inspect: 0, prep: 0 }, MARKS = new Set();
 const NB = ['Network diagnostics', 'Posteriors', 'Embeddings'], NBSEEN = new Set();   // D-238 (V9.3): the results' three layouts
 
@@ -369,7 +392,7 @@ function checkStates(v, tag, wf) {
     need(sb.every((q) => q.bBg === lg[q.st].bBg && q.bFg === lg[q.st].bFg && !('glyph' in q)), tag + ': ' + f.label + ': each dot in its state\'s colour, as the steps\' own mark (GD9)');
     // D-242 (V16.1): every substep has its own icon; no two of one step share one
     need(sb.every((q) => q.iconOn && q.icon.length > 10) && new Set(sb.map((q) => q.icon)).size === n, tag + ': ' + f.label + ': every substep has an icon of its own (V16.1)');
-    const rule = sb[0].st === 'blocked' ? 'blocked' : sb.some((q) => q.st === 'attn') ? 'attn' : sb.every((q) => q.st === 'done') ? 'done' : 'todo';
+    const rule = sb.every((q) => q.st === 'blocked') ? 'blocked' : sb.some((q) => q.st === 'attn') ? 'attn' : sb.every((q) => q.st === 'done') ? 'done' : 'todo';
     need(rule === f.st && f.st === f.stDef, tag + ': ' + f.label + ': the step\'s state follows from its substeps (' + f.st + ' / rule ' + rule + ' / reason\'s ' + f.stDef + ')');
     if (f.st === 'blocked') need(sb.every((q) => q.st === 'blocked'), tag + ': ' + f.label + ': a step that cannot start has its substeps blocked');
     SUBSEEN[f.label] = SUBSEEN[f.label] || new Set(); SUBSEEN[f.label].add(sb.map((q) => q.name).join(', ')); });
@@ -377,12 +400,12 @@ function checkStates(v, tag, wf) {
   const WANT = { infer: 'Processing,Results,Summary', full: 'Processing,Simulation,Architecture,Run,Results,Summary', diag: 'Architecture,Results,Summary', prepro: 'Processing' };
   need(labels.join() === WANT[wf], tag + ': the workflow\'s steps (V9.4): ' + labels.join());
   const rs = v.flow.filter((f) => f.key === 'results')[0];
-  if (rs) { need(rs.subs.map((q) => q.name).join() === 'Network diagnostics,Posteriors,Embeddings' && rs.subs.every((q) => q.iconOn && q.icon.length > 10) && new Set(rs.subs.map((q) => q.icon)).size === 3,
+  if (rs) { need(rs.subs.map((q) => q.name).join() === 'Embeddings,Posteriors,Network diagnostics' && rs.subs.every((q) => q.iconOn && q.icon.length > 10) && new Set(rs.subs.map((q) => q.icon)).size === 3,
       tag + ': Results has exactly three substeps, each with its own icon (V9.2)');
-    const mr = wf === 'full' ? !!((c.state.rsDone || {}).full || (c.state.clDone || {}).full) : !!(((c.state.loaded) || { model: true }).model || c.state.pfile);
-    const pr = wf !== 'diag' && v.flow[0].st === 'done';
-    need(rs.subs[0].st === (mr || wf !== 'full' ? 'todo' : 'blocked') && rs.subs[1].st === (mr && pr ? 'todo' : 'blocked') && rs.subs[2].st === rs.subs[1].st,
-      tag + ': the diagnostics need the networks, the posteriors and the embeddings a processed recording too (V9.2): ' + rs.subs.map((q) => q.st).join()); }
+    const mr = wf === 'full' ? !!(c.state.pl || {}).model : !!(((c.state.loaded) || { model: true }).model || c.state.pfile);
+    const pr = wf !== 'diag' && v.flow[0].st === 'done', B = (q) => q.st === 'blocked';
+    need(B(rs.subs[2]) === !(mr || wf !== 'full') && B(rs.subs[1]) === !(mr && pr) && B(rs.subs[0]) === !(mr && pr), tag + ': the diagnostics need the networks, the posteriors and the embeddings a processed recording too (V9.2): ' + rs.subs.map((q) => q.st).join());
+    need(rs.subs.every((q, j) => q.st === v.entRes[j].code && q.name === v.entRes[j].name), tag + ': V5.1: each dot tells the state of its entry'); }
 }
 const SUBSEEN = {};
 for (const src of ['demo', 'synth']) for (const wf of WFS) for (const layer of LAYERS) {
@@ -399,15 +422,17 @@ for (const src of ['demo', 'synth']) for (const wf of WFS) for (const layer of L
     need(rh.info.ids.has('states-info') && rh.v.siBtnO === 0, [src, wf, layer].join('/') + ': while ' + f.label + ' is pointed at, the marks\' button keeps its place, transparent, under the reason');
     c.setState({ motion: false }); need(c.renderVals().flow[i].sc === 1, 'V6.3: no growth with Motion off'); c.setState({ motion: true });
     g.leave(); need(R(c, 'leave').info.dots.length === 0, [src, wf, layer].join('/') + ': leaving ' + f.label + ' hides the dots'); });
-  v.flow.forEach((f, i) => { f.pick(); const tag = [src, wf, layer, i].join('/'); let rr = R(c, tag); states++;
+  v.flow.forEach((f, i) => { f.pick(); const tag = [src, wf, layer, i].join('/'); c.setState({ xp: false }); R(c, tag + ' explanations off'); states++; c.setState({ xp: true }); let rr = R(c, tag); states++;
     checkStates(rr.v, tag, wf);
     if (rr.v.dCfgBtn === 'block') { rr.v.openCfg(); rr = R(c, tag + ' settings'); rr.v.cfgItems.forEach((it) => { it.toggle(); R(c, tag + ' info'); }); rr.v.closeCfg(); }
-    if (c.state.stage === 'run') for (const route of ['local', 'cluster']) { c.setState({ route }); R(c, tag + ' ' + route); states++; }
+    if (c.state.stage === 'run') for (const route of ['local', 'cluster']) for (const xp of [true, false]) for (const open of [false, true]) { c.setState({ route, xp, clOpen: open, fileOpen: open, evOpen: open }); R(c, tag + ' ' + route); states++; c.setState({ xp: true, clOpen: false, fileOpen: false, evOpen: false }); }
     // hover and focus show the step's reason: in the line under the flowchart (whole flow) or in the bubble under the dots
     rr.v.flow[i].enter(); const rh = R(c, tag + ' hover'); need(rh.v.hovOn && rh.v.hovReason === rh.v.flow[i].stReason && rh.v.hovCompact && rh.info.texts.includes(rh.v.flow[i].stReason),
       tag + ': hovering a dot shows its reason'); rh.v.flow[i].leave(); need(!c.renderVals().hovOn, tag + ': leaving it hides it');
     c.setState({ route: null }); });
 }
+// block V5: the entries follow the recording shown (the example's three; Explanations off, as at first)
+for (const layer of LAYERS) for (const stage of ['proc', 'results']) for (const recSel of [0, 1, 2]) { const x = new M.Component({}); x.setState({ entered: true, src: 'demo', wf: 'infer', layer, stage, recSel }); checkStates(R(x, 'recording ' + recSel + ' ' + stage).v, 'recording ' + recSel, 'infer'); states++; }
 // the workflows by name (V3.3): one "Infer from a recording", no "Preprocess and infer"
 { const wn = c.renderVals().workflows.map((w) => w.label); need(wn.filter((x) => x === 'Infer from a recording').length === 1 && wn.indexOf('Preprocess and infer') < 0 && wn.length === 4,
     'V3.3: the workflows are ' + wn.join(', ')); }
@@ -418,16 +443,17 @@ need(CODES.every((k) => UNION.full.has(k)), 'V3.1: the example states show done,
   const st = () => { const o = {}; cs.renderVals().flow.forEach((f) => { o[f.label] = f.stWord; }); return o; };
   let a = st(); // D-246 (U9): the states' names
   need(a.Run === 'Not run' && a.Results === 'Blocked by Run' && a.Summary === 'Blocked by Results', 'V3.1: before the run: ' + JSON.stringify(a));
-  cs.setState({ rsDone: { smoke: true } }); a = st(); need(a.Run === 'Flagged', 'V3.1, U9: the smoke tests done: Run Flagged (' + a.Run + ')');
-  cs.setState({ rsDone: { smoke: true, dry: true, full: true } }); a = st();
+  cs.setState({ route: 'local', pl: { f: 14, until: 'evaluation' } }); a = st(); need(a.Run === 'Flagged' && a.Results === 'Blocked by Run', 'V3.1, U9, V5.2: the run done, its results not loaded: Run Flagged (' + a.Run + ')');
+  cs.setState({ pl: { f: 2.5, on: true, until: 'evaluation' } }); a = st(); need(a.Run === 'Running', 'V5.2: under way: Running (' + a.Run + ')');
+  cs.setState({ pl: { f: 14, until: 'evaluation' } }); cs.renderVals().pl.load(); a = st();
   need(a.Run === 'Done' && a.Results === 'Not run' && a.Summary === 'Not run', 'V3.1, V9.1: after the run the results are available: ' + JSON.stringify(a));
   cs.setState({ loaded: { model: true }, srcs: { recs: [], sims: [] } }); a = st(); const sb = () => cs.renderVals().flow.filter((f) => f.key === 'results')[0].subs.map((q) => q.st).join();
-  need(a.Processing === 'Not run' && a.Simulation === 'Not run' && sb() === 'todo,blocked,blocked', 'V3.1, V9.2: no recording processed: the posteriors and the embeddings wait (' + sb() + ')');
-  cs.setState({ wf: 'infer', loaded: {}, srcs: null }); a = st(); need(a.Results === 'Not run' && sb() === 'todo,blocked,blocked' && a.Summary === 'Blocked by Results', 'V9: no model file: ' + JSON.stringify(a) + ' ' + sb());
-  cs.setState({ wf: 'diag', loaded: { model: true } }); a = st(); need(sb() === 'todo,blocked,blocked' && a.Results === 'Not run', 'V9.4: Diagnose a model: the diagnostics available, the two others blocked (' + sb() + ')');
-  const rv = cs.renderVals(); cs.setState({ stage: 'results' }); const rr = R(cs, 'results diag'); need(rr.v.resCards.map((q) => q.href).join() === 'Diagnostics.dc.html,Posteriors.dc.html,Embeddings.dc.html'
-    && rr.info.hrefs.filter((h) => /Diagnostics|Posteriors|Embeddings/.test(h.href)).map((h) => h.href).join() === 'Diagnostics.dc.html' && rr.v.resCards.slice(1).every((q) => /Waits for a processed recording/.test(q.waits))
-    && rr.info.tours.has('res-cards'), 'V9.2: three cards (icon, name, line, state); a blocked one says what it waits for and opens nothing'); }
+  need(a.Processing === 'Not run' && a.Simulation === 'Not run' && sb() === 'blocked,blocked,todo', 'V3.1, V9.2: no recording processed: the posteriors and the embeddings wait (' + sb() + ')');
+  cs.setState({ wf: 'infer', loaded: {}, srcs: null }); a = st(); need(a.Results === 'Not run' && sb() === 'blocked,blocked,todo' && a.Summary === 'Blocked by Results', 'V9: no model file: ' + JSON.stringify(a) + ' ' + sb());
+  cs.setState({ wf: 'diag', loaded: { model: true } }); a = st(); need(sb() === 'blocked,blocked,todo' && a.Results === 'Not run', 'V9.4: Diagnose a model: the diagnostics available, the two others blocked (' + sb() + ')');
+  const rv = cs.renderVals(); cs.setState({ stage: 'results' }); const rr = R(cs, 'results diag'); need(rr.v.entRes.map((q) => q.href).join() === 'Embeddings.dc.html,Posteriors.dc.html,Diagnostics.dc.html'
+    && rr.info.hrefs.filter((h) => /Diagnostics|Posteriors|Embeddings/.test(h.href)).map((h) => h.href).join() === 'Diagnostics.dc.html#settings,Diagnostics.dc.html' && rr.v.entRes.slice(0, 2).every((q) => q.word === 'Needs a recording')
+    && rr.info.tours.has('res-cards'), 'V9.2, V5.1: three entries; a blocked one says what it needs and opens nothing'); }
 // D-242 (GD9 on the front page, overriding V3.1's "not colour alone"): the four marks differ by colour alone -- four colours of
 // the palette, no glyph, no dash -- and carry four words in the steps' names and titles
 { const v = c.renderVals(), lg = v.stLegend; need(lg.length === 4 && new Set(lg.map((q) => q.bBg)).size === 4 && new Set(lg.map((q) => q.word)).size === 4 && lg.every((q) => !('glyph' in q) && !('bBd' in q))
@@ -602,8 +628,8 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
   item('settings-layer-expert').click(); pg.sync(); need(cm.state.layer === 'expert' && cm.renderVals().layerName === 'Expert' && cm.state.setOpen && pg.doc.activeElement === item('settings-layer-expert'), 'V1: a layer chosen in the menu; the bar\'s name follows');
   item('settings-palette-rose').click(); pg.sync(); need(cm.renderVals().palClass.indexOf('pal-rose') === 0 && item('settings-palette-rose').getAttribute('aria-checked') === 'true', 'V1: a palette chosen in the menu');
   cm.setState({ layer: 'standard' }); pg.sync(); need(item('settings-layer-standard').getAttribute('aria-checked') === 'true', 'V1: a layer set elsewhere (a tour) shows in the open menu'); cm.setState({ layer: 'expert' }); pg.sync();
-  cm.setState({ stage: 'arch' }); let v = cm.renderVals(); const ri = R(cm, 'V1 arch xp on'); need(ri.info.holes.has('infoWhat') && ri.info.holes.has('rangesNote'), 'V1: Explanations on: the texts are shown');
-  item('settings-explain').click(); pg.sync(); const ro = R(cm, 'V1 arch xp off'); need(cm.state.xp === false && !ro.info.holes.has('infoWhat') && !ro.info.holes.has('rangesNote') && ro.info.texts.includes(ro.v.infoTitle) && item('settings-explain').textContent === 'ExplanationsOff',
+  cm.setState({ stage: 'arch' }); let v = cm.renderVals(); const ri = R(cm, 'V1 arch xp on'); need(ri.info.holes.has('infoWhat') && !ri.info.holes.has('partInfo'), 'V1: Explanations on: the texts are shown');
+  item('settings-explain').click(); pg.sync(); const ro = R(cm, 'V1 arch xp off'); need(cm.state.xp === false && !ro.info.holes.has('infoWhat') && ro.info.holes.has('partInfo') && ro.info.texts.includes(ro.v.infoTitle) && item('settings-explain').textContent === 'ExplanationsOff',
     'V1: Explanations off hides the running texts and keeps the titles, the values and the units');
   item('settings-explain').click(); pg.sync(); need(cm.state.xp === true, 'V1: Explanations on again'); cm.setState({ stage: 'results' }); v = cm.renderVals(); v.togglePlay(); need(cm.state.playing && INTERVALS.size >= 1, 'V1: Motion on: playback runs');
   item('settings-motion').click(); pg.sync(); v = cm.renderVals(); need(cm.state.motion === false && !cm.state.playing && v.palClass.indexOf('still') > 0 && v.playDis === 'true' && cm._lgCalm(), 'V1: Motion off stops the playback, the transitions and the logo');
@@ -644,7 +670,7 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
       'V16.1: on hover the dots are ' + r.v.geo.dot + ' px with their ' + r.v.geo.ico + '-px icons'); }
   // the results' window lists its substeps with the same icons
   { const x = fresh({ wf: 'infer', stage: 'results' }); const v = x.renderVals(), rs = v.flow.filter((f) => f.key === 'results')[0].subs;
-    need(v.resCards.every((c2, j) => c2.icon === rs[j].icon), 'V16.1: the Results window shows each substep with the icon of its dot'); }
+    need(v.entRes.every((c2, j) => c2.icon === rs[j].icon), 'V16.1: the Results window shows each substep with the icon of its dot'); }
   console.log('substep icons: ' + seenSubs + ' substeps seen with their icons; table of ' + SUBT.length);
   // (2) V16.2: the step icons' animations -- with Motion off (or reduced motion) none is started; a blocked step's never; the page's
   // opening plays them one after the other; each ends on the still icon
@@ -681,9 +707,9 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
     v.srcRecs.rows[2].up(); v = x.renderVals(); need(v.srcRecs.rows.map((q) => q.label).join() === 'A,2026-04-20_cortex_ttx,2026-04-02_cortex', 'V16.3: reordered');
     v.srcRecs.rows[0].up(); v = x.renderVals(); need(v.srcRecs.rows[0].label === 'A' && v.srcRecs.rows[0].upDis === 'true', 'V16.3: the first cannot go up');
     v.srcRecs.rows[1].remove(); v = x.renderVals(); need(v.srcRecs.rows.map((q) => q.label).join() === 'A,2026-04-02_cortex', 'V16.3: removed');
-    const r = R(x, 'V16.3 rule'); need(r.info.texts.filter((q) => q === 'All sources are processed with the same settings.').length === 1 && r.info.tours.has('same-recs'), 'V16.3: ONE line states the rule');
+    const RULE = /All sources are processed with the same settings\./; const r = R(x, 'V16.3 rule'); need(!r.info.texts.some((q) => RULE.test(q)) && RULE.test(infoText(x, 'infoProc')), 'V16.3, V5.4: the step\'s information states the rule, the window does not');
     need(!/per-source|per source/i.test(M.markup.replace(/<!--[\s\S]*?-->/g, '')), 'V16.3: no per-source setting anywhere');
-    const x2 = fresh({ wf: 'full', stage: 'sim' }); const r3 = R(x2, 'V16.3 sims'); need(r3.v.srcSims.rows.length === 2 && r3.info.texts.filter((q) => q === 'All sources are processed with the same settings.').length === 1, 'V16.3: the same list where simulations are loaded');
+    const x2 = fresh({ wf: 'full', stage: 'sim' }); const r3 = R(x2, 'V16.3 sims'); need(r3.v.srcSims.rows.length === 2 && !r3.info.texts.some((q) => RULE.test(q)) && RULE.test(infoText(x2, 'infoSim')), 'V16.3: the same list where simulations are loaded');
     const x3 = fresh({ wf: 'infer', stage: 'proc' }); need(x3.renderVals().srcRecs.rows.length === 3 && x2.renderVals().srcSims.rows.length === 2, 'V16.3: the example shows three batches of recordings and two banks of simulations');
     need(x3.renderVals().flow.filter((f) => f.key === 'proc')[0].stReason.indexOf('DIV21, DIV28, TTX') >= 0, 'V16.3: the labels name the batches after (the step\'s line)'); }
   // (4) V16.4: an export set built from two labels lists both in its tree; the destination outside says so
@@ -754,7 +780,8 @@ console.log('the flow\'s box (model):\n  ' + MODEL.join('\n  '));
     const fl = fresh().renderVals().flow; need(fl.every((f) => f.bg === 'var(--ground)' || f.bg === 'var(--accent)') && /<header style="[^"]*background: var\(--ground\)/.test(M.markup), 'V18.5: the circles and the top bar opaque'); }
   // (7) every key shown is in the frame's table of proposed keys
   { const shown = new Set(); const PK = new M.Component({}); PK.renderVals(); const TABLE = PK._proposed;
-    const states = [{ wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'summary' }, { wf: 'infer', stage: 'flow', pf: true, layer: 'author' }, { wf: 'infer', stage: 'flow', dlg: 'new', nf: { name: '', parent: '' } }];
+    { const g = R(fresh({ wf: 'infer', stage: 'summary', layer: 'standard' }), 'keys at standard'); need(g.info.keys.length === 0, 'V5.4: no configuration key is written in a window below Expert (' + g.info.keys.join() + ')'); }
+    const states = [{ wf: 'infer', stage: 'proc', layer: 'expert' }, { wf: 'full', stage: 'sim', layer: 'expert' }, { wf: 'infer', stage: 'summary', layer: 'expert' }, { wf: 'infer', stage: 'flow', pf: true, layer: 'author' }, { wf: 'infer', stage: 'flow', dlg: 'new', nf: { name: '', parent: '' } }];
     for (const st of states) { const r = R(fresh(st), 'keys ' + JSON.stringify(st)); r.info.keys.forEach((k) => shown.add(k)); }
     need(shown.size >= 10 && [...shown].every((k) => TABLE.indexOf(k) >= 0), 'V16.6: every key shown is in the table of proposed keys: ' + [...shown].filter((k) => TABLE.indexOf(k) < 0).join(', '));
     console.log('proposed keys shown: ' + [...shown].join(', ')); }
@@ -830,8 +857,8 @@ for (const src of ['synth', 'demo']) for (const [wf, stage, lay] of [['full', 'a
         'V6.5: the formula on hover and focus: ' + rf.v.fxLine); tr.leave(); }
     if (src === 'synth') { const g = (id) => (v.rangeRows.filter((r) => r.id === id)[0] || {}).value;
       need(g('depth_exponent') === '3 \u2013 5' && g('embedding_size') === '16 \u2013 64' && g('head_pool_ops') === 'mean or mean + max + std', 'V3.4: the synthetic project\'s overrides (depth 3 to 5, embedding 16 to 64, both poolings)'); }
-    need(info.hrefs.some((h) => h.arch && h.href === 'Builder.dc.html' && h.tour === 'arch-tune') && info.archTexts.some((t) => /set in the model builder, and only there/.test(t)),
-      'V3.4: the link "Tune the search in the model builder" stays; ranges are set there only');
+    need(info.hrefs.some((h) => h.arch && h.href === 'Builder.dc.html#settings' && h.tour === 'ent-builder-settings') && /ranges are set there only/.test(infoText(c, null, v.entBuild[0].info)),
+      'V3.4, V5.2: the entry of the model builder; ranges are set there only (its information)');
     // selecting a range shows its explanation and changes nothing
     const r0 = v.rangeRows.filter((r) => r.id === 'lr')[0]; r0.pick(); const rp = R(c, 'arch range lr'); need(rp.v.infoTitle === explainFor(XR0, 'lr', layer).name && rp.v.archSecs.length > 0 && rp.v.rangeRows.filter((r) => r.id === 'lr')[0].value === r0.value, 'V3.4: a range opens its explanation, unchanged');
     c.setState({ archEx: null }); }
@@ -843,10 +870,9 @@ for (const src of ['synth', 'demo']) for (const [wf, stage, lay] of [['full', 'a
     c.setState({ archEx: null }); }
   need(info.tours.has('arch'), 'C: the layout is shown in ' + wf);
   const loadedWf = wf !== 'full', txt = info.archTexts.join(' | ');
-  need(loadedWf === txt.includes('This model is loaded: it can be inspected, not changed.'), 'C: the loaded-model line in ' + wf);
-  need(loadedWf === info.hrefs.some((h) => h.arch && h.href === 'Builder.dc.html' && h.tour === 'arch-builder'), 'C: Open the model builder (expert) in ' + wf);
-  need(!loadedWf === info.hrefs.some((h) => h.arch && h.href === 'Builder.dc.html' && h.tour === 'arch-tune'), 'C: Tune the search in the model builder in ' + wf);
-  need(txt.includes('This layout is the simple view of the model; the builder is the full, explorable one.'), 'C: the simple-view line');
+  need(loadedWf === /A loaded model can be looked at, not changed\./.test(infoText(c, 'infoArch')) && v.entBuild[0].word === (loadedWf ? 'Model loaded' : 'Default ranges'), 'C: a loaded model is read only, said in the step\'s information, in ' + wf + ' (' + v.entBuild[0].word + ')');
+  need(info.hrefs.filter((h) => h.arch).map((h) => h.href).join() === (loadedWf ? 'Builder.dc.html#settings,Builder.dc.html#results,Builder.dc.html' : 'Builder.dc.html#settings,Builder.dc.html'), 'C, V5.2: the model builder by its entry in ' + wf);
+  need(/its simple view, read only/.test(infoText(c, null, v.entBuild[0].info)), 'C: the simple view, in the entry\'s information');
   need(!info.hrefs.some((h) => h.arch && h.href === 'Arms.dc.html') && !/arch-arms/.test(M.markup), 'V3.5: no "Compare the three arms" in the architecture window');
   need(info.holes.has('infoWhat') && txt.includes(v.infoTitle), 'C: explanations on by default, with the title');
 }
@@ -868,7 +894,7 @@ c.setState({ src: 'synth', layer: 'guided', wf: 'infer', stage: 'proc', srcs: { 
   v.fileModel[0].pick(); v = c.renderVals();
   need(v.pfParts.map((p) => p.state).join() === 'set,set,set,set,not needed', 'D: a loaded model sets data, preprocessing, architecture, training: ' + v.pfParts.map((p) => p.state).join());
   c.setState({ wf: 'full', srcs: { recs: [], sims: [] }, seen: {}, stage: 'sim' }); ({ v, info } = R(c, 'sim sources'));
-  need(info.tours.has('src-sims') && v.srcSims.key === 'data.simulations[]' && info.tours.has('same-sims'), 'D: the Simulation step holds the list of the simulations\' sources and the one-rule line');
+  need(info.tours.has('src-sims') && v.srcSims.key === 'data.simulations[]' && info.tours.has('sim-nums'), 'D: the Simulation step holds the list of the simulations\' sources and the numbers');
   need(v.pfParts.every((p) => p.state === 'open'), 'D: full pipeline, every part open');
   v.srcSims.openAdd(); v = c.renderVals(); v.srcSims.picks[0].pick(); v = c.renderVals(); v.srcSims.addGo(); v = c.renderVals(); need(v.pfParts[0].state === 'open', 'D: data still open with the simulations only');
   v.srcRecs.openAdd(); v = c.renderVals(); v.srcRecs.picks[0].pick(); v = c.renderVals(); v.srcRecs.addGo(); v = c.renderVals(); need(v.pfParts[0].state === 'set', 'D: data set once both lists hold a source');
@@ -886,22 +912,75 @@ c.setState({ src: 'synth', layer: 'guided', wf: 'infer', stage: 'proc', srcs: { 
   c.setState({ loaded: null, srcs: null }); }
 
 // ================================================================= E: the Run step
-c.setState({ src: 'synth', wf: 'full', layer: 'guided', stage: 'run', route: 'local', rsDone: {}, rsRun: null });
-{ let v = c.renderVals();
-  need(v.rsItems.map((x) => x.label).join() === 'Smoke tests,Dry runs,The whole chain', 'E: three stages in order');
-  v.rsItems[1].start(); v.rsItems[2].start(); need(!c.state.rsRun, 'E: the dry runs and the whole chain are locked before the smoke tests');
-  need(v.rsItems[1].dis === 'true' && v.rsItems[2].dis === 'true' && /locked/.test(v.rsItems[1].state), 'E: the locked stages say so');
-  function finish(k) { v = c.renderVals(); v.rsItems.filter((x) => x.tour === 'rs-' + k)[0].start(); need(c.state.rsRun && c.state.rsRun.key === k, 'E: ' + k + ' starts');
-    for (const L of LAYERS) { c.setState({ layer: L }); now += 300; [...INTERVALS.values()].forEach((f) => f()); const rr = R(c, 'run ' + k + ' ' + L);
-      need(rr.info.tours.has('rs-progress'), 'E: progress shown');
-      const M = c._rsModel, sts = M.steps.filter((q) => q.group === k), before = M.steps.slice(0, M.steps.indexOf(sts[0]));
-      need(rr.info.holes.has('setRunStep') && M.steps.length === 11 && sts.filter((q) => q.state === 'running').length === 1 && before.every((q) => q.state === 'done') && M.total > 0
-        && M.steps.slice(M.steps.indexOf(sts[sts.length - 1]) + 1).every((q) => q.state === 'notrun'), 'E: the kit stepper at ' + L + ': one dot per part, the earlier stages done, one part running, the later ones not run'); }
-    c.setState({ layer: 'guided' }); now += 20000; [...INTERVALS.values()].forEach((f) => f()); need(c.state.rsDone[k] && !c.state.rsRun && INTERVALS.size === 0, 'E: ' + k + ' passes'); }
-  finish('smoke'); v = c.renderVals(); v.rsItems[2].start(); need(!c.state.rsRun, 'E: the whole chain is locked before the dry runs');
-  finish('dry'); finish('full'); need(c.renderVals().rsAll, 'E: all three passed');
-  { const it = c.renderVals().rsItems; need(it.every((x) => x.btn === NAMES.states.done && x.dis === 'true' && x.bBg === 'transparent' && x.bCur === 'default'), 'E: a finished stage\'s button says Done, inactive and quiet, not the primary Run'); }
-  for (const L of LAYERS) { c.setState({ layer: L }); const t = c.renderVals().localNote; need(L === 'expert' || L === 'author' ? /proposed/.test(t) : !/proposed/.test(t), 'E: the local route is proposed in the expert and author texts only (' + L + ')'); } }
+// block V5 (point 2): the Model part's run in the forms block E5's engine returns; replaces the three stages (smoke tests, dry runs, the
+// whole chain) and the kit's stepper, which are gone from the window
+const ENG = fs.readFileSync(path.join(HERE, '..', '..', '..', '..', 'sbitool', 'pipeline_run.py'), 'utf8'), keysOf = (o) => Object.keys(o).sort().join();
+const tick = (k) => { for (let i = 0; i < k; i++) { now += 150; [...INTERVALS.values()].forEach((f) => f()); } };
+// the engine's own keys and words, read from its source
+{ const dictAfter = (a) => { const i = ENG.indexOf(a), s0 = ENG.slice(i, ENG.indexOf('}\n', i)); return [...s0.matchAll(/"(\w+)":/g)].map((m) => m[1]).sort().join(); };
+  for (const src of ['synth', 'demo']) { const x = new M.Component({}); x.setState({ entered: true, src, wf: 'full', stage: 'run', route: 'local', pl: { f: src === 'synth' ? 5.4 : 8.4, on: true, until: 'evaluation', started: '2026-12-30T10:00:00Z' } }); x.renderVals(); const E = x._plEng, D = E.describe;
+    need(keysOf(D) === dictAfter('    out = {"config": cfg, "work_root"'), 'V5.2: describe\'s keys are the engine\'s: ' + keysOf(D) + ' / ' + dictAfter('    out = {"config": cfg, "work_root"'));
+    need(D.stages.every((q) => keysOf(q) === 'detail,jobs_done,jobs_total,name,state' && ['not run', 'running', 'done', 'failed'].indexOf(q.state) >= 0) && /NOT_RUN, RUNNING, DONE, FAILED = "not run", "running", "done", "failed"/.test(ENG), 'V5.2: a stage\'s keys and its four states');
+    need(keysOf(D.search) === 'best,trials_done,trials_total' && keysOf(D.running) === 'out_dir,pid,route,started_utc' && keysOf(D.model) === 'exported_utc,found,path' && D.models.every((q) => keysOf(q) === 'bundle,evaluated,name'), 'V5.2: search, running, model and models in the engine\'s keys');
+    need(keysOf(E.estimate) === dictAfter('    return {"trials": trials,'), 'V5.2: estimate\'s keys: ' + keysOf(E.estimate));
+    need(E.problems('local').every((q) => ['severity', 'name', 'line', 'what', 'key'].every((k) => k in q)) && E.problems('local').some((q) => q.name === /ADVICE = "([^"]+)"/.exec(ENG)[1] && q.severity === 'advise') && E.problems('cluster').some((q) => q.name === 'A run is in progress' && q.severity === 'advise'), 'V5.2: problems in the engine\'s form; D-336\'s advice is advice');
+    x.setState({ pl: { f: 0.01, on: true, until: 'evaluation' } }); x.renderVals(); need(x._plEng.describe.stages[0].state === 'running' && x._plEng.describe.stages[0].detail === 'starting' && /STARTING = "starting"/.test(ENG), 'V5.2: a run that has begun no job: running, starting');
+    const rs = R(x, 'V5 starting ' + src); need(rs.info.texts.includes('Starting'), 'V5.2: and the page says Starting'); } }
+// the stages are the pipeline's own graph for synth.json (stages.default_graph), then the evaluation; the counts and the time as the engine
+// counts them
+{ const PY = `
+import json, sys, math
+sys.path.insert(0, '${TOOL}/hpc/pipeline')
+import config as C, stages as S
+c = C.load_config('${TOOL}/hpc/pipeline/projects/synth/synth.json', synthetic_ok=True)
+s, b = c.data['search'], c.data['best_fit']
+print(json.dumps({'stages': [g.name for g in S.topological_order(S.default_graph(c))]}))
+`; let o = null; try { o = JSON.parse(cp.execFileSync('python3', ['-c', PY], { encoding: 'utf8' })); } catch (e) { need(false, 'V5.2: the graph read: ' + String(e).slice(0, 200)); }
+  const x = new M.Component({}); x.setState({ entered: true, src: 'synth', wf: 'full', stage: 'run' }); x.renderVals(); const E = x._plEng, S_ = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/synth.json', 'utf8')), per = S_.search.n_initial_points + S_.search.gp_rounds * S_.search.trials_per_round, nS = S_.synthetic.searches.length, M9 = S_.best_fit.member_seeds.length;
+  need(o && E.describe.stages.map((q) => q.name).slice().sort().join() === o.stages.concat(['evaluation']).sort().join() && E.describe.stages[E.describe.stages.length - 1].name === 'evaluation', 'V5.2: the stages are the pipeline\'s graph and the evaluation: ' + E.describe.stages.map((q) => q.name).join());
+  need(o && E.describe.stages.map((q) => q.name).join() === o.stages.concat(['evaluation']).join(), 'V5.2: in the pipeline\'s own order');
+  need(E.estimate.trials === per * nS && E.estimate.epochs === per * nS * S_.search.trial.epochs + nS * M9 * S_.best_fit.epochs && E.estimate.simulations === S_.synthetic.sim.n_theta * S_.synthetic.sim.n_windows * S_.synthetic.builder.wells_per_donor && E.estimate.seconds === null && ENG.indexOf(E.estimate.why_none) > 0, 'V5.2: the estimate counted as the engine counts it; no time, with the engine\'s reason');
+  x.setState({ src: 'demo' }); const v = x.renderVals(); need(x._plEng.estimate.seconds > 0 && /^about \d+ (d|h|min)/.test(v.pl.est), 'V5.2: a known time in the engine\'s words (' + v.pl.est + ')'); }
+// the window: the choice, the one line, the estimate; nothing run
+for (const src of ['synth', 'demo']) for (const L of LAYERS) { const x = new M.Component({}); x.setState({ entered: true, src, wf: 'full', layer: L, stage: 'run' }); const { v, info } = R(x, 'V5 none');
+  need(v.routes.map((q) => q.label).join() === 'This computer,The cluster' && info.texts.filter((q) => /recommended/.test(q)).join() === 'The cluster is recommended' && info.texts.some((q) => q.indexOf('This computer: ' + v.pl.est) === 0) && !info.tours.has('pl-start') && !info.tours.has('pl-write'), 'V5.2: two places, ONE line, the estimate beside it (' + L + ')'); }
+// on this computer: Start, a second start refused, the stages, Stop, going on, the end, Load results, the model with its date
+{ const x = new M.Component({}); x.setState({ entered: true, src: 'synth', wf: 'full', layer: 'guided', stage: 'run', route: 'local' }); let { v, info } = R(x, 'V5 local');
+  need(v.pl.lanes.map((q) => q.label).join() === 'Data,Search,Training,Evaluation' && v.pl.lanes.reduce((a, q) => a + q.rows.length, 0) === x._plEng.describe.stages.length && info.tours.has('pl-start') && !info.tours.has('pl-stop') && !info.tours.has('pl-load'), 'V5.2: every stage in its column; Start, no Stop');
+  v.pl.dry(); need(x.state.pl.on && x.state.pl.until === 'dry', 'V5.2: the dry run'); v.pl.start(); need(x.state.pl.until === 'dry', 'V5.2: a second start is refused also before the page is drawn again'); v = R(x, 'V5 dry').v; need(x._plEng.describe.stages.every((q) => q.state === 'not run') && !v.pl.startOn, 'V5.2: a dry run changes no stage and blocks a start'); v.pl.start(); need(x.state.pl.until === 'dry', 'V5.2: a second start is refused');
+  tick(12); v = R(x, 'V5 dry done').v; need(!x.state.pl.on && v.pl.dryLabel === 'Dry run: done' && x._plEng.describe.last_report.result === 'PASS' && INTERVALS.size === 0, 'V5.2: the dry run ends');
+  v.pl.start(); need(x.state.pl.on && x.state.pl.until === 'evaluation' && INTERVALS.size === 1, 'V5.2: Start goes to the evaluation'); v.pl.start(); need(INTERVALS.size === 1, 'V5.2: one run at a time');
+  tick(90); ({ v, info } = R(x, 'V5 running')); const D = x._plEng.describe; need(D.stages.filter((q) => q.state === 'running').length === 1 && D.stages.findIndex((q) => q.state === 'running') === D.stages.filter((q) => q.state === 'done').length && info.tours.has('pl-stop') && !info.tours.has('pl-start') && D.search && /^\d+ of 60 trials, best [\d.]+ nats per window\.$/.test(D.stages[3].detail), 'V5.2: one stage under way, those before it done, Stop shown, the search\'s line as the engine writes it (' + D.stages[3].detail + ')');
+  const f0 = x.state.pl.f; v.pl.stop(); need(!x.state.pl.on && INTERVALS.size === 0, 'V5.2: Stop'); v = R(x, 'V5 stopped').v; need(v.pl.word === 'Stopped' && x._plEng.describe.running === null && ENG.indexOf('A new start goes on from here.') > 0 && x._plEng.describe.stages.some((q) => /A new start goes on from here\.$/.test(q.detail)), 'V5.2: stopped half way, in the engine\'s words');
+  v.pl.start(); need(x.state.pl.f === f0, 'V5.2: a new start goes on from there'); tick(600); ({ v, info } = R(x, 'V5 done')); need(!x.state.pl.on && x._plEng.describe.stages.every((q) => q.state === 'done') && info.tours.has('pl-load') && !info.tours.has('pl-start') && !v.pl.modelOn, 'V5.2: every stage done: Load results');
+  v.pl.load(); ({ v, info } = R(x, 'V5 model')); need(v.pl.modelOn && info.tours.has('pl-model') && v.pl.mName === 'synth ' + NAMES.arms.A1 && /^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/.test(v.pl.mWhen) && /\.sbibundle$/.test(v.pl.mPath) && v.pl.others.length === 4 && x._plEng.describe.model.found, 'V5.2: the model comes back, named, with its date; the run\'s others can be loaded');
+  if (v.pl.others[0]) v.pl.others[0].pick(); need(R(x, 'V5 other').v.pl.mName !== 'synth ' + NAMES.arms.A1, 'V5.2: another model of the run');
+  x.setState({ stage: 'results' }); need(R(x, 'V5 results').v.entRes.every((q) => q.ok), 'V5.2: with the model the results open'); x.componentWillUnmount(); INTERVALS.clear(); }
+// the tour of the run: however long its reader takes, the search is still under way when the tour says Stop, and a new start goes on
+{ const x = new M.Component({}); x.setState({ entered: true }); x.renderVals(); x._tourDo.setup_runlocal(); x._tourDo.pickLocal(); x.renderVals(); x._tourDo.plStart(); tick(3000); const v = R(x, 'V5 tour hold').v; need(x.state.pl.on && x._plEng.describe.stages[3].state === 'running' && v.pl.on, 'V5.6: the tour\'s run waits in the first search'); v.pl.stop(); R(x, 'V5 tour stop').v.pl.start(); tick(600); need(!x.state.pl.on && x.state.pl.f === 14, 'V5.6: and goes to its end after the stop'); x.componentWillUnmount(); INTERVALS.clear(); }
+// a failed stage; no configuration of the evaluation: it alone is prevented; no pipeline file: nothing can start
+{ const x = new M.Component({}); x.setState({ entered: true, src: 'synth', wf: 'full', stage: 'run', route: 'local', pl: { f: 6.4, failed: '2 of 5 members ended without a result.' } }); let { v, info } = R(x, 'V5 failed');
+  need(v.pl.word === 'Failed' && info.texts.includes('2 of 5 members ended without a result.') && x._plEng.problems('local').some((q) => q.name === 'A stage failed'), 'V5.2: a failed stage says so and why');
+  x.setState({ pl: {}, evFile: false }); v = R(x, 'V5 no evaluation').v; need(x._plEng.problems('local').filter((q) => q.severity === 'refuse').map((q) => q.key).join() === 'evaluation' && v.pl.startB.dis === 'false', 'V5.2: without the evaluation\'s file the run can still start'); v.pl.start(); need(x.state.pl.until === 'chain', 'V5.2: up to the training'); tick(600); v = R(x, 'V5 chain').v;
+  need(x._plEng.describe.stages.slice(-1)[0].state === 'not run' && x._plEng.describe.stages.slice(0, -1).every((q) => q.state === 'done') && !v.pl.loadOn, 'V5.2: and gives no model file');
+  x.setState({ pl: {}, evFile: undefined, pipe: false }); v = R(x, 'V5 no file').v; v.pl.start(); need(v.pl.startB.dis === 'true' && !x.state.pl.on && x._plEng.describe.stages.length === 0 && x._plEng.estimate.trials === null, 'V5.2: no pipeline file: no stage, no start'); x.componentWillUnmount(); INTERVALS.clear(); }
+// the cluster: Write the job, the three files, a job for the cluster, Load results
+{ const x = new M.Component({}); x.setState({ entered: true, src: 'synth', wf: 'full', stage: 'run', route: 'cluster' }); let { v, info } = R(x, 'V5 cluster'); need(info.tours.has('pl-write') && !info.tours.has('pl-job') && !info.tours.has('pl-load') && info.texts.includes('Write the job'), 'V5.2: the cluster: Write the job');
+  v.pl.destIn({ target: { value: 'relative' } }); v = R(x, 'V5 dest').v; v.pl.write(); need(v.pl.writeB.dis === 'true' && !x.state.pl.job && /absolute/.test(v.pl.destErr), 'V5.2: a folder that is not an absolute path is refused'); v.pl.destIn({ target: { value: '/home/you/job' } }); R(x, 'V5 dest 2').v.pl.write();
+  ({ v, info } = R(x, 'V5 job')); need(x.state.pl.job.paths.join() === '/home/you/job/synth.json,/home/you/job/synth_rec_eval.json,/home/you/job/COMMANDS.txt' && /COMMANDS_FILE = "COMMANDS.txt"/.test(ENG) && /EVAL_SUFFIX = "_rec_eval.json"/.test(ENG) && info.tours.has('pl-job') && info.texts.includes('A job for the cluster') && info.tours.has('pl-load'), 'V5.2, V5.5: the job\'s three files; it reads A job for the cluster');
+  need(v.flow.filter((f) => f.key === 'run')[0].st === 'attn', 'V5.2: the step waits for its results'); v.pl.load(); v = R(x, 'V5 job loaded').v; need(v.pl.modelOn && v.flow.filter((f) => f.key === 'run')[0].st === 'done', 'V5.2: Load results brings the model back'); x.componentWillUnmount(); }
+// point 3: the evaluation's settings: exactly the keys the pipeline's reader requires (ev_rec_config.py KEYS, GATE_KEYS, JOB_KINDS), proposed,
+// each with its explanation, none editable; the synthetic project's values are its file's
+{ const PY = `
+import json, sys
+sys.path.insert(0, '${path.join(HERE, '..', '..', '..', '..')}/hpc/pipeline/evaluation')
+import ev_rec_config as E
+print(json.dumps([k for k in E.KEYS if k not in ('gate', 'jobs')] + ['gate.' + k for k in E.GATE_KEYS] + ['jobs.queue'] + ['jobs.' + k for k in E.JOB_KINDS]))
+`; let K = null; try { K = JSON.parse(cp.execFileSync('python3', ['-c', PY], { encoding: 'utf8' })); } catch (e) { need(false, 'V5.3: the reader\'s keys: ' + String(e).slice(0, 200)); }
+  for (const src of ['synth', 'demo']) { const x = new M.Component({}); x.setState({ entered: true, src, wf: 'full', stage: 'run', layer: 'expert', evOpen: true }); const { v, info } = R(x, 'V5 eval'), rows = v.evGroups.reduce((a, g) => a.concat(g.rows), []);
+    need(K && rows.map((q) => q.key).slice().sort().join() === K.slice().sort().join(), 'V5.3: the group holds the pipeline\'s required keys and no other: ' + rows.map((q) => q.key).join());
+    need(info.texts.includes('proposed') && info.tours.has('ev-groups') && rows.every((q) => q.value.length && typeof q.mount === 'function' && infoText(x, null, q.mount).length > 20 && Object.keys(q).every((k) => k === 'mount' || typeof q[k] !== 'function')), 'V5.3: marked proposed; every key has a value and an explanation; none can be changed');
+    if (src === 'synth') { const J = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/synth_rec_eval.json', 'utf8')), g = (k) => (rows.filter((q) => q.key === k)[0] || {}).value; need(g('oracle_tol') === String(J.oracle_tol) && g('gate.alpha') === String(J.gate.alpha) && g('level') === String(J.level) && g('edge_eps') === String(J.edge_eps) && g('gate.donor_fracs') === J.gate.donor_fracs.join(', ') && g('seed') === String(J.seed), 'V5.3: the synthetic project\'s values are its file\'s'); } } }
 // the cluster: keys in config.py's schema, the cross rule on passing and failing values, against config.validate
 const CFG = fs.readFileSync(TOOL + '/hpc/pipeline/config.py', 'utf8');
 const block = (name) => { const a = CFG.indexOf(name + ' = ('); let d = 0, i = CFG.indexOf('(', a); for (let k = i; k < CFG.length; k++) { if (CFG[k] === '(') d++; if (CFG[k] === ')') { d--; if (!d) return CFG.slice(i, k); } } };
@@ -919,24 +998,21 @@ function probBlock(c, v) { const pg = mountPage(c), box = pg.doc.createElement('
     box.querySelector('.kt-fix').click(); need(!c.renderVals().clProbs.some((q) => q.id === p.id), 'V7.4: its fix removes it: ' + p.id + ' ' + JSON.stringify(c.state.cl)); c.setState({ cl: keep }); pg.sync(); const h = box.querySelector('[data-tour="prob-' + p.id + '"] .kt-prh'); if (h && h.getAttribute('aria-expanded') === 'true') h.click(); });
   c.setState({ cl: keep }); c.renderVals().setClProbs(null); pg.off(); }
 for (const src of ['synth', 'demo']) {
-  c.setState({ src, wf: 'full', stage: 'run', route: 'cluster', cl: null, clDone: {}, copied: false, layer: 'guided' });
+  c.setState({ src, wf: 'full', stage: 'run', route: 'cluster', cl: null, pl: null, copied: false, layer: 'guided', clOpen: true, fileOpen: true });
   let { v, info } = R(c, 'cluster ' + src);
   const keys = leaves(JSON.parse(v.clJson), '', []);
   need(keys.every((k) => KEYS.has(k)), 'E: every key of the block is in config.py SCHEMA: ' + keys.filter((k) => !KEYS.has(k)).join(','));
   ['paths.work_root', 'envs.train', 'resources.max_cores', 'driver.ncpus', 'search.trial.ncpus', 'search.max_concurrent_trials', 'best_fit.ncpus'].forEach((k) => need(keys.indexOf(k) >= 0, 'E: the block writes ' + k));
-  need(info.texts.some((t) => /proposed/.test(t)) && info.texts.includes('python -m sbitool run &lt;project&gt;.json'), 'E: the one call, labelled proposed');
-  need(info.texts.some((t) => /mapped onto the file/.test(t)), 'E: the folders are mapped onto the schema keys, said in one line');
+  need(v.clFolders.length === 4 && v.clFolders.every((q) => q.keys.length > 5) && info.tours.has('cl-folders'), 'E: the folders, each with its key of the schema (shown from Expert on)');
   need(v.clRows.length >= 10 && info.tours.has('cl-copy'), 'E: the submission settings and Copy');
   need(v.clOk, 'E: the source\'s values pass the rule (' + src + ')');
   v.copy(); need(c.state.copied && CLIP === v.clJson, 'E: Copy writes the block');
-  v.clStages[1].mark2(); need(!(c.state.clDone || {}).dry, 'E: on the cluster too the dry run waits for the smoke tests');
-  v.clStages[0].mark2(); c.renderVals().clStages[1].mark2(); c.renderVals().clStages[2].mark2(); need(c.state.clDone.full, 'E: the three stages, in order');
   CASES.push({ src, block: JSON.parse(v.clJson), frame: v.clProbs.map((p) => p.t) });
   const bad = [{ max_cores: 10 }, { max_cores: 12, driver: 4, tn: 8 }, { max_cores: 11, driver: 4, tn: 6, bfn: 8 }, { max_cores: 120, driver: 4, tn: 8, bfn: 8 },
     { max_cores: 13, driver: 4, tn: 8, bfn: 9 }, { max_cores: 64, driver: 4, tn: 60, bfn: 2 }, { max_cores: 64, driver: 4, tn: 61 }];
   if (src === 'demo') bad.push({ capA2: 16 }, { capA2: 256 }, { capA1: 64, tn: 64, bfn: 16, max_cores: 70 }, { capA5: 32, tn: 32, bfn: 16 }, { capA5: 16, tn: 32 });
   bad.forEach((b) => { c.setState({ cl: b }); const rr = R(c, 'cluster ' + src + ' ' + JSON.stringify(b)); CASES.push({ src, set: b, block: JSON.parse(rr.v.clJson), frame: rr.v.clProbs.map((p) => p.t) });
-    if (rr.v.clProbs.length) { probBlock(c, rr.v); need(rr.info.tours.has('cl-problem') && rr.v.copyDis === 'true' && rr.v.clStages.every((q) => q.dis === 'true' || q.state === 'passed'), 'E: a failing rule shows the problem, blocks Copy and the stages'); } });
+    if (rr.v.clProbs.length) { probBlock(c, rr.v); need(rr.info.tours.has('cl-problem') && rr.v.copyDis === 'true' && rr.v.pl.writeB.dis === 'true' && (rr.v.pl.write(), !(c.state.pl || {}).job) && rr.v.dCl.on, 'E: a failing rule shows the problem and its setting, blocks Copy and the job'); } });
   // the steppers move their values
   c.setState({ cl: null }); v = c.renderVals(); v.clRows.forEach((row) => { const before = row.value; row.plus(); const after = c.renderVals().clRows.filter((q) => q.id === row.id)[0].value;
     need(after !== before, 'E: + changes ' + row.id); c.renderVals().clRows.filter((q) => q.id === row.id)[0].minus(); }); c.setState({ cl: null });
@@ -980,11 +1056,11 @@ print(json.dumps(out))
     need(TEXTS.params[id] ? JSON.stringify(XR.params[id]) === JSON.stringify(TEXTS.params[id]) : XR.params[id] === undefined || XR.params[id].guided.startsWith('STUB'), 'F: ' + id + ' from texts/explain.json where it has it'); });
   // every id has a rendered "i" whose handler opens it in the inspector, at every layer
   const OPENED = new Set(), DEEP = new Set(), kitPlainMarks = (t) => /[_^]\{[^{}]*[_^]\{/.test(t);
-  const visit = [{ wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'run', route: 'local' }, { wf: 'full', stage: 'run', route: 'cluster' },
-    { wf: 'full', stage: 'run', route: 'cluster', src: 'demo' }, { wf: 'infer', stage: 'proc', cfg: true },
+  const visit = [{ wf: 'full', stage: 'sim' }, { wf: 'infer', stage: 'proc' }, { wf: 'full', stage: 'run', route: 'local' }, { wf: 'full', stage: 'run', route: 'cluster', clOpen: true },
+    { wf: 'full', stage: 'run', route: 'cluster', src: 'demo', clOpen: true }, { wf: 'infer', stage: 'proc', cfg: true },
     { wf: 'infer', stage: 'results' }, { wf: 'infer', stage: 'summary' },
     { wf: 'prepro', stage: 'proc' }, { wf: 'full', stage: 'arch', pf: true }, { wf: 'full', stage: 'arch' }, { wf: 'diag', stage: 'arch' }];
-  for (const L of LAYERS) for (const st of visit) { c.setState(Object.assign({ src: 'synth', layer: L, ex: null, route: null, cl: null, cfg: false, pf: false, loaded: null }, st)); const rr = R(c, 'F ' + JSON.stringify(st)), pg = mountPage(c);
+  for (const L of LAYERS) for (const st of visit) { c.setState(Object.assign({ src: 'synth', layer: L, ex: null, route: null, cl: null, pl: null, clOpen: false, cfg: false, pf: false, loaded: null }, st)); const rr = R(c, 'F ' + JSON.stringify(st)), pg = mountPage(c);
     rr.info.events.forEach((e) => { const id = Object.keys(c._exF || {}).filter((k) => c._exF[k] === e.fn)[0]; if (!id) return;
       e.fn({ currentTarget: pg.tgt }); R(c, 'F open ' + id + ' ' + L); pg.sync(); OPENED.add(id + '/' + L); const X = explainFor(XR, id, L), P = pg.ex(), tx = (q) => P.querySelectorAll(q).map((y) => y.textContent);
       need(!!P && P.querySelector('.kt-popt').textContent === kitPlain(X.name) && P.querySelector('.kt-popk').textContent === 'explanation' && tx('.kt-dl').join('|') === X.sections.map((q) => q.label).join('|')
@@ -1002,7 +1078,8 @@ print(json.dumps(out))
   // are shown nowhere here any more (the draws, the seed and the span stay in the Summary)
   // D-242 (V16.4): the Summary's old illustrative table, which showed the span, the draws and the seed, is replaced by the
   // choice of batches, contents and export sets: those three are now the Posteriors layout's alone
-  const MOVED = ['display_coordinates', 'sample_batch_rows', 'n_post_draws', 'recording_span', 'sample_seed'];
+  // block V5: the package's smoke tests are not a user's run (block E5): their explanation left the window with them
+  const MOVED = ['run_stage_smoke', 'display_coordinates', 'sample_batch_rows', 'n_post_draws', 'recording_span', 'sample_seed'];
   EXIDS.filter((id) => MOVED.indexOf(id) < 0).forEach((id) => LAYERS.forEach((L) => need(OPENED.has(id + '/' + L), 'F: an i opens ' + id + ' at ' + L)));
   MOVED.forEach((id) => need(![...OPENED].some((x) => x.startsWith(id + '/')), 'V9.4: ' + id + ' is no longer on the front page'));
   // B6 in the architecture window: the two expert formulas with a mark in a mark, and no text there three deep
@@ -1017,18 +1094,17 @@ print(json.dumps(out))
 // ================================================================= G: one recording at a time; the Processing step
 c.setState({ src: 'synth', wf: 'infer', stage: 'proc', recSel: 0, layer: 'guided', loaded: null });
 { let { v, info } = R(c, 'proc'); need(v.recs.length === 2 && v.recs.filter((q) => q.pressed === 'true').length === 1, 'G: one of the cohorts selected');
-  need(info.hrefs.some((h) => h.href === 'Preprocess.dc.html'), 'G: the link to How preprocessing works');
-  { const tk = parse(M.markup), i0 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'proc-link'), i1 = tk.findIndex((t) => t.attrs && t.attrs['data-tour'] === 'prep-link');
-    need(i0 >= 0 && i1 > i0 && /var\(--accent\)/.test(tk[i0].attrs.style) && tk[i0].attrs.href === 'Processing.dc.html' && tk[i0 + 1].text === 'Open Processing' && tk[i1 + 1].text === 'How preprocessing works',
-      'V3.2: the Processing step opens the Processing layout (a link naming Processing.dc.html), its primary action'); }
+  { const pg = mountPage(c), box = pg.doc.createElement('span'); pg.root.appendChild(box); v.entProc[0].info(box); box.childNodes[0].click(); const a = pg.root.querySelector('[data-tour="prep-link"]');
+    need(!!a && a.getAttribute('href') === 'Preprocess.dc.html' && a.textContent === 'How preprocessing works', 'G, V5.1: How preprocessing works is reached from the information of Processing\'s entry'); pg.off();
+    const e0 = v.entProc[0]; need(e0.href === 'Processing.dc.html' && e0.main && e0.name === 'Processing', 'V3.2: the Processing step opens Processing, its primary action'); }
   // D-238: the raster and its link left the front page with the inference
   need(c.renderVals().dCfgBtn === 'block', 'G: the Processing step has its settings window');
   v.openCfg(); v = c.renderVals(); need(v.cfgItems.map((q) => q.id).join() === 'detect_method,detect_peak_sign,detect_threshold,detect_exclude_sweep_ms,excluded_electrodes,mfr_threshold_hz,electrodes_per_subset,w_size_s,gaussian_window_s,window_bins',
     'G: the Processing step\'s settings: the detection, the regions and the preprocessing, read only (' + v.cfgItems.length + ')'); v.closeCfg();
   v.recs[1].pick(); v = c.renderVals(); need(v.recNow === 'cohort R3 (gap 0.3)' && v.recs[1].pressed === 'true' && v.recs[0].pressed === 'false', 'G: selecting R3');
   need(v.srcRec.indexOf('R3') >= 0, 'G: the selection changes the recording the screens describe');
-  need(v.prepLoaded && !v.prepSetup, 'G: with a loaded model the values are read only'); c.setState({ wf: 'full' }); v = c.renderVals(); need(v.prepSetup, 'G: when setting up, they are set on the selected recording');
-  c.setState({ src: 'demo' }); v = c.renderVals(); need(v.recs.length === 3, 'G: the illustrative folder has three recordings'); c.setState({ recSel: 0 }); }
+  c.setState({ src: 'demo' }); need(/its preprocessing is the model’s and is read only/.test(infoText(c, 'infoProc')), 'G: with a loaded model the values are read only, said in the information'); c.setState({ wf: 'full' }); need(!/read only\./.test(infoText(c, 'infoProc')), 'G: when setting up, they are set on the selected recording');
+  v = c.renderVals(); need(v.recs.length === 3, 'G: the illustrative folder has three recordings'); c.setState({ recSel: 0 }); }
 
 // ================================================================= A: the tutorials
 const T = TOURS; need(T.frame === 'Main' && typeof T.data === 'string' && T.data.length > 40, 'A: the tour file\'s frame and data');
@@ -1043,7 +1119,8 @@ T.tours.forEach((t) => {
   cc._tourStart(t.id); pg.sync(); let v = cc.renderVals();
   const btn = (k) => pg.card() && pg.card().querySelector('[data-tour="tour-' + k + '"]'), bare = (x) => x.replace(/[_^]\{([^}]*)\}/g, '$1');
   const has = (tg) => !!pg.root.querySelector('[data-tour="' + tg + '"]');
-  t.steps.forEach((s, i) => {
+  let stuck = false;   // a step that cannot be passed is one failure (above), not a crash of the check
+  t.steps.forEach((s, i) => { if (stuck) return;
     need(s.title && LAYERS.every((L) => typeof s.text[L] === 'string' && s.text[L].length > 3), 'A: ' + t.id + ' step ' + (i + 1) + ' has a title and four texts');
     need(!s.action || typeof D2[s.action] === 'function', 'A: action ' + s.action + ' exists');
     need(!s.expect || typeof O2[s.expect] === 'function', 'A: predicate ' + s.expect + ' exists');
@@ -1061,16 +1138,16 @@ T.tours.forEach((t) => {
     if (s.action) { btn('do').click(); pg.sync(); v = cc.renderVals(); }
     if (s.expect) need(O2[s.expect](cc.state), 'A: ' + t.id + ' step ' + (i + 1) + ': ' + s.expect + ' holds after ' + s.action);
     const last = i === t.steps.length - 1; need(!/Waiting for you/.test(pg.card().textContent) && !!btn('next') === !last && !!btn('end'), 'A: the step can be passed (the last one ends)');
-    if (last) btn('end').click(); else btn('next').click(); pg.sync(); v = cc.renderVals();
+    { const nb = btn(last ? 'end' : 'next'); if (nb) nb.click(); else stuck = true; } pg.sync(); v = cc.renderVals();
   });
   need(!K() && !pg.card() && !pg.ring(), 'A: tour ' + t.id + ' reaches its end');
   pg.off(); cc.componentWillUnmount(); INTERVALS.clear();
 });
 // ruling of 2026-12-12 (1): a standalone status mark (the results cards) is the kit's kitStatusIcon; the step and substep
 // dots keep the state by colour alone
-{ const rx = new M.Component({}); rx.setState({ entered: true }); const rc = rx.renderVals().resCards;
-  need(/ref="\{\{ rc\.setMark \}\}"/.test(M.markup) && rc.length === 3 && rc.every((q) => typeof q.setMark === 'function') && /function kitStatusIcon\(/.test(M.code),
-    'ruling 1: the results cards carry the kit\'s status mark (kitStatusIcon), one per card'); }
+{ const rx = new M.Component({}); rx.setState({ entered: true }); const rc = rx.renderVals().entRes;
+  need(/ref="\{\{ eres\.setMark \}\}"/.test(M.markup) && rc.length === 3 && rc.every((q) => typeof q.setMark === 'function') && /function kitStatusIcon\(/.test(M.code),
+    'ruling 1: the entries carry the kit\'s status mark (kitStatusIcon), one each'); }
 // the user's report of 2026-12-02: the tour never scrolls sideways; the root clips and does not scroll (the page's own code:
 // the kit's runner scrolls its target inside its scroller and puts the document's scrollLeft back to 0)
 need(!/\.scrollIntoView\(/.test(M.code.slice(M.code.indexOf('class Component'))) && /ref="\{\{ setRoot \}\}"[^>]*style="position: relative; overflow: clip/.test(M.markup), 'the page scrolls nothing for a tour; the root clips (overflow clip), it never scrolls sideways');
@@ -1091,15 +1168,16 @@ need(!/class="tring"|class="coach"|tcNext|ringD/.test(M.markup) && !/_cardSpot|_
 need(!JSON.stringify(TOURS).match(/go_search|at_search|go_train|at_train|Optimisation|setup_model|setup_infer|setup_post|setup_raster/) && !/Optimisation/.test(PAGE.split('## Tour 1')[1] || ''), 'V6.4: the search step is gone from the tours and the page');
 const MUST = ['header-source', 'workflows-open', 'arch-gp', 'arch-training', 'tutorials', 'tour-list', 'settings-open', 'settings-menu', 'settings-layer-standard', 'settings-explain', 'settings-motion', 'settings-palette-teal',
   'menu-data', 'pf-btn', 'pf-panel', 'pf-where', 'pf-tree', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'layouts-open', 'layouts-menu', 'step-nav', 'step-next', 'step-settings',
-  'cfg-sheet', 'cfg-close', 'explain-panel', 'pop-close', 'proc', 'proc-recs', 'proc-link', 'prep-link', 'src-recs', 'same-recs', 'src-sims', 'same-sims', 'file-model',
+  'cfg-sheet', 'cfg-close', 'explain-panel', 'pop-close', 'proc', 'proc-recs', 'ent-proc', 'ent-proc-settings', 'ent-dyn', 'i-ent-proc', 'src-recs', 'i-proc', 'src-sims', 'i-sim', 'file-model',
   'project-open', 'project-menu', 'pj-new', 'project-new', 'pn-name', 'pn-path', 'pn-will', 'pn-optional', 'pn-create', 'pj-open', 'project-openexisting', 'po-dirs', 'po-offer',
   'pj-close', 'no-project', 'np-recent', 'sum-batches', 'sum-show', 'sum-contents', 'save', 'set-editor', 'set-dest', 'set-tree', 'step-results', 'step-proc', 'job',
-  'arch', 'arch-drawing', 'arch-hp', 'arch-ranges', 'arch-info', 'arch-crumbs', 'arch-tune', 'arch-builder', 'route', 'route-choice', 'route-local', 'route-cluster',
-  'rs-list', 'rs-smoke', 'rs-dry', 'rs-full', 'rs-progress', 'cl-folders', 'cl-settings', 'cl-max_cores', 'cl-problem', 'cl-file', 'cl-copy', 'cs-list', 'cs-smoke', 'cs-dry', 'cs-full',
-  'cl-call', 'results', 'res-cards', 'res-rdiag', 'res-rpost', 'res-remb', 'summary'];   // D-280: menu-logo, menu-layouts and the layouts editor's targets are no longer reached by a tour
+  'arch', 'arch-drawing', 'arch-hp', 'arch-ranges', 'arch-info', 'arch-crumbs', 'ent-builder', 'ent-builder-results', 'route', 'route-choice', 'route-local', 'route-cluster',
+  'pl-advice', 'pl-dry', 'pl-start', 'pl-stop', 'pl-stages', 'pl-lane-search', 'pl-load', 'pl-model', 'pl-eval', 'ev-groups', 'cl-sub', 'cl-folders', 'cl-settings', 'cl-max_cores', 'cl-problem', 'cl-file', 'cl-copy', 'pl-dest', 'pl-write', 'pl-job', 'results', 'res-cards', 'ent-emb', 'ent-post', 'ent-diag', 'summary'];   // D-280: menu-logo, menu-layouts and the layouts editor's targets are no longer reached by a tour
 const missing = MUST.filter((t) => !VISITED.has(t));
 need(missing.length === 0, 'A: the tours cover every panel, tab and control group; missing ' + JSON.stringify(missing));
-const UNREACHED = ['lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done'];   // D-280: the layouts editor, no longer opened from the settings (kept, unreachable)
+const HOLDERS = ['proc-entries', 'sim-nums', 'pl-nums', 'pl-local', 'pl-cluster', 'pl-others', 'pl-forget', 'cl-sub-open', 'cl-file-open', 'pl-eval-open'];   // block V5: named for the checks; each holds, or stands beside, a visited target
+HOLDERS.push('i-est', 'i-res', 'i-sub', 'i-file', 'i-eval', 'i-run', 'i-arch', 'i-sum', 'i-exp', 'i-pj');
+const UNREACHED = HOLDERS.concat(['lay-steps', 'lay-palette', 'lay-placed', 'lay-reset', 'lay-done']);   // D-280: the layouts editor, no longer opened from the settings (kept, unreachable)
 const staticNotVisited = [...ALLTARGETS].filter((t) => !VISITED.has(t) && !MUST.includes(t) && !UNREACHED.includes(t));
 need(staticNotVisited.length === 0, 'A: every static data-tour is listed and visited; not visited: ' + JSON.stringify(staticNotVisited));
 const KITT = new Set(['layouts-menu', 'explain-panel', 'pop-close', 'settings-open', 'settings-menu', 'settings-layer-standard', 'settings-explain', 'settings-motion', 'settings-palette-teal']);   // built by the kit's menus and popover, found there above (mountPage)
@@ -1206,17 +1284,17 @@ need(VIOL.size === 0, 'B: no code identifier, project name or decision ID in vis
   const k0 = new M.Component({}); k0.setState({ entered: true }); need(/<div class="viewer \{\{ palClass \}\} kt-tokens" ref="\{\{ setRoot \}\}" data-kit="\{\{ kitCommit \}\}"/.test(M.markup) && k0.renderVals().kitCommit === head, 'U2: the root carries the kit\'s tokens and data-kit, the kit folder\'s commit (' + k0.renderVals().kitCommit + ' vs ' + head + ')');
   const kc = (re) => (M.markup.match(re) || []).length;
   need(/<header style="[^"]*padding: 8px 40px/.test(M.markup) && kc(/min-height: 44px;[^"]*border-radius: 22px/g) >= 15 && kc(/class="kt-(btn|chip|seg|dim|top|text|card)\b/g) === 0, 'V19.1: the bar, the pills, the fields and the cards are the page\'s own');
-  need(kc(/class="kt-ib"/g) >= 12 && kc(/ref="\{\{ info(Sum|Exp|Pj)\.mount \}\}"/g) === 3 && kc(/class="kt-ex/g) === 0 && !/font-style: italic[^"]*">i</.test(M.markup), 'U8: every "i" is the kit\'s drawing (' + kc(/class="kt-ib"/g) + ' + 3 kitInfoButton)');
+  need(kc(/class="kt-ib"/g) >= 12 && kc(/ref="\{\{ info(Sum|Exp|Pj|Proc|Sim|Arch|Run|Est|Res|Sub|File|Eval)\.mount \}\}"/g) === 12 && kc(/class="kt-ex/g) === 0 && !/font-style: italic[^"]*">i</.test(M.markup), 'U8: every "i" is the kit\'s drawing (' + kc(/class="kt-ib"/g) + ' + 12 kitInfoButton)');
   { const doc = fakeDom(1440, 900), h = doc.createElement('span'), rt = doc.createElement('div'); rt.className = 'kt-tokens'; doc.body.appendChild(rt); rt.appendChild(h); k0.setState({ xp: true }); k0.renderVals().infoExp.mount(h); const b = h.childNodes[0]; b.click();
     need(b.className === 'kt-ib kt-exi' && b.id === 'info-export' && /^An export set is/.test(rt.querySelector('.kt-pop .kt-dp').textContent) && rt.querySelector('.kt-popt').textContent === 'Export sets', 'U13: the small "i" is kitInfoButton, its text in the kit\'s popover'); k0.setState({ xp: false }); }
   const INFO = /<path d="([^"]+)"/.exec(M.markup.slice(M.markup.indexOf('id="states-info"')))[1], KP = new Function(M.code.slice(0, M.code.indexOf('const TOURS =')) + '\nreturn KIT_PART_ICONS;')();
   need(INFO === KP.info, 'U12: the "i" is the kit\'s information icon');
   need(kc(/class="kt-pop"/g) === 2 && ['tour-list'].every((t) => new RegExp('class="kt-pop" data-tour="' + t).test(M.markup)) && /id="states-info-panel"[^>]*class="kt-pop"/.test(M.markup), 'the tutorials\' list and the marks\' panel in the kit\'s floating box');
   // ruling 1 of 2026-12-12: a status mark beside a name is kitStatusIcon -- the results cards, the sources' rows, the project file's parts
-  need(kc(/ref="\{\{ (rc|r|pp)\.setMark \}\}"/g) >= 5 && !/stFill|pp\.mark/.test(M.markup), 'U9: the status marks beside names are the kit\'s');
+  need(kc(/ref="\{\{ (epr|ebu|eres|r|pp)\.setMark \}\}"/g) >= 7 && !/stFill|pp\.mark/.test(M.markup), 'U9: the status marks beside names are the kit\'s');
   { const doc = fakeDom(1440, 900), e = doc.createElement('span'), v = k0.renderVals(), lab = (f) => { f(e); return e.childNodes.length === 1 && e.childNodes[0].getAttribute('aria-label'); };
-    const a = v.srcRecs.rows.map((q) => lab(q.setMark)), p = v.pfParts.map((q) => lab(q.setMark)), rc = v.resCards.map((q) => lab(q.setMark));
-    need(a.every((x) => x === NAMES.row_states.listed || x === NAMES.row_states.notlisted) && p.every((x) => x === NAMES.row_states.listed || x === NAMES.row_states.notlisted || x === NAMES.row_states.notlisted + ': not needed') && rc.every((x) => /^(Done|Flagged|Blocked|Not run)\b/.test(x)), 'U9: their names are names.json\'s: ' + [...new Set(a.concat(p, rc))].join(' | ')); }
+    const a = v.srcRecs.rows.map((q) => lab(q.setMark)), p = v.pfParts.map((q) => lab(q.setMark)), rc = v.entRes.concat(v.entProc).map((q) => lab(q.setMark));
+    need(a.every((x) => x === NAMES.row_states.listed || x === NAMES.row_states.notlisted) && p.every((x) => x === NAMES.row_states.listed || x === NAMES.row_states.notlisted || x === NAMES.row_states.notlisted + ': not needed') && rc.every((x) => Object.values(NAMES.states).some((w) => x.indexOf(w) === 0)), 'U9: their names are names.json\'s: ' + [...new Set(a.concat(p, rc))].join(' | ')); }
   // U13: the kit's focus ring, the same declarations as kit.css, weaker than a kit part's own focus style
   const ring = /\.kt-chip:focus-visible\{([^}]*)\}/.exec(fs.readFileSync(PROTO + '/shared/kit/kit.css', 'utf8'))[1]; need(M.html.indexOf(':where(.viewer) :where(button,a,input,pre,[tabindex]):focus-visible{' + ring + '}') > 0 && !/outline: none/.test(M.markup), 'U13: the kit\'s focus ring on the page\'s own controls (' + ring + ')');
   // U7: the formatter
@@ -1249,6 +1327,20 @@ need(/class="fade" style="margin: 0; font-size: 14px; line-height: 1.55; overflo
   need(!err, 'palette kept: a throwing storage raises no error (' + err + ')');
   delete global.localStorage; err = null; try { const c4 = new M.Component({}); c4.setState({}); need(/pal-forest/.test(c4.renderVals().palClass), 'palette kept: no storage gives the default'); c4.setState({ pal: 'teal' }); c4.renderVals(); } catch (e) { err = e; }
   need(!err, 'palette kept: an absent storage raises no error'); }
+// ---- block V5: what the walk above saw
+// the stages an entry's information names are the layout's own (views.stages in its file; a layout still in one view has none)
+{ const x = new M.Component({}); x.setState({ entered: true, src: 'demo', wf: 'infer', stage: 'results' }); const v = x.renderVals(), F = { proc: 'processing/proc', dyn: 'dynamics/dyn', diag: 'diagnostics/diag', post: 'posteriors/post', emb: 'embeddings/emb' }, seen = [];
+  v.entProc.concat(v.entRes).forEach((q) => { const src = fs.readFileSync(PROTO + '/' + F[q.id] + '_layout.js', 'utf8'), i = src.indexOf('views: { stages: ['), t = infoText(x, null, q.info); need(/Stages: [^.]+\./.test(t), 'V5.1: ' + q.name + ': its information names its stages');
+    if (i < 0) return; const blk = src.slice(i, src.indexOf('presets:', i)), names = [...blk.matchAll(/\{ id: '\w+', name: '([^']+)', steps:/g)].map((m) => m[1]); seen.push(q.id); need(names.length > 0 && t.indexOf('Stages: ' + names.join(', ') + '.') >= 0, 'V5.1: ' + q.name + ': its stages are its layout\'s: ' + names.join(', ')); });
+  console.log('stages of the entries checked against the layouts: ' + seen.join(', ')); }
+need(SENT.size === 0, 'V5.4: no sentence stands written in a step\'s window: ' + JSON.stringify([...SENT].slice(0, 5)));
+need(['Done', 'Not run', 'Out of date', 'On the cluster', 'Windows not checked', 'Needs a model', 'Needs a recording', 'No electrodes', 'Default ranges', 'Model loaded'].every((w) => WORDS.has(w)), 'V5.1: every state of an entry was seen: ' + [...WORDS].join(', '));
+// point 5: the old words nowhere, in the page, its logic, its tours and its tutorial; the copies in frames/tours are this folder's files
+{ const old = /\bHPC\b|\bStale\b|Progress of the job/, bad = []; const look = (w, x) => { if (old.test(x)) bad.push(w + ': ' + old.exec(x)[0]); };
+  M.markup.replace(/<[^>]*>/g, '\n').split('\n').forEach((x) => look('markup', x)); JSON.stringify(TOURS).split('",').forEach((x) => look('tours', x)); PAGE.split('\n').forEach((x) => look('page', x));
+  for (const src of ['demo', 'synth']) for (const st of [{ wf: 'full', stage: 'run', route: 'cluster' }, { wf: 'infer', stage: 'proc', recSel: 1 }, { wf: 'infer', stage: 'results', recSel: 1 }, { wf: 'full', stage: 'flow', pf: true }, { wf: 'infer', stage: 'flow', dlg: 'new', nf: { name: '', parent: '' } }]) { const k = new M.Component({}); k.setState(Object.assign({ entered: true, src, layer: 'author', xp: true }, st)); render(TOK, k.renderVals()).texts.forEach((x) => look('text', x)); }
+  need(!bad.length, 'V5.5: Out of date, The cluster, A job for the cluster: no old word (' + bad.slice(0, 4).join(' | ') + ')');
+  ['main.md', 'main.tours.json'].forEach((f) => need(fs.readFileSync(HERE + '/' + f, 'utf8') === fs.readFileSync(PROTO + '/tours/' + f, 'utf8'), 'V5.5: frames/tours/' + f + ' is this folder\'s file')); }
 FL.forEach((m) => console.log('FAIL', m));
 console.log((fails ? 'FAILED ' : 'PASS ') + (n - fails) + ' of ' + n + ' checks; ' + T.tours.length + ' tours, ' + T.tours.reduce((a, t) => a + t.steps.length, 0) + ' steps; ' + states + ' states; '
   + EXIDS.length + ' explanations x 4 layers; ' + VISITED.size + ' targets visited');

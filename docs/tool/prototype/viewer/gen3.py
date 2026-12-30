@@ -100,6 +100,10 @@ def synth_source():
         # shard_%04d.npz with their .json (SynthBankStage), BANK_RECORD.json (RECORD_FILE); n_theta x wells / traces_per_shard
         "dataset": cfg["dataset"], "shards": int(syn["sim"]["n_theta"]) * wpd // int(syn["sim"]["traces_per_shard"]),
         "bank_ncpus": int(syn["bank_job"]["ncpus"]),
+        # block V5: the searches' own names (the engine's stages are search_<name>, best_fit_<name>) and the evaluation's
+        # configuration (synth_rec_eval.json without its notes; its two paths are the cluster's and are not shown)
+        "search_names": [q["name"] for q in syn["searches"]],
+        "rec": dict((k, v) for k, v in rec.items() if not k.startswith("_") and k not in ("out_root", "validate_against")),
         # where it runs: synth.json's own values (envs, driver, search.trial, the search's limits, best_fit, resources)
         "cluster": {"envs": cfg["envs"], "driver": cfg["driver"], "trial": s["trial"], "max_concurrent_trials": int(s["max_concurrent_trials"]),
                     "max_total_walltime_h": s["max_total_walltime_h"], "best_fit": cfg["best_fit"], "max_cores": int(cfg["resources"]["max_cores"])},
@@ -244,12 +248,16 @@ ICONS.update({
     "senc": "M3.500 3.500v13M7 5.500v9M10.500 7.500v5M13.500 8.500h3v3h-3z",
     "sflow": "M3 16c5 0 4-6 7-6s2-6 7-6M14.500 2.500L17 4l-2 2",
     "sroute": "M3 4h14v9.500H3zM7 16.500h6M10 13.500v3",
-    "ssmoke": "M8 3h4M8.500 3v5.500l-4 7c-.400.800.100 1.500 1 1.500h9c.900 0 1.400-.700 1-1.500l-4-7V3M6.500 12.500h7",
     "sdry": "M6 4.500H4.500v12h11v-12H14M7.500 3h5v3h-5zM7.500 11l2 2 3.500-4",
-    "schain": "M8.500 11.500l3-3M9.500 6.500l1-1a3 3 0 014.200 4.200l-1 1M10.500 13.500l-1 1a3 3 0 01-4.200-4.200l1-1",
+    # block V5: a rack of three machines: the cluster
+    "scluster": "M3.500 3h13v4h-13zM3.500 8h13v4h-13zM3.500 13h13v4h-13zM6 5h.010M6 10h.010M6 15h.010",
     "snet": _c(4, 4.5, 1.3) + _c(4, 10, 1.3) + _c(4, 15.5, 1.3) + _c(16, 7, 1.3) + _c(16, 13, 1.3)
             + "M5.300 4.800l9.400 1.900M5.300 5l9.400 7.500M5.300 10l9.400-2.700M5.300 10l9.400 2.700M5.300 15l9.400-7.500M5.300 15.200l9.400-1.900",
     "sres": "M3.500 3.500v13h13M7 13.500v-4M10.500 13.500v-7M14 13.500v-5",
+    # block V5: the run's substeps and the entry of Neuronal dynamics
+    "sfind": _c(8.5, 8.5, 5) + "M12.200 12.200L17 17M8.500 6v5M6 8.500h5",
+    "smodel": "M4 13v3.500h12V13M10 3v9M6.500 8.500L10 12l3.500-3.500",
+    "sdyn": "M3 14c2-9 5-10 6-5s4 6 8-4M14.500 4.500L17 5l-.500 2.700" + _c(3, 14, 1),
     "sexp": "M10 12.500V3M6.500 6.500L10 3l3.500 3.500M4 10.500v6h12v-6",
 })
 SUBICON_TABLE = [   # step, substep (its name on the page), icon key, what the icon depicts
@@ -264,13 +272,14 @@ SUBICON_TABLE = [   # step, substep (its name on the page), icon key, what the i
     ("arch", "Training", "train", "a loss curve falling on its axes"),
     ("arch", "Encoder", "senc", "columns that shorten into a small block: the window reduced to the embedding"),
     ("arch", "Flow", "sflow", "an S-shaped curve with an arrowhead: a monotonic transform"),
-    ("run", "Route", "sroute", "a screen on its stand: where the run happens"),
-    ("run", "Smoke tests", "ssmoke", "a laboratory flask"),
-    ("run", "Dry runs", "sdry", "a clipboard with a tick: the plan checked, nothing run"),
-    ("run", "Whole chain", "schain", "two chain links"),
-    ("results", "Network diagnostics", "rdiag", "a pulse over a scale (V9.2)"),
-    ("results", "Posteriors", "rpost", "a density over its axis (V9.2)"),
+    ("run", "Search", "sfind", "a magnifying glass with a cross: the search's trials"),
+    ("run", "Training", "train", "a loss curve falling on its axes"),
+    ("run", "Evaluation", "sdry", "a clipboard with a tick: the trained networks checked"),
+    ("run", "Model", "smodel", "an arrow into a tray: the model brought back"),
+    # D-328: the analyses in the order they are made in
     ("results", "Embeddings", "remb", "points gathered in two clouds (V9.2)"),
+    ("results", "Posteriors", "rpost", "a density over its axis (V9.2)"),
+    ("results", "Network diagnostics", "rdiag", "a pulse over a scale (V9.2)"),
     ("summary", "Networks", "snet", "a small network: three inputs joined to two outputs"),
     ("summary", "Results", "sres", "bars on a pair of axes"),
     ("summary", "Export", "sexp", "an arrow leaving a tray"),
@@ -1258,9 +1267,9 @@ const ICON = __ICONS__, PREV = __PREV__;
 // simulations in Simulation, the model file in Model, the project file in its own panel)
 const ALL = [['proc', 'Processing', 'Recording, regions, preprocessing'], ['sim', 'Simulation', 'The simulated data the model learns from'],
   ['arch', 'Architecture', 'The two networks, the search and the training'],
-  ['run', 'Run', 'Where the search and the training run'],
+  ['run', 'Run', 'Search, training, evaluation'],
   // D-238 (V9): Model, Inference and Posterior give way to ONE step, Results, whose three substeps open three layouts
-  ['results', 'Results', 'Diagnostics, posteriors, embeddings'], ['summary', 'Summary', 'Everything on one page']];
+  ['results', 'Results', 'Embeddings, posteriors, diagnostics'], ['summary', 'Summary', 'Everything on one page']];
 // the workflows (D-194; D-232: "Infer from a recording" and "Preprocess and infer" are one)
 const WF = [['infer', 'Infer from a recording', ['proc', 'results', 'summary']],
   // D-236 / D-238 (V6.4 corrected): no Optimisation and no Training step: both are the architecture step's
@@ -1273,8 +1282,8 @@ const stageDefs = ALL.filter((q) => wfDef[2].indexOf(q[0]) >= 0);
 const inStage = { proc: ['proc'], arch: ['arch'], sim: ['job'], run: ['route'], results: ['results'], summary: ['summary'] };
 const adds = {};
 // what each step's layout may hold
-const AVAIL = { proc: ['proc'], arch: ['arch'], sim: ['job'], run: ['route', 'job'], results: ['results'], summary: ['summary'] };
-const PNAME = { proc: 'Processing', results: 'Results', summary: 'Summary', job: 'Progress of the job', arch: 'Model builder', route: 'Route and steps' };
+const AVAIL = { proc: ['proc'], arch: ['arch'], sim: ['job'], run: ['route'], results: ['results'], summary: ['summary'] };
+const PNAME = { proc: 'Processing', results: 'Results', summary: 'Summary', job: 'Simulated data', arch: 'Model builder', route: 'Route and steps' };
 const big = stage === 'flow' || !stageDefs.some((q) => q[0] === stage);
 const lay = s.lay || {};
 const layoutOf = (st) => lay[st] || (inStage[st] || []).concat(((adds[layer] || {})[st]) || []);
@@ -1313,16 +1322,9 @@ const layPalette = (AVAIL[ls] || []).map((k) => { const inn = lcur.indexOf(k) >=
   pick: () => { if (inn) setLay(lcur.filter((x) => x !== k)); else place(k, null); } }; });
 const dropZone = (ev) => { ev.preventDefault(); const d = this._dragKey; this._dragKey = null; if (d) place(d, null); };
 const layOpen = !!s.layoutOpen;
-const jobText = (syn ? { sim: 'The simulated arm of the synthetic project: ' + nfmt(SY.sim_theta) + ' parameter vectors drawn uniformly on the box, '
-    + SY.wells_per_donor + ' wells each, one window of ' + SY.T_win + ' s per well: ' + nfmt(SY.sim_windows) + ' windows.',
-  search: SY.trials + ' trials per search (' + SY.n_initial + ' initial points, then ' + SY.gp_rounds + ' rounds of ' + SY.per_round + '); '
-    + SY.searches.length + ' searches: ' + SY.searches.map((q) => arm(q.arm) + ' with cohort ' + q.cohort).join(', ') + '.',
-  train: 'The best trial of each search refitted as an ensemble of ' + SY.members + ' networks, one seed each.' }
-  : { sim: 'Simulations of the model across its parameter ranges.', search: 'Trials of the hyper-parameter search.',
-  train: 'The final networks, one curve each.' })[stage] || '';
-// the values the job steps state, each with its explanation (the simulated arm's counts have no id: see the report)
-const jobEx = (({ sim: [['Window length', 'window_bins']], search: [['Initial points', 'n_initial_points'], ['Rounds', 'gp_rounds'], ['Trials per round', 'trials_per_round']],
-  train: [['Networks', 'members']] })[stage] || []).map((q) => ({ label: q[0], id: q[1], ex: this._ex(q[1]), aria: 'Explain: ' + this._plain(q[0]) }));
+// the numbers of the simulated data, as names and values (block V5: the sentence is behind the step's information)
+const simNums = syn ? [['Parameter vectors', nfmt(SY.sim_theta)], ['Wells each', '' + SY.wells_per_donor], ['Window', SY.T_win + ' s'], ['Windows', nfmt(SY.sim_windows)]].map((q) => ({ l: q[0], v: q[1] })) : [{ l: 'Window', v: SRC.win }];
+simNums.forEach((q) => { q.exOn = q.l === 'Window'; q.id = 'window_bins'; q.ex = this._ex('window_bins'); q.aria = 'Explain: window length'; });
 const stepUi = big ? 'none' : 'flex';
 const d = (k, v) => shown(k) ? v : 'none';
 const nWin = syn ? coh.windows : Math.floor((s1 - s0) / 2.56) * 4;
@@ -1472,62 +1474,14 @@ const partOf = (k) => {
     : !trainWf ? ['none', 'not part of this workflow'] : seen.arch ? ['set', 'the Architecture step'] : ['open', 'the Architecture step'];
   if (k === 'train') return modelWf ? (loaded.model ? ['set', 'from the model file'] : ['open', 'comes with the model file'])
     : !trainWf ? ['none', 'not part of this workflow'] : seen.arch ? ['set', 'the Architecture step'] : ['open', 'the Architecture step'];
-  return !trainWf ? ['none', 'nothing is trained in this workflow'] : route ? ['set', route === 'local' ? 'this computer' : 'the HPC'] : ['open', 'the Run step'];
+  return !trainWf ? ['none', 'nothing is trained in this workflow'] : route ? ['set', route === 'local' ? 'this computer' : 'the cluster'] : ['open', 'the Run step'];
 };
 const pfParts = [['data', 'Data'], ['prep', 'Preprocessing'], ['arch', 'Architecture and search'], ['train', 'Training'], ['runs', 'Where it runs']].map((q) => {
   const p = partOf(q[0]); return { label: q[1], state: p[0] === 'set' ? 'set' : p[0] === 'open' ? 'open' : 'not needed', from: p[1],
     setMark: this._stMark('pf-' + q[0], p[0] === 'set' ? 'listed' : 'notlisted', p[0] === 'none' ? 'not needed' : ''), o: p[0] === 'none' ? 0.55 : 1 }; });
 const pfCount = pfParts.filter((q) => q.state === 'set').length + ' of ' + pfParts.filter((q) => q.state !== 'not needed').length + ' parts set';
 
-// the Run step (D-206): two routes; three stages in a fixed order, each opened only by the one before
 const lvlR = layer === 'guided' ? 0 : layer === 'standard' ? 1 : 2;
-const RS = [['smoke', 'Smoke tests', 'run_stage_smoke'], ['dry', 'Dry runs', 'run_stage_dry'], ['full', 'The whole chain', 'run_stage_full']];
-// what each stage is (today's code: the smoke tests are separate files; pipeline.py run --dry-run prints the plan and the refusals)
-const RDESC = { smoke: 'the package’s smoke tests: separate files today, no single command yet', dry: 'prints the plan and the refusals; nothing is submitted or trained',
-  full: 'builds the banks, runs the searches, fits the ensembles' };
-const rsDone = s.rsDone || {}, rsRun = s.rsRun || null;
-// the sub-steps each stage reports (the prototype simulates their progress: nothing runs). The dry run is pipeline.py's
-// (_dry_run: the stage table, every submission with its command line and cores, every refusal; nothing submitted);
-// the whole chain is the synthetic graph of stages/synthetic.py (sim_bank, real_bank_<r>, search_<q>, best_fit_<q>)
-const RSUB = { smoke: [['Check the project file', 1], ['Run the smoke tests', 28], ['Report', 1]],
-  dry: [['Read and check the project file', 1], ['The table of steps', 1], ['Every submission and its cores', 1], ['Every refusal', 1]],
-  full: syn ? [['Simulated bank', SY.shards], ['The cohorts’ banks', SY.cohorts.length], ['Searches', SY.searches.length * SY.trials], ['Best fits', SY.searches.length * SY.members]]
-    : [['Simulated bank', 12], ['The recordings’ bank', 1], ['Searches', 3 * 60], ['Best fits', 3 * 5]] };
-const RSUNIT = { smoke: 'tests', dry: 'parts', full: 'jobs' };
-const RDUR = { smoke: 4000, dry: 5000, full: 9000 };
-const rsStart = (k) => () => { const st = this.state || {}, dn = st.rsDone || {}, i = RS.findIndex((q) => q[0] === k);
-  if (st.rsRun || dn[k] || (i > 0 && !dn[RS[i - 1][0]])) return;
-  const t0 = Date.now(); this.setState({ rsRun: { key: k, f: 0 } });
-  this._rsT = setInterval(() => { const f = Math.min(1, (Date.now() - t0) / RDUR[k]);
-    if (f >= 1) { clearInterval(this._rsT); this._rsT = null; const d2 = Object.assign({}, (this.state || {}).rsDone || {}); d2[k] = true; this.setState({ rsRun: null, rsDone: d2 }); }
-    else this.setState({ rsRun: { key: k, f } }); }, 150); };
-const rsItems = RS.map((q, i) => { const done = !!rsDone[q[0]], open = i === 0 || !!rsDone[RS[i - 1][0]], running = !!rsRun && rsRun.key === q[0];
-  return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), start: rsStart(q[0]), tour: 'rs-' + q[0],
-    state: done ? STN.done : running ? STN.running : open ? STN.notrun : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
-    // a finished stage: its button says Done and takes the quiet, inactive look of the cluster route's Done (not the primary Run)
-    btn: done ? STN.done : running ? STN.running : 'Run', dis: done || running || !open || (!!rsRun && !running) ? 'true' : 'false',
-    bBg: done ? 'transparent' : 'var(--accent)', bFg: done ? 'var(--muted)' : 'var(--on-accent)', bBd: done ? 'var(--line)' : 'var(--accent)', bCur: done ? 'default' : 'pointer',
-    o: open ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent' }; });
-let rpv = { on: false, text: '', eta: '', w: '0', stages: [], count: '', detail: '' };
-if (rsRun) { const sub = RSUB[rsRun.key], f = rsRun.f, n = sub.length; let j = Math.min(n - 1, Math.floor(f * n)); const fin = f * n - j;
-  const tot = sub[j][1], dn = Math.min(tot, Math.floor(fin * tot)), left = Math.max(1, Math.ceil((1 - f) * RDUR[rsRun.key] / 1000));
-  rpv = { on: true, text: RS.filter((q) => q[0] === rsRun.key)[0][1] + ': ' + sub[j][0].toLowerCase(), eta: f < 0.05 ? 'estimating the time left' : 'about ' + left + ' s left',
-    w: (100 * f).toFixed(1), stages: sub.map((q, i) => ({ label: (i + 1) + ' ' + q[0], weight: i === j ? 600 : 400, o: i > j ? 0.55 : 1 })),
-    count: 'part ' + (j + 1) + ' of ' + n + ' · ' + dn + ' of ' + tot + ' ' + RSUNIT[rsRun.key],
-    detail: '[' + rsRun.key + '] ' + sub.map((q, i) => q[0].toLowerCase() + ': ' + (i < j ? q[1] + '/' + q[1] : i === j ? dn + '/' + q[1] : '0/' + q[1])).join('\n[' + rsRun.key + '] ') }; }
-
-// D-246 (U1, B): the run's progress is the kit's stepper (kit_stepper.js, kitStepper): one dot per sub-step, the three
-// stages as its groups, in run order; states by colour and fill (notrun, waiting, running, done); the elapsed time on the
-// running dot, the total under it. Painted into the ref setRunStep (_paintStepper) whenever this model changes.
-const rsSteps = []; let rsTotal = -1;
-RS.forEach((q, i) => { const sub = RSUB[q[0]], n = sub.length, done = !!rsDone[q[0]], run = !!rsRun && rsRun.key === q[0], dur = RDUR[q[0]] / 1000 / n;
-  const j = run ? Math.min(n - 1, Math.floor(rsRun.f * n)) : -1;
-  sub.forEach((x, k) => { const st = done || (run && k < j) ? 'done' : run && k === j ? 'running' : run ? 'waiting' : 'notrun';
-    rsSteps.push({ id: q[0] + '-' + k, name: x[0], group: q[0], groupName: q[1], state: st, duration: st === 'done' ? dur : undefined,
-      elapsed: st === 'running' ? Math.max(0, rsRun.f * RDUR[q[0]] / 1000 - k * dur) : undefined,
-      hover: st === 'notrun' && !done && i > 0 && !rsDone[RS[i - 1][0]] ? STN.notrun.toLowerCase() + ', waits for ' + RS[i - 1][1].toLowerCase() : undefined }); });
-  if (done) rsTotal = Math.max(0, rsTotal) + RDUR[q[0]] / 1000; else if (run) rsTotal = Math.max(0, rsTotal) + rsRun.f * RDUR[q[0]] / 1000; });
-this._rsModel = { steps: rsSteps, total: rsTotal, motion: s.motion !== false && !this._lgCalm() };
 
 // on a cluster: the folders on the cluster, the environments, the submission settings, and the file (config.py SCHEMA keys)
 const CL0 = syn ? { max_cores: SY.cluster.max_cores, driver: SY.cluster.driver.ncpus, tn: SY.cluster.trial.ncpus, tmem: SY.cluster.trial.mem, twall: SY.cluster.trial.walltime,
@@ -1565,7 +1519,6 @@ if (!syn) { const largest = Math.max(cl.tn, cl.bfn), room = cl.max_cores - cl.dr
   [['capA1', 'A1'], ['capA2', 'A2'], ['capA5', 'A5']].forEach((q) => { const c = cl[q[0]]; if (c == null) return;
     if (c < largest) capProb(q, 'low', 'The search ' + arm(q[1]) + ': its own cap of ' + c + ' cores cannot hold its largest job (' + largest + ' cores).', c + ' cores; at least ' + largest + ' needed', 'Each job of a search must fit in the search\u2019s own cap.');
     if (c > room) capProb(q, 'high', 'The search ' + arm(q[1]) + ': its own cap of ' + c + ' cores exceeds what the project’s jobs share (' + room + ' cores: the total less the sequencer’s).', c + ' cores; at most ' + room + ' available', 'The jobs of every search share the total, less the sequencer\u2019s cores.'); }); }
-this._clProbs = clProbs;
 const P_ = syn ? { sbi: '/home/you/sbitool', work: '/home/you/projects/' + SY.dataset, banks: '/home/you/banks', runs: '/home/you/runs/' + SY.dataset, tune: '/home/you/tune/' + SY.dataset }
   : { sbi: '/home/you/sbitool', work: '/home/you/projects/cortical', banks: '/home/you/banks', runs: '/home/you/runs/cortical', tune: '/home/you/tune/cortical',
       simMain: '/home/you/simulations/cortical_v2', simOut: '/home/you/projects/cortical/sim_out', recs: '/home/you/recordings/cortex_div21' };
@@ -1593,14 +1546,113 @@ const clFolders = (syn ? [['data_folder_simulations', 'Folder of the simulations
   .concat([['work_folder', 'Work folders', P_.work + ' · ' + P_.runs + ' · ' + P_.tune, 'paths.work_root, runs_root, tune_root'],
     ['python_environment', 'Python environments', ENVS.extract + ' (the sequencer, the banks) · ' + ENVS.train + ' (the training)', 'envs.extract, envs.train']])
   .map((q) => ({ id: q[0], label: q[1], value: q[2], keys: q[3], ex: this._ex(q[0]), exAria: 'Explain: ' + this._plain(q[1]), tour: 'clf-' + q[0] }));
-const clDone = s.clDone || {};
-const CLCMD = { smoke: 'python3 hpc/pipeline/tests/test_smoke_pipeline.py   (and the other smoke tests of that folder, one file each: no single command yet)',
-  dry: 'python3 hpc/pipeline/pipeline.py run --config <project>.json --dry-run', full: 'python3 hpc/pipeline/pipeline.py submit --config <project>.json' };
-const clStages = RS.map((q, i) => { const done = !!clDone[q[0]], open = (i === 0 || !!clDone[RS[i - 1][0]]) && !clProbs.length;
-  return { num: i + 1, label: q[1], id: q[2], desc: RDESC[q[0]], cmd: CLCMD[q[0]], ex: this._ex(q[2]), exAria: 'Explain: ' + this._plain(q[1]), tour: 'cs-' + q[0],
-    state: done ? STN.done : open ? STN.notrun + ': run it there, then mark it done' : clProbs.length ? STN.blocked + ': the settings have a problem' : STN.blocked + ': waits for ' + RS[i - 1][1].toLowerCase(),
-    btn: done ? STN.done : 'Mark as done', dis: done || !open ? 'true' : 'false', o: open || done ? 1 : 0.5, mark: done ? 'var(--accent)' : 'transparent',
-    mark2: () => { const st = this.state || {}, dn = Object.assign({}, st.clDone || {}); if (dn[q[0]] || !open) return; dn[q[0]] = true; this.setState({ clDone: dn }); } }; });
+// ---- wave V, block V5: the Model part's run, in the forms block E5's engine returns (sbitool/pipeline_run.py: describe, estimate,
+// problems, job_folder, load); every value illustrative. The state `pl`: {f: the stages done plus the share of the one under way,
+// on, until, started, stopped, failed, dry, report, dest, job, done_utc, model}. The page reads the engine's objects only
+// (this._plEng, kept off the rendered values: the engine's names are not the page's words)
+const PLS = s.pl || {}, RB = syn ? [SY.n_initial, SY.gp_rounds, SY.per_round] : [50, 20, 10], perSearch = RB[0] + RB[1] * RB[2], M_ = BF0.member_seeds.length;
+const hasPipe = s.pipe !== false, evFile = s.evFile !== false, DSET = syn ? SY.dataset : 'cortical';
+// the searches: the engine's name, the arm, the cohort (synth.json synthetic.searches; the example's three)
+const SRCH = syn ? SY.searches.map((q, i) => ({ name: SY.search_names[i], label: arm(q.arm) + (q.arm === 'A1' ? '' : ' · ' + q.cohort) })) : [['S-A1', 'A1'], ['S-A2-only', 'A2'], ['S-A5-only', 'A5']].map((q) => ({ name: q[0], label: arm(q[1]) }));
+// the pipeline's stages in its own order (stages.default_graph), then the evaluation: [engine's name, lane, the page's name, jobs]
+const GRAPH = (syn ? [['sim_bank', 'data', 'Simulated windows', SY.shards]].concat(SY.cohorts.map((q) => ['real_bank_' + q.name, 'data', 'Cohort ' + q.name, 1]))
+  : [['real_extraction', 'data', 'Recordings', 12], ['sim_redetection', 'data', 'Simulated spikes', 12], ['label_freeze', 'data', 'Labels', 1], ['bank_plan', 'data', 'Plan', 1], ['sim_bank', 'data', 'Simulated windows', 12], ['real_bank', 'data', 'Recorded windows', 1]])
+  .concat(SRCH.reduce((a, q) => a.concat([['search_' + q.name, 'search', q.label, perSearch], ['best_fit_' + q.name, 'train', q.label, M_]]), []), [['evaluation', 'eval', 'Evaluation', SRCH.length + 1]]);
+const plF = hasPipe ? Math.max(0, Math.min(GRAPH.length, PLS.f || 0)) : 0, plOn = !!PLS.on, plI = Math.floor(plF + 1e-9), plFr = plF - plI;
+const plUtc = (ms) => new Date(ms).toISOString().slice(0, 19) + 'Z', plDay = (u) => String(u || '').slice(0, 16).replace('T', ' ') + (u ? ' UTC' : '');
+// best: nats per simulated window, the smallest of the trials recorded so far (illustrative)
+const plBest = (n) => 5.62 - 0.91 * (1 - Math.exp(-n / 40)), g4 = (x) => KFMT.fmtx.num(Number(x.toPrecision(4)), undefined, true);
+const plStages = !hasPipe ? [] : GRAPH.map((g, i) => { const ev = g[1] === 'eval', dn = i < plI, cur = i === plI && i < GRAPH.length, k = dn ? g[3] : cur ? Math.floor(plFr * g[3]) : 0, dry = PLS.until === 'dry';
+  const live = cur && plOn && !dry && !(ev && PLS.until !== 'evaluation'), starting = live && plFr < 0.12, sub = g[1] === 'search' ? Math.min(g[3], k + cl.conc) : g[3];
+  const tr = g[1] === 'search' && k ? k + ' of ' + g[3] + ' trials, best ' + g4(plBest(k)) + ' nats per window.' : ev && (dn || (live && !starting)) ? Math.min(SRCH.length, dn ? SRCH.length : k) + ' of ' + SRCH.length + ' models sampled.' : '';
+  const state = dn ? 'done' : cur && PLS.failed ? 'failed' : live ? 'running' : 'not run';
+  const why = state === 'failed' ? String(PLS.failed) : starting ? 'starting' : ev && !evFile ? 'The evaluation has no configuration.' : state === 'not run' && cur && k ? 'Stopped half way. A new start goes on from here.' : '';
+  return { name: g[0], state, jobs_done: starting ? 0 : k, jobs_total: starting ? 0 : dn ? g[3] : (cur && (live || k)) ? sub : 0, detail: [starting ? '' : tr, why].filter((x) => x).join(' ') }; });
+const plTr = GRAPH.map((g, i) => g[1] === 'search' ? (i < plI ? g[3] : i === plI ? Math.floor(plFr * g[3]) : 0) : 0), plDone = plTr.reduce((a, b) => a + b, 0), plSeen = GRAPH.some((g, i) => g[1] === 'search' && (i < plI || (i === plI && (plOn || plFr > 0))));
+const plOut = projDir + '/logs/pipeline/' + String(PLS.started || '').replace(/[-:]/g, '');
+const plRun = plOn ? { route: 'local', pid: 48213, started_utc: PLS.started, out_dir: plOut } : null, plEvd = plI >= GRAPH.length;
+const plModel = PLS.model || null;
+const plDesc = { config: hasPipe ? projDir + '/config/pipeline.json' : null, work_root: hasPipe ? P_.work : null, stages: plStages,
+  search: hasPipe && plSeen ? { trials_done: plDone, trials_total: SRCH.length * perSearch, best: plDone ? plBest(plDone) : null } : null, running: plRun,
+  model: { found: !!plModel, path: plModel ? plModel.path : null, exported_utc: plModel ? plModel.exported_utc : null },
+  models: SRCH.filter((q, i) => GRAPH.findIndex((g) => g[0] === 'best_fit_' + q.name) < plI).map((q) => ({ name: q.name, evaluated: plEvd, bundle: plModel && plModel.label === q.label ? plModel.path : null })), last_report: PLS.report || null };
+// estimate: _seconds of the engine, on the median time of a trial that an earlier run recorded on this computer (the example has
+// one; the synthetic project has none until a trial of this run has ended)
+const plCores = 7, plTrial = syn ? (plDone ? 1400 : null) : 1500;
+const plSecs = () => { const room = Math.min(plCores, cl.max_cores - cl.driver), at = (n) => Math.max(1, Math.floor(room / n)), a = Math.min(cl.conc, at(cl.tn)), b = at(cl.bfn), tm = plTrial * BF0.passes / TR0.passes;
+  const rounds = [RB[0]].concat(Array.from({ length: RB[1] }, () => RB[2])); return SRCH.length * rounds.reduce((x, n) => x + Math.ceil(n / a), 0) * plTrial + SRCH.length * Math.ceil(M_ / b) * tm; };
+const plEst = !hasPipe ? { trials: null, epochs: null, simulations: null, cores: plCores, seconds: null, why_none: 'The project has no pipeline file.' }
+  : { trials: SRCH.length * perSearch, epochs: SRCH.length * perSearch * TR0.epochs + SRCH.length * M_ * BF0.epochs, simulations: syn ? SY.sim_windows : 120000, cores: plCores, seconds: plTrial ? plSecs() : null,
+    why_none: plTrial ? null : 'No earlier run of this project recorded the time of a trial.' };
+const plDur = (x) => { const sec = Math.round(x); if (sec < 60) return sec + ' s'; const m = Math.round(sec / 60); if (m < 60) return m + ' min'; const h = Math.floor(m / 60), mm = m % 60; return h < 24 ? h + ' h' + (mm ? ' ' + mm + ' min' : '') : Math.floor(h / 24) + ' d ' + (h % 24) + ' h'; };
+// problems(route): the engine's dicts {severity, name, line, what, key}; the cores' rule is config.validate's, so it stops both routes
+const EVK = 'evaluation', evName = DSET + '_rec_eval.json';
+const plProbs = (rt) => { const P = (o) => Object.assign({ severity: 'refuse', key: null }, o); if (!hasPipe) return [P({ name: 'Pipeline file', line: 'the project has no pipeline file', what: 'Save a search in the Builder and write the pipeline file.', key: 'config' })];
+  const L = clProbs.map((q) => P({ name: q.name, line: q.line, what: q.what, key: 'resources.max_cores', page: q }));
+  if (plRun) L.push(P({ name: 'A run is in progress', line: 'Started ' + plDay(plRun.started_utc) + ' on this computer', what: 'Wait for its end, or stop it first.', severity: rt === 'local' ? 'refuse' : 'advise' }));
+  if (!evFile) L.push(P({ name: 'The evaluation has no configuration', line: evName + ' is not there', what: 'The run can go up to the training; its model file needs the evaluation.', key: EVK }));
+  if (rt === 'local' && PLS.failed) L.push(P({ name: 'A stage failed', line: (GRAPH[plI] || ['', '', ''])[2] + ': ' + PLS.failed, what: 'The pipeline stops at this stage until it is told to try it again.', severity: 'advise' }));
+  if (rt === 'local') L.push(P({ name: 'The cluster is the recommended place for the search and the training', line: plEst.trials + ' trials, at most ' + plEst.epochs + ' epochs', what: (plEst.seconds != null ? 'About ' + plDur(plEst.seconds) + ' on ' + plCores + ' cores of this computer.' : 'Time on this computer: not known. ' + plEst.why_none) + ' You can start it here, or write the folder for the cluster.',
+    key: 'route', severity: 'advise', values: { trials: plEst.trials, epochs: plEst.epochs, cores: plCores, seconds: plEst.seconds } }));
+  return L; };
+const plP = plProbs(route || 'cluster'), plBad = (ev) => plP.filter((q) => q.severity === 'refuse' && (ev || q.key !== EVK))[0] || null;
+this._plEng = { describe: plDesc, estimate: plEst, problems: plProbs };
+// what the page's Problems block shows: the refusals and the advice, but not the run in progress (the page shows it) nor D-336's
+// advice (the one line beside the choice)
+this._clProbs = plP.filter((q) => q.key !== 'route' && q.name !== 'A run is in progress').map((q, i) => q.page || { id: 'pl-' + i, severity: q.severity, name: q.name, line: q.line, t: q.what, what: q.what, why: '', fixes: q.key === 'config' ? [{ label: 'Open the model builder, in the Architecture step.' }] : [] });
+const setPl = (o) => this.setState({ pl: Object.assign({}, (this.state || {}).pl || {}, o) });
+const plUntil = evFile ? 'evaluation' : 'chain', plLast = plUntil === 'chain' ? GRAPH.length - 1 : GRAPH.length, plAll = plF >= plLast;
+const plReport = (dry, ok) => ({ config: plDesc.config, started_utc: plUtc(Date.now()), local: true, stages: [{ name: 'smoke', result: 'SKIPPED' }, { name: 'dry', result: 'PASS' }, { name: 'chain', result: dry ? 'NOT RUN' : ok ? 'PASS' : 'FAIL' }], result: ok ? 'PASS' : 'FAIL' });
+const plStep = () => { const p = (this.state || {}).pl || {}; if (!p.on) { clearInterval(this._rsT); this._rsT = null; return; }
+  if (p.until === 'dry') { const q = (p.dryF || 0) + 0.12; if (q >= 1) { clearInterval(this._rsT); this._rsT = null; setPl({ on: false, dryF: 0, dry: true, report: plReport(true, true) }); } else setPl({ dryF: q }); return; }
+  // hold: the tour waits in the first search until its reader has stopped the run
+  const f = Math.min(p.last, p.hold || p.last, (p.f || 0) + 0.04); if (f >= p.last) { clearInterval(this._rsT); this._rsT = null; setPl({ f: p.last, on: false, done_utc: plUtc(Date.now()), report: plReport(false, true) }); } else setPl({ f }); };
+const plStart = (until) => () => { if (((this.state || {}).pl || {}).on || route !== 'local' || plBad(until === 'evaluation') || (until !== 'dry' && plAll)) return;
+  if (this._rsT) clearInterval(this._rsT); setPl({ on: true, until, last: plLast, hold: plF > 0 ? null : PLS.hold || null, started: plUtc(Date.now()), failed: null, dryF: 0 }); this._rsT = setInterval(plStep, 150); };
+const plStop = () => { if (this._rsT) { clearInterval(this._rsT); this._rsT = null; } if (((this.state || {}).pl || {}).on) setPl({ on: false }); };
+// the cluster: job_folder(dest) -> the paths written; load(folder, model) -> the model, the records, the run's other models
+const plDest = PLS.dest == null ? projDir + '/jobs/' + DSET + '_cluster' : PLS.dest, plJob = PLS.job || null, destErr = badPath(plDest, 'Folder');
+const plWrite = () => { if (destErr || plBad(false) || plJob) return; const d9 = plDest.replace(/\/+$/, ''); setPl({ job: { dest: d9, paths: [DSET + '.json'].concat(evFile ? [evName] : [], ['COMMANDS.txt']).map((x) => d9 + '/' + x), written: plUtc(Date.now()) } }); };
+const plMade = (q) => ({ label: q.label, name: DSET + ' ' + q.label, path: projDir + '/exports/' + DSET + '_' + q.label.replace(' · ', '-') + '.sbibundle', exported_utc: plUtc(Date.now()) });
+const canLoad = !plOn && (route === 'cluster' ? !!plJob : route === 'local' && plEvd);
+const plLoad = (i) => () => { if (!canLoad) return; const q = SRCH[i || 0]; setPl({ model: plMade(q) }); };
+const plStateWord = { 'not run': STN.notrun, running: STN.running, done: STN.done, failed: STN.failed };
+const LANES = [['data', 'Data', 'data'], ['search', 'Search', 'sfind'], ['train', 'Training', 'train'], ['eval', 'Evaluation', 'sdry']];
+const plRows = plStages.map((q, i) => ({ lane: GRAPH[i][1], label: GRAPH[i][2], state: q.state, word: q.detail === 'starting' ? 'Starting' : plStateWord[q.state], jobs: q.jobs_total && !(GRAPH[i][1] === 'search' && q.state !== 'done') ? nfmt(q.jobs_done) + ' / ' + nfmt(q.jobs_total) : '', detail: q.detail === 'starting' || q.state === 'done' ? '' : q.detail,
+  detailOn: !(q.detail === 'starting' || q.state === 'done') && !!q.detail, w: q.state === 'running' ? 600 : 400, tour: 'pl-stage-' + i, tip: GRAPH[i][2] + ': ' + plStateWord[q.state] + (q.detail ? ': ' + q.detail : ''),
+  setMark: this._stMark('pl-' + i, { 'not run': 'todo', running: 'running', done: 'done', failed: 'failed' }[q.state], q.detail) }));
+const laneSt = (k) => { const L = plRows.filter((q) => q.lane === k); return !L.length ? 'todo' : L.some((q) => q.state === 'failed') ? 'attn' : L.every((q) => q.state === 'done') ? 'done' : 'todo'; };
+const plLanes = LANES.map((q) => ({ label: q[1], icon: ICON[q[2]], tour: 'pl-lane-' + q[0], rows: plRows.filter((x) => x.lane === q[0]), count: plRows.filter((x) => x.lane === q[0] && x.state === 'done').length + ' of ' + plRows.filter((x) => x.lane === q[0]).length })).filter((q) => q.rows.length);
+const btnSt = (off) => ({ dis: off ? 'true' : 'false', o: off ? 0.45 : 1 }), num = (l, v) => ({ l, v });
+const plNums = !hasPipe ? [] : plDesc.search ? [num('Trials', nfmt(plDone) + ' of ' + nfmt(plDesc.search.trials_total))].concat(plDesc.search.best != null ? [num('Best', g4(plDesc.search.best) + ' nats per window')] : [])
+  : [num('Trials', nfmt(plEst.trials)), num('Epochs, at most', nfmt(plEst.epochs)), num('Simulated windows', nfmt(plEst.simulations))];
+const pl = { on: plOn, off: !plOn, lanes: plLanes, lanesOn: plLanes.length > 0, nums: plNums, start: plStart(plUntil), dry: plStart('dry'), stop: plStop, startB: btnSt(plOn || !!plBad(plUntil === 'evaluation')), dryB: btnSt(plOn || !!plBad(false)),
+  startOn: !plOn && !plAll, dryLabel: plOn && PLS.until === 'dry' ? 'Dry run: running' : PLS.dry ? 'Dry run: done' : 'Dry run', word: plOn ? STN.running : PLS.failed ? STN.failed : plAll ? STN.done : plF > 0 ? 'Stopped' : STN.notrun, when: plOn ? 'since ' + plDay(PLS.started) : '',
+  setWord: this._stMark('pl-word', plOn ? 'running' : PLS.failed ? 'failed' : plAll ? 'done' : 'todo', ''),
+  dest: plDest, destIn: (ev) => setPl({ dest: ev && ev.target ? ev.target.value : '' }), destErr, destErrOn: !!destErr, destInv: destErr ? 'true' : 'false', write: plWrite, writeB: btnSt(!!destErr || !!plBad(false)), writeOn: !plJob, jobOn: !!plJob,
+  jobPaths: plJob ? plJob.paths.map((x) => ({ t: x.slice(x.lastIndexOf('/') + 1), path: x })) : [], jobDir: plJob ? plJob.dest + '/' : '', jobWhen: plJob ? plDay(plJob.written) : '', setJob: this._stMark('pl-job', 'waiting', 'A job for the cluster'), forget: () => setPl({ job: null }),
+  loadOn: canLoad && !plModel, load: plLoad(0), modelOn: !!plModel, mName: plModel ? plModel.name : '', mWhen: plModel ? plDay(plModel.exported_utc) : '', mPath: plModel ? plModel.path : '', setModel: this._stMark('pl-model', 'done', 'the project\u2019s model'),
+  others: plModel && canLoad ? SRCH.map((q, i) => ({ label: q.label, pick: plLoad(i), aria: 'Load ' + q.label + ' instead' })).filter((q) => q.label !== plModel.label) : [], othersOn: !!plModel && canLoad && SRCH.length > 1,
+  est: plEst.seconds != null ? 'about ' + plDur(plEst.seconds) + ' on ' + plCores + ' cores' : 'time not known', estTip: plEst.why_none || 'From the time of a trial in an earlier run.', probsOn: this._clProbs.length > 0 && (!!route || !hasPipe) };
+// the submission's settings, the file and the evaluation's settings: one line at rest, the rows behind a button (open while a rule is broken)
+const disc = (k, force) => { const on = !!force || !!s[k]; return { on, exp: on ? 'true' : 'false', label: on ? 'Hide' : 'Show all', toggle: () => this.setState({ [k]: !(this.state || {})[k] }) }; };
+const dCl = disc('clOpen', clProbs.length > 0), dFile = disc('fileOpen'), dEv = disc('evOpen');
+// ---- the evaluation's settings (point 3 of the block, PROPOSED): the keys of hpc/pipeline/evaluation/ev_rec_config.py (KEYS, GATE_KEYS),
+// each required there and without a default; the values are synth_rec_eval.json's (a recorded project: as_recorded no, one row per network)
+const RQ = Object.assign({}, SY.rec, syn ? {} : { as_recorded: false, sim_draw_rows_per_donor: 1 }), GQ = RQ.gate, JQ = RQ.jobs, lst = (a) => a.map((x) => g4(x)).join(', ');
+const EVR = [['Draws', [['n_post', 'Posterior draws', nfmt(RQ.n_post), 'per window', 'Posterior draws per window, shared equally among the networks: a multiple of their number.'], ['sim_draw_rows_per_donor', 'Held-out rows', RQ.sim_draw_rows_per_donor == null ? 'every row' : String(RQ.sim_draw_rows_per_donor), 'per simulated network', 'How many held-out rows of each simulated network get posterior draws.'],
+    ['batch_rows', 'Batch', String(RQ.batch_rows), 'windows', 'Windows passed through a network together.'], ['seed', 'Seed', String(RQ.seed), '', 'The base of every seed of the evaluation.']]],
+  ['Checks', [['oracle_tol', 'Rebuild tolerance', String(RQ.oracle_tol), 'nats', 'Each network, rebuilt from its file, must give the negative log-likelihood it recorded for each row within this. In (0, 0.1].'], ['edge_eps', 'Edge width', String(RQ.edge_eps), 'of the unit range', 'A row is at the edge when one of its parameters lies closer than this to an end of its range.'],
+    ['bootstrap_n', 'Bootstrap', nfmt(RQ.bootstrap_n), 'resamples', 'The resamples of every bootstrap.'], ['level', 'Level', String(RQ.level), '', 'The level of the bands and of the intervals.']]],
+  ['Gate', [['gate.alpha', 'Flagged below', String(GQ.alpha), 'p-value', 'A window whose p-value is below this is flagged: its embedding looks unlike those of the simulated windows.'], ['gate.donor_fracs', 'Shares', lst(GQ.donor_fracs), 'reference, rank, null, check', 'How the held-out simulated networks are dealt into the four sets; the shares add to 1.'],
+    ['gate.n_ref', 'Reference, at most', nfmt(GQ.n_ref), 'rows', 'The cap of the reference set; at most 1,000.'.replace('1,000', nfmt(1000))], ['gate.n_rank', 'Rank set, at most', nfmt(GQ.n_rank), 'rows', 'The cap of the rank set.'], ['gate.n_null', 'Null set, at most', nfmt(GQ.n_null), 'rows', 'The cap of the null set, which gives the p-values.'],
+    ['gate.n_null_min', 'Null set, at least', String(GQ.n_null_min), 'rows', 'A smaller null set is refused.'], ['gate.rows_per_donor', 'Rows per network', String(GQ.rows_per_donor), 'rows', 'Rows of one simulated network in the rank, null and check sets.'], ['gate.factors', 'Bandwidths', lst(GQ.factors), 'of the median distance', 'The kernel\u2019s bandwidths, as multiples of the median distance.']]],
+  ['Files', [['out_root', 'Folder', P_.runs + '/evaluation_rec', '', 'Where the evaluation writes its samples, metrics, figures and jobs.'], ['formats', 'Figures', RQ.formats.map((x) => x.toUpperCase()).join(', '), '', 'The figures\u2019 formats: PNG, PDF, SVG.'], ['dpi', 'Resolution', String(RQ.dpi), 'dots per inch', 'The figures\u2019 resolution.'],
+    ['as_recorded', 'Read as recorded', RQ.as_recorded ? 'yes' : 'no', '', 'Yes for a synthetic project read as if it were recorded; no for recordings.'], ['validate_against', 'Compare with', syn ? P_.runs + '/evaluation' : 'none', '', 'The folder of the synthetic evaluation to compare with; only when read as recorded.']]],
+  ['Jobs', [['jobs.queue', 'Queue', JQ.queue, '', 'The cluster\u2019s queue for the evaluation\u2019s jobs.']].concat([['sample', 'Sampling'], ['report', 'Report'], ['validate', 'Comparison']].map((q) => ['jobs.' + q[0], q[1], JQ[q[0]].ncpus + (JQ[q[0]].ncpus === 1 ? ' core, ' : ' cores, ') + JQ[q[0]].mem + ', ' + JQ[q[0]].walltime, '', 'What the job asks for: ncpus, mem, walltime (hours, minutes, seconds).']),
+    [['ncpus', 'By hand', String(RQ.ncpus), 'cores', 'Worker processes when a command is run by hand.']])]].map((g) => ({ label: g[0], rows: g[1].map((q) => ({ key: q[0], label: q[1], value: q[2], unit: q[3], keyOn: lvlR >= 2, tour: 'ev-' + q[0],
+  mount: this._infoFn('ev-' + q[0] + (syn ? '-s' : ''), q[1], q[4], { more: ['Proposed: ' + q[0] + ' in ' + evName] }) })) }));
+const evNums = [num('Draws per window', nfmt(RQ.n_post)), num('Flagged below', 'p = ' + GQ.alpha), num('Level', String(RQ.level))];
 const copy = () => { if (clProbs.length) return; try { if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(clJson); } catch (e) {} this.setState({ copied: true }); };
 
 // the model builder (D-195): the joint encoder and flow, drawn from their hyper-parameters
@@ -1688,6 +1740,7 @@ if (adepth === 2 && apath[1] === 'stem') { levelKey = 'stem'; partsTitle = 'Stem
     P('rqs', 'Monotonic spline', BINS + ' bins on [−5, 5]')];
   partsNote = 'This transform reads the parameters in ' + (k % 2 === 0 ? 'ascending' : 'descending') + ' order; the order alternates from one transform to the next.';
 }
+const partsShort = (/^[^.]*?(?: in \u2192 | in → )[^.]*? out/.exec(partsNote) || [''])[0];   // the lengths; the rest of the note is behind the part's information
 const comp = s.comp == null ? null : s.comp;
 const DESC = {
   model: ['The joint model', 'Two networks trained together. The encoder turns a window of activity into a few numbers; the flow turns those numbers into a probability distribution over the parameters.',
@@ -1696,7 +1749,7 @@ const DESC = {
   enc: ['The encoder', 'A 1-D convolutional network. It reads the window through a stem, a body of residual blocks arranged in stages, and a head.',
     nBlocks + ' blocks in ' + nSt + ' stage' + (nSt > 1 ? 's' : '') + ', ' + W0 + ' to ' + wMax + ' channels; the length goes from ' + L0 + ' to ' + stL[nSt - 1] + '.',
     'Each stage halves the length and widens the channels: early stages see fine timing, late stages see the whole window.'],
-  flow: ['The flow', 'A neural spline flow: a chain of invertible transforms that reshapes simple noise into the posterior over the parameters, given the encoder’s numbers.',
+  flow: ['The flow', 'A neural spline flow: a chain of invertible transforms that reshapes simple noise into the posterior over the parameters. Every transform also reads z, the encoder’s numbers; left to right it gives the density of a parameter vector, right to left it draws samples.',
     hp.K + ' transforms; the parameters are first mapped from their ranges to an unbounded space, and the far end is standard normal noise.',
     'Every transform can be inverted and its change of volume is cheap to compute, so one network both gives the density of any parameter vector and draws samples.'],
   stem: ['The stem', 'The first layer: one strided convolution that turns the raw trace into feature channels and shortens it.', 'It divides the length by 4.',
@@ -1905,29 +1958,56 @@ const trRows = [fxRow('tps', 'Trials per search', tps, 'search.n_initial_points,
   fxRow('pat', 'Early-stopping patience (epochs)', BFX.patience_epochs, 'best_fit.patience_epochs'),
   fxRow('bs', 'Batch size', bsR.map((v) => fmtV(bsA, v)).join(', ').replace(/, ([^,]*)$/, ' or $1') + ' (searched)', 'search.space_overrides: batch_size_npe', '', 'batch_size_npe')];
 const fxAll = gpRows.concat(trRows), fxCur = fxAll.filter((r) => r.fid === s.fx)[0];
-const rangesNote = (syn ? 'The synthetic project’s search: its shape and its overrides.' : 'Illustrative: the code’s default ranges for a model of this shape.')
-  + ' Read only: ranges are set in the model builder.' + (lvlA ? '' : ' Expert and Author also show the loss terms.');
-
 // ---- each step's state (D-232, V3.1): done, needs attention, blocked (with the step that blocks it), not started. The
 // frame shows an example project (illustrative), whose states follow what is done in the frame: the folders and the
 // model file named or not, the Run step's stages, the inference run.
-const clD = s.clDone || {}, runDone = !!(rsDone.full || clD.full), dryDone = !!(rsDone.dry || clD.dry), smokeDone = !!(rsDone.smoke || clD.smoke);
 const ran = !!s.ran, inWf = (k) => wfDef[2].indexOf(k) >= 0, nameOf = (k) => (ALL.filter((q) => q[0] === k)[0] || [])[1];
 const CARD = 'Its card has 3 of 13 fields to fill: until then the bundle is a draft.';
 const ST = {};
 ST.proc = loaded.recs || pfile ? ['done', syn ? 'Cohort ' + coh.name + ' read as a recording: its windows are ready.' : srcs.recs.length + ' sources (' + srcs.recs.map((q) => q.label).join(', ') + ') processed with the same settings.']
   : ['todo', 'Not set: add the sources of the recordings here.'];
 ST.sim = loaded.sims || pfile ? ['done', 'The simulations are named and listed: ' + srcs.sims.length + (srcs.sims.length === 1 ? ' bank (' : ' banks (') + srcs.sims.map((q) => q.label).join(', ') + ').'] : ['todo', 'Not set: add the sources of the simulations here.'];
-ST.run = runDone ? ['done', 'The smoke tests, the dry runs and the whole chain are done.'] : dryDone ? ['attn', 'The dry runs are done: run the whole chain.']
-  : smokeDone ? ['attn', 'The smoke tests are done: run the dry runs.'] : ['todo', route ? 'Run the smoke tests.' : 'Not set: choose a route here, then run the smoke tests.'];
+// block V5: the run brings its model back (the engine's load): only then are the networks there
+const runWhy = plModel ? ['done', 'The model is there: ' + plModel.name + '.'] : plOn && PLS.until !== 'dry' ? ['todo', 'Running on this computer: ' + (GRAPH[plI] || GRAPH[0])[2] + '.'] : PLS.failed ? ['attn', 'A stage failed: ' + (GRAPH[plI] || GRAPH[0])[2] + '.']
+  : canLoad ? ['attn', route === 'cluster' ? 'A job for the cluster is written: load its results here.' : 'The run is done: load its results.'] : ['todo', !hasPipe ? 'Not set: write the pipeline file in the model builder.' : !route ? 'Not set: choose where it runs.' : plF > 0 ? 'Stopped: a new start goes on from there.' : 'Not run yet: ' + (route === 'cluster' ? 'write the job.' : 'start it.')];
+ST.run = runWhy;
 // D-238 (V9): the networks are there once trained by the workflow (the Run step's whole chain) or loaded (the model file,
 // chosen in the Results step); a recording is processed in the Processing step
-const modelReady = inWf('run') ? runDone : !!(loaded.model || pfile), procReady = inWf('proc') && ST.proc[0] === 'done';
-ST.arch = inWf('run') ? ['attn', 'The search’s ranges are the defaults: review them in the model builder before the dry runs.']
+const modelReady = inWf('run') ? !!plModel : !!(loaded.model || pfile), procReady = inWf('proc') && ST.proc[0] === 'done';
+ST.arch = inWf('run') ? ['attn', 'The search’s ranges are the defaults: review them in the model builder.']
   : modelReady ? ['todo', 'Open it to look at the loaded model.'] : ['blocked', 'Choose the model file in the Results step first.', 'results'];
-ST.results = !modelReady && inWf('run') ? ['blocked', 'The networks are trained by the Run step’s whole chain.', 'run']
-  : !modelReady ? ['todo', 'Not set: choose the model file here; the three layouts then open.']
-  : ['todo', 'The networks are there: open the diagnostics' + (procReady ? ', the posteriors or the embeddings.' : '; the posteriors and the embeddings wait for a processed recording.')];
+// ---- block V5: the entries, one per analysis (D-327 to D-329): the state for the shown recording, in at most three words.
+// The example shows a set per recording (illustrative); another project, a model trained here and the synthetic data start with
+// nothing computed. code: the steps' own four; kind: the kit's mark; res: there are results to open
+const E_ = { done: ['done', 'done', STN.done, 1, 'Computed with the settings as they are.'], stale: ['attn', 'stale', STN.stale, 1, 'The settings changed after it was computed.'],
+  cluster: ['attn', 'waiting', 'On the cluster', 0, 'A job for the cluster is written: its results are not loaded yet.'], notrun: ['todo', 'notrun', STN.notrun, 0, 'Nothing computed for this recording yet.'],
+  check: ['todo', 'notrun', 'Windows not checked', 0, 'Check the regions and the windows before the posterior is computed.'], nomodel: ['blocked', 'blocked', 'Needs a model', 0, inWf('run') ? 'Waits for the model of the Run step.' : 'Choose the model file above.'],
+  pick: ['todo', 'notrun', 'Choose a model', 0, 'Choose the model file above.'], norec: ['blocked', 'blocked', 'Needs a recording', 0, inWf('proc') ? 'Waits for the Processing step.' : 'This workflow has no Processing step.'],
+  noel: ['blocked', 'blocked', 'No electrodes', 0, 'The synthetic data are pooled traces: there is no electrode to follow.'] };
+const exRich = !syn && !!proj && proj.name === PJ0.name && !inWf('run'), exSet = (exRich ? [{ dyn: 'done', emb: 'done', post: 'check', diag: 'done' }, { dyn: 'stale', emb: 'cluster', post: 'done', diag: 'done' }][recSel] || (recSel ? { dyn: 'notrun', emb: 'notrun', post: 'check', diag: 'done' } : {}) : { dyn: 'notrun', emb: 'notrun', post: 'check', diag: 'notrun' });
+const recsOn = !!(loaded.recs || pfile), entOf = Object.assign({}, exSet, s.ent || {});
+const needM = modelReady ? null : 'nomodel', needR = procReady ? null : 'norec';
+const entKey = { proc: recsOn ? 'done' : 'notrun', dyn: !recsOn ? 'norec' : syn ? 'noel' : entOf.dyn, emb: needM || needR || entOf.emb, post: needM || needR || entOf.post, diag: needM ? (inWf('run') ? 'nomodel' : 'pick') : entOf.diag };
+const ENTN = { proc: ['Processing', 'Processing.dc.html', 'proc'], dyn: ['Neuronal dynamics', 'Dynamics.dc.html', 'sdyn'], emb: ['Embeddings', 'Embeddings.dc.html', 'remb'], post: ['Posteriors', 'Posteriors.dc.html', 'rpost'],
+  diag: ['Network diagnostics', 'Diagnostics.dc.html', 'rdiag'], builder: ['Model builder', 'Builder.dc.html', 'arch'] };
+const entry = (id, q, main) => { const n = ENTN[id], ok = q[0] !== 'blocked' && !(id === 'diag' && !modelReady), res = ok && !!q[3];
+  return { id, name: n[0], href: n[1], hrefSet: n[1] + '#settings', hrefRes: n[1] + '#results', icon: ICON[n[2]], code: q[0], word: q[2], why: q[4], ok, no: !ok, main: ok && main, sec: ok && !main, setOk: ok, resOk: res, resNo: !res, resTip: ok ? 'Nothing computed yet' : q[4],
+    openAria: 'Open ' + n[0], setAria: n[0] + ': settings', resAria: n[0] + ': results', tour: 'ent-' + id, tInfo: 'i-ent-' + id, tSet: 'ent-' + id + '-settings', tRes: 'ent-' + id + '-results', tOpen: 'ent-' + id + '-open', o: ok ? 1 : 0.72,
+    setMark: this._stMark('ent-' + id, q[1] === 'notrun' ? 'todo' : q[1] === 'flagged' ? 'attn' : q[1], q[4]), info: this._infoFn('ent-' + id, n[0], INFO_ENT[id], { more: ENT_STAGES[id] ? ['Stages: ' + ENT_STAGES[id].join(', ') + '.'] : [], link: id === 'proc' ? ['How preprocessing works', 'Preprocess.dc.html'] : null }) }; };
+const entries = (ids) => { const L = ids.map((id) => [id, E_[entKey[id]]]), open = L.filter((q) => q[1][0] !== 'blocked' && !(q[0] === 'diag' && !modelReady)), first = open.filter((q) => q[1][0] !== 'done' && q[1][1] !== 'waiting')[0] || open[0]; return L.map((q) => entry(q[0], q[1], !!first && q[0] === first[0])); };
+// the stages of each layout, in its own words (main_check.js reads them in the layouts' files)
+const ENT_STAGES = { proc: ['Preprocessing', 'Analysis'], dyn: ['Rates', 'Trajectories'], emb: ['Projections', 'Comparison'], post: ['Regions and windows', 'Evaluation', 'Node', 'Predictive check'], diag: ['Held-out set', 'NPE', 'Encoder'] };
+const INFO_ENT = { proc: 'Cleans the voltage, finds the spikes of each electrode and forms the regions and the windows the model reads. Look at its results first: the electrodes and regions left out there do not enter the analyses.',
+  dyn: 'Turns the spikes of each electrode into a firing rate and follows the activity of the whole recording along a few directions. It needs a processed recording, not a model.',
+  emb: 'Where the recording\u2019s windows fall among the simulated ones, as the encoder sees them.', post: 'The parameters that explain each window, and the whole recording. The regions and the windows fed to the networks are checked there before anything is computed.',
+  diag: 'How the two networks behave and how well their posteriors are calibrated. It needs the networks only.',
+  builder: 'Settings: the architecture and the ranges the search tries; ranges are set there only. Results: the search\u2019s trials and the training. This window is its simple view, read only.' };
+const entProc = entries(['proc', 'dyn']), entRes = entries(['emb', 'post', 'diag']);
+const entBuild = [entry('builder', archLoaded ? (modelReady ? ['done', 'done', 'Model loaded', 1, 'The loaded model can be looked at, not changed.'] : ['blocked', 'blocked', 'Needs a model', 0, 'Choose the model file in the Results step.'])
+  : plModel ? ['done', 'done', STN.done, 1, 'The search and the training are done.'] : [plDone ? 'done' : 'attn', plDone ? 'done' : 'flagged', plDone ? 'Search under way' : 'Default ranges', plDone ? 1 : 0, plDone ? 'Its first trials can be looked at.' : 'The ranges are the defaults: review them.'], true)];
+const resSub = [['Embeddings', E_[entKey.emb][0]], ['Posteriors', E_[entKey.post][0]], ['Network diagnostics', E_[entKey.diag][0]]], resAttn = entRes.filter((q) => q.code === 'attn');
+ST.results = !modelReady && inWf('run') ? ['blocked', 'The networks come from the Run step.', 'run'] : !modelReady ? ['todo', 'Not set: choose the model file here.']
+  : resAttn.length ? ['attn', resAttn.map((q) => q.name + ': ' + q.word.toLowerCase()).join('; ') + '.'] : resSub.every((q) => q[1] === 'done') ? ['done', 'Every analysis of this recording is computed.'] : ['todo', 'The networks are there: open an analysis' + (procReady ? '.' : '; two of them wait for a processed recording.')];
 ST.summary = modelReady ? ['todo', 'Ready: the networks, their results and the settings on one page, to export.'] : ['blocked', 'It gathers the results, which need the networks.', 'results'];
 // D-246 (U9): the states' names, one per state in every frame: Done, Flagged, Blocked, Not run
 const SWORD = { done: STN.done, attn: STN.flagged, blocked: STN.blocked, todo: STN.notrun };
@@ -1939,23 +2019,24 @@ const BADGE = { done: ['var(--st-done)', 'var(--st-done-ink)'], attn: ['var(--st
 // same four; the step's state follows from them: blocked iff it cannot start (its first substep is blocked), else needs
 // attention iff one of them does, else done iff all are done, else not started
 const B_ = (names) => names.map((n) => [n, 'blocked']);
-const procOn = !!(loaded.recs || pfile), simOn = !!(loaded.sims || pfile), routeOn = !!route || smokeDone;
+const procOn = !!(loaded.recs || pfile), simOn = !!(loaded.sims || pfile);
 const SUB = {
   proc: procOn ? [['Recording', 'done'], ['Detection', 'done'], ['Regions', 'done'], ['Preprocessing', 'done']]
     : [['Recording', 'todo'], ['Detection', 'blocked'], ['Regions', 'blocked'], ['Preprocessing', 'blocked']],
   sim: [['Folder', simOn ? 'done' : 'todo'], ['Listing', simOn ? 'done' : 'blocked']],
   arch: inWf('run') ? [['Ranges', 'attn'], ['GP’s search', 'done'], ['Training', 'done']]
     : modelReady ? [['Encoder', 'todo'], ['Flow', 'todo']] : B_(['Encoder', 'Flow']),
-  run: [['Route', routeOn ? 'done' : 'todo'], ['Smoke tests', smokeDone ? 'done' : routeOn ? 'todo' : 'blocked'],
-    ['Dry runs', dryDone ? 'done' : smokeDone ? 'attn' : 'blocked'], ['Whole chain', runDone ? 'done' : dryDone ? 'attn' : 'blocked']],
+  run: (() => { const all = !!plModel, lane = (k, free) => all || laneSt(k) === 'done' ? 'done' : laneSt(k) === 'attn' ? 'attn' : free ? 'todo' : 'blocked', loc = route === 'local';
+    return [['Search', loc ? lane('search', true) : all ? 'done' : 'todo'], ['Training', loc ? lane('train', laneSt('search') === 'done') : all ? 'done' : 'blocked'],
+      ['Evaluation', loc ? lane('eval', laneSt('train') === 'done') : all ? 'done' : 'blocked'], ['Model', all ? 'done' : canLoad ? 'attn' : 'blocked']]; })(),
   // the results' three substeps (D-238, V9.2): the diagnostics need only the networks, the posteriors and the embeddings a
   // processed recording as well
-  results: [['Network diagnostics', modelReady || !inWf('run') ? 'todo' : 'blocked'],
-    ['Posteriors', modelReady && procReady ? 'todo' : 'blocked'], ['Embeddings', modelReady && procReady ? 'todo' : 'blocked']],
+  results: resSub,
   summary: modelReady ? [['Networks', 'done'], ['Results', 'todo'], ['Export', 'todo']] : B_(['Networks', 'Results', 'Export']) };
-const fromSub = (sub) => sub[0][1] === 'blocked' ? 'blocked' : sub.some((q) => q[1] === 'attn') ? 'attn' : sub.every((q) => q[1] === 'done') ? 'done' : 'todo';
+// blocked: every substep is (block V5: Results begins with Embeddings, which can wait while the diagnostics are open)
+const fromSub = (sub) => sub.every((q) => q[1] === 'blocked') ? 'blocked' : sub.some((q) => q[1] === 'attn') ? 'attn' : sub.every((q) => q[1] === 'done') ? 'done' : 'todo';
 const stOf = (k) => { const q = ST[k] || ['todo', ''], code = fromSub(SUB[k]); const by = code === 'blocked' ? nameOf(q[2]) : '';
-  return { code, def: q[0], word: code === 'blocked' ? 'Blocked by ' + by : SWORD[code], reason: q[1], by }; };
+  return { code, def: q[0], word: code === 'blocked' ? 'Blocked by ' + by : k === 'run' && plOn && PLS.until !== 'dry' ? STN.running : SWORD[code], reason: q[1], by }; };
 const hovK = stageDefs.some((q) => q[0] === s.hov) ? s.hov : null, hovS = hovK ? stOf(hovK) : null;
 // a substep's dot on the circle's outline: equally spaced from the top, clockwise, in the substeps' order (angle in degrees,
 // 0 = up); drawn as the steps' own marks at dot size
@@ -1975,15 +2056,6 @@ const GEO = { diam: DIAM, hov: HOV, textW: 250, nameFs: 22, nameLh: 28, descFs: 
 const SUBTAB = __SUBTAB__, SUBICON = {};
 SUBTAB.forEach((q) => { SUBICON[q[0] + '/' + q[1]] = ICON[q[2]]; });
 const subIcon = (k, name) => SUBICON[k + '/' + name] || '';
-// the results' three cards (V9.2): icon, name, one line, state, the link to its layout; a blocked one says what it waits for
-const RES = [['Network diagnostics', 'rdiag', 'Diagnostics.dc.html', 'The encoder and the NPE: how the two networks behave and how well they are calibrated.'],
-  ['Posteriors', 'rpost', 'Posteriors.dc.html', 'The posteriors of a processed recording, window by window and pooled; the inference is run there.'],
-  ['Embeddings', 'remb', 'Embeddings.dc.html', 'Where the recording’s windows fall in the encoder’s embedding, beside the simulated ones.']];
-const resCards = RES.map((q, j) => { const st = SUB.results[j][1], b = BADGE[st];
-  const waits = st !== 'blocked' ? '' : !modelReady ? 'Waits for the networks: ' + (inWf('run') ? 'the Run step’s whole chain.' : 'choose the model file above.')
-    : !inWf('proc') ? 'Waits for a processed recording: this workflow has no Processing step.' : 'Waits for the Processing step.';
-  return { name: q[0], icon: ICON[q[1]], href: q[2], line: q[3], st, word: SWORD[st], waits, waitsOn: !!waits, open: st !== 'blocked', tour: 'res-' + q[1],
-    bBg: b[0], bFg: b[1], iconOn: false, o: st === 'blocked' ? 0.62 : 1, setMark: this._stMark('res-' + q[1], st, waits) }; });
 // the dots of a hovered or focused step (V16.1): each large enough to hold its icon (DOT px, the icon ICO px inside), on the
 // GROWN circle's outline (radius RAD x the growth), equally spaced from the top, clockwise; the state by the dot's colour
 // alone, the icon in the ink that contrasts with it
@@ -2048,7 +2120,7 @@ const cfgItems = cfgList.map((it, i) => ({ name: it[0], value: it[1], state: it[
 const closePj = () => { this.setState({ pjOpen: false }); if (this._pjBtnEl && this._pjBtnEl.focus) this._pjBtnEl.focus(); };
 const togglePj = () => { if ((this.state || {}).pjOpen) closePj(); else this.setState({ pjOpen: true, setOpen: false, wfOpen: false, siOpen: false, tourList: false, pf: false, ex: null }); };
 const switchTo = (q) => { const st = this.state || {}, cur = st.proj === undefined ? PJ0 : st.proj, rc = (st.recent || RECENT0).filter((x) => !(x.name === q.name && x.parent === q.parent));
-  this.setState({ proj: { name: q.name, parent: q.parent }, recent: (cur ? [cur] : []).concat(rc).slice(0, 4), pjOpen: false, dlg: null, nf: null, of: null, stage: 'flow', hov: null }); };
+  this.setState({ proj: { name: q.name, parent: q.parent }, recent: (cur ? [cur] : []).concat(rc).slice(0, 4), pjOpen: false, dlg: null, nf: null, of: null, stage: 'flow', hov: null, pl: {}, pipe: undefined }); if (this._rsT) { clearInterval(this._rsT); this._rsT = null; } };
 const openNew = (fromFile) => this.setState({ dlg: 'new', nf: { name: '', parent: '', fromFile: fromFile ? '' : null, recs: [], sims: [], model: '', route: null, tried: false },
   of: null, pjOpen: false, setOpen: false, wfOpen: false, siOpen: false, addSrc: null, srcErr: null, ren: null, pf: false, tourList: false, ex: null });
 const openOpen = () => this.setState({ dlg: 'open', of: { path: '', tried: false }, nf: null, pjOpen: false, setOpen: false, wfOpen: false, siOpen: false, pf: false, tourList: false, ex: null });
@@ -2071,7 +2143,7 @@ const createGo = () => { const st = this.state || {}, f = st.nf || {};
   const cur = st.proj === undefined ? PJ0 : st.proj, rc = st.recent || RECENT0;
   this.setState({ proj: { name: f.name, parent: String(f.parent).trim().replace(/\/+$/, '') }, recent: (cur ? [cur] : []).concat(rc).slice(0, 4),
     srcs: { recs: (f.recs || []).slice(), sims: (f.sims || []).slice() }, loaded: { model: !!String(f.model || '').trim() }, route: f.route || null, pfile: nfFile,
-    rsDone: {}, clDone: {}, rsRun: null, seen: {}, sets: [], setI: 0, sum: null, saved: null, ran: false, prog: null, stage: 'flow', hov: null,
+    pl: {}, pipe: !!nfFile, seen: {}, sets: [], setI: 0, sum: null, saved: null, ran: false, prog: null, stage: 'flow', hov: null,
     dlg: null, nf: null, addSrc: null, srcErr: null, ren: null });
   if (this._pjBtnEl && this._pjBtnEl.focus) this._pjBtnEl.focus(); return true; };
 const of = s.of || {}, ofPath = String(of.path || '').trim().replace(/\/+$/, ''), ofKind = kindAt(ofPath);
@@ -2081,7 +2153,7 @@ const openGo = () => { const st = this.state || {}; if (ofErr) { this.setState({
   const i = ofPath.lastIndexOf('/'); switchTo({ name: ofPath.slice(i + 1), parent: ofPath.slice(0, i) }); if (this._pjBtnEl && this._pjBtnEl.focus) this._pjBtnEl.focus(); return true; };
 const dirRows = (pick, kindsOnly) => PJ_PICK.map((dir) => ({ dir, pick: () => pick(dir), kids: Object.keys(fsOf(dir)).sort().filter((n) => !kindsOnly || true).map((n) => { const kd = fsOf(dir)[n];
   return { name: n + '/', what: kd === 'project' ? 'project.json' : kd === 'empty' ? 'empty' : '', pick: () => pick(dir + '/' + n), tour: 'fs-' + n }; }) }));
-const ROUTES = [['', 'Later'], ['local', 'This computer'], ['cluster', 'The HPC']];
+const ROUTES = [['', 'Later'], ['local', 'This computer'], ['cluster', 'The cluster']];
 // ---- the Summary step's window (V16.4)
 const sumBatches = [{ label: 'All', on: sum.batches == null, tour: 'sum-b-all', pick: () => setSum({ batches: null }) }].concat(labelsR.map((l) => ({ label: l, on: sumB.indexOf(l) >= 0, tour: 'sum-b-' + l,
   pick: () => { const cur = sum.batches == null ? labelsR.slice() : sum.batches.slice(), j = cur.indexOf(l); if (j >= 0) cur.splice(j, 1); else cur.push(l); setSum({ batches: cur.length === labelsR.length ? null : cur }); } })))
@@ -2122,21 +2194,32 @@ const addSet = () => { const a = ((this.state || {}).sets || SET0).slice(); let 
   this.setState({ sets: a, setI: a.length - 1, setNameV: null, saved: null }); };
 // ---- the project folder's layout (V16.5), shown as a tree in the Project file panel; every folder name a proposal
 const PTREE = [['project.json', 'this file: the project, its sources, its steps'], ['config/', 'the configuration files'], ['processed/<label>/', 'the preprocessed traces of each batch'],
-  ['analysis/<label>/', 'the analyses of each batch'], ['results/', 'network diagnostics, posteriors, embeddings'], ['exports/', 'the export sets'], ['jobs/', 'the job files for the HPC'], ['logs/', 'the logs of every run']];
+  ['analysis/<label>/', 'the analyses of each batch'], ['results/', 'network diagnostics, posteriors, embeddings'], ['exports/', 'the export sets'], ['jobs/', 'the job files for the cluster'], ['logs/', 'the logs of every run']];
 // the keys this frame shows and that the pipeline does not read: the frame's table of proposed keys (V16.6)
 const PROPOSED = ['project.name', 'project.folder', 'data.recordings[]', 'data.simulations[]', 'data.model', 'run.route', 'summary.batches', 'summary.show', 'summary.contents',
   'export.sets[]', 'export.sets[].name', 'export.sets[].batches', 'export.sets[].contents', 'export.sets[].formats.figures', 'export.sets[].formats.tables', 'export.sets[].formats.arrays',
   'export.sets[].with_config', 'export.sets[].with_project_file', 'export.sets[].destination'];
 this._proposed = PROPOSED;
-// the small explanations of this page's own controls (D-242: behind an information button, only with Explanations on)
+// the small explanations of this page's own controls (D-242: behind an information button, always there: D-330)
 const INFO = { sources: 'A source is a folder (or a file) of recordings or simulations, read where it is and never copied. Its label names the batch everywhere after: '
     + 'the counts, the Summary, the folders of what is saved. A label is unique in the project.',
+  proc: 'Name the recordings here, then open Processing. All sources are processed with the same settings. One recording is shown at a time: the states below are the shown one\u2019s. Every setting of the step can be read in Settings, in the step bar.'
+    + (syn ? ' The synthetic data have no probe, no electrodes and no spike detection: each cohort is read as one trace per well.' : modelWf ? ' A model is loaded: its preprocessing is the model\u2019s and is read only.' : ''),
+  sim: (syn ? 'The parameter vectors are drawn uniformly on the box of the parameters; each is simulated in its own wells.' : 'Simulations of the model across its parameter ranges.') + ' The networks learn from them. All sources are processed with the same settings.',
+  arch: 'Click a part of the drawing to go inside it; click a value or a range for its explanation. Point at a number under the drawing for its formula and its key. ' + (archLoaded ? 'A loaded model can be looked at, not changed.' + (syn ? ' The values are illustrative.' : '')
+    : (syn ? 'The ranges are the synthetic project\u2019s.' : 'The ranges are the code\u2019s defaults for a model of this shape (illustrative).') + ' The drawing is one model of the space, illustrative.' + (lvlA ? '' : ' Expert and Author also show the loss terms.')),
+  run: 'The search tries many networks, the training fits the best of each search several times, the evaluation checks them; the model file is made from what comes out. It can all run on this computer, with no limit: the cluster is recommended because it takes long. On this computer the run goes on when the page is closed, and a new start goes on from where it stopped. The tool connects to no cluster: it writes a folder, you copy it there, run its commands and copy it back. Here the progress is simulated.',
+  est: 'From the time of a trial in an earlier run on this computer, for the search and the training. ' + (plEst.why_none || ''),
+  results: 'Each analysis has its own screen, with its settings and its results. ' + (inWf('run') ? 'The networks are those of the Run step.' : 'The networks are those of the model file chosen here.'),
+  sub: 'What each job asks the cluster for, and where its folders are there. The cores in total must hold the sequencer\u2019s job and the largest job. The paths are illustrative.',
+  file: 'The part of the project\u2019s file that the run reads. It is written into the job\u2019s folder.',
+  eval: 'What the evaluation of the trained networks needs. Proposed: today this file is written by hand, and without it the run ends with the training and gives no model file. The pipeline has no default for any of these.',
   summary: 'Pooled: the batches together, as one. Side by side: one column per label. The contents are the kinds of result the project holds.',
   export: 'An export set is a named selection: its batches, its contents, the formats, and where it is written. By default inside the project’s folder, under exports/.',
   project: 'A project is a name and a folder. Every file the tool makes on this computer is written inside that folder: the project file, the configuration, the processed '
     + 'traces, every analysis and result, the exports, the logs and the job files. The recordings, the simulations and the model are read where they are.' };
-const INFOT = { sources: 'Sources', summary: 'Summary', export: 'Export sets', project: 'Project' };
-const infoBtn = (id) => ({ on: xpOn, mount: this._infoFn(id, INFOT[id], INFO[id]) });   // the kit's small "i" (kitInfoButton)
+const INFOT = { sources: 'Sources', summary: 'Summary', export: 'Export sets', project: 'Project', proc: 'Processing', sim: 'Simulation', arch: 'Architecture', run: 'Search, training, evaluation', est: 'Time on this computer', results: 'Results', sub: 'Submission', file: 'The pipeline\u2019s file', eval: 'Evaluation' };
+const infoBtn = (id) => ({ on: true, mount: this._infoFn(id, INFOT[id], INFO[id]) });   // the kit's small "i" (kitInfoButton)
 const out = {
   // the first page (the logo alone) and the interface
   // the opening (D-249, V18.10): its overlay until the page is in use; the page mounted from its fade's start
@@ -2156,35 +2239,30 @@ const out = {
   togglePf: () => this.setState({ pf: !s.pf, tourList: false, setOpen: false, ex: null }), closePf: () => this.setState({ pf: false }),
   // the Run step
   dRoute: d('route', 'flex'), oRoute: pos('route'), routeLocal: route === 'local', routeCluster: route === 'cluster', routeNone: !route, exRoute: this._ex('run_route'),
-  routes: [['local', 'This computer', 'the tool runs every step here and shows its progress'], ['cluster', 'The HPC', 'a cluster with the package installed: the tool writes the project file']]
-    .map((q) => ({ label: q[1], desc: q[2], mark: route === q[0] ? 'var(--accent)' : 'transparent', pressed: route === q[0] ? 'true' : 'false', tour: 'route-' + q[0],
+  routes: [['local', 'This computer', 'sroute'], ['cluster', 'The cluster', 'scluster']]
+    .map((q) => ({ label: q[1], icon: ICON[q[2]], bd: route === q[0] ? 'var(--accent)' : 'var(--line)', mark: route === q[0] ? 'var(--accent)' : 'transparent', pressed: route === q[0] ? 'true' : 'false', tour: 'route-' + q[0],
       pick: () => this.setState({ route: q[0] }) })),
-  rsItems, rpOn: rpv.on, rpText: rpv.text, setRunStep: this._setRunStepFn(),
-  rsAll: !!(rsDone.smoke && rsDone.dry && rsDone.full),
-  localNote: lvlR >= 2 ? 'Running the steps on this computer through the tool is proposed: today the sequencer submits to a PBS cluster only. The progress here is simulated; nothing runs.'
-    : 'The progress here is simulated; nothing runs.',
-  clRows, clFolders, clProbs, setClProbs: this._setClProbsFn(), clOk: !clProbs.length, clBad: clProbs.length > 0, clJson, clStages, copy, copyLabel: s.copied ? 'Copied' : 'Copy',
+  pl, simNums, entProc, entRes, entBuild, dCl, dFile, dEv, evNums, evGroups: EVR, clNums: [num('Cores in total', String(cl.max_cores)), num('Trials at once', String(cl.conc)), num('Queue', cl.queue)],
+  clRows, clFolders, clProbs, setClProbs: this._setClProbsFn(), clOk: !clProbs.length, clBad: clProbs.length > 0, clJson, copy, copyLabel: s.copied ? 'Copied' : 'Copy',
   copyDis: clProbs.length ? 'true' : 'false', copyO: clProbs.length ? 0.45 : 1,
-  clNote: syn ? 'Values of the synthetic project’s configuration; the paths are illustrative.' : 'Illustrative values and paths.',
   // Processing: the folder's recordings, one selected at a time
   recs: recNames.map((n, i) => ({ label: n, mark: i === recSel ? 'var(--accent)' : 'transparent', pressed: i === recSel ? 'true' : 'false', weight: i === recSel ? 600 : 400,
     pick: () => this.setState({ recSel: i }) })), exRec: this._ex('selected_recording'), recNow: recNames[recSel],
-  prepSetup: !modelWf, prepLoaded: modelWf,
   // the viewer's own settings
   exDraws: this._ex('n_post_draws'), exSpan: this._ex('recording_span'), exExcl: this._ex('excluded_electrodes'),
   exclText: excl.length ? excl.map((e) => e + 1).join(', ') : 'none', exclude: () => { const x = ((this.state || {}).excl || []).slice(); if (x.indexOf(sel) < 0) x.push(sel); this.setState({ excl: x }); },
   resetExcl: () => this.setState({ excl: [] }),
-  jobEx, srcLabel: SRC.label, srcModel: SRC.model, srcRec: SRC.rec, recTitle: SRC.recTitle, dSyn, dDemo, sv: SRC,
+  srcLabel: SRC.label, srcModel: SRC.model, srcRec: SRC.rec, recTitle: SRC.recTitle, dSyn, dDemo, sv: SRC,
   winBins: nfmt(WIN) + ' bins', introSteps: stageDefs.length + (stageDefs.length === 1 ? ' step. Choose it to open it; it then stays at the top as a dot.' : ' steps. Choose one to open it; the steps then stay at the top as dots.'),
   sources: [['demo', 'Example', 'every name and number a placeholder'], ['synth', SY.label, 'the synthetic project']].map((q) => {
     const on = (q[0] === 'synth') === syn; return { label: q[1], desc: q[2], mark: on ? 'var(--accent)' : 'transparent', weight: on ? 600 : 400,
       pressed: on ? 'true' : 'false', chk: on ? 1 : 0, pick: () => this.setState({ src: q[0] }) }; }),
-  dArchLoaded: archLoaded ? 'block' : 'none', dArchSetup: archLoaded ? 'none' : 'block', archExpOn,
+  archExpOn, archExpOff: !archExpOn, partInfo: s.archEx ? this._infoFn('part-' + s.archEx + '-' + layer, explainFor(XDB, s.archEx, layer).name, '', { parts: explainFor(XDB, s.archEx, layer).sections.map((q) => ({ head: q.label, paras: [q.text] })) })
+    : this._infoFn('part-' + (comp || levelKey) + '-' + dsc[0] + '-' + (partsNote || '').length + '-' + (dsc[2] || '').length, dsc[0], '', { parts: [['What it is', dsc[1]], ['In this model', [dsc[2], comp ? '' : partsNote].filter((x) => x).join(' ')], ['Why it is there', dsc[3]]].filter((q) => q[1]).map((q) => ({ head: q[0], paras: [q[1]] })) }),
   // the search's ranges (read only) where the architecture is searched and trained; the model's values where one is loaded
-  rangesOn, valuesOn: !rangesOn, rangeRows, rangesNote, gpRows, trRows,
-  fxLine: fxCur ? (fxCur.formula ? this._plain(fxCur.label) + ' = ' + fxCur.formula + ' = ' + fxCur.value : this._plain(fxCur.label) + ' = ' + fxCur.value) : 'Point at a number for its formula and its key.',
+  rangesOn, valuesOn: !rangesOn, rangeRows, gpRows, trRows,
+  fxLine: fxCur ? (fxCur.formula ? this._plain(fxCur.label) + ' = ' + fxCur.formula + ' = ' + fxCur.value : this._plain(fxCur.label) + ' = ' + fxCur.value) : '',
   fxKey: fxCur ? 'key: ' + fxCur.key : '', rangesTitle: 'The search’s ranges',
-  drawNote: rangesOn ? 'The drawing is one model of the space, illustrative; the model builder shows the smallest and the largest.' : '',
   // the settings menu (V1) and what it switches
   setOpen, hdrZ: !!s.wfOpen || !!s.pjOpen ? 20 : 'auto',
   wfOpen: !!s.wfOpen, wfExpanded: s.wfOpen ? 'true' : 'false', toggleWf, closeWf, setWfBtn: this._wfBtnFn(), setWfMenu: this._wfMenuFn(),
@@ -2193,8 +2271,8 @@ const out = {
   playDis: motionOn ? 'false' : 'true', playO: motionOn ? 1 : 0.45,
   // the steps' states (V3.1)
   flow: flowNodes, stLegend, stCount, geo: GEO, siOn, siOff: !siOn, siLine: siOn && !twoRows, siRow: siOn && twoRows, siOpen,
-  siTop: twoRows ? GEO.siTopRow + 'px' : 'calc(100% + ' + GEO.siGapBelow + 'px)', siExpanded: siOpen ? 'true' : 'false', siZ: siOpen ? 19 : 'auto', siBtnO: hovS && big ? 0 : 1, toggleSi, closeSi, setSiBtn: this._siBtnFn(), setSiPanel: this._siPanelFn(), hovSubs, resCards, dResults: d('results', 'flex'), oResults: pos('results'),
-  resNote: inWf('run') ? 'The networks are trained by the Run step’s whole chain.' : 'The networks are those of the model file chosen here.', hovOn: !!hovS, hovOff: !hovS, hovStep: hovK ? nameOf(hovK) : '', hovWord: hovS ? hovS.word : '', hovReason: hovS ? hovS.reason : '',
+  siTop: twoRows ? GEO.siTopRow + 'px' : 'calc(100% + ' + GEO.siGapBelow + 'px)', siExpanded: siOpen ? 'true' : 'false', siZ: siOpen ? 19 : 'auto', siBtnO: hovS && big ? 0 : 1, toggleSi, closeSi, setSiBtn: this._siBtnFn(), setSiPanel: this._siPanelFn(), hovSubs, dResults: d('results', 'flex'), oResults: pos('results'),
+  hovOn: !!hovS, hovOff: !hovS, hovStep: hovK ? nameOf(hovK) : '', hovWord: hovS ? hovS.word : '', hovReason: hovS ? hovS.reason : '',
   hovCompact: !!hovS && !big, hovBig: !!hovS && big,
   tourData: nm(TOURS.data), toggleTours: () => this.setState({ tourList: !s.tourList, setOpen: false }), closeTours: () => this.setState({ tourList: false }),
   tlX: s.tourList ? '0%' : '108%', tlVis: s.tourList ? 'visible' : 'hidden', tlO: s.tourList ? 1 : 0, tlHidden: s.tourList ? 'false' : 'true', tlPressed: s.tourList ? 'true' : 'false',
@@ -2205,14 +2283,14 @@ const out = {
   layPE: layOpen ? 'auto' : 'none', layHidden: layOpen ? 'false' : 'true', openLayout: () => this.setState({ layoutOpen: true, setOpen: false, layStage: big ? ls : stage }),
   closeLayout: () => this.setState({ layoutOpen: false, dragKey: null }), resetLay: () => { const o = Object.assign({}, lay); delete o[ls]; this.setState({ lay: o }); },
   icoMenu: ICON.settings, dProc: d('proc', 'flex'), oProc: pos('proc'), dArch: d('arch', 'flex'), oArch: pos('arch'),
-  hpRows, encBars, zDots, encStages, flowTiles, partItems, crumbs, partsTitle, partsNote, shortcut, dShort: shortcut ? 'block' : 'none',
+  hpRows, encBars, zDots, encStages, flowTiles, partItems, crumbs, partsTitle, partsShort, shortcut, dShort: shortcut ? 'block' : 'none',
   encSummary: nBlocks + ' blocks · ' + nSt + ' stages', flowSummary: hp.K + ' transforms', zText: 'z · ' + hp.E, stemH: hOf(W0).toFixed(0),
   tO: scTop.o, tS: scTop.sc, tPE: scTop.pe, tOr: topOrigin, eO: scEnc.o, eS: scEnc.sc, ePE: scEnc.pe, eOr: encOrigin,
   fO: scFlow.o, fS: scFlow.sc, fPE: scFlow.pe, fOr: flowOrigin, pO: scParts.o, pS: scParts.sc, pPE: scParts.pe,
   goEnc: goP(['enc']), goFlow: goP(['flow']), goStem: goP(['enc', 'stem']), goHead: goP(['enc', 'head']), goUp: goP(apath.slice(0, comp ? apath.length : Math.max(0, apath.length === 3 ? 1 : apath.length - 1))),
   archParamOn: !!s.archEx, archPartOn: !s.archEx, archSecs: s.archEx ? explainFor(XDB, s.archEx, layer).sections.map((q) => ({ label: q.label, segs: this._segs(q.text) })) : [],
   dUp: adepth > 0 ? 'block' : 'none', infoTitle: s.archEx ? explainFor(XDB, s.archEx, layer).name : dsc[0], infoSegs: this._segs(s.archEx ? explainFor(XDB, s.archEx, layer).name : dsc[0]), infoPlain: this._plain(s.archEx ? explainFor(XDB, s.archEx, layer).name : dsc[0]), infoWhat: dsc[1], infoHere: dsc[2], infoWhy: dsc[3], dHere: dsc[2] ? 'block' : 'none', dWhy: dsc[3] ? 'block' : 'none',
-  headText: '→ ' + hp.E + ' numbers', stemText: W0 + ' ch · len ' + L0, layerName: layer.charAt(0).toUpperCase() + layer.slice(1), dJob: d('job', 'flex'), jobTitle: big ? '' : (stageDefs[idx] || [])[1], jobText,
+  headText: '→ ' + hp.E + ' numbers', stemText: W0 + ' ch · len ' + L0, layerName: layer.charAt(0).toUpperCase() + layer.slice(1), dJob: d('job', 'flex'), jobTitle: big ? '' : (stageDefs[idx] || [])[1],
   oRight: pos('raster'), oRow: pos('raster'), oModel: pos('model'), oRun: pos('run'),
   oResult: pos('result'), oWindows: pos('windows'), oExpert: pos('expert'), oAuthor: pos('author'), oSummary: pos('summary'), oJob: pos('job'),
   dRaster: d('raster', 'block'),
@@ -2265,12 +2343,12 @@ const out = {
   ofDirs: dirRows((d2) => this.setState({ of: { path: d2, tried: false } })),
   // V16.3: the sources
   setPageBg: this._bgFn(), bgStub: Waves.stub ? 'true' : 'false', bgD: Waves.stub ? 'none' : 'block',
-  srcRecs, srcSims, sameLine: 'All sources are processed with the same settings.',
+  srcRecs, srcSims, 
   // V16.4: the Summary
   sumBatches, sumShow, sumRows, setTabs, setEd, setOn: !!setEd, setNone: !setEd, addSet, setCount: sets.length + (sets.length === 1 ? ' set' : ' sets'),
   // V16.5: the project folder
   ptree: PTREE.map((q) => ({ name: q[0], what: q[1] })), plabels: labelsR.length ? labelsR.join(', ') : 'none yet', proposedRows: PROPOSED.map((k) => ({ k })), lvlKeys: lvlR >= 2,
-  infoSrc: infoBtn('sources'), infoSum: infoBtn('summary'), infoExp: infoBtn('export'), infoPj: infoBtn('project'),
+  infoSrc: infoBtn('sources'), infoSum: infoBtn('summary'), infoExp: infoBtn('export'), infoPj: infoBtn('project'), infoProc: infoBtn('proc'), infoSim: infoBtn('sim'), infoArch: infoBtn('arch'), infoRun: infoBtn('run'), infoEst: infoBtn('est'), infoRes: infoBtn('results'), infoSub: infoBtn('sub'), infoFile: infoBtn('file'), infoEval: infoBtn('eval'),
   subTable: SUBTAB.map((q) => ({ step: q[0], sub: q[1], icon: ICON[q[2]] })),
 };
 this._last = out;
@@ -2287,15 +2365,15 @@ if (this._tourDo) return;
 const T = this._T, S = () => this.state || {}, L = () => this._last || {};
 const stopRuns = () => { [['_timer', 'clearInterval'], ['_run', 'clearInterval'], ['_rsT', 'clearInterval']].forEach((q) => { if (this[q[0]]) { clearInterval(this[q[0]]); this[q[0]] = null; } }); };
 // where each tour starts: the synthetic tutorial data, a layer, a workflow, a step; menus, panels and windows closed
-const SET = { start: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, loaded: null, srcs: null, ran: false, prog: null, rsDone: {}, clDone: {}, pfile: false, proj: undefined },
+const SET = { start: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, loaded: null, srcs: null, ran: false, prog: null, pl: null, route: null, pfile: false, proj: undefined },
   // D-242 (V16.5): the projects' tour starts with the example project open and its two recent ones
   projects: { layer: 'guided', wf: 'infer', stage: 'flow', hov: null, proj: undefined, recent: null, srcs: null, loaded: null },
   proc: { layer: 'guided', wf: 'infer', stage: 'proc', loaded: {}, srcs: { recs: [], sims: [] }, recSel: 0, pfile: false, xp: true },
   jobs: { layer: 'guided', wf: 'full', stage: 'sim', loaded: {}, srcs: { recs: null, sims: [] } },
   summary: { layer: 'guided', wf: 'infer', stage: 'summary', loaded: null, srcs: null, sum: null, sets: null, setI: 0, saved: null, xp: true },
   arch: { layer: 'guided', wf: 'full', stage: 'arch', hp: null, path: null, comp: null, archEx: null, xp: true },
-  runlocal: { layer: 'guided', wf: 'full', stage: 'run', route: null, rsDone: {}, rsRun: null, clDone: {} },
-  runcluster: { layer: 'guided', wf: 'full', stage: 'run', route: null, cl: null, clDone: {}, rsDone: {}, copied: false },
+  runlocal: { layer: 'guided', wf: 'full', stage: 'run', route: null, pl: { hold: SYNTH.cohorts.length + 1.7 }, cl: null, pipe: undefined, evOpen: false },
+  runcluster: { layer: 'guided', wf: 'full', stage: 'run', route: null, cl: null, pl: null, pipe: undefined, copied: false, clOpen: false, fileOpen: false },
   results: { layer: 'guided', wf: 'infer', stage: 'results', loaded: {}, srcs: null }, settings: { layer: 'guided', wf: 'infer', stage: 'flow', xp: true, motion: true },
   layouts: { layer: 'guided', wf: 'full', stage: 'flow', lay: null, layStage: null, setOpen: true } };
 const norm = (x) => x == null || (typeof x === 'object' && Object.keys(x).length === 0) ? null : JSON.stringify(x);
@@ -2315,14 +2393,16 @@ const layer = (k) => { DO['layer_' + k] = () => this.setState({ layer: k, lay: {
 ['standard', 'expert', 'author'].forEach(layer);
 // the explanations: one action and one predicate per id of the groups "run" and "viewer"
 ['run', 'viewer'].forEach((g) => (EXIDS[g] || []).forEach((id) => { DO['ex_' + id] = this._ex(id); OK['ex_' + id] = (s) => s.ex === id; }));
-const rsI = (k) => (L().rsItems || []).filter((q) => q.tour === 'rs-' + k)[0];
-const rsFinish = (k) => () => { if (this._rsT) { clearInterval(this._rsT); this._rsT = null; } const st = S(), dn = Object.assign({}, st.rsDone || {});
-  if (st.rsRun && st.rsRun.key === k) { dn[k] = true; this.setState({ rsRun: null, rsDone: dn }); } };
-['smoke', 'dry', 'full'].forEach((k) => { DO['start_' + k] = () => { const it = rsI(k); if (it) it.start(); }; DO['finish_' + k] = rsFinish(k);
-  OK['started_' + k] = (s) => !!(s.rsRun && s.rsRun.key === k) || !!(s.rsDone || {})[k]; OK['passed_' + k] = (s) => !!(s.rsDone || {})[k];
-  DO['mark_' + k] = () => { const it = (L().clStages || []).filter((q) => q.tour === 'cs-' + k)[0]; if (it) it.mark2(); }; OK['marked_' + k] = (s) => !!(s.clDone || {})[k]; });
+// block V5: the Model part's run -- the page's own handlers (L().pl) and, for the ends that take time, the state they lead to
+const P5 = () => S().pl || {}, setP5 = (o) => this.setState({ pl: Object.assign({}, P5(), o) }), PV = () => L().pl || {}, halt = () => { if (this._rsT) { clearInterval(this._rsT); this._rsT = null; } };
+const NST = () => this._plEng.describe.stages.length, plAt = (x) => { halt(); setP5({ f: x }); };
+Object.assign(DO, { plDry: () => PV().dry(), plDryEnd: () => { halt(); setP5({ on: false, dry: true, dryF: 0 }); }, plStart: () => PV().start(), plSearch: () => plAt(SYNTH.cohorts.length + 1.5), plStop: () => PV().stop(),
+  plAgain: () => PV().start(), plEnd: () => { halt(); setP5({ f: NST(), on: false, done_utc: P5().started }); }, plLoad: () => PV().load(), plWrite: () => PV().write(), openSub: () => this.setState({ clOpen: true }), openFile: () => this.setState({ fileOpen: true }),
+  openEval: () => this.setState({ evOpen: true }) });
+Object.assign(OK, { plDry: (s) => !!s.pl && (s.pl.until === 'dry' || !!s.pl.dry), plDryEnd: (s) => !!s.pl && !!s.pl.dry && !s.pl.on, plStart: (s) => !!s.pl && s.pl.until === 'evaluation' && (!!s.pl.on || s.pl.f > 0), plSearch: (s) => !!s.pl && s.pl.f >= SYNTH.cohorts.length + 1.3,
+  plStop: (s) => !!s.pl && !s.pl.on, plAgain: (s) => !!s.pl && (!!s.pl.on || !!s.pl.done_utc), plEnd: (s) => !!s.pl && !!s.pl.done_utc && !s.pl.on, plLoad: (s) => !!s.pl && !!s.pl.model, plWrite: (s) => !!s.pl && !!s.pl.job, openSub: (s) => !!s.clOpen, openFile: (s) => !!s.fileOpen, openEval: (s) => !!s.evOpen });
 const named = (k) => () => { const o = Object.assign({}, S().loaded || {}); o[k] = true; this.setState({ loaded: o }); };
-const placed = (k) => (L().layPlaced || []).filter((q) => q.label === 'Progress of the job')[0];
+const placed = (k) => (L().layPlaced || []).filter((q) => q.label === 'Simulated data')[0];
 // D-242: the projects, the sources, the Summary
 const srcOps = () => this._srcOps, picks = (k) => ((L()[k === 'recs' ? 'srcRecs' : 'srcSims'] || {}).picks || []);
 const addPick = (k, j) => { const pk = picks(k)[j]; if (pk) srcOps().add(k, pk.path, pk.name); };
@@ -2360,7 +2440,7 @@ Object.assign(DO, {
   openLay: () => this.setState({ lmOpen: true, setOpen: false, wfOpen: false, tourList: false, pf: false, ex: null }), closeLay: () => this.setState({ lmOpen: false }),
   openWf: () => this.setState({ wfOpen: true, setOpen: false, lmOpen: false, tourList: false, pf: false, ex: null }), fxTps: () => this.setState({ fx: 'tps' }),
   openLayout: () => L().openLayout(), layRun: () => this.setState({ layStage: 'run' }),
-  layAdd: () => { const it = (L().layPalette || []).filter((q) => q.label === 'Progress of the job')[0]; if (it && it.pressed === 'false') it.pick(); },
+  layAdd: () => { const it = (L().layPalette || []).filter((q) => q.label === 'Simulated data')[0]; if (it && it.pressed === 'false') it.pick(); },
   layUp: () => { const it = placed(); if (it) it.up(); }, layRemove: () => { const it = placed(); if (it) it.remove(); },
   layReset: () => L().resetLay(), closeLayout: () => L().closeLayout(), openTours: () => this.setState({ tourList: true, setOpen: false }),
 });
@@ -2438,30 +2518,27 @@ _bgOff() { this._bgDrop();
 _bgSync() { if (!this._op) return; const st = this._bgState(), o = this._bgPrev || {}; this._bgPrev = st;
   if (st.palette !== o.palette) this._op.setPalette(st.palette); if (st.motion !== o.motion) this._op.setMotion(st.motion);
   if (st.covered !== o.covered) { this._op.cover(st.covered); this._bgPaused = st.covered; } }
-// the kit's stepper in the Run step: kitStepper builds its DOM into the ref; painted again only when the model changed
-_setRunStepFn() { if (!this._rsF) this._rsF = (el) => { this._rsEl = el || null; this._rsKey = null; this._paintStepper(); }; return this._rsF; }
-_paintStepper() { const el = this._rsEl, m = this._rsModel; if (!el || !m || typeof kitStepper !== 'function') return;
-  const k = JSON.stringify(m); if (k === this._rsKey) return; this._rsKey = k;
-  kitStepper(el, { steps: m.steps, total: m.total, motion: m.motion, label: 'The run\u2019s steps' }); }
 // ruling of 2026-12-12 (1): a status mark standing alone beside a name (a results card) is the kit's kitStatusIcon, the
 // state's name from names.json; the dots of steps and substeps keep their state by colour and fill alone (GD9)
-_infoFn(id, title, text) { this._infF = this._infF || {}; if (!this._infF[id]) this._infF[id] = (el) => { if (!el) return; el.innerHTML = '';
-    const b = kitInfoButton(el, { title, small: true, popTour: 'info-panel', parts: [{ head: 'What it is', paras: [text] }] }); b.id = 'info-' + id; el.appendChild(b); }; return this._infF[id]; }
-_stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun', listed: 'listed', notlisted: 'notlisted' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
+// o: {parts (the kit's, in place of the one text), more (paragraphs added), link: [words, file] (a page of the tool, at the end)}
+_infoFn(id, title, text, o) { this._infF = this._infF || {}; const k = id + '|' + String(text).length + '|' + String(text).slice(0, 24) + String(text).slice(-24); if (!this._infF[k]) this._infF[k] = (el) => { if (!el) return; el.innerHTML = '';
+    const b = kitInfoButton(el, { title, small: true, popTour: 'info-panel', parts: (o && o.parts) || [{ head: 'What it is', paras: [text].concat((o && o.more) || []) }] }); b.id = 'info-' + id.replace(/[^\w-]/g, '-'); el.appendChild(b);
+    if (o && o.link) b.addEventListener('click', () => { const pop = this._root && this._root.querySelector('.kt-pop[data-tour="info-panel"]'); if (!pop) return;
+      const a = kitEl(kitDoc(el), 'a', '', o.link[0]); a.href = o.link[1]; a.setAttribute('href', o.link[1]); kitTour(a, 'prep-link'); a.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;color:inherit'; pop.appendChild(a); }); }; return this._infF[k]; }
+_stMark(id, st, reason) { const K = { done: 'done', attn: 'flagged', blocked: 'blocked', todo: 'notrun', listed: 'listed', notlisted: 'notlisted', stale: 'stale', waiting: 'waiting', running: 'running', failed: 'failed' }[st] || 'notrun', key = id + '|' + K + '|' + (reason || '');
   this._stM = this._stM || {}; if (!this._stM[key]) this._stM[key] = (el) => { if (!el || typeof kitStatusIcon !== 'function') return; el.innerHTML = '';
     el.appendChild(kitStatusIcon(el, K, { reason: reason || '' })); }; return this._stM[key]; }
 // the cluster route's problems (V7.4, U9): the kit's block (kitProblems), built into its ref when the problems change
 _setClProbsFn() { if (!this._cpF) this._cpF = (el) => { this._cpEl = el || null; this._cpKey = null; this._paintProbs(); }; return this._cpF; }
 _paintProbs() { const el = this._cpEl, P = this._clProbs || []; if (!el) return; const k = JSON.stringify(P); if (k === this._cpKey) return; this._cpKey = k;
   this._cpO = this._cpO || { onFix: (f) => this.setState({ cl: Object.assign({}, (this.state || {}).cl || {}, f.patch), copied: false }),
-    onCause: (q) => { const b = this._root && this._root.querySelector('[data-tour="' + q.at + '"] button[aria-label^="More"]'); if (b) b.focus(); } };
+    onCause: (q) => { this.setState({ clOpen: true }); const b = this._root && this._root.querySelector('[data-tour="' + q.at + '"] button[aria-label^="More"]'); if (b) b.focus(); } };
   kitProblems(el, P, this._cpO); }
 // the stored palette: read once; an id that is not one of the four, or a storage that is absent or throws, gives none
 _palStored() { if (this._palRead === undefined) { let v = null; try { const ls = typeof localStorage !== 'undefined' ? localStorage : null; v = ls ? ls.getItem(PAL_KEY) : null; } catch (e) { v = null; }
     this._palRead = PAL_IDS.indexOf(v) >= 0 ? v : null; this._palSaved = this._palRead; } return this._palRead; }
 componentDidUpdate() {
 this._bgSync();
-this._paintStepper();
 this._paintProbs();
 this._setSync();
 this._laySync();
@@ -2821,11 +2898,12 @@ def interactive(pal):
                 % (aria, lst, var, var, var, var, var, var, G.SANS, var))
     def keytag(key, extra=""):
         # a configuration key, shown with its mark: every key of this page that the pipeline does not read is a proposal
-        return ('<span data-key="%s" style="display: inline-flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--muted)"><code style="font-family: %s">%s%s</code>'
-                '<span style="padding: 0 6px; border: 1px solid var(--line); border-radius: 8px">proposed</span></span>' % (key, G.MONO, key, extra))
+        # (block V5: at Expert and Author, as the Project file's own keys)
+        return ('<sc-if value="{{ lvlKeys }}" hint-placeholder-val="{{ false }}"><span data-key="%s" style="display: inline-flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--muted)"><code style="font-family: %s">%s%s</code>'
+                '<span style="padding: 0 6px; border: 1px solid var(--line); border-radius: 8px">proposed</span></span></sc-if>' % (key, G.MONO, key, extra))
     # the small "i" of this page's own controls (U13): the kit's (kitInfoButton), built into its span
     def infop(v):
-        return '<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><span ref="{{ %s.mount }}" style="flex: none; display: inline-flex"></span></sc-if>' % (v, v)
+        return '<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ true }}"><span ref="{{ %s.mount }}" data-tour="%s" style="flex: none; display: inline-flex"></span></sc-if>' % (v, v, "i-" + v[4:].lower())
     # the list of sources (V16.3): one row per source -- its state's colour, its label (editable in place), its path, what
     # was found -- with up, down and remove; the list scrolls; "Add a source" opens a row to type or pick a folder
     def srclist(V, title, icon_key, exid=None, compact=False):
@@ -2962,7 +3040,36 @@ def interactive(pal):
                '<sc-for list="{{ pfParts }}" as="pp" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; box-sizing: border-box; '
                'border-top: 1px solid var(--line); opacity: {{ pp.o }}"><span ref="{{ pp.setMark }}" data-role="pf-mark" style="flex: none; display: inline-flex"></span><span style="flex: 1 1 auto"><span style="display: block; font-size: 14px; font-weight: 600">{{ pp.label }}</span>'
                '<span style="display: block; font-size: 12px; color: var(--muted)">{{ pp.from }}</span></span><span style="font-size: 12px">{{ pp.state }}</span></div></sc-for>'
-               + G.t("In the Run step, the route The HPC shows the file itself.", 12, "muted") + '</aside>')
+               + '</aside>')
+    # ---- wave V, block V5: ONE kind of entry for every layout of the tool (D-327 to D-330): icon, name, information; the state's mark
+    # and at most three words; the main button; the two quiet links to the views. In the page's own look
+    def entlist(lst, v, aria):
+        pillb = 'display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 10px 20px; font-size: 14px; font-weight: 500; border-radius: 22px; text-decoration: none; white-space: nowrap; '
+        quiet = 'display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-size: 13px; text-decoration: none; '
+        def lk(cond, href, aria_, text, tour, st):
+            return '<sc-if value="{{ V.%s }}" hint-placeholder-val="{{ true }}"><a href="{{ V.%s }}" data-tour="{{ V.%s }}" aria-label="{{ V.%s }}" class="ib" style="%s">%s</a></sc-if>' % (cond, href, tour, aria_, st, text)
+        def off(cond, tour, st, text, tip):
+            return '<sc-if value="{{ V.%s }}" hint-placeholder-val="{{ false }}"><span data-tour="{{ V.%s }}" role="link" aria-disabled="true" title="{{ V.%s }}" style="%s">%s</span></sc-if>' % (cond, tour, tip, st, text)
+        row = ('<div data-tour="{{ V.tour }}" data-entry="{{ V.id }}" data-state="{{ V.word }}" role="group" aria-label="{{ V.name }}: {{ V.word }}" class="lcard" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; box-sizing: border-box; '
+               'padding: 12px 18px; border: 1.5px solid var(--line); border-radius: 20px; background: var(--ground)">'
+               '<span aria-hidden="true" style="flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--accent); box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: var(--accent); opacity: {{ V.o }}">'
+               '<svg viewBox="0 0 20 20" style="width: 22px; height: 22px"><path d="{{ V.icon }}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+               '<span style="flex: 1 1 230px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="display: flex; align-items: center; gap: 4px"><span style="font-size: 17px; font-weight: 600">{{ V.name }}</span>'
+               '<span ref="{{ V.info }}" data-tour="{{ V.tInfo }}" style="flex: none; display: inline-flex"></span></span>'
+               '<span data-role="ent-state" title="{{ V.why }}" style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted)"><span ref="{{ V.setMark }}" class="kt-tokens" style="display: inline-flex"></span><span>{{ V.word }}</span></span></span>'
+               '<span style="flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px">'
+               + lk("setOk", "hrefSet", "setAria", "Settings", "tSet", quiet + "color: var(--ink)") + off("no", "tSet", quiet + "color: var(--muted); cursor: default", "Settings", "why")
+               + lk("resOk", "hrefRes", "resAria", "Results", "tRes", quiet + "color: var(--ink)") + off("resNo", "tRes", quiet + "color: var(--muted); cursor: default", "Results", "resTip")
+               + lk("main", "href", "openAria", "Open {{ V.name }}", "tOpen", pillb + "margin-left: 8px; color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent)")
+               + lk("sec", "href", "openAria", "Open {{ V.name }}", "tOpen", pillb + "margin-left: 8px; color: var(--ink); border: 1px solid var(--muted)")
+               + off("no", "tOpen", pillb + "margin-left: 8px; color: var(--muted); border: 1px dashed var(--line); cursor: default", "Open {{ V.name }}", "why") + '</span></div>').replace("V.", v + ".")
+        return '<div role="list" aria-label="%s" data-role="entries" style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{ %s }}" as="%s" hint-placeholder-count="2">%s</sc-for></div>' % (aria, lst, v, row)
+    def stephead(text, info):
+        return ('<div style="display: flex; align-items: center; gap: 6px"><h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">' + text + '</h1>' + infop(info) + '</div>')
+    def nums(lst, v):
+        # names and values in one line
+        return ('<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px"><sc-for list="{{ %s }}" as="%s" hint-placeholder-count="3"><span style="font-size: 13px; color: var(--muted); white-space: nowrap">{{ %s.l }} '
+                '<span style="font-family: %s; font-size: 14px; color: var(--ink)">{{ %s.v }}</span></span></sc-for></div>' % (lst, v, v, G.MONO, v))
     def prev(hole):
         return ('<svg aria-hidden="true" viewBox="0 0 60 34" style="display: block; width: 100%; height: auto; border-radius: 8px; background: var(--ground)">'
                 '<path d="{{ ' + hole + ' }}" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/></svg>')
@@ -3051,8 +3158,7 @@ def interactive(pal):
                  '<button type="button" class="lcard" onClick="{{ goHead }}" style="' + cardb + '; flex: 0 0 86px; height: 96px"><span style="font-size: 13px; font-weight: 600">Head</span>'
                  + small("{{ headText }}") + '</button></div>')
     scene_flow = ('<div class="scene" style="' + scn + 'flex-direction: column; gap: 18px; opacity: {{ fO }}; transform: scale({{ fS }}); transform-origin: {{ fOr }}; pointer-events: {{ fPE }}">'
-                  + G.t("Every transform also reads z, the encoder&rsquo;s numbers.", 13, "muted")
-                  + '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px">'
+                  '<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px">'
                   '<span style="padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; text-align: center">parameters<br>'
                   + small("mapped to an unbounded space") + '</span>' + arrow
                   + '<sc-for list="{{ flowTiles }}" as="ft" hint-placeholder-count="6">'
@@ -3060,8 +3166,7 @@ def interactive(pal):
                   'border-color: var(--accent)"><svg aria-hidden="true" viewBox="0 0 20 20" style="width: 20px; height: 20px"><path d="M3 17c5 0 3-7 7-7s2-7 7-7" fill="none" '
                   'stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span style="font-size: 12px; font-weight: 600">{{ ft.num }}</span></button></sc-for>'
                   + arrow + '<span style="padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; text-align: center">noise<br>'
-                  + small("standard normal") + '</span></div>'
-                  + G.t("Left to right gives the density of a parameter vector; right to left draws samples.", 13, "muted") + '</div>')
+                  + small("standard normal") + '</span></div></div>')
     scene_parts = ('<div class="scene" style="' + scn + 'flex-direction: column; gap: 12px; opacity: {{ pO }}; transform: scale({{ pS }}); pointer-events: {{ pPE }}">'
                    '<span style="font-size: 18px; font-weight: 600">{{ partsTitle }}</span>'
                    '<div style="display: {{ dShort }}; align-self: stretch; margin: 0 6%; padding-top: 4px; text-align: center"><span style="font-size: 12px; color: var(--muted)">{{ shortcut }}</span>'
@@ -3071,7 +3176,7 @@ def interactive(pal):
                    '<button type="button" class="lcard bar" onClick="{{ pt.pick }}" style="' + cardb + '; justify-content: center; min-width: 84px; max-width: 150px; padding: 12px 8px; '
                    'border-color: {{ pt.border }}"><span style="font-size: 13px; font-weight: 600">{{ pt.label }}</span>'
                    '<span style="font-size: 11px; line-height: 1.35; color: var(--muted)">{{ pt.sub }}</span></button></sc-for></div>'
-                   '<span style="max-width: 720px; font-size: 13px; line-height: 1.5; color: var(--muted); text-align: center">{{ partsNote }}</span></div>')
+                   '<span style="font-size: 12px; color: var(--muted)">{{ partsShort }}</span></div>')
     sbtn = ('width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; '
             'font-family: ' + G.SANS + '; font-size: 16px; line-height: 1')
 
@@ -3099,9 +3204,10 @@ def interactive(pal):
             '<div data-tour="arch-crumbs" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px">'
             '<sc-for list="{{ crumbs }}" as="cr" hint-placeholder-count="2"><span aria-hidden="true" style="display: {{ cr.sep }}; color: var(--muted)">&rsaquo;</span>'
             '<button type="button" onClick="{{ cr.pick }}" class="ib" style="min-height: 44px; padding: 0 10px; border: none; border-radius: 22px; background: transparent; cursor: pointer; '
-            'font-family: ' + G.SANS + '; font-size: 15px; font-weight: {{ cr.weight }}; color: var(--ink)">{{ cr.label }}</button></sc-for><div style="flex-grow: 1"></div>'
+            'font-family: ' + G.SANS + '; font-size: 15px; font-weight: {{ cr.weight }}; color: var(--ink)">{{ cr.label }}</button></sc-for>' + infop("infoArch") + '<div style="flex-grow: 1"></div>'
             '<div style="display: {{ dUp }}">' + text_button("Zoom out", "goUp") + '</div></div>'
-            '<div style="display: flex; flex-wrap: wrap; gap: 20px 28px">'
+            + entlist("entBuild", "ebu", "The model builder")
+            + '<div style="display: flex; flex-wrap: wrap; gap: 20px 28px">'
             '<aside aria-label="Hyper-parameters" data-tour="arch-hp" style="flex: 0 1 270px; min-width: 0; display: flex; flex-direction: column; gap: 2px">'
             # a loaded model: its values, read only (the user, 2026-11-29 10:23), no stepper in any layer or workflow
             '<sc-if value="{{ valuesOn }}" hint-placeholder-val="{{ true }}">'
@@ -3111,8 +3217,7 @@ def interactive(pal):
             'style="display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 4px; border: none; border-radius: 8px; background: transparent; '
             'color: var(--ink); cursor: pointer; text-align: left; font-family: ' + G.SANS + '"><span style="flex: 1 1 auto; font-size: 13px">{{ hr.label }}</span>'
             '<span style="flex: 0 0 auto; text-align: right; font-family: ' + G.MONO + '; font-size: 12px; color: {{ hr.vc }}">{{ hr.value }}</span></button></sc-for>'
-            '<p style="margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); display: {{ dSyn }}">Illustrative values: the synthetic project&rsquo;s '
-            'networks were chosen by its search, and their settings are not shown here.</p></sc-if>'
+            '</sc-if>'
             # D-232 (V3.4): where the architecture is searched and trained, the search's ranges, read only, grouped Encoder, Flow,
             # Training; Expert and Author add the loss terms, the GP and the tuner. No control changes them here
             '<sc-if value="{{ rangesOn }}" hint-placeholder-val="{{ false }}"><div data-tour="arch-ranges" style="display: flex; flex-direction: column; gap: 0">'
@@ -3126,22 +3231,13 @@ def interactive(pal):
             '<span style="display: flex; align-items: baseline; gap: 8px"><span class="mkl" style="flex: 1 1 auto; min-width: 0; font-size: 13px">' + segs_markup("rr.labelSegs", "rs")
             + '</span><span style="flex: 0 1 auto; text-align: right; font-family: ' + G.MONO + '; font-size: 12px; color: {{ rr.vc }}">{{ rr.value }}</span></span>'
             '<span style="font-size: 11px; line-height: 1.35; color: var(--muted)">{{ rr.note }}</span></button></sc-for>'
-            '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}"><p style="margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted)">{{ rangesNote }}</p></sc-if>'
-            '</div></sc-if>'
-            '<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line)">'
-            '<div style="display: {{ dArchLoaded }}"><p style="margin: 0 0 8px; font-size: 13px; line-height: 1.5">This model is loaded: it can be inspected, not changed.</p>'
-            + link_button("Open the model builder (expert)", "Builder.dc.html", tour="arch-builder") + '</div>'
-            '<div style="display: {{ dArchSetup }}"><p style="margin: 0 0 8px; font-size: 13px; line-height: 1.5">The search&rsquo;s ranges are set in the model builder, '
-            'and only there.</p>'
-            + link_button("Tune the search in the model builder", "Builder.dc.html", primary=True, tour="arch-tune") + '</div>'
-            '<p style="margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted)">This layout is the simple view of the model; the builder is the full, explorable one.</p>'
-            '</div></aside>'
+            '</div></sc-if></aside>'
             '<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">'
             '<div data-tour="arch-drawing" style="position: relative; height: 380px; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface)">'
             + scene_top + scene_enc + scene_flow + scene_parts + '</div>'
-            '<sc-if value="{{ rangesOn }}" hint-placeholder-val="{{ false }}"><p style="margin: -6px 0 0; font-size: 12px; color: var(--muted)">{{ drawNote }}</p></sc-if>'
             '<div data-tour="arch-info" style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px">'
-            '<h2 aria-label="{{ infoPlain }}" style="flex: 1 1 auto; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em">' + segs_markup("infoSegs", "is") + '</h2>'
+            '<h2 aria-label="{{ infoPlain }}" style="flex: 0 1 auto; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em">' + segs_markup("infoSegs", "is") + '</h2>'
+            '<sc-if value="{{ archExpOff }}" hint-placeholder-val="{{ false }}"><span data-role="part-info" ref="{{ partInfo }}" style="flex: none; display: inline-flex"></span></sc-if>'
             # the explanations of the selected part: shown or hidden by Explanations in the settings menu (D-232, V1; the user's
             # choice of 2026-11-29 10:18 moved there); title, drawing and numbers stay
             '<div style="flex: 1 1 100%; height: 0"></div>'
@@ -3150,8 +3246,6 @@ def interactive(pal):
             '<sc-if value="{{ archParamOn }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ archSecs }}" as="xs" hint-placeholder-count="4">'
             '<div style="flex: 1 1 220px; min-width: 0"><p style="margin: 0 0 4px; font-size: 11px; color: var(--muted)">{{ xs.label }}</p>'
             '<p class="fade" style="margin: 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere">' + seg_render + '</p></div></sc-for></sc-if></sc-if></div>'
-            '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}">'
-            + G.t("Click a part to go inside it; click a value or a range on the left for its explanation.", 12, "muted") + '</sc-if>'
             # D-236 (V6.5): the GP's search and the training, read only, from the configuration's keys; each computed number's
             # formula, and each row's key, on hover and focus
             + '<sc-if value="{{ rangesOn }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 8px 40px; padding-top: 14px; border-top: 1px solid var(--line)">'
@@ -3162,135 +3256,127 @@ def interactive(pal):
     # a folder or a file, named where it is used (D-206; D-232: no Load step): a card that names it, its "i", the listing
     def filecard(lst, var):
         return ('<sc-for list="{{ %s }}" as="%s" hint-placeholder-count="1">' % (lst, var)
-                + ('<div data-tour="{{ V.tour }}" data-param="{{ V.id }}" style="flex: 1 1 280px; min-width: 0; max-width: 560px; display: flex; flex-direction: column; gap: 8px">'
-                   '<button type="button" class="lcard" onClick="{{ V.pick }}" aria-pressed="{{ V.pressed }}" style="min-height: 96px; box-sizing: border-box; padding: 16px 18px; '
+                + ('<div data-tour="{{ V.tour }}" data-param="{{ V.id }}" style="flex: 1 1 280px; min-width: 0; max-width: 600px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px">'
+                   '<button type="button" class="lcard" onClick="{{ V.pick }}" aria-pressed="{{ V.pressed }}" style="flex: 1 1 auto; min-width: 0; min-height: 72px; box-sizing: border-box; padding: 14px 18px; '
                    'border: 1.5px {{ V.line }} var(--muted); border-radius: 20px; background: transparent; color: var(--ink); font-family: ' + G.SANS + '; cursor: pointer; text-align: left; '
                    'display: flex; flex-direction: column; gap: 6px"><span style="display: flex; align-items: center; gap: 10px">'
                    '<span aria-hidden="true" class="dot" style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--accent); background: {{ V.mark }}"></span>'
                    '<span style="font-size: 16px; font-weight: 600">{{ V.label }}</span><span style="font-size: 12px; color: var(--muted)">{{ V.kind }}</span></span>'
-                   '<span style="font-size: 13px; line-height: 1.5; color: var(--muted)">{{ V.hint }}</span>'
                    '<span style="font-size: 13px; font-family: ' + G.MONO + '">{{ V.status }}</span></button>'
-                   '<div style="display: flex; align-items: center; gap: 8px">' + ibtn("V.ex", "{{ V.exAria }}", "{{ V.id }}")
-                   + '<span style="font-size: 12px; color: var(--muted)">{{ V.exLabel }}</span></div>'
+                   + ibtn("V.ex", "{{ V.exAria }}", "{{ V.id }}") +
                    '<sc-if value="{{ V.listOn }}" hint-placeholder-val="{{ false }}"><div style="padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px">'
                    '<p style="margin: 0 0 6px; font-size: 12px; color: var(--muted)">{{ listNote }}</p>'
                    '<sc-for list="{{ V.list }}" as="lt" hint-placeholder-count="3"><p style="margin: 0; font-family: ' + G.MONO + '; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere">{{ lt.t }}</p></sc-for>'
                    '</div></sc-if></div>').replace("V.", var + ".") + '</sc-for>')
-    # the Results step (D-238, V9): the model file where the workflow loads one, then the three cards, each opening its layout
+    # the Results step (D-238, V9; block V5): the model file where the workflow loads one, then one entry per analysis
     results = ('<section data-tour="results" style="order: {{ oResults }}; display: {{ dResults }}; flex-direction: column; gap: 18px">'
-               '<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px"><h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">'
-               'Results</h1><span style="font-size: 13px; color: var(--muted)">{{ resNote }}</span></div>'
-               '<sc-if value="{{ modelFileOn }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 18px">' + filecard("fileModel", "fm") + '</div></sc-if>'
-               '<div data-tour="res-cards" style="display: flex; flex-wrap: wrap; gap: 18px"><sc-for list="{{ resCards }}" as="rc" hint-placeholder-count="3">'
-               '<div data-tour="{{ rc.tour }}" style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; padding: 20px; border: 1.5px solid var(--line); border-radius: 20px; '
-               'display: flex; flex-direction: column; gap: 10px; opacity: {{ rc.o }}">'
-               '<span style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="flex: none; width: 40px; height: 40px; border-radius: 50%; '
-               'border: 1.5px solid var(--accent); display: flex; align-items: center; justify-content: center; color: var(--accent)"><svg viewBox="0 0 20 20" style="width: 22px; height: 22px">'
-               '<path d="{{ rc.icon }}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
-               '<span style="font-size: 18px; font-weight: 600">{{ rc.name }}</span></span>'
-               '<span style="font-size: 14px; line-height: 1.5">{{ rc.line }}</span>'
-               '<span style="display: flex; align-items: center; gap: 6px; font-size: 13px"><span ref="{{ rc.setMark }}" data-mark="{{ rc.st }}" class="kt-tokens" style="display: inline-flex"></span><span>{{ rc.word }}</span></span>'
-               '<sc-if value="{{ rc.waitsOn }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: var(--muted)">{{ rc.waits }}</span></sc-if>'
-               '<sc-if value="{{ rc.open }}" hint-placeholder-val="{{ true }}"><span><a href="{{ rc.href }}" class="ib" style="display: inline-flex; align-items: center; min-height: 44px; '
-               'padding: 10px 20px; box-sizing: border-box; font-size: 14px; font-family: ' + G.SANS + '; border-radius: 22px; text-decoration: none; color: var(--ink); '
-               'border: 1px solid var(--muted)">Open the layout</a></span></sc-if></div></sc-for></div>'
-               '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}">' + G.t("Each layout is its own screen, as the model builder and Processing are; "
-               "the inference's span and draws are set in the Posteriors layout.", 12, "muted") + '</sc-if></section>')
+               + stephead("Results", "infoRes")
+               + '<sc-if value="{{ modelFileOn }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 18px">' + filecard("fileModel", "fm") + '</div></sc-if>'
+               '<div data-tour="res-cards">' + entlist("entRes", "eres", "Analyses") + '</div></section>')
     # the Processing step (D-232, V3.2): Recording, Regions and Preprocessing of real data in one step, which opens the
     # Processing layout; here: the folder of the recordings, the one recording selected, and the way to the layout
     proc = ('<section data-tour="proc" style="order: {{ oProc }}; display: {{ dProc }}; flex-direction: column; gap: 16px">'
-            '<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px"><h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">'
-            'Processing</h1><span style="font-size: 13px; color: var(--muted)">the recording, its regions and its preprocessing, in one layout</span></div>'
-            # D-242 (V16.3): the recordings are a LIST of labelled sources; one line states the rule
-            + srclist("srcRecs", "Recordings", "srec", exid="data_folder_recordings")
-            + '<p data-tour="same-recs" style="margin: -6px 0 0; font-size: 13px">{{ sameLine }}</p>'
+            + stephead("Processing", "infoProc")
+            # D-242 (V16.3): the recordings are a LIST of labelled sources
+            + srclist("srcRecs", "Recordings", "srec", exid="data_folder_recordings") +
             '<div data-tour="proc-recs" data-param="selected_recording" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px"><span style="font-size: 13px; color: var(--muted)">'
-            'One at a time:</span><sc-for list="{{ recs }}" as="rc" hint-placeholder-count="3">'
+            'Shown</span><sc-for list="{{ recs }}" as="rc" hint-placeholder-count="3">'
             '<button type="button" onClick="{{ rc.pick }}" aria-pressed="{{ rc.pressed }}" class="ib" style="min-height: 44px; padding: 0 14px; border: 1px solid var(--line); '
             'border-radius: 22px; background: transparent; color: var(--ink); cursor: pointer; font-family: ' + G.SANS + '; font-size: 13px; font-weight: {{ rc.weight }}; '
             'display: flex; align-items: center; gap: 8px"><span aria-hidden="true" class="dot" style="width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--accent); '
             'background: {{ rc.mark }}"></span>{{ rc.label }}</button></sc-for>' + ibtn("exRec", "Explain: selected recording", "selected_recording") + '</div>'
-            + '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}">'
-            + '<sc-if value="{{ prepSetup }}" hint-placeholder-val="{{ true }}">' + G.t("Setting up a model: open {{ recNow }} in Processing. Its windows show the "
-              "voltage traces, the raster and the probe; the spikes, the regions and the preprocessing are drawn on them as you set them.", 14) + '</sc-if>'
-            + '<sc-if value="{{ prepLoaded }}" hint-placeholder-val="{{ false }}">' + G.t("A model is loaded: its preprocessing is the model&rsquo;s, read only. Processing shows {{ recNow }} with the model&rsquo;s settings at work.", 14) + '</sc-if></sc-if>'
-            + G.t("The synthetic project has no probe, no electrodes and no spike detection: each cohort is read as a recording of pooled windows, one trace per well.",
-                  13, "muted", extra="display: {{ dSyn }}")
-            + '<div style="display: flex; flex-wrap: wrap; gap: 8px">' + link_button("Open Processing", "Processing.dc.html", primary=True, tour="proc-link")
-            + link_button("How preprocessing works", "Preprocess.dc.html", tour="prep-link") + "</div>"
-            + '<sc-if value="{{ xpOn }}" hint-placeholder-val="{{ true }}">'
-            + G.t("Every setting of this step is in the Settings window of the step bar, read only; they are set in Processing.", 12, "muted") + '</sc-if></section>')
-    # D-246 (U1): the Run step's progress ("Progress of the job") is ISOLATED here (markup: run_progress(); its values: the block
-    # "rpv" of the JS, under "the Run step (D-206)"): it will be replaced, whole, by the kit's stepper (kit_stepper)
-    def run_progress():
-        return progbox_markup
-    progbox_markup = ('<div data-tour="rs-progress" style="display: flex; flex-direction: column; gap: 4px; padding: 12px 0">'
-                      '<p role="status" aria-live="polite" style="margin: 0; min-height: 18px; font-size: 13px; color: var(--muted)">{{ rpText }}</p>'
-                      '<div ref="{{ setRunStep }}" class="kt-tokens" style="max-width: 420px"></div></div>')
-    def stage_row(v, extra, btn):
-        return ('<div data-tour="{{ %s.tour }}" data-param="{{ %s.id }}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid var(--line); opacity: {{ %s.o }}">'
-                '<span aria-hidden="true" class="dot" style="flex: none; width: 26px; height: 26px; border-radius: 50%%; border: 1.5px solid var(--accent); background: {{ %s.mark }}; '
-                'display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">{{ %s.num }}</span>'
-                '<span style="flex: 1 1 200px; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">{{ %s.label }}</span>'
-                '<span style="display: block; font-size: 13px">{{ %s.desc }}</span>'
-                '<span style="display: block; font-size: 12px; color: var(--muted)">{{ %s.state }}</span>' % ((v,) * 8) + extra + '</span>'
-                + ibtn(v + ".ex", "{{ %s.exAria }}" % v, "{{ %s.id }}" % v) + '<span>' + btn + '</span></div>')
-    route = ('<section data-tour="route" style="order: {{ oRoute }}; display: {{ dRoute }}; flex-direction: column; gap: 18px">'
-             '<div data-param="run_route" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px"><h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">'
-             'Where the search and the training run</h1>' + ibtn("exRoute", "Explain: where it runs", "run_route") + '</div>'
-             '<div data-tour="route-choice" style="display: flex; flex-wrap: wrap; gap: 18px"><sc-for list="{{ routes }}" as="ro" hint-placeholder-count="2">'
-             '<button type="button" class="lcard" data-tour="{{ ro.tour }}" onClick="{{ ro.pick }}" aria-pressed="{{ ro.pressed }}" style="flex: 1 1 260px; min-width: 0; min-height: 110px; box-sizing: border-box; padding: 20px; '
-             'border: 1.5px solid var(--muted); border-radius: 20px; background: transparent; color: var(--ink); font-family: ' + G.SANS + '; cursor: pointer; text-align: left; '
-             'display: flex; flex-direction: column; gap: 6px"><span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" class="dot" style="width: 10px; '
-             'height: 10px; border-radius: 50%; border: 1.5px solid var(--accent); background: {{ ro.mark }}"></span><span style="font-size: 18px; font-weight: 600">{{ ro.label }}</span></span>'
-             '<span style="font-size: 14px; line-height: 1.5; color: var(--muted)">{{ ro.desc }}</span></button></sc-for></div>'
-             + G.t("On both routes the order is fixed: the smoke tests, then the dry runs, then the whole chain. Each step can run only when the one before is done.", 14)
-             + '<sc-if value="{{ routeNone }}" hint-placeholder-val="{{ false }}">' + G.t("Choose a route.", 13, "muted") + '</sc-if>'
-             # on this computer: started by the user, locked in order, progress at three levels
-             + '<sc-if value="{{ routeLocal }}" hint-placeholder-val="{{ true }}"><div data-tour="rs-list" style="display: flex; flex-direction: column">'
-             '<sc-for list="{{ rsItems }}" as="rs" hint-placeholder-count="3">'
-             + stage_row("rs", "", ('<button type="button" aria-disabled="{{ rs.dis }}" onClick="{{ rs.start }}" class="ib" style="min-height: 44px; padding: 10px 20px; font-size: 14px; '
-                         'font-weight: 500; font-family: ' + G.SANS + '; border-radius: 22px; cursor: {{ rs.bCur }}; color: {{ rs.bFg }}; background: {{ rs.bBg }}; '
-                         'border: 1px solid {{ rs.bBd }}">{{ rs.btn }}</button>'))
-             + '</sc-for></div>' + run_progress() + G.t("{{ localNote }}", 12, "muted") + '</sc-if>'
-             # on a cluster: folders, environments, submission settings, the file, the three things to run there
-             + '<sc-if value="{{ routeCluster }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 24px 48px">'
-             '<div data-tour="cl-folders" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column">' + G.label("On the cluster")
-             + '<sc-for list="{{ clFolders }}" as="cf2" hint-placeholder-count="4"><div data-tour="{{ cf2.tour }}" data-param="{{ cf2.id }}" style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line)">'
-             '<span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 14px">{{ cf2.label }}</span>'
-             '<span style="display: block; font-family: ' + G.MONO + '; font-size: 12px; overflow-wrap: anywhere">{{ cf2.value }}</span>'
-             '<span style="display: block; font-size: 11px; color: var(--muted)">written as {{ cf2.keys }}</span></span>' + ibtn("cf2.ex", "{{ cf2.exAria }}", "{{ cf2.id }}") + '</div></sc-for>'
-             + G.t("The folders you named are mapped onto the file&rsquo;s own keys, shown under each.", 12, "muted") + '</div>'
-             '<div data-tour="cl-settings" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column">' + G.label("Submission")
-             + '<sc-for list="{{ clRows }}" as="cr2" hint-placeholder-count="10">' + stepper_row("cr2") + '</sc-for>'
-             + G.t("{{ clNote }}", 12, "muted") + '</div></div>'
-             '<sc-if value="{{ clBad }}" hint-placeholder-val="{{ false }}"><div data-tour="cl-problem" role="alert" ref="{{ setClProbs }}"></div></sc-if>'
-             '<div data-tour="cl-file" style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">'
-             + G.label("The project file, the part this step writes") + '<div style="flex-grow: 1"></div><span style="opacity: {{ copyO }}">'
-             + text_button("{{ copyLabel }}", "copy", tour="cl-copy", extra=' aria-disabled="{{ copyDis }}"') + '</span></div>'
-             '<pre style="margin: 0; max-height: 320px; overflow: auto; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; '
-             'font-family: ' + G.MONO + '; font-size: 12px; line-height: 1.6">{{ clJson }}</pre></div>'
-             '<div data-tour="cs-list" style="display: flex; flex-direction: column">' + G.label("Then, on the cluster")
-             + '<sc-for list="{{ clStages }}" as="cs" hint-placeholder-count="3">'
-             + stage_row("cs", '<code style="display: block; margin-top: 4px; font-family: ' + G.MONO + '; font-size: 12px; overflow-wrap: anywhere">{{ cs.cmd }}</code>',
-                         text_button("{{ cs.btn }}", "cs.mark2", extra=' aria-disabled="{{ cs.dis }}"'))
-             + '</sc-for></div>'
-             '<div data-tour="cl-call" style="padding: 12px 14px; border: 1px dashed var(--muted); border-radius: 14px">'
-             '<p style="margin: 0 0 4px; font-size: 11px; color: var(--muted)">One call, proposed (not built yet)</p>'
-             '<code style="display: block; font-family: ' + G.MONO + '; font-size: 13px">python -m sbitool run &lt;project&gt;.json</code>'
-             '<code style="display: block; font-family: ' + G.MONO + '; font-size: 13px">sbitool.run(&quot;&lt;project&gt;.json&quot;)   # from Python, proposed</code></div>'
-             '</sc-if></section>')
+            + '<div data-tour="proc-entries">' + entlist("entProc", "epr", "Processing and its analyses") + '</div></section>')
+    # ---- wave V, block V5: the Model part's run (the engine of block E5): the route, the one line, the stages, the job, the model
+    def abtn(text, handler, b, tour, primary=False, extra=""):
+        return ('<span style="opacity: {{ %s.o }}">' % b + text_button(text, handler, primary=primary, tour=tour, extra=' aria-disabled="{{ %s.dis }}"%s' % (b, extra)) + '</span>')
+    def discl(title, d, tour, info, summ, inner, tag=""):
+        # one line at rest: the name, its information, a few values, a button that shows the rest
+        return ('<section data-tour="%s" aria-label="%s" style="display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line)">'
+                '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px"><span style="display: flex; align-items: center; gap: 4px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">%s</h2>%s</span>%s'
+                '<div style="flex: 1 1 200px; min-width: 0">%s</div>'
+                '<button type="button" data-tour="%s-open" onClick="{{ %s.toggle }}" aria-expanded="{{ %s.exp }}" aria-label="{{ %s.label }}: %s" class="ib" style="min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: transparent; '
+                'color: var(--ink); cursor: pointer; font-family: %s; font-size: 13px">{{ %s.label }}</button></div>'
+                '<sc-if value="{{ %s.on }}" hint-placeholder-val="{{ false }}">%s</sc-if></section>' % (tour, title, title, infop(info), tag, summ, tour, d, d, d, title, G.SANS, d, d, inner))
+    proposed = '<span data-role="proposed" style="padding: 1px 8px; border: 1px dashed var(--muted); border-radius: 10px; font-size: 11px; color: var(--muted)">proposed</span>'
+    lanes = ('<div data-tour="pl-stages" role="group" aria-label="The stages of the run" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 18px; align-items: start"><sc-for list="{{ pl.lanes }}" as="ln" hint-placeholder-count="4">'
+             '<div data-tour="{{ ln.tour }}" style="min-width: 0; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--ground); display: flex; flex-direction: column; gap: 2px">'
+             '<div style="display: flex; align-items: center; gap: 8px; min-height: 28px"><svg aria-hidden="true" viewBox="0 0 20 20" style="flex: none; width: 18px; height: 18px; color: var(--accent)"><path d="{{ ln.icon }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+             '<span style="flex: 1 1 auto; font-size: 14px; font-weight: 600">{{ ln.label }}</span><span style="font-size: 12px; color: var(--muted)">{{ ln.count }}</span></div>'
+             '<sc-for list="{{ ln.rows }}" as="lr" hint-placeholder-count="3"><div data-tour="{{ lr.tour }}" data-stage-state="{{ lr.state }}" title="{{ lr.tip }}" style="display: flex; flex-direction: column; padding: 3px 0">'
+             '<div style="display: flex; align-items: center; gap: 6px; font-size: 13px"><span ref="{{ lr.setMark }}" class="kt-tokens" style="flex: none; display: inline-flex"></span><span style="flex: 1 1 auto; min-width: 0; font-weight: {{ lr.w }}; overflow-wrap: anywhere">{{ lr.label }}</span>'
+             '<span style="flex: none; font-size: 12px; color: var(--muted)">{{ lr.word }}</span><span style="flex: none; font-family: ' + G.MONO + '; font-size: 12px">{{ lr.jobs }}</span></div>'
+             '<sc-if value="{{ lr.detailOn }}" hint-placeholder-val="{{ false }}"><span data-role="stage-detail" style="padding-left: 30px; font-size: 12px; line-height: 1.4; color: var(--muted)">{{ lr.detail }}</span></sc-if></div></sc-for></div></sc-for></div>')
+    model_back = ('<sc-if value="{{ pl.modelOn }}" hint-placeholder-val="{{ false }}"><div data-tour="pl-model" role="group" aria-label="The model" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 18px; border: 1.5px solid var(--accent); border-radius: 20px; background: var(--ground)">'
+                  '<span ref="{{ pl.setModel }}" class="kt-tokens" style="flex: none; display: inline-flex"></span><span style="font-size: 16px; font-weight: 600">{{ pl.mName }}</span><span style="font-size: 13px; color: var(--muted)">{{ pl.mWhen }}</span>'
+                  '<code style="flex: 1 1 260px; min-width: 0; font-family: ' + G.MONO + '; font-size: 12px; overflow-wrap: anywhere">{{ pl.mPath }}</code>'
+                  '<sc-if value="{{ pl.othersOn }}" hint-placeholder-val="{{ true }}"><span data-tour="pl-others" style="flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--muted)">Load another'
+                  '<sc-for list="{{ pl.others }}" as="ot" hint-placeholder-count="2"><button type="button" onClick="{{ ot.pick }}" aria-label="{{ ot.aria }}" class="ib" style="min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: transparent; '
+                  'color: var(--ink); cursor: pointer; font-family: ' + G.SANS + '; font-size: 12px">{{ ot.label }}</button></sc-for></span></sc-if></div></sc-if>')
+    route = ('<section data-tour="route" style="order: {{ oRoute }}; display: {{ dRoute }}; flex-direction: column; gap: 16px">'
+             + stephead("Search, training, evaluation", "infoRun")
+             + '<div data-param="run_route" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px"><div data-tour="route-choice" role="radiogroup" aria-label="Where it runs" style="display: flex; flex-wrap: wrap; gap: 10px"><sc-for list="{{ routes }}" as="ro" hint-placeholder-count="2">'
+             '<button type="button" role="radio" class="ib" data-tour="{{ ro.tour }}" onClick="{{ ro.pick }}" aria-checked="{{ ro.pressed }}" style="min-height: 52px; box-sizing: border-box; padding: 0 20px 0 16px; '
+             'border: 1.5px solid {{ ro.bd }}; border-radius: 26px; background: var(--ground); color: var(--ink); font-family: ' + G.SANS + '; font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px">'
+             '<span aria-hidden="true" class="dot" style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--accent); background: {{ ro.mark }}"></span>'
+             '<svg aria-hidden="true" viewBox="0 0 20 20" style="width: 20px; height: 20px"><path d="{{ ro.icon }}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ ro.label }}</button></sc-for></div>'
+             + ibtn("exRoute", "Explain: where it runs", "run_route")
+             + '<p data-tour="pl-advice" style="margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 14px"><span>The cluster is recommended</span>'
+             '<span title="{{ pl.estTip }}" style="display: inline-flex; align-items: center; gap: 4px; color: var(--muted)">This computer: {{ pl.est }}' + infop("infoEst") + '</span></p></div>'
+             '<div data-tour="pl-nums">' + nums("pl.nums", "pn") + '</div>'
+             '<sc-if value="{{ pl.probsOn }}" hint-placeholder-val="{{ false }}"><div data-tour="cl-problem" role="alert" ref="{{ setClProbs }}"></div></sc-if>'
+             # on this computer: Start or Stop, the stages, then the model
+             '<sc-if value="{{ routeLocal }}" hint-placeholder-val="{{ true }}"><div data-tour="pl-local" style="display: flex; flex-direction: column; gap: 12px">'
+             '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px"><span role="status" aria-live="polite" style="flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px"><span ref="{{ pl.setWord }}" class="kt-tokens" style="flex: none; display: inline-flex"></span>'
+             '<span data-param="run_stage_full" style="display: inline-flex; align-items: center; gap: 2px; font-weight: 600">{{ pl.word }}' + ibtn("ex.run_stage_full", "Explain: the whole run", "run_stage_full") + '</span><span style="color: var(--muted); font-size: 13px">{{ pl.when }}</span></span>'
+             '<span data-param="run_stage_dry" style="display: inline-flex; align-items: center; gap: 2px">' + abtn("{{ pl.dryLabel }}", "pl.dry", "pl.dryB", "pl-dry") + ibtn("ex.run_stage_dry", "Explain: the dry run", "run_stage_dry") + '</span>'
+             '<sc-if value="{{ pl.startOn }}" hint-placeholder-val="{{ true }}">' + abtn("Start", "pl.start", "pl.startB", "pl-start", primary=True) + '</sc-if>'
+             '<sc-if value="{{ pl.on }}" hint-placeholder-val="{{ false }}">' + text_button("Stop", "pl.stop", tour="pl-stop") + '</sc-if>'
+             '<sc-if value="{{ pl.loadOn }}" hint-placeholder-val="{{ false }}">' + text_button("Load results", "pl.load", primary=True, tour="pl-load") + '</sc-if>' + '</div>'
+             + model_back + '<sc-if value="{{ pl.lanesOn }}" hint-placeholder-val="{{ true }}">' + lanes + '</sc-if></div></sc-if>'
+             # the cluster: the folder, Write the job, A job for the cluster, Load results, the model; the submission's settings, the file
+             '<sc-if value="{{ routeCluster }}" hint-placeholder-val="{{ true }}"><div data-tour="pl-cluster" style="display: flex; flex-direction: column; gap: 14px">'
+             '<div data-display="The job&rsquo;s folder: a field of the step" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px"><label style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600">Folder of the job'
+             '<input id="pl-dest" data-tour="pl-dest" type="text" value="{{ pl.dest }}" onChange="{{ pl.destIn }}" aria-invalid="{{ pl.destInv }}" spellcheck="false" autocomplete="off" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; '
+             'background: var(--ground); color: var(--ink); font-family: ' + G.MONO + '; font-size: 13px"/></label>'
+             '<sc-if value="{{ pl.writeOn }}" hint-placeholder-val="{{ true }}">' + abtn("Write the job", "pl.write", "pl.writeB", "pl-write", primary=True) + '</sc-if>'
+             '<sc-if value="{{ pl.loadOn }}" hint-placeholder-val="{{ false }}">' + text_button("Load results", "pl.load", primary=True, tour="pl-load") + '</sc-if></div>'
+             '<sc-if value="{{ pl.destErrOn }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 12px; color: var(--flag)">{{ pl.destErr }}</p></sc-if>'
+             '<sc-if value="{{ pl.jobOn }}" hint-placeholder-val="{{ false }}"><div data-tour="pl-job" role="group" aria-label="A job for the cluster" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 18px; border: 1.5px solid var(--line); border-radius: 20px; background: var(--ground)">'
+             '<span ref="{{ pl.setJob }}" class="kt-tokens" style="flex: none; display: inline-flex"></span><span style="font-size: 16px; font-weight: 600">A job for the cluster</span><span style="font-size: 13px; color: var(--muted)">{{ pl.jobWhen }}</span>'
+             '<span style="flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 8px"><sc-for list="{{ pl.jobPaths }}" as="jp" hint-placeholder-count="3"><code title="{{ jp.path }}" style="padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; font-family: ' + G.MONO + '; font-size: 12px">{{ jp.t }}</code></sc-for></span>'
+             + text_button("Write another", "pl.forget", tour="pl-forget") + '</div></sc-if>' + model_back
+             + discl("Submission", "dCl", "cl-sub", "infoSub", nums("clNums", "cn"),
+                     '<div style="display: flex; flex-wrap: wrap; gap: 18px 48px"><div data-tour="cl-settings" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column">'
+                     '<sc-for list="{{ clRows }}" as="cr2" hint-placeholder-count="10">' + stepper_row("cr2") + '</sc-for></div>'
+                     '<div data-tour="cl-folders" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column">'
+                     '<sc-for list="{{ clFolders }}" as="cf2" hint-placeholder-count="4"><div data-tour="{{ cf2.tour }}" data-param="{{ cf2.id }}" style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line)">'
+                     '<span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 14px">{{ cf2.label }}</span>'
+                     '<span style="display: block; font-family: ' + G.MONO + '; font-size: 12px; overflow-wrap: anywhere">{{ cf2.value }}</span>'
+                     '<sc-if value="{{ lvlKeys }}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 11px; color: var(--muted)">{{ cf2.keys }}</span></sc-if></span>' + ibtn("cf2.ex", "{{ cf2.exAria }}", "{{ cf2.id }}") + '</div></sc-for></div></div>')
+             + discl("The pipeline&rsquo;s file", "dFile", "cl-file", "infoFile", '',
+                     '<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: flex-end"><span style="opacity: {{ copyO }}">'
+                     + text_button("{{ copyLabel }}", "copy", tour="cl-copy", extra=' aria-disabled="{{ copyDis }}"') + '</span></div>'
+                     '<pre tabindex="0" style="margin: 0; max-height: 320px; overflow: auto; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; '
+                     'font-family: ' + G.MONO + '; font-size: 12px; line-height: 1.6">{{ clJson }}</pre></div>')
+             + '</div></sc-if>'
+             # the evaluation's settings: PROPOSED (shown, marked, never enabled, as the kit does with a proposed tool)
+             + discl("Evaluation", "dEv", "pl-eval", "infoEval", nums("evNums", "en"),
+                     '<div data-tour="ev-groups" data-display="The evaluation&rsquo;s settings: proposed, read only" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px 40px; align-items: start"><sc-for list="{{ evGroups }}" as="eg" hint-placeholder-count="5">'
+                     '<div role="group" aria-label="{{ eg.label }}" style="min-width: 0; display: flex; flex-direction: column"><p style="margin: 0 0 2px; font-size: 12px; color: var(--muted)">{{ eg.label }}</p>'
+                     '<sc-for list="{{ eg.rows }}" as="er" hint-placeholder-count="4"><div data-evkey="{{ er.key }}" style="display: flex; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid var(--line)">'
+                     '<span style="flex: 1 1 auto; min-width: 0"><span style="display: flex; align-items: center; gap: 2px; font-size: 14px">{{ er.label }}<span ref="{{ er.mount }}" style="flex: none; display: inline-flex"></span></span>'
+                     '<sc-if value="{{ er.keyOn }}" hint-placeholder-val="{{ false }}"><code style="display: block; font-family: ' + G.MONO + '; font-size: 11px; color: var(--muted)">{{ er.key }}</code></sc-if></span>'
+                     '<span role="textbox" aria-disabled="true" aria-readonly="true" aria-label="{{ er.label }}" style="flex: 0 1 auto; padding: 3px 10px; border: 1px dashed var(--line); border-radius: 10px; font-family: ' + G.MONO + '; font-size: 12px; overflow-wrap: anywhere">{{ er.value }}</span>'
+                     '<span style="flex: 0 0 auto; max-width: 110px; font-size: 12px; color: var(--muted)">{{ er.unit }}</span></div></sc-for></div></sc-for></div>', proposed)
+             + '</section>')
     job = ('<section data-tour="job" style="order: {{ oJob }}; display: {{ dJob }}; flex-direction: column; gap: 10px; padding: 8px 0 20px; border-bottom: 1px solid var(--line)">'
-           '<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">{{ jobTitle }}</h1>'
-           '<p style="margin: 0; font-size: 15px">{{ jobText }}</p>'
-           '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px"><sc-for list="{{ jobEx }}" as="je" hint-placeholder-count="3">'
-           '<span data-param="{{ je.id }}" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted)">{{ je.label }}'
-           + ibtn("je.ex", "{{ je.aria }}", "{{ je.id }}") + '</span></sc-for></div>'
-           + G.t("It runs by the route you choose in the Run step: this computer or the HPC.", 13, "muted")
+           + stephead("{{ jobTitle }}", "infoSim")
+           + '<div data-tour="sim-nums" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px"><sc-for list="{{ simNums }}" as="sn" hint-placeholder-count="4"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted)">{{ sn.l }}'
+           '<span style="font-family: ' + G.MONO + '; font-size: 14px; color: var(--ink)">{{ sn.v }}</span><sc-if value="{{ sn.exOn }}" hint-placeholder-val="{{ false }}"><span data-param="{{ sn.id }}" style="display: inline-flex">' + ibtn("sn.ex", "{{ sn.aria }}", "{{ sn.id }}") + '</span></sc-if></span></sc-for></div>'
            # the folder of the simulations is named here (D-232: no Load step)
            + '<sc-if value="{{ simFileOn }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px">'
            + srclist("srcSims", "Simulations", "sfold", exid="data_folder_simulations")
-           + '<p data-tour="same-sims" style="margin: -4px 0 0; font-size: 13px">{{ sameLine }}</p></div></sc-if></section>')
+           + '</div></sc-if></section>')
     # D-238 (V9): the windows of the Model, Inference and Posterior steps are gone from the front page (the raster with its
     # controls, the run row and its progress, the result, the windows, the expert and author panels): see the report of D-238
     topbar = ('<div aria-hidden="true" style="height: 2px; opacity: {{ topO }}; transition: opacity .5s ease">'
@@ -3453,7 +3539,7 @@ def interactive(pal):
                '<div style="display: flex; flex-direction: column; gap: 4px">' + glabel("Contents", "export.sets[].contents") + chips("setEd.contents", "ec2", "Contents of the set") + '</div>'
                '<div style="display: flex; flex-direction: column; gap: 4px"><sc-for list="{{ setEd.formats }}" as="fm" hint-placeholder-count="3">'
                '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><span style="flex: 0 0 64px; font-size: 13px; font-weight: 600">{{ fm.label }}</span>'
-               + seg("fm.opts", "fo", "Format") + '<span data-key="{{ fm.key }}" style="font-size: 11px; color: var(--muted)"><code style="font-family: ' + G.MONO + '">{{ fm.key }}</code> &middot; proposed</span></div></sc-for></div>'
+               + seg("fm.opts", "fo", "Format") + keytag("{{ fm.key }}") + '</div></sc-for></div>'
                '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">'
                '<button type="button" role="checkbox" data-role="set-cfg" aria-checked="{{ setEd.withCfg }}" onClick="{{ setEd.toggleCfg }}" style="min-height: 32px; padding: 0 12px; border: 1px solid var(--line); '
                'border-radius: 16px; background: {{ setEd.cfgFill }}; color: {{ setEd.cfgFg }}; cursor: pointer; font-family: ' + G.SANS + '; font-size: 12px">With the configuration</button>'
@@ -3542,7 +3628,7 @@ PAGE_DETAIL = {
              "3 conditions x 9 donors x 2 wells x 6 windows, one theta per donor drawn from its condition's distribution, recorded with the bank but withheld from training; "
              "R3 adds a range shift of the free axes, a drift and a contamination at gap severity pi = 0.3. The states of the steps are an example project's "
              "(illustrative): Processing is done when the list of the recordings' sources holds one, Simulation when the simulations' list does, Run when its "
-             "three steps are done; Results is blocked by Run until then, and Summary by Results.",
+             "model is loaded; Results is blocked by Run until then, and Summary by Results.",
     "proc": "The Processing step replaces the Recording, Regions and Preprocessing steps: the recording, its electrodes and regions, and its "
             "preprocessing are set in one layout, Processing, where the data are always shown and the results of the preprocessing and of "
             "the analysis are drawn on them. The step's settings window lists the spike detection (method, peak sign, threshold, peak isolation window), "
@@ -3565,8 +3651,9 @@ PAGE_DETAIL = {
             "their own.",
     "results": "The Results step replaces the Model, Inference and Posterior steps. Its three substeps each open a layout of their own: the "
                "network diagnostics (Diagnostics.dc.html), which need only the networks; the posteriors (Posteriors.dc.html) and the embeddings "
-               "(Embeddings.dc.html), which also need a recording processed into its smoothed trace by the Processing step. The networks are "
-               "there once the Run step's whole chain has trained them, or once a model file is chosen in this step. The inference's own "
+               "(Embeddings.dc.html), which also need a recording processed into its smoothed trace by the Processing step. Every entry opens its layout in Settings "
+               "while nothing is computed and in Results otherwise; its two links open one view. The networks are "
+               "there once the Run step's model is loaded, or once a model file is chosen in this step. The inference's own "
                "settings (the span, the draws, the run) are the Posteriors layout's.",
     "arch": "The joint model is q_omega(theta | h_psi(x)): a 1-D residual convolutional encoder h_psi and a neural spline flow q_omega trained "
             "together. The layout is read only in every layer and workflow. Where the architecture is searched and trained, its left column shows the "
@@ -3582,18 +3669,20 @@ PAGE_DETAIL = {
     "settings": "The settings menu is common to every layout: Layer, Explanations, Motion and Palette, in this order. The layer sets which panels "
                 "each step shows, how much each explanation says and which text of each tutorial step is shown. The workflows, chosen on the page, "
                 "have 3, 6, 3 and 1 steps; they are chosen in the workflows' menu of the top bar, with the layouts the page leads to. The data source switches every value the synthetic project fixes.",
-    "runlocal": "The order is fixed on both routes: smoke tests, dry runs, the whole chain. A dry run (today pipeline.py run --dry-run) prints the "
-                "plan and the refusals -- the stage table, every job and command line it would submit, the cores -- and submits or trains nothing. With "
-                "the synthetic project the whole chain is its graph: the simulated bank (20 shards), the two cohorts' banks, five searches of 60 trials "
-                "and five best fits of 5 members. Running it on this computer through the tool is proposed: today the sequencer submits to a PBS "
-                "cluster only, and the prototype simulates the progress.",
-    "runcluster": "The block uses the pipeline's configuration keys (config.py SCHEMA): paths.*, envs.*, search.trial.*, "
-                  "search.max_concurrent_trials, search.max_total_walltime_h, best_fit.*, driver.*, resources.max_cores, and for the synthetic kind "
-                  "synthetic.bank_job.ncpus. The rule is the one config.validate applies: resources.max_cores must be at least driver.ncpus plus the "
-                  "largest of search.trial.ncpus, best_fit.ncpus and the bank job's cores (for recordings: sim.ncpus and bank.verify.ncpus as well); "
-                  "with a list of searches, each search's own cap must hold its largest job and fit in max_cores less driver.ncpus. Today the three "
-                  "stages are the smoke tests (separate files), pipeline.py run --dry-run and pipeline.py submit; the single call "
-                  "python -m sbitool run <project>.json is proposed.",
+    "runlocal": "The window shows what the engine sbitool/pipeline_run.py returns: describe (the stages in the pipeline's order, each not run, running, "
+                "done or failed, with its jobs and a line of detail; the search's trials and best value; the run in progress; the model), estimate (the trials, "
+                "the epochs at most, the simulated windows, the cores and, when an earlier run on this computer recorded the time of a trial, the seconds) and "
+                "problems. Start is start(route = local, until = evaluation): the pipeline's own code in a process that survives the page; Dry run is until = dry. "
+                "With the synthetic project the stages are its graph: the simulated bank (20 shards), the two cohorts' banks, five searches of 60 trials, five "
+                "best fits of 5 members, then the evaluation. A stop lets the jobs that run come to their end; a new start goes on from there. In this prototype "
+                "the progress is simulated. The Evaluation's settings are proposed: they are the keys of the pipeline's file <dataset>_rec_eval.json, written by hand today.",
+    "runcluster": "Write the job is job_folder: the pipeline's configuration, the evaluation's configuration and COMMANDS.txt, whose commands are run on the "
+                  "cluster by hand (a dry run, the run, the evaluation, the export of the model file); the tool connects to nothing. Load results is load: the "
+                  "folder copied back is checked and its model becomes the project's. The settings are the pipeline's own configuration keys (config.py SCHEMA): paths.*, envs.*, search.trial.*, "
+                  "search.max_concurrent_trials, search.max_total_walltime_h, best_fit.*, driver.*, resources.max_cores. The rule is the one config.validate applies: "
+                  "resources.max_cores must be at least driver.ncpus plus the largest of search.trial.ncpus, best_fit.ncpus and the bank job's cores (for "
+                  "recordings: sim.ncpus and bank.verify.ncpus as well); with a list of searches, each search's own cap must hold its largest job and fit in "
+                  "max_cores less driver.ncpus.",
     "layouts": "A layout is kept per step of the workflow; an element added by a click goes last; dragging a card onto another places it before "
                "it. Changing the layer resets every layout to the preset of that layer.",
 }
