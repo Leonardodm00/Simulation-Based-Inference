@@ -1308,8 +1308,9 @@ def problems(project, subject, params=None):
         rec = R.read_record(project, LAYOUT_ID, subject, step)
         return None if rec is None else rec["summary"]
 
-    def advise(name, line, what, key=None, severity="advise", values=None):
-        out.append(problem(name, line, what, key=key, severity=severity, values=values))
+    def advise(name, line, what, key=None, severity="advise", values=None, step=None):
+        out.append(problem(name, line, what, key=key, severity=severity, values=values,
+                           step=step))
 
     if node is None:
         if b.manifest.get("extraction") is None:
@@ -1331,14 +1332,15 @@ def problems(project, subject, params=None):
         if line is not None:
             advise(NAME_NO_LOCAL, line, "It compares the model with simulations held out from its "
                    "training: Network diagnostics loads or computes them, and its Expected "
-                   "coverage gives their credibility levels. The other steps do not need them.")
+                   "coverage gives their credibility levels. The other steps do not need them.",
+                   step="local")
         return out
     try:
         _group_calls(b, cfg)
     except PosteriorsRefused as exc:
         out.append(exc.as_problem())
     for line in _member_reasons(project, node, cfg):
-        advise(_step("node").name, line, "Run that step first.", severity="refuse")
+        advise(_step("node").name, line, "Run that step first.", severity="refuse", step="node")
     s = summary("sample")
     if s is not None:
         if not s["mixed"]:
