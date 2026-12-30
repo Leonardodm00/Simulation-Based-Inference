@@ -37,6 +37,7 @@ for L in guided standard expert author; do flock /tmp/heavy.lock node render.js 
   others that were in; at least two stay. Nothing is computed until the rates run again. The other nine parameters are set in Settings only.
 - An empty `dynamics.electrodes` reads "every active electrode" (`empty`). Activity has the time navigator only where no other panel shown
   has it (`nav: 'alone'`: the preset `rates`); the card Playback stands only beside its panel (`cards[].panel`).
+- While "To the recording's end" is on, "Span end" does not apply (`params[].off`): its row, and Computed with, say "the recording's end".
 - No parameter, key or default changed.
 
 ## Drawing apart from data (SPEC, blocks 98 to 102, section 0: C1, C2, C6)
