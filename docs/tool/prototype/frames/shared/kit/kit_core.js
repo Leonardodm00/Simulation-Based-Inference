@@ -456,8 +456,10 @@ componentDidMount() { var self = this;
   this._onResize = function () { self._measure(); if (self._st().tour) self._ringUpdate(); };
   if (typeof addEventListener === 'function') addEventListener('resize', this._onResize);
   this._onScroll = function () { if (self._st().tour) self._ringUpdate(); }; if (typeof addEventListener === 'function') addEventListener('scroll', this._onScroll, true);
+  // what a tour points at may still be sliding in when the step opens (the board's rows): the highlight is placed again as each movement ends (README (22))
+  if (typeof addEventListener === 'function') ['animationend', 'transitionend'].forEach(function (t) { addEventListener(t, self._onScroll, true); });
   this._measure(); this._drawAll(); }
-componentWillUnmount() { if (this._hs()) this._hostLateFlush(); if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
+componentWillUnmount() { if (this._hs()) this._hostLateFlush(); if (typeof removeEventListener === 'function') { removeEventListener('resize', this._onResize); removeEventListener('scroll', this._onScroll, true); ['animationend', 'transitionend'].forEach(function (t) { removeEventListener(t, this._onScroll, true); }, this); } var H = this._host(); if (this._tm) H.timer.clear(this._tm); if (this._rafId) H.caf(this._rafId); }
 componentDidUpdate() { this._measure(); this._drawAll(); this._loop(); this._ringUpdate(); if (this._hs()) { this._hostChanged(); this._adoptWaiting(); } }
 _measure() { var el = this._centre; if (!el || !el.getBoundingClientRect) return; var r = el.getBoundingClientRect(), s = this._st(), w = Math.round(r.width), h = Math.round(r.height);
   if (w > 0 && h > 0 && (w !== s.cw || h !== s.ch)) this.setState({ cw: w, ch: h }); }
@@ -759,7 +761,7 @@ renderVals() {
     zoneW: Math.round(lay.zone.w), zoneH: Math.round(lay.zone.h), panels: panels, splits: splits, noPanels: !panels.length, openArrange: function () { self.setState({ page: 'arrange' }); },
     rmOn: this._rmOn() && !inSet, rmFolded: this._rmFolded() && !inSet, rmW: rmW, rmMin: G.rmMin, rmMax: G.rmMax, rmAria: L.name + ' menu', rmhCls: 'kt-rmh' + (s.dragKey === 'rmw' ? ' kt-drag' : ''), rmh: this._rmHandlers(),
     rmFold: function () { self.setState({ rmFold: true }); }, rmUnfold: function () { self.setState({ rmFold: false, page: null }); },
-    runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards.filter(function (q, i) { return self._cardOn(L.cards[i]); }), viewCardH: 'auto',
+    runCardH: cardH.run ? cardH.run + 'px' : 'auto', cs0: this._cardSplit('run', 'Height of the Run card'), lcards: lcards.filter(function (q, i) { return self._cardOn(L.cards[i]); }).map(function (q) { return self._cardSeen(q); }), viewCardH: 'auto',
     routes: routes, runDis: runDis, againDis: !!run || !this._steps().length, runAllAgain: function () { self._runAllAgain(); },
  runTitle: runTitle, cancelOn: !!(run && !run.host && (run.adopted ? run.canCancel : run.async || this._asyncOn)), cancelLineOn: !!this._cancelLine(), cancelLine: this._cancelLine(), runCancel: function () { self._runCancel(); }, runLabel: 'Run', runGo: function () { self._runGo(); }, stepsLabel: list.length ? list.length + ' of ' + this._steps().length + ' to run' : nDone === this._steps().length ? 'all ' + nDone + ' done' : 'nothing to run',
     rpOn: !!s.rp && !VW, rpToggle: function () { self.setState({ rp: !s.rp, pop: null, rmFold: false }); }, progOn: !!run, progPct: progPct, progLabel: run ? 'Computing' : '',
@@ -1157,10 +1159,10 @@ _figLegend(ctx, legend, field, w, S) { var D = this._lib().D, C = S.C, row = 19,
 // below is used only by a layout with `views`: {stages: [{id, name, steps, intro, check, next, guide}]}; without it `_vw()` is null
 // and the page is the one it was.
 _vw() { var V = this._L().views; return V && V.stages && V.stages.length ? V : null; }
-// the view shown: the user's, the host's or the generator's; at opening Results when a step has a result, else Settings. That is
+// the view shown: the user's, the host's or the generator's; at opening the one a link asks for (`#settings`, `#results`: README (24)); else Results when a step has a result, else Settings. That is
 // settled once: a run that ends, or a result that arrives, never changes the view
 _phase() { if (!this._vw()) return null; var self = this, s = this._st().phase, p = this.props.phase; if (s === 'settings' || s === 'results') return s; if (p === 'settings' || p === 'results') return p;
-  if (!this._phase0) { this._phase0 = 'settings'; if (this._steps().some(function (q) { return self._has(q.id); })) this._phase0 = 'results'; } return this._phase0; }
+  if (!this._phase0) { p = /^#(settings|results)$/.exec((typeof location !== 'undefined' && location && location.hash) || ''); if (p) return this._phase0 = p[1]; this._phase0 = 'settings'; if (this._steps().some(function (q) { return self._has(q.id); })) this._phase0 = 'results'; } return this._phase0; }
 // kit.setPhase(p, {stage, param, preset}): in Settings to a stage or a parameter's row, which takes the focus
 kitSetPhase(p, o) { var self = this, sel; if (!this._vw() || (p !== 'settings' && p !== 'results')) return; o = o || {};
   if (p === 'results' || this._phase() === 'results') this._lookAt(p === 'results' && o.preset && this._presetObj(o.preset) ? o.preset : this._curPreset());
@@ -1393,7 +1395,12 @@ _bdFit(g, gi, sid, need, quiet) { var L = this._bdView(gi), n = g.steps.length, 
 // a card that belongs to a panel (`panel`: its id, or a list) stands only while one of them is placed (README (19))
 _cardOn(c) { if (!c.panel) return true; var on = this._layout().panels.map(function (q) { return q.id; }); return [].concat(c.panel).some(function (id) { return on.indexOf(id) >= 0; }); }
 _bdCard(sid) { var st = this._step(sid), id = st.card || st.shows, c = id ? (this._lcards || []).filter(function (x) { return x.tour === 'card-' + id; })[0] || null : null; if (!c || st.card || !this._running()) return c;
-  return Object.assign({}, c, { rows: c.rows.filter(function (r) { return !r.isBtns; }).map(function (r) { return r.isText ? r : Object.assign({}, r, { isPick: false, isChoice: false, isText: true, text: r.isPick ? r.pk.label : r.opts.filter(function (o) { return o.on === 'true'; }).map(function (o) { return o.label; }).join() }); }) }); }   // while a run is on, its settings are read, not changed
+  return Object.assign({}, c, { rows: this._readRows(c.rows) }); }   // while a run is on, its settings are read, not changed
+// a card's rows to read: the values as text, without buttons; a view choice of a panel (`more`) stays one
+_readRows(rows) { return rows.filter(function (r) { return !r.isBtns; }).map(function (r) { return r.isText || /^cardmore-/.test(r.tour) ? r : Object.assign({}, r, { isPick: false, isChoice: false, isText: true, text: r.isPick ? r.pk.label : r.opts.filter(function (o) { return o.on === 'true'; }).map(function (o) { return o.label; }).join() }); }); }
+// a card that a step holds (`step.card`, `step.shows`) is set in Settings: in Results it is read, and leads there (README (23))
+_cardSeen(c) { var self = this, id = c.tour.slice(5), st = this._phase() === 'results' ? this._steps().filter(function (q) { return q.card === id || q.shows === id; })[0] : null, t = 'change-card-' + id; if (!st) return c;
+  return Object.assign({}, c, { rows: this._readRows(c.rows).concat([{ tour: 'card-change-' + id, name: '', hasName: false, isPick: false, hasPick: false, pk: this._noPick(), isChoice: false, opts: [], isText: false, text: '', isBtns: true, btns: [{ tour: t, label: 'Change in Settings', dis: false, title: 'Change in Settings: ' + st.name, cls: 'kt-lnk', run: function () { self._bdOpen(st.id); self.kitSetPhase('settings', { focus: false }); self._refocus('#kt-row-' + st.id); } }] }]) }); }
 _bdAct(g) { var c = this._stageCard(g), v = c ? (this._lcards || []).filter(function (x) { return x.tour === 'card-' + c.id; })[0] : null, B = v ? v.rows.reduce(function (a, q) { return a.concat(q.btns); }, []) : []; return B.filter(function (b) { return !b.dis; })[0] || B[0] || null; }
 // what the board adds to the values of a stage
 _bdStage(g, gi, S, probs) { var self = this, V = this._vw().stages, run = this._running(), s = this._st(), B = this._bd(), hpc = this._sRoute(g) === 'hpc', next = this._bdNextDo(), mine = this._stageProbs(g, probs), P = this._stagePlan(g), before = !this._stageNeeds(g), act = this._bdAct(g), here = S.progOn, some = g.steps.some(function (x) { return self._has(x); }), stale = g.steps.some(function (x) { return self._has(x) && self._stale(x); }), failed = g.steps.some(function (x) { return (s.runFail || {})[x]; }),
