@@ -641,10 +641,9 @@ def test_t100g_browser():
     q = s["looked"]                             # the NPE's results were looked at, the encoder's checks not run
     assert q["times"] == [clock(q["ran"], g) for g in stages[:2]] + [None] and q["timesBefore"][0] == q["times"][0], q
     assert q["before"] == q["back"] == ["Run encoder"], q
-    # G3b's finding, the HOST's: what was looked at (`opened`) is told to the host in `view`, which keeps it in this tab's memory
-    # (kit_host.js newStore), so a reload of the browser loses it and "Open the results" is the main button again. Wanted, once
-    # the host keeps it: ["Run encoder"], as after the front page
-    assert q["reloaded"] == ["Open the results"], q
+    # what was looked at (`opened`) outlives a reload of the browser since block G0b (the host keeps it in the session's
+    # storage by project folder): the main button is not "Open the results" again
+    assert q["reloaded"] == ["Run encoder"], q
     assert set(s["ran"]) == set(STEPS[:-1])
     for k in STEPS[:-1]:
         rec = R.read(prj, "diagnostics", None, k)
