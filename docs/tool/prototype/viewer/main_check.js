@@ -169,10 +169,10 @@ function checkEntries(v, info, tag) {
     need(info.texts.includes('Open {{ V.name }}'.replace('{{ V.name }}', name)) && info.texts.filter((x) => x === 'Results').length >= 1 && typeof q.info === 'function' && typeof q.setMark === 'function', tag + ': V5.1: ' + name + ': its button names it; its mark and its information'); }); }
 // Point 4: no paragraph stands written in a step's window: outside the panels, the dialogs and the drawing's own texts, no text of the
 // windows (Explanations off) is a sentence -- more than eight words, or a full stop after a word. A stage's detail and a Problem
-// are the engine's own lines
+// are the engine's own lines; a refusal of a label and the notice of a destination outside the project appear only when they apply
 const MAIN0 = TOK.findIndex((q) => q.tag === 'main'), SENT = new Set();
 function checkWords(v, info, tag) { if (!v.projOn || v.xpOn) return; const own = new Set(['This computer: ' + v.pl.est].concat(v.clFolders.map((q) => q.value), v.rangeRows.reduce((a, q) => a.concat([q.value, q.note]), []), (v.pl.lanes || []).reduce((a, l) => a.concat(l.rows.map((q) => q.detail)), []))), sc = render(TOK.slice(MAIN0), v).texts;
-  sc.forEach((x) => { if (own.has(x) || x === v.clJson.trim() || x === v.partsShort || x === v.shortcut || /^[/<~]/.test(x) || v.partItems.some((q) => q.sub === x) || x === v.fxLine.trim()) return; if (x.split(/\s+/).length > 8 || /[a-z]{2}\.(\s|$)/.test(x)) SENT.add(tag + ': ' + x.slice(0, 90)); }); }
+  sc.forEach((x) => { if (own.has(x) || v.srcRecs.rows.concat(v.srcSims.rows).some((q) => q.err === x) || /^Writes outside the project/.test(x) || x === v.clJson.trim() || x === v.partsShort || x === v.shortcut || /^[/<~]/.test(x) || v.partItems.some((q) => q.sub === x) || x === v.fxLine.trim()) return; if (x.split(/\s+/).length > 8 || /[a-z]{2}\.(\s|$)/.test(x)) SENT.add(tag + ': ' + x.slice(0, 90)); }); }
 const LINKS = { inspect: 0, prep: 0 }, MARKS = new Set();
 const NB = ['Network diagnostics', 'Posteriors', 'Embeddings'], NBSEEN = new Set();   // D-238 (V9.3): the results' three layouts
 
