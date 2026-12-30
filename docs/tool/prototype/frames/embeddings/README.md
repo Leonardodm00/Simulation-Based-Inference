@@ -40,7 +40,7 @@ The data are ILLUSTRATIVE: made by the seeded script `emb_data.py` (no simulator
   `dropped` (the centres of those discarded) and `excluded` (the electrodes left out). The data file holds them, and `subregion` per window,
   under these names (`meta.recs`).
 - The card "Map", which stands beside every preset, opens with the row "Windows: 3 of 4 subregions, 1 electrode left out"; the row is not
-  there when nothing is set aside. Which subregion was discarded stands in the information of Path in time.
+  there when nothing is set aside. Which subregion was discarded stands in the information of Map and of Path in time.
 - Both are set in Processing: there is no control here, and no link, because the kit has no 'Change in Processing'.
 - "Subregion" of the path: where the one chosen is not in the recording shown, the first that is left stands in for it, in the list too.
 - `culture_01` is whole; `culture_02` has its first subregion discarded and one electrode left out.
