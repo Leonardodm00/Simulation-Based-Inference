@@ -921,7 +921,7 @@ The layouts' interface is unchanged. The connector that ran from a stage's butto
 
 `kit_check.views` asserts all of it. The demo: `KitDemoStages1`, `3`, `4`, `KitDemoViews` (two stages).
 
-## Added 2026-12-30 (28): what the application's page asked for (SPEC block 107e, items 31 to 36)
+## Added 2026-12-30 (28): what the application's page asked for (SPEC block 107e, items 31 to 37)
 
 - **31. A key under a key that holds a value** (`a.b` = "300-3000" beside `a.b.order` = 4): `_configText` no longer throws. The rest of the longer path is one dotted key beside the value
   (`"b": "300-3000", "b.order": 4`), whatever the order of the parameters. Keys that do not clash are written as before.
@@ -936,8 +936,11 @@ The layouts' interface is unchanged. The connector that ran from a stage's butto
   With neither, or with a `step` the layout does not have, it is every stage's, as before. The engine's Problem carries the field and the host passes it on (`kitProblem`).
 - **36. A refused value does not stay in its row.** Refused by the host (H2) or by the kit's own check of kind and range, a typed value leaves the field: the row shows the value in force, with the refusal's line, which names the value
   refused. The line goes at the next change of that row, however it is made, accepted or not, and when the row's step is closed.
+- **37. A refusal's tag** says what it prevents on the route in force: "prevents the run" on this computer, "cannot be written" on the cluster; the count beside "Problems n" likewise. For a page that is not a layout, `kitProblems(el, problems,
+  {route: 'local'})` and `kitProblemsHead(problems, 'local')`; without a route they read as before.
+- **Tools** (X1): at most three in a panel's head and, with two views, at most three under its picture (those with `sets`); the check counted the two together.
 - **`params[].per: 'subject'`** (optional): the value belongs to the recording. Without a host the kit keeps one for each recording and changes it with the chooser; with a host the host does, and puts it in. The configuration's text
   writes the key as a mapping, `{recording: list}`, as the project's file holds it; with a host it knows only the recording shown.
 - **`probe.regions(S)[].note`** (optional): a word in the list of Regions in place of the number of electrodes ("discarded").
 
-`kit_check.all` asserts 31, `kit_check.host` 32 to 34 and 36, `kit_check.views` 35 (`kit_check.host` for a layout with one view); Processing's check the last two.
+`kit_check.all` asserts 31, `kit_check.host` 32 to 34 and 36, `kit_check.views` 35 and 37 (`kit_check.host` for a layout with one view); Processing's check the last two.
