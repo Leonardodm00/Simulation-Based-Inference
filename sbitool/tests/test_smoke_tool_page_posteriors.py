@@ -720,7 +720,8 @@ def test_t101l_first():
 
 # ------------------------------------------------------------------ T101g
 # the refusals that Chrome writes in its console: the kept parts of a node, asked while its recording's draws are stale
-EXPECTED = [{"status": 400, "path": "/api/call/posteriors/parts$", "why": "asked while what the parts rest on is stale"}]
+EXPECTED = [{"status": 400, "path": "/api/call/posteriors/parts$", "why": "asked while what the parts rest on is stale"},
+            {"status": 400, "path": "/api/call/config/set_value$", "why": "the later span's start, refused (T101n); counted in T101g"}]
 
 
 def test_t101g_browser():
@@ -859,6 +860,7 @@ def test_t101g_browser():
     # a write of the tool that the server refuses is said in Results, until closed (whether it should be refused: T101n)
     q = s["later"]
     assert q["notice"] is None or ("is not after the start" in q["notice"] and q["closed"]), q
+    assert sum(m["type"] == "error" and m["url"].endswith("/config/set_value") for m in obs["console"]) == (q["notice"] is not None), "another write was refused"
     x = s["picture"]
     assert {q["id"] for q in x["panels"]} >= {"subs", "strip", "misspec", "windows"} and x["missing"] == [] and set(x["sent"]) == {"misspec", "windows", "pairs", "cond"}, x
     assert all(v["w"] == 1920 and v["bytes"] > 5000 for v in x["sent"].values()), x["sent"]
