@@ -1,5 +1,5 @@
 // The kit's n-dimensional view (contract GD10): points and paths in a reduced space shown in 1, 2 or 3 dimensions on a
-// 2-D canvas (no WebGL). One component for every layout: PCA, the contrast plane, t-SNE, the dynamics' space, and the
+// 2-D canvas (no WebGL). One component for every layout: PCA, the contrast plane, t-SNE, and the
 // fields drawn over them (the witness, the null-referenced map, a density).
 //   1D: the distribution along the chosen axis: the points as a strip, each group as its density, the simulated
 //       density and the field's profile (the field averaged over the other shown axis); zoom and pan along it.
