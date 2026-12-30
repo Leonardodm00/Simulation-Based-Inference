@@ -3,162 +3,245 @@
  "data": "The open project's own recordings and model.",
  "tours": [
   {
-   "id": "read",
-   "title": "Reading the posteriors",
+   "id": "first",
+   "title": "From the windows to the node",
    "minutes": 4,
-   "about": "run, read the check first, choose the node, then the marginals and the windows",
+   "about": "check the regions and the windows, evaluate them, then ask for the posterior of a node",
    "steps": [
     {
-     "target": "card-run",
-     "title": "The Run card",
-     "text": "Everything this layout computes starts here: where it runs, Run, the progress and any problem."
+     "target": "view-switch",
+     "title": "Two views",
+     "text": "Settings is where every parameter is chosen and a run is started. Results is for looking. Nothing switches by itself.",
+     "open": {
+      "phase": "settings"
+     }
     },
     {
-     "target": "run-go",
-     "title": "Run",
-     "text": "Run performs the checked steps on this computer: those of the recording (its windows, their draws, the check, the summaries, the local calibration), then those of the node (its best vector, its draws, their structure, the conditionals).",
-     "action": "runLocal",
-     "expect": "ran"
+     "target": "stage-head-win",
+     "title": "Four stages",
+     "text": "First the windows, then what each says, then a group of them together. The predictive check is not available yet.",
+     "open": {
+      "phase": "settings"
+     }
+    },
+    {
+     "target": "stage-foot-win",
+     "title": "Cut the windows",
+     "text": "The filled button is always the next thing to do. This one runs no network.",
+     "open": {
+      "phase": "settings"
+     },
+     "action": "runWin",
+     "expect": "win"
+    },
+    {
+     "target": "panel-subs",
+     "title": "Check the subregions",
+     "text": "The outline of an electrode says whether its subregion is fed to the networks. One was discarded in Processing.",
+     "open": {
+      "phase": "results",
+      "preset": "regions"
+     }
+    },
+    {
+     "target": "panel-strip",
+     "title": "Check the windows",
+     "text": "The bands are the windows that will be used, between the two limits of the span.",
+     "open": {
+      "phase": "results",
+      "preset": "regions"
+     }
+    },
+    {
+     "target": "change-settings-eval",
+     "title": "Go on",
+     "text": "When they are right, go on to the evaluation.",
+     "open": {
+      "phase": "results",
+      "preset": "regions"
+     }
+    },
+    {
+     "target": "stage-foot-eval",
+     "title": "Evaluate",
+     "text": "It checks the windows, then draws the posterior of each.",
+     "open": {
+      "phase": "settings"
+     },
+     "action": "runEval",
+     "expect": "eval"
     },
     {
      "target": "panel-misspec",
      "title": "The check comes first",
-     "text": "The bars are the gate's statistic on simulated windows; the dots under them are this recording's windows. Read it before any posterior."
-    },
-    {
-     "target": "info-misspec",
-     "title": "What it says",
-     "text": "The i opens the reading of this result, what the check is, how to read it, and its sources.",
-     "action": "infoMisspec"
-    },
-    {
-     "target": "card-node",
-     "title": "The node",
-     "text": "The posterior is asked of a group of windows: one window, a region, the well, or a level of your own. All its windows are taken together, as recordings of one parameter set.",
-     "action": "closePop"
-    },
-    {
-     "target": "panel-marginals",
-     "title": "The marginals",
-     "text": "The posterior of the node: each row is one parameter over its prior range, ordered by contraction. Click rows to select parameters."
-    },
-    {
-     "target": "panel-marginals",
-     "title": "The mixture, for comparison",
-     "text": "The view options also show the mixture over the windows: where the windows put their mass one by one. It does not narrow as windows are added.",
-     "action": "mixture"
+     "text": "The bars are the statistic of simulated windows, the dots under them this recording's windows. Read it before any posterior.",
+     "open": {
+      "phase": "results",
+      "preset": "evaluation"
+     }
     },
     {
      "target": "panel-windows",
      "title": "The windows along the recording",
-     "text": "Each window's median and interval for one parameter; the navigator under it chooses the time shown. A selected window can become the node with the button on the card Node.",
+     "text": "Each window's median and interval for one parameter. Click a window to see it alone.",
+     "open": {
+      "phase": "results",
+      "preset": "evaluation"
+     },
      "action": "selectWin",
      "expect": "selWin"
     },
     {
-     "target": "panel-window1",
-     "title": "One window",
-     "text": "The selected window: its IFR as the networks read it, its posterior and, in its status, its gate p.",
-     "action": "nodeAgain"
+     "target": "stage-foot-node",
+     "title": "The node",
+     "text": "A node is a group of windows taken as recordings of one parameter set. It starts as the whole well.",
+     "open": {
+      "phase": "settings"
+     },
+     "action": "runNode",
+     "expect": "node"
+    },
+    {
+     "target": "panel-corr",
+     "title": "Its structure",
+     "text": "Which parameters move together in the posterior of the node.",
+     "open": {
+      "phase": "results",
+      "preset": "structure",
+      "layer": "guided"
+     }
+    },
+    {
+     "target": "row-node",
+     "title": "Another node",
+     "text": "This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.",
+     "open": {
+      "phase": "settings",
+      "param": "node_exclude_flagged"
+     }
+    }
+   ]
+  },
+  {
+   "id": "regions",
+   "title": "Leave a subregion out",
+   "minutes": 2,
+   "about": "choose what the posterior is drawn from",
+   "steps": [
+    {
+     "target": "stage-foot-win",
+     "title": "The windows first",
+     "text": "There is something to choose from once the windows are cut.",
+     "open": {
+      "phase": "settings"
+     },
+     "action": "runWin",
+     "expect": "win"
+    },
+    {
+     "target": "panel-subs",
+     "title": "Choose a subregion",
+     "text": "Click one of its electrodes, or its strip beside.",
+     "open": {
+      "phase": "results",
+      "preset": "regions"
+     },
+     "action": "pickRegion",
+     "expect": "region"
+    },
+    {
+     "target": "tool-subs-leave-out",
+     "title": "Leave it out",
+     "text": "Only the posterior changes. Processing and Embeddings keep the subregion.",
+     "open": {
+      "phase": "results",
+      "preset": "regions"
+     }
+    },
+    {
+     "target": "tool-strip-span",
+     "title": "Choose the time",
+     "text": "Move the navigator to a stretch, then make it the span.",
+     "open": {
+      "phase": "results",
+      "preset": "regions"
+     }
+    },
+    {
+     "target": "par-left_out_here",
+     "title": "Where it is written",
+     "text": "The subregions left out are a setting of this recording. The windows have to be cut again to use it.",
+     "open": {
+      "phase": "settings",
+      "param": "left_out_here"
+     }
     }
    ]
   },
   {
    "id": "run",
-   "title": "The run, its parameters and the HPC",
-   "minutes": 4,
-   "about": "choose the steps, ask how long one takes, set their parameters, prepare the job for the HPC",
+   "title": "The settings and the cluster",
+   "minutes": 3,
+   "about": "change a setting, ask how long a step takes, prepare the job for the cluster",
    "steps": [
     {
-     "target": "run-open",
-     "title": "What the run performs",
-     "text": "The Run panel lists the steps; choose those to perform. A step that another needs is checked with it.",
-     "action": "runPanel"
-    },
-    {
-     "target": "run-steps",
-     "title": "The checklist",
-     "text": "Three groups: the steps of the recording, those of the node chosen on its card, and the checks. The posterior predictive check is not available yet: it needs the simulator of recordings.",
+     "target": "par-n_post",
+     "title": "One setting",
+     "text": "A step opens on its settings. Type a value, press minus or plus, or take a suggested one. The i explains it.",
      "open": {
-      "rp": true
+      "phase": "settings",
+      "param": "n_post"
      }
     },
     {
-     "target": "step-line-sample",
+     "target": "stage-steps-node",
      "title": "How long it takes",
-     "text": "The steps that evaluate the node's density can be timed first: Estimate gives the time on this computer. Nothing is started by it.",
+     "text": "The list of steps offers an estimate for those that evaluate the density of the node. Nothing is started by it.",
      "open": {
-      "rp": true
+      "phase": "settings"
      }
     },
     {
-     "target": "route-hpc",
-     "title": "The HPC",
-     "text": "Choose the HPC: the panel shows the job to copy, and Load results for when it is done.",
-     "action": "hpc",
-     "expect": "hpc"
-    },
-    {
-     "target": "route-local",
-     "title": "Back to this computer",
-     "text": "Choose this computer again.",
-     "action": "local",
-     "expect": "local"
+     "target": "stage-foot-node",
+     "title": "The cluster",
+     "text": "With the cluster chosen, the button writes the job; its results are loaded when it is done.",
+     "open": {
+      "phase": "settings",
+      "route": "hpc"
+     }
     },
     {
      "target": "params-cond",
-     "title": "A step's parameters",
-     "text": "Each panel's sliders button shows the parameters of its computation, with their defaults and their configuration keys.",
+     "title": "Computed with",
+     "text": "In Results this button lists the values a picture was computed with. Each leads back to its setting.",
      "open": {
-      "layer": "standard",
+      "phase": "results",
       "preset": "conditional",
-      "rp": false
-     },
-     "action": "paramsCond"
+      "layer": "standard",
+      "route": "local"
+     }
     },
     {
      "target": "rail-config",
      "title": "The configuration",
-     "text": "The Configuration page shows the inference section of the project file as it stands.",
-     "action": "config"
-    },
-    {
-     "target": "rail-config",
-     "title": "Close the page",
-     "text": "Close it again.",
-     "action": "closePage"
+     "text": "Every setting is written to the inference section of the project file, shown here as it stands."
     }
    ]
   },
   {
    "id": "structure",
    "title": "Structure and conditionals of the node",
-   "minutes": 5,
+   "minutes": 4,
    "about": "pairs, correlations, stiff and sloppy directions, conditional distributions, the ensemble",
    "steps": [
-    {
-     "target": "settings-open",
-     "title": "Standard",
-     "text": "The standard layer shows every main panel.",
-     "action": "standard",
-     "expect": "standard"
-    },
-    {
-     "target": "preset-structure",
-     "title": "The structure",
-     "text": "Pairs, the correlation matrix and the stiff and sloppy directions.",
-     "open": {
-      "layer": "standard"
-     },
-     "action": "structure"
-    },
     {
      "target": "panel-pairs",
      "title": "Pairs",
      "text": "Choose the parameters with the list button in its head: all, none, the most correlated n, or one by one. Click a cell to enlarge it.",
      "open": {
-      "layer": "standard",
-      "preset": "structure"
+      "phase": "results",
+      "preset": "structure",
+      "layer": "standard"
      }
     },
     {
@@ -166,33 +249,29 @@
      "title": "Stiff and sloppy",
      "text": "Which combinations of parameters the data fix and which they leave free.",
      "open": {
-      "layer": "standard",
-      "preset": "structure"
+      "phase": "results",
+      "preset": "structure",
+      "layer": "standard"
      }
     },
     {
-     "target": "preset-conditional",
-     "title": "The conditionals",
-     "text": "The conditional distributions and correlations: what remains when the other parameters are fixed at one parameter set.",
+     "target": "panel-marginals",
+     "title": "The marginals",
+     "text": "The posterior of the node, one row for each parameter. The view options also show the mixture over its windows, which does not narrow as windows are added.",
      "open": {
+      "phase": "results",
+      "preset": "verdict",
       "layer": "standard"
-     },
-     "action": "conditional"
-    },
-    {
-     "target": "run-go",
-     "title": "Run the conditionals",
-     "text": "Run computes them if they are not yet done.",
-     "action": "runLocal",
-     "expect": "cond"
+     }
     },
     {
      "target": "panel-cond",
      "title": "Conditional distributions",
-     "text": "On the diagonal the conditional over the marginal: the narrowing shows compensation. A cell left empty is narrower than the grid can show.",
+     "text": "What remains when the other parameters are fixed at one draw. A cell left empty is narrower than the grid can show.",
      "open": {
-      "layer": "standard",
-      "preset": "conditional"
+      "phase": "results",
+      "preset": "conditional",
+      "layer": "standard"
      }
     },
     {
@@ -200,34 +279,30 @@
      "title": "Conditional correlations",
      "text": "Beside the marginal correlations, the average over draws of the conditional ones.",
      "open": {
-      "layer": "standard",
-      "preset": "conditional"
+      "phase": "results",
+      "preset": "conditional",
+      "layer": "standard"
      }
     },
     {
-     "target": "settings-open",
-     "title": "Expert",
-     "text": "The expert layer adds the networks one by one and the local calibration.",
-     "action": "expert",
-     "expect": "expert"
+     "target": "panel-members",
+     "title": "The networks",
+     "text": "The networks by colour: where they agree, and where they do not.",
+     "open": {
+      "phase": "results",
+      "preset": "ensemble",
+      "layer": "expert"
+     }
     },
     {
-     "target": "preset-ensemble",
-     "title": "Ensemble and calibration",
-     "text": "The networks by colour; the coverage near every window of this recording.",
+     "target": "panel-local",
+     "title": "Local calibration",
+     "text": "The coverage near every window of this recording.",
      "open": {
+      "phase": "results",
+      "preset": "ensemble",
       "layer": "expert"
-     },
-     "action": "ensemble"
-    },
-    {
-     "target": "preset-verdict",
-     "title": "Back to the overview",
-     "text": "The default arrangement.",
-     "open": {
-      "layer": "expert"
-     },
-     "action": "verdict"
+     }
     }
    ]
   }

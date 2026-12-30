@@ -12,6 +12,14 @@
  * its index; `summaries`, `local` and `gate` are rows of the windows their own record was made from, so without that record their
  * windows have no name and the layout says what is missing. The embeddings and the draws are never asked for: nothing draws them.
  *
+ * THE PROBE (kit.data.probe: each electrode's row and column, for the panel Subregions): no record of this layout holds places.
+ * They are those of Processing's Detection, when it has a record of the recording (its `grid`, sbitool/panels.py grid). Without
+ * one, a recording whose file gives its grid (width, first index) has its electrodes placed by it, row and column the quotient
+ * and the rest of (e - first index) / width, as panels.grid does; the electrodes known are then those that the record `windows`
+ * names: the members of its subregions and those excluded. Otherwise the probe is null and the panel says that it is missing.
+ *
+ * LEFT OUT OF THE POSTERIOR: `left_out_here` is L_r, the list of THIS recording r (block E2; host/kit_host.js, perRecording).
+ *
  * Pure ASCII, LF only. */
 var kitAdapt = (function () {
   var RECORDING = ['windows', 'draws', 'gate', 'summaries', 'local', 'ppc'], NO_LOCAL = 'The local calibration cannot run', BINS = 600, COSTED = ['node', 'sample', 'cond', 'ccorr'];
@@ -28,7 +36,16 @@ var kitAdapt = (function () {
     return { name: man.name, placeholder: false, parameters: p.names.map(function (q, k) { return { id: 'par' + k, name: q, symbol: q, unit: p.bounds ? (p.units && p.units[k] !== '1' && p.units[k]) || '' : '0 to 1 scale', range: p.bounds ? p.bounds[k].slice() : [0, 1], log: false }; }) }; }
   function gateOf(man) { var g = man && man.gate; return g ? { alpha: g.alpha, n_null: given(g.n_null), n_rank: given(g.n_rank), level: given(g.level) } : null; }
 
+  // ---- the probe
+  function detected(grid) { return grid ? { rows: grid.rows, cols: grid.cols, list: Object.keys(grid.cell).map(function (e) { return { id: +e, row: grid.cell[e][0], col: grid.cell[e][1] }; }) } : null; }
+  // lattice: {width, base}, the grid that the recording's own file gives; s: the summary of the record `windows`
+  function placed(lattice, s) { var ids = [].concat.apply(s.excluded || [], (s.subregions || []).map(function (q) { return q.members; })).sort(function (a, b) { return a - b; });
+    if (!ids.length || ids[0] < lattice.base) return null;
+    var list = ids.map(function (e) { var i = e - lattice.base; return { id: e, row: Math.floor(i / lattice.width), col: i % lattice.width }; }); return { rows: 1 + list[list.length - 1].row, cols: lattice.width, list: list }; }
+
   // ---- the records
+  // the partition before any removal; without a state (a record made before block E2) the layout says that it is missing
+  function regions(s) { return s.subregions ? s.subregions.map(function (q) { return { index: q.index, center: q.center, members: q.members, state: given(q.state), n: given(q.n_windows) }; }) : null; }
   function places(a) { return a.subregion && a.window_idx && a.t_start_s ? plain(a.subregion).map(function (c, i) { return { w: c + '-' + a.window_idx[i], c: c, k: a.window_idx[i], t0: a.t_start_s[i] }; }) : null; }
   // the windows a record's rows stand for: those of the value it was made from, when that is the one on the page
   function rowsOf(record, need, v) { return v && v.win && record.needs['posteriors:' + need] === v.digest ? v.win : null; }
@@ -42,7 +59,7 @@ var kitAdapt = (function () {
       if (i < j) for (m = 0; m < G; m++) out.push(a.subarray(at + m * H, at + (m + 1) * H)); else for (n = 0; n < H; n++) { var r = new Float64Array(G); for (m = 0; m < G; m++) r[m] = a[at + m * H + n]; out.push(r); }
       made[key] = out; return out; }; }
   var MAKE = {
-    windows: function (s, a) { var tr = rows(a.trace); return { span: s.span_s, clipped: s.span_clipped, win: places(a), x: rows(a.x), dt: 1 / s.fs_ifr_hz, tw: s.window_s, T: s.T_rec, nSub: s.n_sub, trace: tr, activity: activity(tr) }; },
+    windows: function (s, a) { var tr = rows(a.trace); return { span: s.span_s, clipped: s.span_clipped, win: places(a), x: rows(a.x), dt: 1 / s.fs_ifr_hz, tw: s.window_s, T: s.T_rec, nSub: s.n_sub, trace: tr, activity: activity(tr), subregions: regions(s), nSpan: given(s.n_span), excluded: given(s.excluded) }; },
     draws: function (s, a, record) { var sd = plain(a.mix_sd); return { from: record.needs['posteriors:windows'], nPost: s.n_post, n: s.n, win: places(a), order: sd && sd.map(function (v, j) { return j; }).sort(function (i, j) { return sd[i] - sd[j] || i - j; }) }; },
     gate: function (s, a, record, R) { var w = rowsOf(record, 'windows', R.windows), D = R.draws; if (!w && D && D.win && D.from === record.needs['posteriors:windows']) w = D.win;   // cut again since: the draws of the same windows still name them
       return { win: w && a.gate_T && a.gate_p && a.gate_flag ? w.map(function (q, i) { return Object.assign({}, q, { T: a.gate_T[i], p: a.gate_p[i], flag: !!a.gate_flag[i] }); }) : null, nullT: plain(a.T_null), tCrit: given(s.T_crit), size: s.size_lo === null || s.size_hi === null ? null : { lo: s.size_lo, hi: s.size_hi },
@@ -57,8 +74,9 @@ var kitAdapt = (function () {
       return { spec: s.spec, nDraws: s.S, S: S, hist: density(a.counts), mix: M, lim: a.lim ? rows(a.lim).map(plain) : null, h2: byPair(a.pair_hist, a.r ? r.length : 0), r: r, order: plain(a.order_contraction), aoe: plain(a.order_angular), lam: plain(a.lambda), vec: V && function (k) { return V.map(function (row) { return row[k]; }); }, priorVar: plain(a.prior_var), mixed: s.mixed, reasons: s.reasons }; },
     cond: function (s, a) { var g = rows(a.grid), one = rows(a.one), p = a.u_star ? a.u_star.length : 0, n1 = a.narrow_one, n2 = a.narrow_two;
       return { spec: s.spec, point: s.point, draw: given(s.draw), u: plain(a.u_star), G: s.G, grid: g && function (i) { return g[i]; }, one: one && function (i) { return one[i]; }, two: byPair(a.two, p),
-        bad: n1 && n2 ? function (i, j) { if (j === undefined) return !(n1[i] >= s.narrow_min); var x = Math.min(i, j), y = Math.max(i, j); return !(n2[x * (2 * p - x - 1) / 2 + (y - x - 1)] >= s.narrow_min); } : null, nBad: s.n_unresolved, nPairs: s.n_pairs, gridNeeded: given(s.grid_needed), mixed: given(s.mixed), reasons: s.reasons }; },
-    ccorr: function (s, a) { return { spec: s.spec, R: rows(a.Rc), N: s.N, unresolved: s.unresolved_share, mixed: s.mixed, reasons: s.reasons }; } };
+        bad: n1 && n2 ? function (i, j) { if (j === undefined) return !(n1[i] >= s.narrow_min); var x = Math.min(i, j), y = Math.max(i, j); return !(n2[x * (2 * p - x - 1) / 2 + (y - x - 1)] >= s.narrow_min); } : null, nBad: s.n_unresolved, nPairs: s.n_pairs, gridNeeded: given(s.grid_needed), exceeds: given(s.grid_exceeds),
+        usable: given(s.draws_usable), mixed: given(s.mixed), reasons: s.reasons }; },   // draws_usable false: the node's draws do not mix; null at the best candidate. A record made before block E3 has `mixed` alone
+    ccorr: function (s, a) { return { spec: s.spec, R: rows(a.Rc), N: s.N, unresolved: s.unresolved_share, usable: given(s.draws_usable), mixed: given(s.mixed), reasons: s.reasons }; } };
 
   // a line of the steps, which a picture off the page (its subject the node itself) does not show: not asked there, where it
   // would be refused for a node whose recordings' draws are stale and the picture with it
@@ -69,6 +87,7 @@ var kitAdapt = (function () {
 
   return {
     engine: 'posteriors', layout: 'posteriors', section: 'inference',
+    perRecording: { left_out_here: 'inference.left_out_subregions_by_recording' },
     subject: function (c) { var node = c.choice || null, mine = isNode(c.subj);
       if (!c.step) return { subject: mine ? node : c.subj, node: node };
       return RECORDING.indexOf(c.step) >= 0 ? (mine ? null : { subject: c.subj, node: null }) : node ? { subject: node, node: node } : null; },
@@ -79,15 +98,18 @@ var kitAdapt = (function () {
       ['nodes', 'resolve', function (c) { if (isNode(c.subj)) return { spec: c.subj }; var spec = c.kept || c.answers[0]; if (!/^node:[^:]*:$/.test(spec)) return { spec: spec };
         var first = c.answers[2].filter(function (n) { return n.subjects.indexOf(c.subj) >= 0; })[0]; return { spec: first ? first.spec : spec }; }]],
       pick: function (c) { return c.answers[3].spec; } },
-    extra: [['processing', 'metadata', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }], ['posteriors', 'problems', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }]],
-    data: function (project, extra, c) { var man = c.model && c.model.manifest, x = man && man.extraction, no = (extra[1] || []).filter(function (q) { return q.name === NO_LOCAL; })[0];
+    extra: [['processing', 'metadata', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }], ['posteriors', 'problems', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }],
+      { record: ['processing', 'det'], arrays: [], subject: function (c) { return isNode(c.subj) ? null : c.subj; } }],
+    data: function (project, extra, c) { var man = c.model && c.model.manifest, x = man && man.extraction, rec = extra[0] && extra[0].recording, own = rec && rec.grid, probe = extra[2] ? detected(extra[2].summary.grid) : null, no = (extra[1] || []).filter(function (q) { return q.name === NO_LOCAL; })[0];
       return { model: model(man), M: man ? given(man.M) : null, W: man ? given(man.W) : null, window_s: x && man.W ? man.W * x.w_size_s : null, n_sub: x ? given(x.n_subsets) : null, batch_rows: man && man.sample ? given(man.sample.batch_rows) : null, gate: gateOf(man),
         subject: c.recordings.length ? c.recordings[0].subject : null, subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }).concat(isNode(c.subj) ? [{ id: c.subj, name: c.answers[3].name, batch: '' }] : []),   // the kit shows no subject that is not listed
-        T: extra[0] && extra[0].recording ? given(extra[0].recording.duration_s) : null, localWhy: no ? no.line + '. ' + no.what : null }; },
+        lattice: !probe && own ? { width: own[0], base: own[1] } : null, probe: probe || (own && c.data && c.data.probeOf === c.subj ? c.data.probe : null),
+        T: rec ? given(rec.duration_s) : null, localWhy: no ? no.line + '. ' + no.what : null }; },
     arrays: { windows: ['subregion', 'window_idx', 't_start_s', 'x', 'trace'], draws: ['subregion', 'window_idx', 't_start_s', 'mix_sd'], gate: ['gate_T', 'gate_p', 'gate_flag', 'T_null'],
       summaries: ['q05', 'q50', 'q95', 'mix_counts', 'mix_q05', 'mix_q50', 'mix_q95', 'member_q05', 'member_q50', 'member_q95', 'member_spread'], local: ['alpha_grid', 'curves', 'lo', 'hi', 'p_value', 'inside'], node: ['best_u'], sample: [],
       structure: ['q05', 'q50', 'q95', 'sd', 'contraction', 'counts', 'mix_counts', 'mix_q05', 'mix_q50', 'mix_q95', 'lim', 'pair_hist', 'r', 'order_contraction', 'order_angular', 'lambda', 'V', 'prior_var'], cond: ['grid', 'one', 'two', 'u_star', 'narrow_one', 'narrow_two'], ccorr: ['Rc'] },
-    result: function (step, record, arrays, results) { return Object.assign(MAKE[step](record.summary, arrays, record, results || {}), { digest: record.digest }); },
+    result: function (step, record, arrays, results, c) { var D = c && c.data; if (step === 'windows' && D && D.lattice) { D.probe = placed(D.lattice, record.summary); D.probeOf = c.subj; }
+      return Object.assign(MAKE[step](record.summary, arrays, record, results || {}), { digest: record.digest }); },
     live: { parts_sample: parts('sample', 'node'), parts_ccorr: parts('ccorr', 'sample') },
     actions: actions };
 })();
