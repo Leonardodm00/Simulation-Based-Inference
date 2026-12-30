@@ -53,8 +53,10 @@ function kitSegs(t, deep) { var out = [], i = 0, last = 0, n, e; t = String(t ||
 function kitLitSources(sources) { var LIT = { kb: 1, full: 1, abstract: 1, preprint: 1 };
   return (sources || []).filter(function (q) { return LIT[q.tag]; }).map(function (q) { var doi = q.doi ? String(q.doi).replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:)/, '') : ''; return { text: q.text, hasDoi: !!doi, doi: doi, href: doi ? 'https://doi.org/' + doi : '' }; }); }
 // U9 / V7.4: "Problems n", then "a cannot be written \u00b7 b advice"
-function kitProblemsHead(probs) { probs = probs || []; var r = probs.filter(function (q) { return q.severity === 'refuse'; }).length, a = probs.length - r;
-  return { n: probs.length, refuse: r, advice: a, head: 'Problems ' + probs.length, sub: (r ? r + ' cannot be written' : '') + (r && a ? ' \u00b7 ' : '') + (a ? a + ' advice' : ''), label: 'Problems ' + probs.length + ' \u00b7 ' + (r ? r + ' cannot be written' : '') + (r && a ? ', ' : '') + (a ? a + ' advice' : '') }; }
+// a Problem's tag: advice, or what the refusal prevents on the route: 'local' the run, else the writing (README (28), 37)
+function kitSev(q, route) { return q.severity !== 'refuse' ? 'advice' : route === 'local' ? 'prevents the run' : 'cannot be written'; }
+function kitProblemsHead(probs, route) { probs = probs || []; var w = route === 'local' ? function (n) { return n + (n === 1 ? ' prevents' : ' prevent') + ' the run'; } : function (n) { return n + ' cannot be written'; }; var r = probs.filter(function (q) { return q.severity === 'refuse'; }).length, a = probs.length - r;
+  return { n: probs.length, refuse: r, advice: a, head: 'Problems ' + probs.length, sub: (r ? w(r) : '') + (r && a ? ' \u00b7 ' : '') + (a ? a + ' advice' : ''), label: 'Problems ' + probs.length + ' \u00b7 ' + (r ? w(r) : '') + (r && a ? ', ' : '') + (a ? a + ' advice' : '') }; }
 // U3: the settings menu's sections; v = {layer, explain, motion, palette}; page = {title, items: [{id, label, on?, checked?}]}
 function kitSettingsModel(v, pals, page) { v = v || {}; pals = pals || (typeof KIT_PALS !== 'undefined' ? KIT_PALS : { order: [], palettes: {} });
   function cap(n) { return n.charAt(0).toUpperCase() + n.slice(1); }
@@ -274,9 +276,9 @@ function kitTextField(doc, o) { doc = kitDoc(doc); o = o || {}; var w = kitEl(do
 // o: {onFix(fix, problem) (a fix with a patch is a button), onCause(problem), open (the id open at first)}
 function kitProblems(el, problems, o) { var doc = kitDoc(el); o = o || {}; var open = o.open || null; el.innerHTML = '';
   if (!(problems || []).length) return kitProblemsHead([]);
-  var H = kitProblemsHead(problems), box = kitEl(doc, 'div', 'kt-problems'); kitTour(box, 'problems'); var hd = kitEl(doc, 'p', 'kt-dl', H.head + ' '), sub = kitEl(doc, 'span', 'kt-mut', H.sub); sub.style.fontWeight = '400'; hd.appendChild(sub); box.appendChild(hd);
+  var H = kitProblemsHead(problems, o.route), box = kitEl(doc, 'div', 'kt-problems'); kitTour(box, 'problems'); var hd = kitEl(doc, 'p', 'kt-dl', H.head + ' '), sub = kitEl(doc, 'span', 'kt-mut', H.sub); sub.style.fontWeight = '400'; hd.appendChild(sub); box.appendChild(hd);
   problems.forEach(function (q) { var row = kitEl(doc, 'div', 'kt-prb'); kitTour(row, 'prob-' + q.id); var isOpen = open === q.id, h = kitEl(doc, 'button', 'kt-prh'); h.type = 'button'; h.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    h.appendChild(kitEl(doc, 'span', 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), q.severity === 'refuse' ? 'cannot be written' : 'advice')); var t = kitEl(doc, 'span', ''); t.appendChild(kitEl(doc, 'b', '', q.name)); t.appendChild(doc.createTextNode(' ')); t.appendChild(kitEl(doc, 'span', 'kt-mut', q.line || '')); h.appendChild(t);
+    h.appendChild(kitEl(doc, 'span', 'kt-sev ' + (q.severity === 'refuse' ? 'kt-refuse' : 'kt-advice'), kitSev(q, o.route))); var t = kitEl(doc, 'span', ''); t.appendChild(kitEl(doc, 'b', '', q.name)); t.appendChild(doc.createTextNode(' ')); t.appendChild(kitEl(doc, 'span', 'kt-mut', q.line || '')); h.appendChild(t);
     h.addEventListener('click', function () { o.open = isOpen ? null : q.id; kitProblems(el, problems, o); var nb = el.querySelector('[data-tour="prob-' + q.id + '"] .kt-prh'); if (nb && nb.focus) nb.focus(); }); row.appendChild(h);
     if (isOpen) { var d = kitEl(doc, 'div', 'kt-prd'); d.appendChild(kitEl(doc, 'p', 'kt-dp', q.what || ''));
       if (q.cause) { var c = kitEl(doc, 'p', 'kt-note', 'Caused by '); c.appendChild(kitButton(doc, q.cause, { kind: 'quiet', small: true, onClick: function () { if (o.onCause) o.onCause(q); } })); d.appendChild(c); }

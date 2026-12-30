@@ -8,13 +8,16 @@
 // embedding's dimensions, N_sim simulations; a row is a plain list of coordinates; v and rel are flat lists (or typed
 // arrays), row after row, the row the SECOND axis. A value that does not exist is null (NaN in a list).
 //   every step   digest: a text that changes with the content (the views' cache keys use it)
-//   load         win [n of {w (the row), c (its subregion, from 0), k (its place in time, from 0), t0, t1 (s)}]; T (s); n, d,
+//   load         win [n of {w (the row), c (its subregion: the engine's `subregion`, the index in the recording's partition BEFORE any
+//                removal, from 0, shown as S1, S2, ... and coloured by it), k (its place in time, from 0), t0, t1 (s)}]; T (s); n, d,
 //                nSim; spaces {pca (4 axes), contrast (3), tsne (3): each {sim [N_sim rows], real [n rows], held (the share of
 //                the variance per axis, null for t-SNE)} or null}; trust {'0', '1', '2', '01', '02', '12', '012'}; rankSim,
-//                rankReal; evSim, evReal (d shares, decreasing)
+//                rankReal; evSim, evReal (d shares, decreasing);
+//                and what Processing has set aside of the recording, lists of electrodes: centres (the centre of each subregion that
+//                is left, in the order of the indices), dropped (the centres of those discarded), excluded (the electrodes left out)
 //   test         t, p, flag (n); nullT (the null's values); T (the median of t); crit; kFlag; size ([lo, hi], the band of the share of
 //                windows that a calibrated check flags, or null); alpha; nRef, nNull (the simulations used); nSub (the
-//                subregions); discrepant (the verdict; null: it stands in kit.data.verdict). THE TWO FORMS OF THE TEST, never to
+//                subregions that are left); discrepant (the verdict; null: it stands in kit.data.verdict). THE TWO FORMS OF THE TEST, never to
 //                be mapped by a name's likeness:
 //                  pOneGroup         the recording as ONE group: the median of its windows' p (the engine's `p_one`)
 //                  pSubregionGroups  its SUBREGIONS as groups (the engine's `p_group`)
@@ -74,6 +77,15 @@ function kitLayout(kit) {
     order.forEach(function (c) { var a = null, b = null, seg = [], end = function () { if (a !== null) seg.push(a === b ? String(a + 1) : (a + 1) + '\u2013' + (b + 1)); }; by[c].forEach(function (k) { if (a !== null && k === b + 1) b = k; else { end(); a = b = k; } }); end(); out.push(sub(c) + ': ' + seg.join(', ')); });
     return out.join('; '); }
   function sub(c) { return 'S' + (c + 1); }
+  function many(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
+  // what Processing has set aside of the recording, by count: '3 of 4 subregions, 1 electrode left out'; '' when nothing is
+  function count(v) { return v && v.length ? v.length : 0; }
+  function aside(E) { var g = count(E && E.dropped), x = count(E && E.excluded), k = count(E && E.centres);
+    return (g ? [k ? k + ' of ' + many(k + g, 'subregion') : many(g, 'subregion') + ' discarded'] : []).concat(x ? [many(x, 'electrode') + ' left out'] : []).join(', '); }
+  // the same by name, for the information: the discarded are the indices that no window and no centre has
+  function asideNames(E) { var g = count(E.dropped), k = count(E.centres), x = count(E.excluded), left = subs(E), gone = [], i;
+    if (g && k === left.length) for (i = 0; i < k + g; i++) if (left.indexOf(i) < 0) gone.push(sub(i));
+    return (g ? ' Discarded in Processing: ' + (gone.length === g ? gone.join(', ') : many(g, 'subregion')) + '; the others keep their numbers.' : '') + (x ? ' Left out in Processing: ' + many(x, 'electrode') + '.' : ''); }
   function wshort(w) { return 'window ' + (w.k + 1) + ' of ' + sub(w.c); }
   function pre(id) { return 'w' + (placeOf(id) + 1) + '_'; }   // a window's id: its recording's place in the project, its row
   function wid(id, j) { return pre(id) + (j + 1); }
@@ -103,7 +115,7 @@ function kitLayout(kit) {
       : 'No discrepancy found: p = ' + pv(R.pOneGroup) + ' at the level ' + R.alpha + '; this is weak evidence that the recording is like the simulations. ';
     s += flagLine(R); if (collapsed(S)) s += ' The embedding has collapsed (effective rank ' + f(S.results.load.rankSim, 1) + '): a pass says even less.';
     return s + noRank(S); }
-  function secondForm(R) { return 'Second form, its ' + (num(R.nSub) ? R.nSub + ' subregions' : 'subregions (their number is not defined)') + ' as groups: p = ' + pv(R.pSubregionGroups) + '. It takes the subregions for independent recordings; those of one culture are not, so it also rejects cultures that the simulator could have made. The verdict does not use it.'; }
+  function secondForm(R) { return 'Second form, its ' + (num(R.nSub) ? many(R.nSub, 'subregion') : 'subregions (their number is not defined)') + ' as groups: p = ' + pv(R.pSubregionGroups) + '. It takes the subregions for independent recordings; those of one culture are not, so it also rejects cultures that the simulator could have made. The verdict does not use it.'; }
   function flagsOf(S) { var T = S.results.test; return T ? full(T.flag) : null; }   // this recording's; null before the test, or without them
   function flagWord(S, j) { return flagOf(S, j) ? ', flagged' : S.results.test && !flagsOf(S) ? ', flag not known' : ''; }
   function flagOf(S, j) { var q = flagsOf(S); return !!(q && q[j]); }
@@ -119,6 +131,9 @@ function kitLayout(kit) {
   // the subregions of the recording that the path shows: the chosen one (the first at rest), or every one
   function subs(E) { var out = []; E.win.forEach(function (w) { if (out.indexOf(w.c) < 0) out.push(w.c); }); return out; }
   function pathSubs(S) { var E = loaded(S), a = E ? subs(E) : []; return S.view.sub === 'all' ? a : [a.indexOf(S.view.sub) >= 0 ? S.view.sub : a[0]]; }
+  // the list of them; where the subregion chosen is not in this recording (discarded) the first one stands in for it, in the list as on the path
+  function subOptions(S0) { var E = loaded(S0), a = E ? subs(E) : [], v = ((kit.state().views || {}).path || {}).sub, in0 = v === 'all' || a.indexOf(v) >= 0;
+    return !E ? [] : [{ v: 'all', label: 'All' }].concat(a.map(function (c, i) { return { v: i || in0 ? c : v, label: sub(c) }; })); }
   function mapGroups(S, list, by) { var one = function (q) { return { name: nameOf(q.id), color: S.C.recording(q.id) }; }; if (by !== 'flag') return list.map(one);
     return flagGroups(S).concat(list.filter(function (q) { return !q.flag; }).map(function (q) { q = one(q); q.name += ', not tested'; return q; })); }
   function mapPoints(S, list, by) { var bare = by === 'flag' ? list.filter(function (q) { return !q.flag; }) : list, first = by === 'flag' ? 2 : 0, out = [];
@@ -191,7 +206,7 @@ function kitLayout(kit) {
       { id: 'cmp', name: 'Comparison', steps: ['test', 'witness', 'nullmap', 'nbrs'], check: 'witness', next: null,
         intro: 'Compares the recording with the simulations the networks were trained on: tests whether its windows look like them, and shows where they differ and which simulations are nearest.' }] },
     // one view value, two places: the map's projection and colour in its "more" and in this card (kit.setView, S.views)
-    cards: [{ id: 'mapview', title: 'Map', explain: { plain: 'The projection the map is drawn on, what it colours its windows by, and another recording to draw beside this one: the same choices as in the map\u2019s own view options.', formal: 'Projection: PCA (the right singular vectors of the centred matrix P - P_{bar} of the simulated rows and this recording\u2019s), the contrast axes (a_{1} = Delta / |Delta| with Delta = mean(z^{sim}) - mean(z^{real}), then the leading directions of P - P_{bar} orthogonal to a_{1}) or t-SNE with three components; another recording is projected on these axes, (z - P_{bar}) A^{T} with A the axes as rows, which t-SNE does not have; colour: the recording of each window, or whether the discrepancy test flagged it (p_{j} < alpha).' }, rows: function () { return [{ more: 'map.space' }, { more: 'map.by' }, { more: 'map.other' }]; } }],
+    cards: [{ id: 'mapview', title: 'Map', explain: { plain: 'The projection the map is drawn on, what it colours its windows by, and another recording to draw beside this one: the same choices as in the map\u2019s own view options. Where part of the recording was set aside in Processing, \u201cWindows\u201d says what is left; it is changed there.', formal: 'Projection: PCA (the right singular vectors of the centred matrix P - P_{bar} of the simulated rows and this recording\u2019s), the contrast axes (a_{1} = Delta / |Delta| with Delta = mean(z^{sim}) - mean(z^{real}), then the leading directions of P - P_{bar} orthogonal to a_{1}) or t-SNE with three components; another recording is projected on these axes, (z - P_{bar}) A^{T} with A the axes as rows, which t-SNE does not have; colour: the recording of each window, or whether the discrepancy test flagged it (p_{j} < alpha).' }, rows: function (S) { var t = aside(loaded(S)); return (t ? [{ name: 'Windows', text: t }] : []).concat([{ more: 'map.space' }, { more: 'map.by' }, { more: 'map.other' }]); } }],
     // the recording's windows as a list beside the map (the map's tool "list"): hovering a row lights its point, a click
     // selects the window (one selection with the map, the path and the navigator); above it, the chosen window's nearest
     // simulations (after the step "Nearest simulations") and a button that draws them on the map
@@ -242,7 +257,7 @@ function kitLayout(kit) {
         view: function (S) { var k = kOf(S, S.view.space), E = loaded(S), sp = spaceOf(S, k), by = byOf(S), list = onMap(S, k), pts = mapPoints(S, list, by), groups = mapGroups(S, list, by), T = S.results.test, N = S.view.nbrs && hasNear(S) ? S.results.nbrs : null, o = otherOf(S), j = N ? chosen(S) : 0;
           if (N) { groups = groups.concat([{ name: 'nearest simulations', color: NEAR(S) }]); N.nn[j].forEach(function (q, i) { pts.push({ c: sp.sim[q[0]], g: groups.length - 1, id: 'n' + (i + 1), name: 'simulation ' + (q[0] + 1) + ', neighbour ' + (i + 1) + ' of ' + wname(S.subject, E.win, j) }); }); }
           return { key: ['map', S.subject, E.digest, k, by, N ? N.digest + ':' + j : '', T ? T.digest : '', o ? o.id + (o.flag ? 'f' : '') : ''].join(':'), comps: compsOf(k), held: full(sp.held), pts: pts, groups: groups, density: S.view.sim ? { c: sp.sim, name: 'simulations' } : null, paths: [] }; },
-        info: { result: function (S) { var k = S.view.space; return (collapsed(S) ? 'The embedding has collapsed: every projection shows the same line, and their agreement is no evidence. ' : '') + fidelityText(S, k) + noRank(S) + otherWhy(S); },
+        info: { result: function (S) { var k = S.view.space; return (collapsed(S) ? 'The embedding has collapsed: every projection shows the same line, and their agreement is no evidence. ' : '') + fidelityText(S, k) + noRank(S) + otherWhy(S) + (loaded(S) ? asideNames(loaded(S)) : ''); },
           what: { plain: 'Every window of the recording passed through the trained encoder is a point; so is every held-out simulated window, drawn as a density. The picture is a projection of the embedding (a list of numbers for each window) onto one, two or three axes: PCA keeps the largest spread, the contrast axes put the difference between simulations and recordings on the first axis, t-SNE bends the space to keep neighbours together.',
             formal: 'P the matrix of the simulated rows z^{sim}_{i} and this recording\u2019s rows z^{real}_{j}, P_{bar} its mean; PCA: P - P_{bar} = U S V^{T}, the axes the rows of V, the share of axis k s_{k}^{2} / sum s^{2}; contrast: a_{1} = Delta / |Delta| with Delta = mean(z^{sim}) - mean(z^{real}), a_{2}, a_{3} the leading directions of P - P_{bar} with a_{1} projected out; t-SNE: a non-linear embedding with three components; trustworthiness T(k) = 1 - 2 / (n k (2n - 3k - 1)) sum over i and over j in N_{k}(i) of max(0, r(i, j) - k), r the rank in the embedding, n the number of rows of P; another recording\u2019s windows are placed on the linear axes, (z - P_{bar}) A^{T} with A the axes as rows, and do not change them.' },
           read: ['Good: the real windows lie inside the dense part of the simulated cloud, on every projection.', 'Displaced in bulk: the windows sit together away from the density; the contrast axes show it first, since their first axis is the difference of the means.', 'Outside the support: most windows are inside, a few lie where no simulation goes; on a linear projection they may still look inside (they can be off the shown axes): the test and t-SNE catch them.', 'Collapsed: every projection shows a line and holds nearly all of the variance in one axis; agreement between the maps then means nothing (the Effective rank panel says so).', 'What it cannot tell: closeness on a linear projection is a shadow (points far apart in the full embedding can overlap); on t-SNE, distances between groups and the sizes of groups mean nothing. The fidelity (status icon) says how much each view keeps.'],
@@ -284,12 +299,12 @@ function kitLayout(kit) {
       // ------------------------------------------------------------ the path in time
       { id: 'path', title: 'Path in time', shape: 'wide', feeds: ['load', 'test'], dim: 2, nav: 'full', selects: true,
         count: function (S) { var p = pre(S.subject), n = Object.keys(S.sel).filter(function (q) { return q.indexOf(p) === 0; }).length; return n ? n + ' selected' : null; },
-        more: [{ id: 'space', name: 'Projection', options: SPACES(true), default: 'pca' }, { id: 'sub', name: 'Subregion', list: true, default: 0, options: function (S0) { var E = loaded(S0); return !E ? [] : [{ v: 'all', label: 'All' }].concat(subs(E).map(function (c) { return { v: c, label: sub(c) }; })); } }],
+        more: [{ id: 'space', name: 'Projection', options: SPACES(true), default: 'pca' }, { id: 'sub', name: 'Subregion', list: true, default: 0, options: subOptions }],
         legend: function (S) { return flagGroups(S).concat(pathSubs(S).map(function (c) { return { name: sub(c), color: S.C.subregion(c + 1), form: 'line' }; })); },
         view: function (S) { var k = kOf(S, S.view.space), E = loaded(S), sp = spaceOf(S, k), T = S.results.test, shown = pathSubs(S), pts = points(S, own(S, k), function (j) { return flagOf(S, j) ? 1 : 0; }).filter(function (q, j) { return shown.indexOf(E.win[j].c) >= 0; });
           return { key: ['path', S.subject, E.digest, k, T ? T.digest : '', shown.join()].join(':'), comps: compsOf(k), held: full(sp.held), pts: pts, groups: flagGroups(S), density: null, tail: 3 * (kit.data.windowS || 0),
             paths: shown.map(function (c) { var js = E.win.filter(function (w) { return w.c === c; }).sort(function (a, b) { return a.k - b.k; }); return { c: js.map(function (w) { return sp.real[w.w]; }), t: js.map(function (w) { return (w.t0 + w.t1) / 2; }), name: sub(c), color: S.C.subregion(c + 1), marker: js.length > 1 }; }) }; },
-        info: { result: function (S) { var R0 = loaded(S), fl = []; for (var j = 0; j < R0.win.length; j++) if (flagOf(S, j)) fl.push(j); return nameOf(S.subject) + ': ' + R0.win.length + ' windows in ' + subs(R0).length + ' subregions over ' + f(R0.T, 1) + ' s; ' + (S.results.test ? (fl.length ? 'flagged windows, by subregion: ' + runs(R0.win, fl) + '.' : 'no window flagged.') : 'the flags come with the discrepancy test.'); },
+        info: { result: function (S) { var R0 = loaded(S), fl = []; for (var j = 0; j < R0.win.length; j++) if (flagOf(S, j)) fl.push(j); return nameOf(S.subject) + ': ' + many(R0.win.length, 'window') + ' in ' + many(subs(R0).length, 'subregion') + ' over ' + f(R0.T, 1) + ' s; ' + (S.results.test ? (fl.length ? 'flagged windows, by subregion: ' + runs(R0.win, fl) + '.' : 'no window flagged.') : 'the flags come with the discrepancy test.') + asideNames(R0); },
           what: { plain: 'The windows of one subregion joined in their order in time, on the same projections as the map; \u201cSubregion\u201d in the view options chooses it, or all of them, one line each. The strip under it is the whole recording, its height the largest distance from the simulations over the subregions at each time, with the flagged windows marked. Choosing a stretch there highlights those windows here and on the map; selecting windows here marks their times on the strip.', formal: 'For subregion c and its windows k = 1 .. K with centres (k - 1/2) W dt (W bins of dt seconds a window), the path joins y_{ck} in the projection; the strip shows max_{c} t_{ck}, t_{ck} the test\u2019s MMD^{2} of that window.' },
           read: ['Good: the path wanders inside the cloud without a lasting excursion.', 'Drift: the path moves steadily in one direction over the recording; the recording\u2019s state changes during it.', 'A stretch of consecutive flagged windows that leaves and returns: something happened there that the simulations do not produce; the rest of the subregion fits.', 'What it cannot tell: why the windows move; the posterior of each window does.'],
           sources: [SRC.own, { tag: 'docs', text: 'Replicate consistency in the project\u2019s pipeline documents (the deck pack, sec. D).' }], estimator: 'the windows\u2019 coordinates on the chosen projection, in time order.', code: 'sbitool/embeddings.py, step load', keys: 'load: pca_real, contrast_real, tsne_real, subregion, window_idx, t_start_s; test: t, flag' } },
@@ -448,12 +463,12 @@ function kitLayout(kit) {
     var rs = cached('rank|' + D.ex[ex].enc, function () { return effRank(zs); }), q = effRank(zReal(ex, r)); return { spaces: sp, trust: tr, rankSim: rs.r, evSim: rs.ratios, rankReal: q.r, evReal: q.ratios }; }); }
   // embeddings.discrepancy: per window, the recording as one group, and its subregions as groups (group_test)
   function computeTest(P, ex, r) { return cached('test|' + ex + '|' + r + '|' + P.factors + '|' + P.n_ref + '|' + P.n_null + '|' + P.alpha, function () {
-    var fit = refSet(P, ex), pool = nullSet(ex).slice(0, P.n_null), B = bwOf(P, ex), bw = B.bw, S = bw.length, zr = zReal(ex, r), G = M.recs[r].n_sub, K = zr.length / G;
+    var fit = refSet(P, ex), pool = nullSet(ex).slice(0, P.n_null), B = bwOf(P, ex), bw = B.bw, S = bw.length, zr = zReal(ex, r), G = M.recs[r].centres.length, K = zr.length / G;
     var base = cached('null|' + D.ex[ex].enc + '|' + P.factors + '|' + P.n_ref + '|' + P.n_null, function () { var kaa = 0; fit.forEach(function (a) { fit.forEach(function (b) { kaa += k1(a, b, bw); }); }); return { kaa: kaa / (fit.length * fit.length), m: pool.map(function (z) { return kmean(z, fit, bw); }) }; });
     var nul = base.m.map(function (m) { return base.kaa + S - 2 * m; }), mr = zr.map(function (z) { return kmean(z, fit, bw); }), t = mr.map(function (m) { return base.kaa + S - 2 * m; });
     var p = t.map(function (v) { return (nul.filter(function (u) { return u >= v; }).length + 1) / (nul.length + 1); }), flag = p.map(function (x) { return x < P.alpha; }), p1 = median(p);
     function group(rows, m, js) { var kbb = 0, s = 0; js.forEach(function (a) { s += m[a]; js.forEach(function (b) { kbb += k1(rows[a], rows[b], bw); }); }); return base.kaa + kbb / (js.length * js.length) - 2 * s / js.length; }
-    var gn = D.group_null.map(function (js) { var used = {}; return group(pool, base.m, js.map(function (q) { q = q % pool.length; while (used[q]) q = (q + 1) % pool.length; used[q] = 1; return q; })); });
+    var gn = D.group_null[r].map(function (js) { var used = {}; return group(pool, base.m, js.map(function (q) { q = q % pool.length; while (used[q]) q = (q + 1) % pool.length; used[q] = 1; return q; })); });
     var gm = D.group_picks[r].map(function (js) { return group(zr, mr, js.map(function (q, c) { return c * K + q; })); }), gp = gm.map(function (v) { return (1 + gn.filter(function (u) { return u >= v; }).length) / (1 + gn.length); });
     return { t: t, p: p, flag: flag, nullT: nul, T: median(t), pOneGroup: p1, pSubregionGroups: median(gp), crit: quantile(nul, 1 - P.alpha), kFlag: flag.filter(Boolean).length, size: sizeBand(P.alpha, pool.length), alpha: P.alpha,
       nRef: fit.length, nNull: pool.length, nSub: G, discrepant: p1 < P.alpha, med: B.med }; }); }
@@ -491,9 +506,9 @@ function kitLayout(kit) {
     var nn = zReal(ex, r).map(function (z) { return zs.map(function (y, i) { return [i, Math.sqrt(sq(z, y))]; }).sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; }).slice(0, P.k_nn); });
     return { ref: ref, nn: nn }; }); }
   // the forms
-  function windowsOf(r) { return cached('win|' + r, function () { var out = [], K = M.recs[r].n / M.recs[r].n_sub; for (var j = 0; j < M.recs[r].n; j++) { var c = Math.floor(j / K), k = j % K; out.push({ w: j, c: c, k: k, t0: k * M.win_s, t1: (k + 1) * M.win_s }); } return out; }); }
+  function windowsOf(r) { return cached('win|' + r, function () { var at = {}; return M.recs[r].subregion.map(function (c, j) { var k = at[c] = c in at ? at[c] + 1 : 0; return { w: j, c: c, k: k, t0: k * M.win_s, t1: (k + 1) * M.win_s }; }); }); }
   function pictureOf(r, spaces) { var out = {}; ['pca', 'contrast', 'tsne'].forEach(function (k) { var q = spaces[k]; out[k] = q ? { sim: q.sim, real: q.real, held: q.held } : null; });
-    return { win: windowsOf(r), T: M.recs[r].T, n: M.recs[r].n, d: M.E, nSim: M.n_sim, spaces: out, trust: null, rankSim: null, rankReal: null, evSim: null, evReal: null }; }
+    return { win: windowsOf(r), centres: M.recs[r].centres, dropped: M.recs[r].dropped, excluded: M.recs[r].excluded, T: M.recs[r].T, n: M.recs[r].n, d: M.E, nSim: M.n_sim, spaces: out, trust: null, rankSim: null, rankReal: null, evSim: null, evReal: null }; }
   // before the run: the linear projections of the example's data; the second recording on the axes of the first
   function REST(S) { var r = ri(S.subject), ex = S.example; return cached('rest|' + ex + '|' + r, function () { var by = D.ex[ex].by[r]; return Object.assign(pictureOf(r, { pca: by.pca, contrast: by.contrast }), { digest: 'rest ' + ex + ' ' + r, sim: { ex: ex } }); }); }
   function OTHER(S, id) { var o = ri(id), E = loaded(S), T = S.results.test, by; if (M.recs[o].name !== id || !E) return null; by = D.ex[E.sim.ex].by[1 - o]; T = T && computeTest(S.ran.test.params, T.sim.ex, o);

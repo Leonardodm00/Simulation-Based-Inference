@@ -52,7 +52,7 @@ function kitProbe(P) {
     tk.slice().reverse().forEach(function (v) { var y = by + (R0[1] - v) / (R0[1] - R0[0]) * bh; if (y < by - 1 || y > by + bh + 1 || y - last < 12) return; ctx.fillText(D.fmt(v, tk), bx + 14, y); said.push(D.fmt(v, tk)); last = y; });
     ctx.font = D.font(S, 10.5); ctx.textBaseline = 'alphabetic'; ctx.fillText(nm, Math.min(bx - 2, r.x + r.w - ctx.measureText(nm).width - 4), by - 6);
     (ctx.kitAxes = ctx.kitAxes || []).push({ x: null, y: { name: VV.name, unit: VV.unit || '', ticks: said, line: true, colourBar: true } }); }
-  function regionRows(S) { return regs(S).map(function (g, j) { return { id: 'r' + (j + 1), color: color(S, j), name: g.name || 'S' + (j + 1), value: String(g.members.length), hoverId: 'r' + (j + 1), selectIds: g.members.map(eid) }; }); }
+  function regionRows(S) { return regs(S).map(function (g, j) { return { id: 'r' + (j + 1), color: color(S, j), name: g.name || 'S' + (j + 1), value: g.note || String(g.members.length), hoverId: 'r' + (j + 1), selectIds: g.members.map(eid) }; }); }
   function noRegion(S) { var reg = regionOf(S); return els(S).list.filter(function (q) { return !(q.id in reg); }).length; }
   // the status legend of a probe panel: the kinds present (with their counts)
   function legend(S) { if (!P.status) return []; var st = P.status(S) || {}, n = {}; Object.keys(st).forEach(function (e) { n[st[e]] = (n[st[e]] || 0) + 1; });

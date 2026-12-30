@@ -69,7 +69,7 @@ optional:
 | `presets` | `[{id, title, min, arrangement, slots: {s1: panelId, ...}, sizes, dims}]` | named arrangements (`arrangement` is a key of `shared/arrangements.json`; a `wide` panel only in a wide slot); `min` the first layer (0 to 3) that offers it; optional `sizes` (`{root: [fractions], g0: [...]}`) and `dims` (`{panelId: 1|2|3}`). The first is the default. |
 | `time` (optional) | `{T, unit, def: [a, b], minLen, play: bool, activity(S) -> [values over 0..T], marks(S) -> [{id, t0, t1, kind, name}], kinds: {kind: {color(C)}}}` | the time navigator's data (V5.4). A mark whose `id` is also a view point's `id` is the same item: selecting either selects both. |
 | `views` (optional) | `{stages: [...]}` | two views of the layout, Settings and Results: section (16) |
-| `problems` (optional) | `(S) -> [{id, severity: 'refuse'|'advice', name, line, what, cause: paramId, why, fixes: [{label, patch: {paramId: value}} or {label, text: true}]}]` | GD5 / V7.4: what prevents a run (`refuse`) or deserves a warning (`advice`). A refusal disables Run and Load results. A fix with `patch` is a button; never applied silently. |
+| `problems` (optional) | `(S) -> [{id, severity: 'refuse'|'advice', name, line, what, cause: paramId, step: stepId, why, fixes: [{label, patch: {paramId: value}} or {label, text: true}]}]` | GD5 / V7.4: what prevents a run (`refuse`) or deserves a warning (`advice`). A refusal disables Run and Load results; one with `step`, only where that step is to run ((28), 35). A fix with `patch` is a button; never applied silently. |
 | `job` (optional) | `(stepIds, S) -> {text, file}` | the HPC job's text and file (V8.2). Default: a PBS job calling `python3 -m sbitool <id> --config <configPath> --steps ...` with the section as comments. |
 | `example` (optional) | `{name, default, options: [{id, label}]}` | the example switch in the View card (Diagnostics, Posteriors, Embeddings); `S.example`. A step that ran on another example is stale. |
 | `cards` (optional) | `[{id, title, rows(S) -> [{name, options: [{v, label, dis, title}], value, set(v)} or {name, text}]}]` | the layout's own cards, between Run and View: view choices only (a computation's choice is a parameter). `panel` (optional): the panel a card belongs to (19) |
@@ -622,7 +622,7 @@ leaves that part as it is in a frame.
 | # | Member of `KIT_HOST`, or method of the component | What the kit does |
 |---|---|---|
 | H1 | `initial() -> {params, results, ran, layer, explain, motion, pal, route, subj, time, view}` | the state the page opens with; every key optional; the forms are those of the table below |
-| H2 | `setParam(id, v) -> promise`, `reset(ids) -> promise` | told of every change (slider, chip, typed value, `kit.setParam`, a Problem's fix), after the kit's own check of kind and range. The value shows at once. A rejection `{name, line, what, id}` puts back the last value the host accepted and shows `line` in the row (`kt-perr`); `id` says which row of a Reset, else each of them. Only the last change of a parameter speaks |
+| H2 | `setParam(id, v) -> promise`, `reset(ids) -> promise` | (in Results a refusal shows in the bar's slot: (28), 33) told of every change (slider, chip, typed value, `kit.setParam`, a Problem's fix), after the kit's own check of kind and range. The value shows at once. A rejection `{name, line, what, id}` puts back the last value the host accepted and shows `line` in the row (`kt-perr`); `id` says which row of a Reset, else each of them. Only the last change of a parameter speaks |
 | H3 | `state(step, subject) -> {state: 'done', 'stale' or 'not_run', reasons: [text]} or null` | `_done`, `_stale`, the stepper, the checklist and the panels' status use it; `reasons` are the status' words when no parameter of the page explains it. A parameter that differs from `ran[...].params` is stale at once, whatever the answer; a parameter the record does not hold is left to the answer. `done` or `stale` without a result in the page: the panel shows Computing until the host puts it in. `null`: the kit's own rule |
 | H4 | `openEnd(row) -> text`; a row's `range` with `null` at an end (or `range: null`); a row's `none_at` | an open end: no slider, the typed field with the note beside it ("no upper limit" without a host), nothing clamped to it or refused against it. `none_at`: that value is accepted wherever the range lies, reads "none" (or its option's label), and `null` reads as it. A row with `default: null` takes `null`: an empty field, the note as its value |
 | H5 | `writeJob(steps) -> promise {text, folder, id}`, `loadResults(steps) -> promise` | "The cluster": Run and "Load results", with the busy chip, no Cancel. The Run panel shows the text, the folder and "Copy this folder to the cluster", and says so when the steps or parameters changed since. `loadResults` resolves with what `kitPatch` takes and an optional `line` (what was kept), or with `null` (no folder chosen: nothing changes). A rejection is the failure of (11), on the step `e.step` or the first one, and in the Run panel |
@@ -631,14 +631,14 @@ leaves that part as it is in a frame.
 | H8 | `kitPatch({results, ran, params, layer, explain, motion, pal, route, subj, time, view, fail, jobEnded})` | the host puts in what it read; only what is named changes; `kitPatch({})` draws again (after `state` or the problems changed) |
 | H9 | `cancelLine` (text or function) | shown in the Run card after Cancel, until it is empty (then `kitPatch({})`) or `kitPatch({jobEnded: true})` |
 | H10 | `kitPatch({running: {step, subject, frac, note, elapsed, cancel}})`, or `running` in `initial()` | a run this page did not start is shown as one of its own: dot, panels, progress, Run disabled, Cancel (when `cancel` is given: it is called, and H9's line shows). The same step again brings its progress; what is not named stays. It ends when the step's result or `fail` is put in, with `jobEnded`, or with `running: null` (which also drops one that waits). While another run is shown, the page's own or an adopted one, it WAITS: the last one told is kept and shows when the first has ended. The page's own run told back is ignored, and so is a cancelled one until it has ended |
-| H11 | `routeLines` (`{local, hpc}`, each optional, or a function) | the Run panel's line for a route. A member of the host and not a key of `initial()`: it is the page's wording, not a state, so it is neither patched nor told back |
+| H11 | `routeLines` (`{local, hpc}`, each optional, or a function) | the Run panel's line for a route; with two views, the title of its 'where' button ((28), 34). A member of the host and not a key of `initial()`: it is the page's wording, not a state, so it is neither patched nor told back |
 | H12 | `stored` (`{configuration key: value}`, a list of keys, or a function) | the value is the user's own. The kit had one mark: the filled dot beside the name, "differs from the default". Kept; added: the same dot as a RING when the user's own value equals the default, "Your own value" in the title, here and on the Configuration page. A row has no menu, so "Reset to default" is a small button after the name, there only for such a value; it calls `reset([id])` (H2). "Reset to defaults" is enabled by such a value too |
 | H13 | (nothing to give) | with a host, a step that is done or stale has its dot and counts in the status bar though this page never ran it; unticked, it has none, as before |
 
 | Key | Form |
 |---|---|
 | `results` | `{subject: {step: value}}`, `value` what `compute` returns; `null` takes it away. `_` is the subject of a layout without a chooser |
-| `ran` | `{subject: {step: {params, route, at, ex}}}`: `params` in the kit's values (what the rows show); `at` orders the runs (given in run order without it) |
+| `ran` | `{subject: {step: {params, route, at, when, ex}}}`: `params` in the kit's values (what the rows show); `at` orders the runs (given in run order without it) and, given in ms since the epoch, is the time shown; `when` [ms] the time of a run of the page's own, written by the page and shown before `at` ((28), 32) |
 | `params` | `{id: value}`; a change of the user's that is on its way to the host is not overwritten |
 | `time` | `{subject: [a, b]}` |
 | `view` | `{arr, slots, sizes, ext, preset, rmW, rmFold, cardH, dims, cams, more, speed, runSel}`: the arrangement, dimensions, cameras, "more" values and checklist |
@@ -920,3 +920,27 @@ The layouts' interface is unchanged. The connector that ran from a stage's butto
   `track-<stage>` (new) is the segment that leaves the stage's header.
 
 `kit_check.views` asserts all of it. The demo: `KitDemoStages1`, `3`, `4`, `KitDemoViews` (two stages).
+
+## Added 2026-12-30 (28): what the application's page asked for (SPEC block 107e, items 31 to 37)
+
+- **31. A key under a key that holds a value** (`a.b` = "300-3000" beside `a.b.order` = 4): `_configText` no longer throws. The rest of the longer path is one dotted key beside the value
+  (`"b": "300-3000", "b.order": 4`), whatever the order of the parameters. Keys that do not clash are written as before.
+- **32. The time of a result** is `ran[subject][step].when` where the page ran it, else `at` where that is a time (ms since the epoch; a small number is the order of the runs): in "Computed with", in the stage's state. What
+  `opened` keeps for a stage is that time, the newest of its steps, as one number; the stage is looked at while nothing newer is there. So a run of the page and its record, read after a reload, are one result. A mark kept by an
+  earlier kit (a text) counts as not looked at.
+- **33. A write refused in Results** (a tool's `sets`, "Put the settings back"): the last value the host accepted is back, as in (13) H2, and the refusal's name and line stand in the bar's slot (`refused-bar`) with "Close" (`bar-close`),
+  before any other bar, until closed, until a later write is accepted, or until another recording is chosen. One answer that comes for a write already replaced by another says nothing. In Settings the row says it, as before.
+- **34. `routeLines`** are also the titles of the two 'where' buttons, the first letter made a capital; without a host, "Run on this computer" and "Write a job for the cluster". No sentence is added at rest.
+- **35. A Problem that names its step**: `step` (optional), the id of a step of the layout. It belongs to the stage that holds that step and to no other: that stage's Run, its badge, "A problem prevents the run", and the warning mark on
+  that step's circle. In a layout with one view it disables Run and "Load results" only while that step is among those to run. With both `cause` and `step`, `step` says the stage and the step, `cause` still marks its setting's row.
+  With neither, or with a `step` the layout does not have, it is every stage's, as before. The engine's Problem carries the field and the host passes it on (`kitProblem`).
+- **36. A refused value does not stay in its row.** Refused by the host (H2) or by the kit's own check of kind and range, a typed value leaves the field: the row shows the value in force, with the refusal's line, which names the value
+  refused. The line goes at the next change of that row, however it is made, accepted or not, and when the row's step is closed.
+- **37. A refusal's tag** says what it prevents on the route in force: "prevents the run" on this computer, "cannot be written" on the cluster; the count beside "Problems n" likewise. For a page that is not a layout, `kitProblems(el, problems,
+  {route: 'local'})` and `kitProblemsHead(problems, 'local')`; without a route they read as before.
+- **Tools** (X1): at most three in a panel's head and, with two views, at most three under its picture (those with `sets`); the check counted the two together.
+- **`params[].per: 'subject'`** (optional): the value belongs to the recording. Without a host the kit keeps one for each recording and changes it with the chooser; with a host the host does, and puts it in. The configuration's text
+  writes the key as a mapping, `{recording: list}`, as the project's file holds it; with a host it knows only the recording shown.
+- **`probe.regions(S)[].note`** (optional): a word in the list of Regions in place of the number of electrodes ("discarded").
+
+`kit_check.all` asserts 31, `kit_check.host` 32 to 34 and 36, `kit_check.views` 35 and 37 (`kit_check.host` for a layout with one view); Processing's check the last two.

@@ -13,9 +13,13 @@ What is made (ILLUSTRATIVE: no simulator, no encoder, no recording; the shapes a
   - an embedding space of dimension d = 32 (the tool's d_z), L2-normalised onto the unit sphere;
   - 800 held-out simulated windows with their 23 parameters in the prior's box (prior units, 0 = lower bound): 400 the
     reference set Z_ref, 400 the null set Z_null (the engine's third set, Z_rank, is empty here);
-  - culture_01 (4 subregions x 10 windows of 5.12 s, the open recording) and culture_02 (4 x 6);
+  - culture_01 (4 subregions x 10 windows of 5.12 s, the open recording) and culture_02 (4 x 6, of which the first subregion is
+    discarded and one electrode left out in Processing: 3 x 6 windows are left, of S2, S3 and S4);
   - four examples: well specified, displaced in bulk, outside the support (windows 1 to 8 of culture_01's third subregion),
     collapsed embedding.
+Of each recording, under the engine's names (meta.recs): `subregion`, per window the index of its subregion in the recording's
+partition BEFORE any removal (from 0; shown as S1, S2, ...); `centres`, the centre electrode of each subregion that is left, in that
+order; `dropped`, the centres of those discarded; `excluded`, the electrodes left out.
 As the engine does (sbitool/embeddings.py), for EACH recording with the simulations alone, P = [Z_sim; Z_real] - mean:
   - PCA: the four leading right singular vectors of P, each with its largest entry positive;
   - contrast: axis 1 the normalised difference of the means (simulated minus real), axes 2 and 3 the two leading
@@ -54,7 +58,12 @@ PERPLEXITIES = (10, 20, 30, 40, 50)
 W_BINS, W_SIZE = 256, 0.02
 WIN_S = W_BINS * W_SIZE
 N_SUB, N_TIMES = 4, (10, 6)  # subregions; windows in time of the two recordings (their names come from the kit's illustrative project)
-N_WINDOWS = tuple(N_SUB * k for k in N_TIMES)
+# what each recording's partition is and what Processing has set aside of it: the centre electrode of each subregion (numbers of a
+# 48-column array), the indices of those discarded, the electrodes left out (block V4b)
+CENTRES = ((197, 202, 343, 442), (197, 202, 343, 442))
+GONE, EXCLUDED = ((), (0,)), ((), (250,))
+KEPT = tuple([c for c in range(N_SUB) if c not in g] for g in GONE)
+N_WINDOWS = tuple(len(c) * k for c, k in zip(KEPT, N_TIMES))
 EXAMPLES = ['well', 'bulk', 'support', 'collapsed']
 COMBOS = [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]]
 # the frames' ONE placeholder model (D-241, GD11): the kit's placeholder_model.json, read through kit_build; no table here
@@ -114,7 +123,7 @@ def size_band(alpha, n_null):
     return [float(q) for q in sps.beta.ppf([(1 - SIZE_LEVEL) / 2, (1 + SIZE_LEVEL) / 2], k, n_null + 1 - k)] if k else None
 
 
-def draws(n_rec):
+def draws(n_rec, n_sub):
     """The engine's random draws (numpy default_rng(0)): the witness's split of the null set, the null map's draws and picks,
     the group test's. The draws past the defaults' 200 are this script's own."""
     rng = np.random.default_rng(0)
@@ -124,8 +133,8 @@ def draws(n_rec):
     picks = [int(rng.integers(0, n_rec)) for _ in range(N_PICKS)]
     more = np.random.default_rng(SEED + 1).integers(0, N_SIM // 2 - half, size=B_NULL).tolist()
     g = np.random.default_rng(0)
-    gn = [g.choice(N_SIM // 2, size=N_SUB, replace=False).tolist() for _ in range(GROUP_NULL)]
-    gp = [[int(g.integers(0, n_rec // N_SUB)) for _ in range(N_SUB)] for _ in range(GROUP_PICKS)]
+    gn = [g.choice(N_SIM // 2, size=n_sub, replace=False).tolist() for _ in range(GROUP_NULL)]
+    gp = [[int(g.integers(0, n_rec // n_sub)) for _ in range(n_sub)] for _ in range(GROUP_PICKS)]
     return perm.tolist(), nd + more, picks, gn, gp
 
 
@@ -209,22 +218,27 @@ def main():
     nz_sim = rng.normal(size=(N_SIM, E))
     real_th, real_nz = [], []
     centres = [np.clip(rng.beta(4, 4, P_THETA), 0.05, 0.95), np.clip(rng.beta(4, 4, P_THETA), 0.05, 0.95)]
-    for (name, cond, n), cth in zip(RECS, centres):
+    for r, cth in enumerate(centres):
+        n = N_SUB * N_TIMES[r]                        # every window of the partition; those of a discarded subregion then go
+        left = np.isin(np.repeat(np.arange(N_SUB), N_TIMES[r]), KEPT[r])
         d = np.zeros((n, P_THETA))
         for j in range(1, n):
             d[j] = 0.85 * d[j - 1] + 0.035 * rng.normal(size=P_THETA)
-        real_th.append(np.clip(cth + d + 0.02 * rng.normal(size=(n, P_THETA)), 0, 1))
-        real_nz.append(rng.normal(size=(n, E)))
+        real_th.append(np.clip(cth + d + 0.02 * rng.normal(size=(n, P_THETA)), 0, 1)[left])
+        real_nz.append(rng.normal(size=(n, E))[left])
     perm = rng.permutation(N_SIM)
     fit_idx, pool_idx = np.sort(perm[:N_SIM // 2]), np.sort(perm[N_SIM // 2:])
-    DR = [draws(n) for (_, _, n) in RECS]
+    DR = [draws(n, len(k)) for (_, _, n), k in zip(RECS, KEPT)]
+    SUB = [np.repeat(k, t) for k, t in zip(KEPT, N_TIMES)]
     bulk_shift = 2.2 * U_OFF[0] + 0.9 * A[2]
     sup_lo, sup_hi = 20, 28
 
-    data = {'meta': {'subjects': SUBJECTS, 'E': E, 'n_sim': N_SIM, 'p': P_THETA, 'recs': [{'name': nm, 'n': n, 'n_sub': N_SUB, 'T': round(n // N_SUB * WIN_S, 4)} for (nm, cd, n) in RECS],
+    recs = [{'name': nm, 'n': n, 'T': round(t * WIN_S, 4), 'subregion': sub.tolist(), 'centres': [ce[c] for c in k], 'dropped': [ce[c] for c in g], 'excluded': list(x)}
+            for (nm, cd, n), t, sub, ce, k, g, x in zip(RECS, N_TIMES, SUB, CENTRES, KEPT, GONE, EXCLUDED)]
+    data = {'meta': {'subjects': SUBJECTS, 'E': E, 'n_sim': N_SIM, 'p': P_THETA, 'recs': recs,
                      'W': W_BINS, 'w_size': W_SIZE, 'win_s': WIN_S, 'seed': SEED, 'perplexities': list(PERPLEXITIES)},
             'theta': np.round(theta, 3).tolist(), 'fit_idx': fit_idx.tolist(), 'pool_idx': pool_idx.tolist(),
-            'split': DR[0][0], 'null_draws': [q[1] for q in DR], 'picks': [q[2] for q in DR], 'group_null': DR[0][3], 'group_picks': [q[4] for q in DR],
+            'split': DR[0][0], 'null_draws': [q[1] for q in DR], 'picks': [q[2] for q in DR], 'group_null': [q[3] for q in DR], 'group_picks': [q[4] for q in DR],
             'enc': {}, 'ex': {},
             # the loaded model's parameter table (GD11, D-241): the frames' one placeholder model (the kit's
             # placeholder_model.json); in the application it is read from the model file
@@ -284,12 +298,12 @@ def main():
             t = kaa + S - 2.0 * ksum(zr, fit, bw).mean(1)
             p = (np.sum(t_null[None, :] >= t[:, None], 1) + 1.0) / (t_null.size + 1.0)
             flag = p < ALPHA
-            sub = np.repeat(np.arange(N_SUB), n // N_SUB)
+            sub, kept = SUB[r], KEPT[r]
 
             def mmd_group(rows):
                 return kaa + ksum(rows, rows, bw).mean() - 2.0 * ksum(rows, fit, bw).mean()
             g_null = np.array([mmd_group(pool[q]) for q in DR[r][3]])
-            g_mmd = np.array([mmd_group(zr[[np.flatnonzero(sub == c)[q[c]] for c in range(N_SUB)]]) for q in DR[r][4]])
+            g_mmd = np.array([mmd_group(zr[[np.flatnonzero(sub == c)[q[i]] for i, c in enumerate(kept)]]) for q in DR[r][4]])
             g_p = np.array([(1.0 + np.sum(g_null >= v)) / (1.0 + g_null.size) for v in g_mmd])
             rr, ev_r = effective_rank(zr)
             d2 = sqdist(zr, z_sim)
