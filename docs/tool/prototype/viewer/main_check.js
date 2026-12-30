@@ -156,12 +156,14 @@ function R(c, tag) { const v = c.renderVals(); const info = render(TOK, v); reso
 // ---- wave V, block V5. Point 1: ONE kind of entry wherever the page leads to a layout: name, one mark, at most three words, one main
 // button 'Open <name>', the two links to the views (Results off while nothing is computed), an information; never two primary
 // buttons in a window; every link to a layout belongs to an entry
-const LAYOUT = /^(Processing|Dynamics|Diagnostics|Posteriors|Embeddings|Builder)\.dc\.html/, WORDS = new Set(), ENTSEEN = {}, RESON = new Set(['Done', 'Out of date', 'Model loaded', 'Search under way']);
-const FILES = { proc: ['Processing', 'Processing'], dyn: ['Neuronal dynamics', 'Dynamics'], emb: ['Embeddings', 'Embeddings'], post: ['Posteriors', 'Posteriors'], diag: ['Network diagnostics', 'Diagnostics'], builder: ['Model builder', 'Builder'] };
+const LAYOUT = /^(Processing|Diagnostics|Posteriors|Embeddings|Builder)\.dc\.html/, WORDS = new Set(), ENTSEEN = {}, RESON = new Set(['Done', 'Out of date', 'Model loaded', 'Search under way']);
+const FILES = { proc: ['Processing', 'Processing'], emb: ['Embeddings', 'Embeddings'], post: ['Posteriors', 'Posteriors'], diag: ['Network diagnostics', 'Diagnostics'], builder: ['Model builder', 'Builder'] };
 function checkEntries(v, info, tag) {
   const L = [].concat(v.dProc !== 'none' ? v.entProc : [], v.dResults !== 'none' ? v.entRes : [], v.dArch !== 'none' ? v.entBuild : []), at = (h) => info.hrefs.filter((x) => x.href === h && /^ent-/.test(x.tour || ''));
   need(info.hrefs.filter((h) => LAYOUT.test(h.href)).every((h) => /^ent-/.test(h.tour || '')), tag + ': V5.1: every link to a layout is an entry\'s');
-  if (v.projOn) need(['proc', 'dyn', 'emb', 'post', 'diag', 'builder'].filter((id) => L.some((q) => q.id === id)).join() === L.map((q) => q.id).join(), tag + ': V5.1: Processing, Neuronal dynamics, Embeddings, Posteriors, Network diagnostics, in this order (D-328)');
+  need(info.hrefs.every((h) => !/\.dc\.html/.test(h.href) || LAYOUT.test(h.href) || h.href === 'Preprocess.dc.html'), tag + ': X1: the page links to the four analyses, the model builder and How preprocessing works, and to no other screen');
+  if (v.dProc !== 'none') need(v.entProc.length === 1, tag + ': X1: the Processing window holds one entry');
+  if (v.projOn) need(['proc', 'emb', 'post', 'diag', 'builder'].filter((id) => L.some((q) => q.id === id)).join() === L.map((q) => q.id).join(), tag + ': V5.1: Processing, Embeddings, Posteriors, Network diagnostics, in this order (D-328)');
   if (v.projOn && L.length) need(L.filter((q) => q.main).length === (L.some((q) => q.ok) ? 1 : 0), tag + ': V5.1: one main button in the window');
   if (v.projOn) L.forEach((q) => { const [name, file] = FILES[q.id], f = file + '.dc.html'; WORDS.add(q.word); (ENTSEEN[q.id] = ENTSEEN[q.id] || new Set()).add(q.word);
     need(q.name === name && q.word.length > 0 && q.word.split(' ').length <= 3 && q.why.length > 10 && info.tours.has('ent-' + q.id), tag + ': V5.1: ' + name + ': its state in at most three words (' + q.word + ')');
@@ -1168,7 +1170,7 @@ need(!/class="tring"|class="coach"|tcNext|ringD/.test(M.markup) && !/_cardSpot|_
 need(!JSON.stringify(TOURS).match(/go_search|at_search|go_train|at_train|Optimisation|setup_model|setup_infer|setup_post|setup_raster/) && !/Optimisation/.test(PAGE.split('## Tour 1')[1] || ''), 'V6.4: the search step is gone from the tours and the page');
 const MUST = ['header-source', 'workflows-open', 'arch-gp', 'arch-training', 'tutorials', 'tour-list', 'settings-open', 'settings-menu', 'settings-layer-standard', 'settings-explain', 'settings-motion', 'settings-palette-teal',
   'menu-data', 'pf-btn', 'pf-panel', 'pf-where', 'pf-tree', 'pf-close', 'flow', 'flow-home', 'flow-states', 'workflows', 'layouts-open', 'layouts-menu', 'step-nav', 'step-next', 'step-settings',
-  'cfg-sheet', 'cfg-close', 'explain-panel', 'pop-close', 'proc', 'proc-recs', 'ent-proc', 'ent-proc-settings', 'ent-dyn', 'i-ent-proc', 'src-recs', 'i-proc', 'src-sims', 'i-sim', 'file-model',
+  'cfg-sheet', 'cfg-close', 'explain-panel', 'pop-close', 'proc', 'proc-recs', 'ent-proc', 'ent-proc-settings', 'i-ent-proc', 'src-recs', 'i-proc', 'src-sims', 'i-sim', 'file-model',
   'project-open', 'project-menu', 'pj-new', 'project-new', 'pn-name', 'pn-path', 'pn-will', 'pn-optional', 'pn-create', 'pj-open', 'project-openexisting', 'po-dirs', 'po-offer',
   'pj-close', 'no-project', 'np-recent', 'sum-batches', 'sum-show', 'sum-contents', 'save', 'set-editor', 'set-dest', 'set-tree', 'step-results', 'step-proc', 'job',
   'arch', 'arch-drawing', 'arch-hp', 'arch-ranges', 'arch-info', 'arch-crumbs', 'ent-builder', 'ent-builder-results', 'route', 'route-choice', 'route-local', 'route-cluster',
@@ -1329,12 +1331,12 @@ need(/class="fade" style="margin: 0; font-size: 14px; line-height: 1.55; overflo
   need(!err, 'palette kept: an absent storage raises no error'); }
 // ---- block V5: what the walk above saw
 // the stages an entry's information names are the layout's own (views.stages in its file; a layout still in one view has none)
-{ const x = new M.Component({}); x.setState({ entered: true, src: 'demo', wf: 'infer', stage: 'results' }); const v = x.renderVals(), F = { proc: 'processing/proc', dyn: 'dynamics/dyn', diag: 'diagnostics/diag', post: 'posteriors/post', emb: 'embeddings/emb' }, seen = [];
+{ const x = new M.Component({}); x.setState({ entered: true, src: 'demo', wf: 'infer', stage: 'results' }); const v = x.renderVals(), F = { proc: 'processing/proc', diag: 'diagnostics/diag', post: 'posteriors/post', emb: 'embeddings/emb' }, seen = [];
   v.entProc.concat(v.entRes).forEach((q) => { const src = fs.readFileSync(PROTO + '/' + F[q.id] + '_layout.js', 'utf8'), i = src.indexOf('views: { stages: ['), t = infoText(x, null, q.info); need(/Stages: [^.]+\./.test(t), 'V5.1: ' + q.name + ': its information names its stages');
     if (i < 0) return; const blk = src.slice(i, src.indexOf('presets:', i)), names = [...blk.matchAll(/\{ id: '\w+', name: '([^']+)', steps:/g)].map((m) => m[1]); seen.push(q.id); need(names.length > 0 && t.indexOf('Stages: ' + names.join(', ') + '.') >= 0, 'V5.1: ' + q.name + ': its stages are its layout\'s: ' + names.join(', ')); });
   console.log('stages of the entries checked against the layouts: ' + seen.join(', ')); }
 need(SENT.size === 0, 'V5.4: no sentence stands written in a step\'s window: ' + JSON.stringify([...SENT].slice(0, 5)));
-need(['Done', 'Not run', 'Out of date', 'On the cluster', 'Windows not checked', 'Needs a model', 'Needs a recording', 'No electrodes', 'Default ranges', 'Model loaded'].every((w) => WORDS.has(w)), 'V5.1: every state of an entry was seen: ' + [...WORDS].join(', '));
+need(['Done', 'Not run', 'Out of date', 'On the cluster', 'Windows not checked', 'Needs a model', 'Needs a recording', 'Default ranges', 'Model loaded'].every((w) => WORDS.has(w)), 'V5.1: every state of an entry was seen: ' + [...WORDS].join(', '));
 // point 5: the old words nowhere, in the page, its logic, its tours and its tutorial; the copies in frames/tours are this folder's files
 { const old = /\bHPC\b|\bStale\b|Progress of the job/, bad = []; const look = (w, x) => { if (old.test(x)) bad.push(w + ': ' + old.exec(x)[0]); };
   M.markup.replace(/<[^>]*>/g, '\n').split('\n').forEach((x) => look('markup', x)); JSON.stringify(TOURS).split('",').forEach((x) => look('tours', x)); PAGE.split('\n').forEach((x) => look('page', x));

@@ -4,6 +4,7 @@
 |---|---|
 | 2026-12-30 | v1, written before the build: the cut of block V5 (`specs/SPEC.md`, 'Wave V, block V5'). |
 | 2026-12-30 | v2, as built: the mark of 'Windows not checked' is the kit's 'Not run' (the step's dot reads the same); 'Choose a model' (Network diagnostics without a model file) and 'Search under way' (model builder) join the words; the run's substeps are Search, Training, Evaluation, Model; the kit reads `#settings` and `#results` since kit id f86fe7f; the entries' information names the stages of each layout. |
+| 2026-12-30 | v3, block X1 (D-344): the tool has four analyses; the Processing window holds one entry, and the word 'No electrodes' goes with the layout that used it. |
 
 Reader: the orchestrator. 'Paragraphs' are the written sentences seen at rest in the Example and in the synthetic data, Explanations off unless said ('+x with Explanations').
 
@@ -11,14 +12,14 @@ Reader: the orchestrator. 'Paragraphs' are the written sentences seen at rest in
 
 | Window | Today | After |
 |---|---|---|
-| Processing (`proc`) | the sources; the recordings; 2 buttons ('Open Processing', 'How preprocessing works'); 3 paragraphs (+2 with Explanations), 1 key tag | the sources; the recordings; TWO entries: Processing, Neuronal dynamics (it needs a processed recording only, no model). 'How preprocessing works' is a link inside the information of Processing's entry. No paragraph |
+| Processing (`proc`) | the sources; the recordings; 2 buttons ('Open Processing', 'How preprocessing works'); 3 paragraphs (+2 with Explanations), 1 key tag | the sources; the recordings; ONE entry: Processing. 'How preprocessing works' is a link inside the information of Processing's entry. No paragraph |
 | Simulation (`sim`) | the sources; 3 paragraphs, 1 key tag | the sources; the numbers of the simulated data as names and values; the entry of the model builder is NOT here. No paragraph |
 | Architecture (`arch`) | the drawing, the ranges or the values, the GP's search, the training; 2 link buttons to the builder; 4 paragraphs (+2) | the entry 'Model builder' on top (Settings: the architecture and the search's space; Results: the trials and the training); the rest as it is. No paragraph; the texts of the selected part stay behind the switch 'Explanations' (its purpose), and behind an information button when it is off |
 | Run (`run`) | 2 route cards with a sentence each; 3 stages with Run; the stepper 'Progress of the job'; for the cluster the folders, the submission's settings, the file, 3 commands to mark as done, the proposed call; 7 paragraphs | the Model part's run, below |
 | Results (`results`) | the model file; 3 cards with a sentence and 'Open the layout'; 4 paragraphs (+1) | the model file; THREE entries in the order Embeddings, Posteriors, Network diagnostics. No paragraph |
 | Summary (`summary`) | no paragraph | as it is; the key tags at Expert and Author only |
 
-Order of the entries over the page (D-328): Processing, Neuronal dynamics | Embeddings, Posteriors, Network diagnostics.
+Order of the entries over the page (D-328): Processing | Embeddings, Posteriors, Network diagnostics.
 
 ## One entry
 
@@ -33,7 +34,6 @@ Icon, name, information button; the state's mark and at most three words; the ma
 | Posteriors, nothing evaluated, regions and windows not looked at | Windows not checked | Not run |
 | no model | Needs a model | Blocked |
 | no processed recording | Needs a recording | Blocked |
-| the synthetic data, for Neuronal dynamics | No electrodes | Blocked |
 | model builder, ranges not looked at / a model loaded | Default ranges / Model loaded | Flagged / Done |
 
 The states are illustrative, one set per recording in the Example; the synthetic data start with nothing computed.

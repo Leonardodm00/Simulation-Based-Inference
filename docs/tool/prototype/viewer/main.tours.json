@@ -102,8 +102,8 @@
      "target": "layouts-menu",
      "title": "Where the page leads",
      "text": {
-      "guided": "The layouts: Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on.",
-      "standard": "Each is also opened from the step that uses it: Processing and Neuronal dynamics from Processing, the other three from Results.",
+      "guided": "The layouts: Processing, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on.",
+      "standard": "Each is also opened from the step that uses it: Processing from Processing, the model builder from Architecture, the other three from Results.",
       "expert": "Each is a link to its frame.",
       "author": "Each step also leads to its own layout: Processing to Processing, Architecture to the model builder."
      },
@@ -674,16 +674,6 @@
       "standard": "Settings is where everything is chosen and started; Results shows what was computed.",
       "expert": "Two links to the same frame, each naming its view.",
       "author": "Both views belong to one layout."
-     }
-    },
-    {
-     "target": "ent-dyn",
-     "title": "Neuronal dynamics",
-     "text": {
-      "guided": "After Processing: look at its results, leave out electrodes or regions, then go on to the analyses.",
-      "standard": "Neuronal dynamics needs a processed recording, not a model. The @synth@ have no electrodes, so it is off here.",
-      "expert": "The other analyses are in Results, because they need the networks.",
-      "author": "Processing comes before every analysis."
      }
     },
     {
