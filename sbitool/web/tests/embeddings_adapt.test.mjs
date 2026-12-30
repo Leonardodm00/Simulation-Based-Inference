@@ -79,6 +79,10 @@ if (cfg.mode === 'values') {
   panels().forEach(function (p) { const q = shown(p); o.state[p.id] = [q.drawn, q.none, q.status, q.says, q.info]; });
   { const sp = c._viewSpec('witness'); o.field = sp && whole({ x0: sp.field.x0, x1: sp.field.x1, y0: sp.field.y0, y1: sp.field.y1, nx: sp.field.nx, ny: sp.field.ny, v: sp.field.v, pts: sp.pts.map(function (q) { return [q.id, q.name, q.c[0], q.c[1]]; }) }); }
   { const sp = c._viewSpec('map'); o.map = sp && { names: sp.pts.map(function (q) { return [q.id, q.name]; }), groups: sp.groups.map(function (g) { return g.name; }) }; }
+  // the subregions as the page names and colours them, on the path (cfg.more) and in the list beside the map; what it says of those set aside
+  { const S = c._S(), near = c._L().popovers[0].blocks.filter(function (b) { return b.kind === 'list'; })[0]; o.path = c._viewSpec('path') ? c._viewSpec('path').paths.map(function (q) { return [q.name, q.color, q.c.length]; }) : null; o.pathLegend = o.path && c._legendOf('path').map(function (q) { return q.name; });
+    o.colours = []; for (let k = 0; k < 9; k++) o.colours.push(S.C.subregion(k + 1)); o.near = near.rows(S).map(function (q) { return q.name; });
+    o.card = c._L().cards[0].rows(S).filter(function (q) { return q.name; }).map(function (q) { return [q.name, q.text]; }); o.options = c._L().panels.filter(function (q) { return q.id === 'path'; })[0].more.filter(function (q) { return q.id === 'sub'; })[0].options(S).map(function (q) { return [q.v, q.label]; }); }
   writeFileSync(cfg.out, JSON.stringify(o));
   console.log('PASS embeddings/values: written');
 }

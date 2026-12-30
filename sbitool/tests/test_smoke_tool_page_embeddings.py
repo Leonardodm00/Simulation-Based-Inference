@@ -287,8 +287,9 @@ def _same_values(prj, o):
         for part in ("sim", "real"):
             _bits(v["spaces"][sp][part], a["%s_%s" % (sp, part)], sp + part)
     assert (v["spaces"]["pca"]["held"], v["spaces"]["contrast"]["held"], v["spaces"]["tsne"]["held"]) == (s["held_pca"], s["held_contrast"], None)
-    assert [v[k] for k in ("excluded", "excludedAbsent", "dropped", "dropAbsent")] == [
-        s[k] for k in ("excluded", "excluded_absent", "dropped", "drop_absent")]
+    assert [v[k] for k in ("centres", "excluded", "excludedAbsent", "dropped", "dropAbsent")] == [
+        s[k] for k in ("centres", "excluded", "excluded_absent", "dropped", "drop_absent")]
+    assert sorted({w["c"] for w in v["win"]}) == s["subregion"]
     assert v["trust"] == s["trust"] and [v[k] for k in ("T", "n", "d", "nSim", "rankSim", "rankReal")] == [
         s["T_rec"], s["n"], s["d"], s["N_ref"] + s["N_rank"] + s["N_null"], s["rank_sim"], s["rank_real"]]
     _bits(v["evSim"], a["share_sim"], "share_sim")
@@ -347,6 +348,7 @@ def _heldout(prj):
 def _one_window(manifest, path, adapter, options):
     r = TE.toy_windows(manifest, path, adapter, options)
     r["windows"], r["ids"] = r["windows"][:1], {k: v[:1] for k, v in r["ids"].items()}
+    r["subregions"] = r["subregions"][:1]
     return r
 
 
@@ -495,9 +497,22 @@ def test_t102i_left_out():
     subj, other, e = "b/rec", "b/two", T45.BASE + 1
 
     def page(mode="values", **more):
-        return _node(prj, mode, toy=False, subject=subj, **more)[0]
+        return _node(prj, mode, toy=False, subject=subj, **dict({"more": {"path": {"sub": "all"}}}, **more))[0]
+
+    def named(o, kept):
+        """The path, its legend, its list and the list beside the map name and colour the subregions `kept` (indices before removal)."""
+        assert o["path"] == [["S%d" % (j + 1), o["colours"][j], T45.N_PER] for j in kept] and len(set(o["colours"][:T45.NSUB])) == T45.NSUB, o["path"]
+        assert o["pathLegend"][2:] == ["S%d" % (j + 1) for j in kept], o["pathLegend"]
+        assert o["options"][0] == ["all", "All"] and [q[1] for q in o["options"][1:]] == ["S%d" % (j + 1) for j in kept], o["options"]
+        assert [q.split(",")[0] for q in o["near"]] == ["S%d window %d" % (j + 1, k + 1) for j in kept for k in range(T45.N_PER)], o["near"]
+        assert all(re.search(r"window \d+ of S(%s)\b" % "|".join(str(j + 1) for j in kept), n) for _i, n in o["map"]["names"]), o["map"]["names"]
     E.run(prj, subj, "load")
-    whole = page()["results"]["load"]
+    o = page()
+    whole = o["results"]["load"]
+    # nothing set aside: the names, and not a word of it anywhere
+    named(o, range(T45.NSUB))
+    said = json.dumps([o["card"], o["state"], o["near"]])
+    assert o["card"] == [] and not re.search(r"set aside|left out|iscarded|\d of \d+ subregions", said), said
     subs = WIN.subregions(ptrain.read(os.path.join(data, "rec"), **options), ext, exclude=[e])
     centers = [int(s.center) for s in subs]
     gone, none = centers[0], next(m for m in range(T45.BASE, T45.BASE + 100) if m not in centers and m != e)
@@ -512,18 +527,35 @@ def test_t102i_left_out():
     assert [v[k] for k in ("excluded", "excludedAbsent", "dropped", "dropAbsent")] == [[e], [], [gone], [none]] == [
         s[k] for k in ("excluded", "excluded_absent", "dropped", "drop_absent")], v
     assert v["n"] == s["n"] == len(v["win"]) == whole["n"] - T45.N_PER and [w["c"] for w in v["win"]] == a["subregion"].tolist()
-    assert sorted({w["c"] for w in v["win"]}) == list(range(T45.NSUB - 1)), "the subregions that are left are numbered from 0"
+    # the first one is discarded: the others keep the number and the colour they had; the card says it once, by count
+    left = list(range(1, T45.NSUB))
+    assert v["centres"] == s["centres"] == centers[1:] and s["subregion"] == left and sorted({w["c"] for w in v["win"]}) == left
+    named(o, left)
+    assert o["card"] == [["Windows", "%d of %d subregions, 1 electrode left out" % (T45.NSUB - 1, T45.NSUB)]], o["card"]
+    names = "Discarded in Processing: S1; the others keep their numbers. Left out in Processing: 1 electrode."
+    assert names in o["state"]["map"][4][0] and names in o["state"]["path"][4][0], o["state"]["map"]
     _bits(v["spaces"]["pca"]["real"], a["pca_real"], "the windows that are left")
-    assert len(o["map"]["names"]) == s["n"] and "%d windows in %d subregions" % (s["n"], T45.NSUB - 1) in o["state"]["path"][4][0], o["state"]["path"]
+    assert len(o["map"]["names"]) == s["n"] and "%d windows in %d subregion" % (s["n"], T45.NSUB - 1) in o["state"]["path"][4][0], o["state"]["path"]
     told = [p for p in o["problems"] if p[0] == "A discarded subregion no longer exists"]
     assert len(told) == 1 and str(none) in told[0][1] and told[0][2] == "advice", o["problems"]
     T.set_value(prj, E.K_DROPPED, {subj: [gone, none], other: centers[:1]})
     assert page("stages")["before"][0].startswith("Computed"), "another recording's list"
+    # a record written before block E7: no centres, its subregions numbered by those that were left. Still computed; the card
+    # has no total to give, and the numbers are that record's
+    sold = {k: x for k, x in s.items() if k not in ("subregion", "centres")}
+    R.write(prj, "embeddings", subj, "load", dict(a, subregion=a["subregion"] - 1), sold, rec["params"], rec["inputs"], rec["needs"], "local", rec["timing"])
+    assert page("stages")["before"][0].startswith("Computed")
+    q = page()
+    assert q["errors"] == [] and q["results"]["load"]["centres"] is None and q["results"]["load"]["dropped"] == [gone], q["errors"]
+    named(q, range(T45.NSUB - 1))
+    assert q["card"] == [["Windows", "1 subregion discarded, 1 electrode left out"]], q["card"]
+    old = q["state"]["map"][4][0]
     # every subregion discarded: refused by the engine at the run; the step fails with its words
     T.set_value(prj, E.K_DROPPED, {subj: centers})
     q = page("stages", run="load")
     assert "No subregion is left" in q["fail"]["load"] and "keep at least one" in q["fail"]["load"] and "ailed" in q["after"][0], q
-    print("[T102i] %d of %d windows; %s; %s" % (s["n"], whole["n"], told[0][1], q["after"][0]))
+    print("[T102i] %d of %d windows; %s; %s; %s" % (s["n"], whole["n"], o["card"], told[0][1], q["after"][0]))
+    print("[T102i] a record from before block E7: %s" % old[old.index("Discarded in"):])
 
 
 # ------------------------------------------------------------------ T102j
@@ -622,7 +654,7 @@ def test_t102g_browser():
         th = threading.Thread(target=server.serve_forever)
         th.start()
         cfg = {"base": base, "token": TOKEN, "outdir": shots, "out": os.path.join(shots, "observed.json"), "chrome": TW._chrome(),
-               "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(), "subject": SUBJ, "other": OTHER,
+               "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(), "subject": SUBJ, "other": OTHER, "centre": 10,
                "audit": audit if os.path.isfile(audit) else None, "tours": tours, "cluster": hold}
         path = os.path.join(work, "config.json")
         with open(path, "w") as f:
@@ -662,6 +694,7 @@ def test_t102g_browser():
     q = q["results"]
     assert (q["hash"], q["view"]) == ("#/embeddings/results", "results") and q["panels"] == ["map", "rank"] and q["bar"]["tour"] == "guide-line" \
         and "Go to Comparison" in q["bar"]["buttons"] and "omputed" in q["withs"][0] and "Not run" in q["withs"][1], q
+    assert s["first"]["looked"] == [["cmp", "Run comparison"]], s["first"]["looked"]
     q = s["second"]
     assert q["ran"] == dict.fromkeys(STEPS[1:], "done") and q["cmp"]["main"] == "Open the results" and q["results"]["panels"] == ["witness", "nullmap"] \
         and q["results"]["bar"] is None and all("omputed" in x and "on this computer" in x for x in q["results"]["withs"]), q
@@ -683,18 +716,30 @@ def test_t102g_browser():
     assert s["path"] == [[["S1", 4]], [["S2", 4]], [["S%d" % (k + 1), 4] for k in range(9)]], s["path"]
     assert s["reloaded"]["digests"] == g["digests"] and s["reloaded"]["test"] == g["test"] and s["reloaded"]["verdict"] == g["verdict"]
     assert (s["reloadedAt"]["hash"], s["reloadedAt"]["view"]) == ("#/embeddings/results", "results") and all(
-        "omputed" in x and "on this computer" in x for x in s["reloadedAt"]["withs"]), s["reloadedAt"]
-    assert s["refusedRow"], "the refused level"
+        re.search(r"omputed today at \d\d:\d\d, on this computer", x) for x in s["reloadedAt"]["withs"]), s["reloadedAt"]
+    # a level that is refused: the row shows the value in force, at once and through what follows; its line names the one refused
+    q = s["refusedRow"]
+    assert [x["value"] for x in q] == ["0.1"] * 5 and "0.5" in q[0]["err"], q
     assert s["staleStage"]["main"] == "Run again" and s["staleStage"]["state"].startswith("Out of date") and s["staleBar"]["tour"] == "changed-bar" \
         and s["staleBar"]["text"] == "2 settings changed", (s["staleStage"], s["staleBar"])
     assert s["rerun"] == dict.fromkeys(STEPS[1:], "done") and s["again"]["bar"] is None, (s["rerun"], s["again"]["bar"])
     # the second recording: its own states, its own records; the first one's as they were
     q = s["second_rec"]
     assert q["before"] == {"load": "done", "test": "stale", "witness": "not_run", "nullmap": "not_run", "nbrs": "not_run"} and set(q["ran"].values()) == {"done"}, q
-    w = {k: E.read(prj, OTHER, k) for k in STEPS}
-    assert q["look"]["subject"] == OTHER and q["look"]["digests"] == {k: R.digest(prj, "embeddings", OTHER, k) for k in STEPS}
-    assert q["look"]["load"]["pca0"] == w["load"]["arrays"]["pca_real"][0].tolist() == E.read(twin, OTHER, "load")["arrays"]["pca_real"][0].tolist()
+    with _Toy():
+        E.run(twin, OTHER, "test", {E.K_ALPHA: 0.1, E.K_N_REF: 60})
+    w = {k: E.read(twin, OTHER, k) for k in STEPS}
+    assert q["look"]["subject"] == OTHER and set(q["look"]["digests"]) == set(STEPS)
+    assert q["look"]["load"]["pca0"] == w["load"]["arrays"]["pca_real"][0].tolist()
     assert q["look"]["test"]["t"] == w["test"]["arrays"]["t"].tolist() and q["back"] == s["again"]["digests"], q["back"]
+    # its second subregion set aside: the names and colours of the others, and the card, before and after
+    q = s["aside"]
+    was, now = q["before"], q["after"]
+    assert was["paths"] == [["S%d" % (k + 1), c] for k, c in enumerate(was["colours"])] and was["dropped"] == [] and "subregion" not in (was["card"] or ""), was
+    assert now["paths"] == [p for p in was["paths"] if p[0] != "S2"] and now["dropped"] == [10] and "8 of 9 subregions" in now["card"], now
+    assert q["states"]["load"] == "stale" and "Discarded in Processing: S2; the others keep their numbers." in q["info"], (q["states"], q["info"])
+    r2 = E.read(prj, OTHER, "load")["summary"]
+    assert (now["dropped"], now["centres"]) == (r2["dropped"], r2["centres"]) == ([10], [0, 20, 30, 40, 50, 60, 70, 80])
     # a tour step's target is on the page when the tour stands on it
     assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in tours] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]
     # the comparison as a job: written, run, loaded
@@ -703,6 +748,7 @@ def test_t102g_browser():
     assert (plan["layout"], plan["subjects"]) == ("embeddings", [SUBJ]) and set(plan["steps"]) == {"test", "witness", "nullmap"}, plan["steps"]
     assert os.path.basename(q["folder"]) == plan["id"] and q["loaded"]["main"] == "Open the results" and "from a job on the cluster" in q["loaded"]["state"], q
     assert q["routes"] == {k: "hpc" if k in plan["steps"] else "local" for k in STEPS} and "on this computer" in q["withs"][0], q
+    assert q["written"] == [["cmp", "Load results"]], q["written"]
     now = E.read(prj, SUBJ, "test")
     assert now["route"] == "hpc" and now["summary"]["n_reference_used"] == 70
     with _Toy():                    # what the page showed after the second run, whose record the job has replaced

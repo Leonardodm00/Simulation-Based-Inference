@@ -163,7 +163,7 @@
      "title": "Run the comparison",
      "text": {
       "guided": "Then the second.",
-      "standard": "Then the second: its test flags the windows.",
+      "standard": "Then the second: its test says which windows, if any, are flagged.",
       "expert": "The count of flagged windows is no verdict; the test says how many a calibrated check would flag.",
       "author": "The count of flagged windows is no verdict; the test says how many a calibrated check would flag."
      },

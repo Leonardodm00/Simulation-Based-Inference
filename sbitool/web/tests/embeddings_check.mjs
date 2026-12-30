@@ -34,6 +34,9 @@ async function run() {
   const file = function () { return ev(function () { return __app.shell.api.call('config', 'stored', {}); }); };
   const bar = function () { return ev(function () { const q = document.querySelector('[data-tour="changed-bar"], [data-tour="guide-line"]'); return q ? { tour: q.getAttribute('data-tour'), text: q.querySelector('.kt-rbt').textContent, buttons: Array.from(q.querySelectorAll('.kt-btn')).map(function (b) { return b.textContent.trim(); }) } : null; }); };
   const withs = function () { return ev(function () { return Array.from(document.querySelectorAll('[data-tour^="change-settings-"]')).map(function (b) { return b.getAttribute('aria-label'); }); }); };
+  const filled = function () { return ev(function () { return Array.from(document.querySelectorAll('.kt-bdgo.main')).map(function (b) { return [b.closest('[data-tour^="stage-foot-"]').getAttribute('data-tour').slice(11), b.textContent.trim()]; }); }); };
+  const aside = function () { return ev(function () { const h = __app.shell.host(), s = h.kit.state(), p = h.L.panels.filter(function (q) { return q.id === 'path'; })[0], v = p.view(Object.assign({}, s, { view: { space: 'pca', sub: 'all' } })), e = document.querySelector('[data-tour="card-mapview"]') || Array.from(document.querySelectorAll('.kt-crow')).filter(function (q) { return /^Windows/.test(q.textContent.trim()); })[0];
+    return { card: e ? e.textContent.trim() : null, paths: v.paths.map(function (q) { return [q.name, q.color]; }), colours: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return s.C.subregion(k); }), dropped: s.results.load.dropped, centres: s.results.load.centres }; }); };
   const placed = function () { return ev(function () { return __app.shell.host().L.panels.map(function (p) { return p.id; }).filter(function (p) { const e = document.querySelector('[data-tour="panel-' + p + '"]'), r = e && e.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0; }); }); };
   const choose = async function (u) { await ev(function (v) { const s = document.querySelector('[data-tour="subject"] select, select[data-tour="subject"]') || document.querySelector('.kt select'); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }, u);
     await until(function (v) { const h = __app.shell.host(); return h.kit.state().subject === v && h.state('load', v); }, 'the recording ' + u, 20000, u); await sleep(400); };
@@ -56,6 +59,8 @@ async function run() {
   // ---- Run projections, then its results: the space
   S.first = { ran: await d.runStage('load') }; Object.assign(S.first, { load: await d.stage('load'), cmp: await d.stage('cmp') }); await sleep(600); await shot('settings_load');
   await d.openResults('load'); await has(['load']); await sleep(500); S.first.results = Object.assign({ bar: await bar(), panels: await placed(), withs: await withs() }, await at()); await shot('space_first');
+  // ---- looked at, then loaded again: the filled button is the next stage's, not "Open the results" once more (kit item 32)
+  await page.reload({ waitUntil: 'load' }); await ready(); await has(['load']); await d.toView('settings'); await sleep(500); S.first.looked = await filled(); await shot('settings_looked');
   // ---- Run comparison, then its results: the witness and the null map
   await d.toView('settings'); S.second = { ran: await d.runStage('cmp') }; Object.assign(S.second, { load: await d.stage('load'), cmp: await d.stage('cmp') });
   await d.openResults('cmp'); await quiet(); await has(STEPS); await sleep(500); S.second.results = Object.assign({ bar: await bar(), panels: await placed(), withs: await withs() }, await at()); await shot('witness_first');
@@ -86,9 +91,9 @@ async function run() {
   await page.reload({ waitUntil: 'load' }); await ready(); await has(STEPS); await d.live('verdict', { subject: SUBJ }); S.reloaded = await ev(look); S.reloadedAt = Object.assign({ withs: await withs() }, await at());
   // ---- one parameter changed: the steps that rest on it are stale, the others are not
   await d.typeRow('alpha', 0.1); await settled({ load: 'done', test: 'stale', witness: 'done', nullmap: 'done', nbrs: 'done' }, 'only the test stale', SUBJ); S.staleStage = await d.stage('cmp');
-  await d.typeRow('alpha', 0.5); await until(function () { const r = document.getElementById('kt-par-alpha'); return !!r.querySelector('.kt-perr, .kt-bde.hard[role="alert"]'); }, 'the level refused in its row'); S.refusedRow = (await d.row('alpha')).err; await shot('refused_row');
-  await d.typeRow('n_ref', 60); await settled({ load: 'done', test: 'stale', witness: 'stale', nullmap: 'stale', nbrs: 'done' }, 'the reference: three stale', SUBJ); await toResults(); await sleep(300); S.staleBar = await bar(); await shot('stale');
-  S.rerun = await d.runStage('cmp'); await toResults(); await click(T('preset-overview')); await quiet(); await until(function (was) { const R = __app.shell.host().kit.state().results; return R.test && R.nullmap && R.test.digest !== was; }, 'the new test', 20000, S.ran.digests.test); await until(function () { const h = __app.shell.host(), v = h.data.verdict; return v && v.alpha === 0.1; }, 'its verdict', 10000); S.again = await ev(look); S.again.info = await info('test'); S.again.bar = await bar();
+  await d.typeRow('alpha', 0.5); await until(function () { const r = document.getElementById('kt-par-alpha'); return !!r.querySelector('.kt-perr, .kt-bde.hard[role="alert"]'); }, 'the level refused in its row'); S.refusedRow = [await d.row('alpha')]; await shot('refused_row');
+  await d.typeRow('n_ref', 60); await settled({ load: 'done', test: 'stale', witness: 'stale', nullmap: 'stale', nbrs: 'done' }, 'the reference: three stale', SUBJ); S.refusedRow.push(await d.row('alpha')); await toResults(); await sleep(300); S.staleBar = await bar(); await shot('stale');
+  S.rerun = await d.runStage('cmp'); S.refusedRow.push(await d.row('alpha')); await toResults(); await click(T('preset-overview')); await quiet(); await until(function (was) { const R = __app.shell.host().kit.state().results; return R.test && R.nullmap && R.test.digest !== was; }, 'the new test', 20000, S.ran.digests.test); await until(function () { const h = __app.shell.host(), v = h.data.verdict; return v && v.alpha === 0.1; }, 'its verdict', 10000); S.again = await ev(look); S.again.info = await info('test'); S.again.bar = await bar();
   // ---- the other recording: two of its steps ran above; its own states, the rest of its comparison run, its own results; and back
   await choose(cfg.other); S.second_rec = { before: await d.states(cfg.other), stage: await d.stage('cmp') }; S.second_rec.ran = await d.runStage('cmp'); await toResults(); await has(STEPS); await quiet(); await click(T('preset-overview')); await d.live('verdict', { subject: cfg.other }); await sleep(400); S.second_rec.look = await ev(look); await shot('other_recording');
   await choose(SUBJ); await has(STEPS); await d.live('verdict', { subject: SUBJ }); S.second_rec.back = (await ev(look)).digests;
@@ -101,9 +106,9 @@ async function run() {
   }
   // ---- the cluster: the comparison's job written, run apart (by the suite), its results loaded
   await d.typeRow('n_ref', 70); await settled({ load: 'done', test: 'stale', witness: 'stale' }, 'out of date again', SUBJ); await click(T('route-hpc')); S.cluster = { before: await d.stage('cmp') };
-  await click(T('stage-steps-cmp')); await sleep(500); await shot('steps_to_run'); await page.keyboard.press('Escape');
+  S.refusedRow.push(await d.row('alpha')); await click(T('stage-steps-cmp')); await sleep(500); await shot('steps_to_run'); await page.keyboard.press('Escape');
   await d.press('cmp'); await until(function (q) { const e = document.querySelector(q); return e && e.textContent.length > 40; }, 'the job\'s text', 20000, T('job-text')); S.cluster.folder = await text(T('job-folder')); await sleep(500); await shot('job'); await click(T('set-pop-close'));
-  S.cluster.written = await d.stage('cmp'); writeFileSync(join(cfg.cluster, 'job'), S.cluster.folder);
+  S.cluster.written = await filled(); S.refusedRow.push(await d.row('alpha')); writeFileSync(join(cfg.cluster, 'job'), S.cluster.folder);
   for (const end = Date.now() + 120000; !existsSync(join(cfg.cluster, 'job-done'));) { if (Date.now() > end) throw new Error('the job was not run'); await sleep(100); }
   await click(T('load-cmp')); await until(function () { const e = document.querySelector('.fd .fd-path'); return e && e.value; }, 'the folder dialog'); await until(function () { return !document.querySelector('[data-fd="choose"]').disabled; }, 'the folder to load'); await click('[data-fd="choose"]');
   await settled({ load: 'done', test: 'done', witness: 'done', nullmap: 'done', nbrs: 'done' }, 'the job\'s results', SUBJ); await until(function () { const f = document.querySelector('[data-tour="stage-foot-cmp"] .kt-bdgo'); return f && f.textContent.trim() === 'Open the results'; }, 'the stage computed'); S.cluster.loaded = await d.stage('cmp');
@@ -132,6 +137,11 @@ async function run() {
     }
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
   }
+  // ---- the second subregion of the other recording set aside, as Processing writes it: the others keep their names and colours, and the page says so
+  await click(T('settings-open')); await click(T('settings-layer-standard')); await page.keyboard.press('Escape'); await toResults(); await choose(cfg.other); await has(STEPS); await click(T('preset-overview')); await sleep(400); S.aside = { before: await aside() };
+  await ev(function (u, e) { return __app.shell.api.call('config', 'set_value', { key: 'processing.excluded_subregions_by_recording', value: [e], subject: u }); }, cfg.other, cfg.centre);
+  await go('#/'); await until(function () { return !!document.querySelector('.fr'); }, 'front', 8000); await go('#/embeddings'); await ready(); await until(function (u) { const h = __app.shell.host(); return h.kit.state().subject === u && !!h.state('load', u); }, 'the other recording', 15000, cfg.other); S.aside.states = await d.states(cfg.other);
+  await d.runStage('load'); await d.runStage('cmp'); await toResults(); await click(T('preset-overview')); await has(STEPS); await quiet(); await until(function () { return __app.shell.host().kit.state().results.load.dropped.length === 1; }, 'the result without it'); await more('path', 'sub', 'all'); await sleep(600); S.aside.after = await aside(); S.aside.info = await info('map'); await shot('aside'); await choose(SUBJ);
   // ---- the drawing time on synthetic values of real size: 2000 simulations, 9 subregions x 40 windows, 64 x 64 cells (this page is left at once)
   S.times = await ev(function (u) {
     const h = __app.shell.host(), N = 2000, G = 9, Kw = 40, n = G * Kw, P0 = h.kit.state(), out = {}; let seed = 1; const rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
