@@ -108,7 +108,7 @@ fz = [S('rest'), dict(RUNALL, name='ran', screenshot=True, audit=True), view('se
 for t in TOURS:   # every tour, step by step: the cards beside their targets
     fz += [{'eval': "%s.setState({page:'tours'})" % I, 'wait': 300}, S('tour-%s-1' % t['id'], click='tour:tour-start-' + t['id'], wait=800)]
     for k in range(2, len(t['steps']) + 1):
-        if t['steps'][k - 2].get('expect') == 'region':
+        if t['steps'][k - 2].get('expect') in ('region', 'dropped'):
             fz.append({'click': 'tour:tour-do', 'wait': 400})
         fz.append(S('tour-%s-%d' % (t['id'], k), click='tour:tour-next', wait=800))
     fz += [{'click': 'tour:tour-end'}, {'eval': "%s.setState({route:'local'})" % I}]
