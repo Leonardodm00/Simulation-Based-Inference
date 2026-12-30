@@ -94,10 +94,9 @@ BANK = {"w_size": 0.02, "W": 32, "latent_spec": {"n_e": 3}, "provenance": {"extr
     "gaussian_window_s": 0.04, "mfr_threshold_hz": 0.1, "rate_rule": "recorded, not applied"}}}
 IDS = {"n": "n", "rate_hz": "rate", "isi_cv": "cv", "mean_isi_s": "meanIsi", "burst_rate_per_min": "burstRate",
        "burst_spike_fraction": "burstFrac", "burst_count": "burstCount"}
-OWN, ALL_LIST = "processing.excluded_electrodes_by_recording", "processing.excluded_electrodes"
+OWN, DROPPED, ALL_LIST = "processing.excluded_electrodes_by_recording", "processing.excluded_subregions_by_recording", "processing.excluded_electrodes"
 LATER = {"raw_filter_order", "raw_reference_by",     # no control yet (the user's question U2)
-         "dropped_here",                             # block E1: the frame has no parameter for it (block G0's report)
-         "excluded_electrodes_project"}              # the project's one list: the page's row is the recording's own
+         "excluded_electrodes"}                      # the project's one list: each recording has its own (block 107e, P1)
 BROWSER_TIMEOUT_S = 1500
 _TMP, _MORE = [], {}
 
@@ -214,7 +213,14 @@ def test_t98a_build():
             open(os.path.join(WEB, "pages", "src", "processing", "tours.json")) as g:
         frame, page = json.load(f), json.load(g)
     steps = [[(t["id"], q["target"], q["title"], q.get("action"), q.get("expect")) for q in t["steps"]] for t in frame["tours"]]
-    assert steps == [[(t["id"], q["target"], q["title"], q.get("action"), q.get("expect")) for q in t["steps"]] for t in page["tours"]]
+    # the frame's steps, but that no tour of the page changes the project's settings (block G0b): the step that discards a
+    # subregion only shows its tool, and none chooses the cluster or a layer, which the page would save
+    writes = [("exclude", "tool-trace-drop-region", "Discard it", "dropRegion", "dropped")]
+    want = [[(x[:3] + (None, None)) if x in writes else x for x in t] for t in steps]
+    assert want != steps and want == [[(t["id"], q["target"], q["title"], q.get("action"), q.get("expect")) for q in t["steps"]] for t in page["tours"]]
+    every = [q for t in page["tours"] for q in t["steps"]]
+    assert {q.get("action") for q in every} == {None, "runPre", "runAn", "pickRegion"}, "an action that is not known to leave the settings alone"
+    assert {k for q in every for k in q.get("open") or {}} <= {"phase", "preset", "param"}
     assert "culture" not in json.dumps(page) and "the frame" not in json.dumps(page) and "in this frame its ports" not in text
     print("[T98a] %d bytes; none of %d generators' names; %d tours" % (len(text), len(gone), len(steps)))
 
@@ -262,9 +268,7 @@ def test_t98c_contract():
     assert [(s["id"], s["name"], s["needs"]) for s in o["steps"]] == [
         (s.id, s.name, [n for lay, n in s.needs if lay == "processing"]) for s in PR.STEPS], o["steps"]
     rows = {q["key"]: q["id"] for q in T.params_for_kit("processing")}
-    # the frame's row is this recording's list; the project's gives way (block G0, point 5)
-    assert (rows[OWN], rows[ALL_LIST]) == ("excluded_here", "excluded_electrodes")
-    rows.update({OWN: "excluded_electrodes", ALL_LIST: "excluded_electrodes_project"})
+    assert (rows[OWN], rows[DROPPED]) == ("excluded_here", "dropped_here")
     assert {q["key"]: q["id"] for q in o["rows"]} == rows and o["model"] is None
     assert {q["id"] for q in o["rows"] if q["name"] == q["key"]} == LATER
     assert o["subjects"] == [{"id": r["subject"], "name": r["name"], "batch": r["label"]} for r in prj.recordings()]
@@ -465,7 +469,7 @@ def _cluster_file(prj, hold):
 
 def test_t98j_cluster():
     """Block G0, point 3: one stage for the cluster, through the page's host and the real server: written, every task of it run
-    by the job's own command, loaded (the kit's own buttons for it: T98g, where the kit can write a job)."""
+    by the job's own command, loaded (the kit's own buttons for it: T98g)."""
     _need()
     if not os.environ.get("SBIX_CLONE"):
         raise unittest.SkipTest("SBIX_CLONE is not set")
@@ -499,7 +503,6 @@ def test_t98h_own():
     """Block G0, points 4 to 6, on the real server: what is left out of ONE recording."""
     _need()
     prj, other = _project("t98h", bank=None), OTHER
-    T.set_value(prj, X + "n_subsets", 1)            # eight electrodes: room for what is left out
     T.set_value(prj, OWN, {other: [6]})
     for subject in (RAW, other):
         _run(prj, subject)
@@ -507,17 +510,16 @@ def test_t98h_own():
     o, lines = _node(prj, "own", RAW, other=other, electrode=int(before["win"]["arrays"]["sub_members"][0][1]))
     # computed with: the record's own values, place and end
     ids = {q["key"]: q["id"] for q in T.params_for_kit("processing")}
-    ids[OWN] = "excluded_electrodes"
     for s, rec in before.items():
         want = {ids[k]: v for k, v in rec["params"].items() if k != ALL_LIST and ids.get(k)}
-        got = {k: v for k, v in o["ran"][s]["params"].items() if k != "excluded_electrodes_project"}
+        got = {k: v for k, v in o["ran"][s]["params"].items() }
         assert (o["ran"][s]["at"], o["ran"][s]["route"]) == (_utc_ms(rec), "local"), (s, o["ran"][s])
         assert {k: got[k] for k in want if want[k] is not None} == {k: v for k, v in want.items() if v is not None}, (s, got, want)
     e = int(before["win"]["arrays"]["sub_members"][0][1])
     assert o["opened"] == [] and o["file1"] == {other: [6], RAW: [e]}, o["file1"]
     # out of date: what rests on the partition, of this recording alone; the bar says which setting
     assert o["states1"] == {k: "done" if k in ("filt", "ref", "det") else "stale" for k in TP.ORDER}, o["states1"]
-    assert "1 setting changed" in o["bar"][0] and o["reasons"], (o["bar"], o["reasons"])
+    assert "1 setting changed" in o["bar"][0] and o["reasons"] and "-1" in o["line"], (o["bar"], o["reasons"], o["line"])
     # run again: the engine's record, its own time
     rec = R.read(prj, "processing", RAW, "win")
     assert o["ranSteps"] == ["win"] and o["fail"] == {} and o["states2"]["win"] == "done" and o["at"] == _utc_ms(rec), (o["states2"], o["ranSteps"], o["fail"], o["at"], _utc_ms(rec))
@@ -525,6 +527,15 @@ def test_t98h_own():
     assert o["subs"] == [[int(c), m] for c, m in zip(rec["arrays"]["sub_center"], rec["arrays"]["sub_members"].tolist())]
     assert e not in o["subs"][0][1] and o["given"] == [rec["summary"]["dropped"], rec["summary"]["drop_absent"]] == [[], []]
     # a subregion: its electrodes join this recording's list
+    d, two = o["drop"], o["subs"]           # S1 discarded, by its centre: S2 keeps its number, colour, electrodes and trace
+    rec2 = R.read(prj, "processing", RAW, "win")
+    assert rec2["arrays"]["sub_center"].tolist() == [c for c, _m in two] and len(two) == 2 and two[0][0] in two[0][1], two
+    assert d["file"] == {RAW: [two[0][0]]} and d["states"] == o["states1"] and d["bar"] == "1 setting changed", d
+    a = d["after"]
+    assert (a["subs"], a["n"], a["dropped"]) == ([two[1]], 1, [two[0][0]]) and a["legend"] == [d["legend"][1]] and d["legend"][1][0] == "S2" and a["hits"] == ["r2"], a
+    assert [set(m) for m, _n in a["regions"]] == [set(m) for m, _n in d["regions"]] and [n for _m, n in a["regions"]] == ["discarded", None], a["regions"]
+    _bits(a["traces"][0], rec2["arrays"]["traces"][1], "the trace of S2", "<f4")
+    assert d["back"] == {"legend": d["legend"], "subs": two} and rec2["summary"]["dropped"] == [], d["back"]
     assert o["list2"] == sorted([e] + o["subs"][0][1]) and o["file2"] == {other: [6], RAW: o["list2"]}, o["file2"]
     # the other recording: its own list, its steps untouched by all this; emptied, it leaves the file
     q = o["other"]
@@ -570,6 +581,14 @@ def test_t98g_browser():
     for d in (shots, os.path.join(work, "profile"), hold):
         os.makedirs(d, exist_ok=True)
     cluster, said = _cluster_file(prj, hold)
+    write = T.set_value
+
+    def refusing(project, key, *a, **k):            # the next write that the driver wants refused (hold/refuse)
+        f = os.path.join(hold, "refuse")
+        if os.path.exists(f):
+            os.remove(f)
+            raise T.ConfigRefused("Configuration", "refused, as the driver asked", "Nothing was written.", key=key)
+        return write(project, key, *a, **k)
     app = S.create_app({}, TOKEN, project=prj)
     server, base = S.serve(app, "127.0.0.1", 0)
     th = threading.Thread(target=server.serve_forever)
@@ -584,7 +603,7 @@ def test_t98g_browser():
     with open(path, "w") as f:
         json.dump(cfg, f)
     try:
-        with mock.patch.object(S, "B64_MAX", 1000):
+        with mock.patch.object(S, "B64_MAX", 1000), mock.patch.object(T, "set_value", refusing):
             r = subprocess.run(TW._heavy([shutil.which("node"), os.path.join(TESTS, "processing_check.mjs"), path]),
                                capture_output=True, text=True, timeout=None if os.environ.get("SBITOOL_TEST_LOCK") else BROWSER_TIMEOUT_S)
     finally:
@@ -618,6 +637,9 @@ def test_t98g_browser():
     q = s["check"]
     assert (q["hash"], q["view"]) == ("#/processing/results", "results") and q["bar"]["tour"] == "guide-line" \
         and "Go to Analysis" in q["bar"]["buttons"] and "omputed" in q["withs"][0] and "Not run" in q["withs"][1], q
+    # results looked at stay so: the next stage is the filled button, after a reload and after another page; their time is the record's
+    q = s["seen"]
+    assert q["before"] == q["reloaded"] == q["back"] == ["run-an"] and re.match(r"Preprocessing: Computed today at \d\d:\d\d, on this computer", q["withs"][0]), q
     # left out on the pictures: out of date at once, the engine's partition after the run, of this recording alone
     q, one = s["out"], s["out"]["one"]
     e = q["electrode"]
@@ -631,9 +653,20 @@ def test_t98g_browser():
         int(k) for k, v in e["win"]["status"].items() if v == "hand") == e["all"] and not set(e["win"]["subs"][0][1]) & set(e["all"]), e
     assert q["other"]["list"] == [] and q["other"]["file"] == {RAW: e["all"], OTHER: [7]} and q["other"]["stage"]["main"] == "Run preprocessing", q["other"]
     assert q["back"]["list"] == e["all"] and q["back"]["states"]["win"] == "done" and q["cleared"] == {OTHER: [7]}, (q["back"], q["cleared"])
+    # a subregion discarded: nothing of it is left, no other is formed, the other keeps its number, colour, electrodes, trace
+    q = s["drop"]
+    one, two, only = q["first"]["subs"][0], q["first"]["subs"][1], q["after"]
+    assert q["file"] == {RAW: [one[0]]} and q["bar"]["tour"] == "changed-bar" and q["bar"]["text"] == "1 setting changed" and q["stage"]["main"] == "Run again", q["bar"]
+    assert [x[0] for x in q["first"]["legend"]] == ["S1", "S2"] and only["subs"] == [two] and only["n"] == 1 and only["legend"] == [q["first"]["legend"][1]], only["legend"]
+    assert only["dropped"] == [one[0]] == q["record"]["dropped"] and only["second"] == q["first"]["second"] and q["record"]["C"] == 1, q["record"]
+    assert q["barBack"]["tour"] == "changed-bar" and {k: v for k, v in q["back"].items() if k != "digest"} == {k: v for k, v in q["first"].items() if k != "digest"}, q["back"]["subs"]
+    # a write refused in Results
+    q = s["refused"]
+    assert q["bar"]["tour"] == "refused-bar" and "refused, as the driver asked" in q["bar"]["text"] and "Close" in q["bar"]["buttons"], q["bar"]
+    assert q["list"] == [] and q["file"] == {OTHER: [7]} and q["states"]["win"] == "done" and (q["after"] is None or q["after"]["tour"] == "guide-line"), q
     # the same view after a reload
     assert (s["analysis"]["hash"], s["analysis"]["view"]) == (s["reloadedAt"]["hash"], s["reloadedAt"]["view"]) == ("#/processing/results", "results")
-    assert all("omputed" in x and "on this computer" in x for x in s["reloadedAt"]["withs"]), s["reloadedAt"]
+    assert all(re.search(r": Computed today at \d\d:\d\d, on this computer", x) for x in s["reloadedAt"]["withs"]), s["reloadedAt"]
     # every local step from the Run button; what the page holds is the records'
     q = s["ran"]
     win, rates, hist = (R.read(prj, "processing", RAW, k) for k in ("win", "rates", "hist"))
@@ -658,21 +691,17 @@ def test_t98g_browser():
     assert f["text"] and "of 9 subregions of 3 electrodes" in f["text"] and f["disabled"] and f["stored"] == 2 and not f["left"], f
     # the bank known to the page
     assert s["bank"]["rows"] == [[r["name"], r["outcome"]] for r in PR.compliance(prj, RAW)["rows"]] and "bank_A" in s["bank"]["status"], s["bank"]
-    # the cluster: one stage's job, written, run by its own command, loaded; T98j has the host's side without the kit
-    if s["cluster"]["kit"]:
-        # the kit's _configText cannot hold `...bandpass_filter` and `...bandpass_filter.filter_order` together (reported by block G0)
-        assert "Cannot create property 'filter_order'" in s["cluster"]["kit"], s["cluster"]["kit"]
-        print("[T98g] NOT RUN: the cluster in the browser, with the tour of it: the kit cannot write a job on this page: %s" % s["cluster"]["kit"])
-    else:
-        q, plan = s["cluster"], said[-1]
-        assert [x[1] for x in said[:-1]] == [0] * len(said[:-1]) and len(said) > 2, said[:-1]
-        assert plan["steps"] == ["rates", "bursts", "stats", "hist"] and plan["subjects"] == [OTHER] and plan["layout"] == "processing", plan["steps"]
-        assert q["before"]["main"] == "Write the job" and q["folder"] == q["offered"] and os.path.basename(q["folder"]) == plan["id"] and len(q["text"]) > 40, q
-        assert q["loaded"]["main"] == "Open the results" and "from a job on the cluster" in q["loaded"]["state"] and "on this computer" in q["withs"][0] \
-            and "from a job on the cluster" in q["withs"][1], q
-        for k in TP.ORDER:
-            rec = R.read(prj, "processing", OTHER, k)
-            assert q["routes"][k] == [rec["route"], _utc_ms(rec)] and rec["route"] == ("hpc" if k in plan["steps"] else "local"), (k, q["routes"][k])
+    # the cluster: one stage's job, written, run by its own command, loaded; the filled button is the driver's `main`
+    q, plan = s["cluster"], said[-1]
+    assert [x[1] for x in said[:-1]] == [0] * len(said[:-1]) and len(said) > 2, said[:-1]
+    assert plan["steps"] == ["rates", "bursts", "stats", "hist"] and plan["subjects"] == [OTHER] and plan["layout"] == "processing", plan["steps"]
+    assert q["before"]["main"] == "Write the job" and q["folder"] == q["offered"] and os.path.basename(q["folder"]) == plan["id"] and len(q["text"]) > 40, q
+    assert (q["written"]["main"], q["written"]["filled"], q["written"]["first"]) == ("Load results", ["load-an"], "Write the job"), q["written"]
+    assert q["loaded"]["main"] == "Open the results" and "from a job on the cluster" in q["loaded"]["state"] and "on this computer" in q["withs"][0] \
+        and "from a job on the cluster" in q["withs"][1], q
+    for k in TP.ORDER:
+        rec = R.read(prj, "processing", OTHER, k)
+        assert q["routes"][k] == [rec["route"], _utc_ms(rec)] and rec["route"] == ("hpc" if k in plan["steps"] else "local"), (k, q["routes"][k])
     # spike trains: no voltage, the raster of the given spikes; positions that are no lattice: the engine's refusal
     q = s["trains"]
     assert q["kind"] == "spikes" and q["view"] is None and set(q["states"].values()) == {"done"} and q["raster"] == 3, q
@@ -680,8 +709,10 @@ def test_t98g_browser():
     assert q["disabled"] and len(q["lines"]) == 1 and "not a lattice" in q["lines"][0], q
     # a tour step's target is on the page when the tour stands on it
     assert [t for t, _x in tours] == ["first", "exclude", "params", "hpc"], tours
-    tours = [x for x in tours if x[0] != "hpc" or not s["cluster"]["kit"]]
     assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in tours] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]
+    # a tour leaves the project as it found it, done to its end or left at the step that shows how a subregion is discarded
+    q = s["kept"]
+    assert q["before"] == q["after"] == q["early"] and q["step"]["tool"] and not q["step"]["does"] and "Discard it" in q["step"]["text"], q
     # pictures: the raster is not blank, and is drawn from the records as they are
     x = s["picture"]
     assert [p["id"] for p in x["panels"]] == ["probe", "raster", "trace", "map", "stats", "well"] and x["missing"] == [], x
@@ -696,6 +727,7 @@ def test_t98g_browser():
     # a job that the page cancelled for a newer question: a question about it still on its way finds it gone
     gone = {q["url"] for q in obs["requests"] if q["method"] == "DELETE" and "/api/jobs/" in q["url"]}
     noise = [m for i, m in enumerate(obs["console"]) if i not in refused and m["type"] in ("error", "pageerror")
+             and not ("status of 400" in m["text"] and m["url"].endswith("/config/set_value"))      # the write refused above
              and "status of 409" not in m["text"]         # asked during a run: the server refuses, the host asks again
              and not _unbuilt(m) and not ("status of 404" in m["text"] and m["url"] in gone)]
     assert not noise and obs["appErrors"] == [], (noise[:5], obs["appErrors"])

@@ -42,19 +42,19 @@
  *                                        the recording or the choice changes. folder: {title, button}: the folder dialog
  *                                        comes first, given.folder what was chosen
  *              job(c, steps) -> {...}    more arguments of jobs.write (diagnostics: {heldout: ...})
- *              perRecording: {id: key}, or {id: {key, plain}}
+ *              perRecording: {id: key}
  *                                        a parameter of the frame that is kept for each recording: its id, and a
  *                                        configuration key that holds one list per recording (toolconfig: by_recording). The
  *                                        row is that key's, whatever key the frame names; it shows the page's recording's
- *                                        list and writes that list alone. plain: the explanation, where the frame's own
- *                                        speaks of one list for all. A key that the frame's id belonged to before is listed
+ *                                        list and writes that list alone. A key that the frame's id belonged to before is listed
  *                                        on the Configuration page as <id>_project
  *            c = {subj, subject, node, choice, answers, model (diagnostics.model, or null without one), project, data, S (kit.state(), or null before the page stands),
  *                 values ({configuration key: value in force}), digests ({step: digest of the record on the page}),
  *                 kept (what the page keeps, below), size(panel) -> {w, h} it was last drawn at or null, params()
  *                 ({key: value} of the section, for a run)}
- *   store    kept between the pages of one tab (newStore()): the recording, the time windows, the view of each layout, the
- *            arrays, the last job written, the settings on their way to the server
+ *   store    kept between the pages of one tab (newStore(api, the project's folder)): the recording, the time windows, the view of each layout, the
+ *            arrays, the last job written, the settings on their way to the server. Of a layout's view, which results
+ *            were looked at (the kit's `opened`) also outlives a reload of the tab: sessionStorage, by the project's folder
  *   view     (a member, set before the page is made) 'settings', 'results' or null: the view its address names; null: the
  *            kit's rule. onView(view), set by the page's owner: the user switched it. showView(view): the page turns to it
  *   names    {layout id: its name}; pick(options) -> a folder or null (folders.js); notice(text or null)
@@ -125,8 +125,14 @@ export const NO_ROW = 'Shown as the configuration file holds it: no layout has a
 const SETTING = { layer: 'layer', explain: 'explanations', motion: 'motion', pal: 'palette' };
 const NOBODY = '_';                     // the kit's subject of a layout without a chooser
 
-export function newStore(api) {
-  return { subj: null, time: {}, view: {}, choice: {}, kept: {}, told: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
+const SEEN = 'sbitool.opened ';         // + the project's folder: {layout: the kit's `opened`}
+function readSeen(folder) { try { return (folder && JSON.parse(sessionStorage.getItem(SEEN + folder))) || {}; } catch (e) { return {}; } }
+function writeSeen(folder, all) { try { if (folder) sessionStorage.setItem(SEEN + folder, JSON.stringify(all)); } catch (e) { /* storage refused */ } }
+
+export function newStore(api, folder) {
+  const seen = readSeen(folder), view = {};
+  Object.keys(seen).forEach(function (layout) { view[layout] = { opened: seen[layout] }; });
+  return { folder: folder || null, seen: seen, subj: null, time: {}, view: view, choice: {}, kept: {}, told: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
 }
 
 /** A progress record (block 71) as the kit takes it: the position in the run, below 1, and the note. */
@@ -199,9 +205,8 @@ class Host {
     this.bare = !!o.bare;
     this.gone = false;            // the page was left
     this.view = null; this.onView = null;
-    this.own = {};                // {the frame's id: {key, plain}} of the adapter's perRecording
-    Object.keys(this.adapt.perRecording || {}).forEach((id) => { const q = this.adapt.perRecording[id]; this.own[id] = typeof q === 'string' ? { key: q } : q; });
-    this.lists = new Set(Object.keys(this.own).map((id) => this.own[id].key));      // the keys that hold a list per recording
+    this.own = this.adapt.perRecording || {};
+    this.lists = new Set(Object.keys(this.own).map((id) => this.own[id]));      // the keys that hold a list per recording
     this.panels = o.panels || null;            // a picture's: those its records are read for
     this.data = {}; this.project = null; this.cancelLine = '';
     this.L = null; this.kit = null;
@@ -330,7 +335,7 @@ class Host {
   }
   /** A row under the frame's id for it (perRecording); the row that had this id gives way. */
   _named(r) {
-    const mine = Object.keys(this.own).filter((id) => this.own[id].key === r.key)[0];
+    const mine = Object.keys(this.own).filter((id) => this.own[id] === r.key)[0];
     return mine !== undefined ? Object.assign({}, r, { id: mine }) : r.id in this.own ? Object.assign({}, r, { id: r.id + '_project' }) : r;
   }
   _section() { return this.adapt.section || (this.layoutId === 'posteriors' ? 'inference' : this.layoutId); }
@@ -711,10 +716,9 @@ class Host {
     const had = {}, before = this.unlisted;
     this.unlisted = [];
     Object.keys(this.own).forEach((id) => {
-      const q = L.params.filter(function (p) { return p.id === id; })[0], own = this.own[id];
+      const q = L.params.filter(function (p) { return p.id === id; })[0];
       if (!q) { this._error('the layout has no parameter "' + id + '" to keep for each recording'); return; }
-      q.key = own.key;
-      if (own.plain) q.explain = Object.assign({}, typeof q.explain === 'object' ? q.explain : {}, { plain: own.plain });
+      q.key = this.own[id];
     });
     L.params.forEach((q) => {
       had[q.key] = true;
@@ -1032,6 +1036,7 @@ class Host {
   changed(key, value) {
     if (key === 'view') {
       this.store.view[this.layoutId] = value; this._more(); this._soon();
+      if (value.opened) { this.store.seen[this.layoutId] = value.opened; writeSeen(this.store.folder, this.store.seen); }
       if (value.phase && value.phase !== this.view) { this.view = value.phase; if (this.onView && !this.gone) this.onView(value.phase); }
       return;
     }

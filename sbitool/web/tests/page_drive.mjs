@@ -29,8 +29,8 @@
  *   view()              'settings' or 'results', the view on the page
  *   toView(v)           the switch pressed, unless it is there; the view and the address have followed
  *   openStep(id)        Settings, that step open in its lane
- *   stage(id)           {state: its node's words ("Not run", "Out of date: ..."), locked, main: the label of its button or null},
- *                       read in Settings
+ *   stage(id)           {state: its node's words ("Not run", "Out of date: ..."), locked, main: the label of its filled
+ *                       button, the page's next thing to do; of the first one when none is filled; null without one}, read in Settings
  *   press(id)           the stage's button pressed, whatever it does
  *   runStage(id)        the stage's button pressed, which must be a run ("Run ...", "Run again"), and every step of it settled:
  *                       done, failed or left out, nothing of it running. -> {step: 'done', 'stale' or 'not_run'}
@@ -153,7 +153,7 @@ export async function launch(cfg, obs) {
   d.stage = async function (id) {
     await d.toView('settings');
     return d.ev(function (g) {
-      const h = document.querySelector('[data-tour="stage-head-' + g + '"]'), f = document.querySelector('[data-tour="stage-foot-' + g + '"] .kt-bdgo'), k = h && h.querySelector('.kt-bdlk');
+      const h = document.querySelector('[data-tour="stage-head-' + g + '"]'), F = '[data-tour="stage-foot-' + g + '"] .kt-bdgo', f = document.querySelector(F + '.main') || document.querySelector(F), k = h && h.querySelector('.kt-bdlk');
       return h ? { state: h.querySelector('.kt-bdnd').getAttribute('aria-label').replace(/^Stage \d+: /, ''), locked: !!k && !k.classList.contains('free'), main: f ? f.textContent.trim() : null } : null;
     }, id);
   };
