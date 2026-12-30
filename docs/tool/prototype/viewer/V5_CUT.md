@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-12-30 | v1, written before the build: the cut of block V5 (`specs/SPEC.md`, 'Wave V, block V5'). |
+| 2026-12-30 | v2, as built: the mark of 'Windows not checked' is the kit's 'Not run' (the step's dot reads the same); 'Choose a model' (Network diagnostics without a model file) and 'Search under way' (model builder) join the words; the run's substeps are Search, Training, Evaluation, Model; the kit reads `#settings` and `#results` since kit id f86fe7f; the entries' information names the stages of each layout. |
 
 Reader: the orchestrator. 'Paragraphs' are the written sentences seen at rest in the Example and in the synthetic data, Explanations off unless said ('+x with Explanations').
 
@@ -29,7 +30,7 @@ Icon, name, information button; the state's mark and at most three words; the ma
 | computed | Done | Done |
 | computed with other settings | Out of date | Out of date |
 | a job for the cluster is written, its results not loaded | On the cluster | Waiting (its title: 'A job for the cluster: waits for its results') |
-| Posteriors, nothing evaluated, regions and windows not looked at | Windows not checked | Flagged |
+| Posteriors, nothing evaluated, regions and windows not looked at | Windows not checked | Not run |
 | no model | Needs a model | Blocked |
 | no processed recording | Needs a recording | Blocked |
 | the synthetic data, for Neuronal dynamics | No electrodes | Blocked |
@@ -37,7 +38,7 @@ Icon, name, information button; the state's mark and at most three words; the ma
 
 The states are illustrative, one set per recording in the Example; the synthetic data start with nothing computed.
 
-A link to a view is `<file>#settings`, `<file>#results`. The kit reads the view from the prop `phase` only (`frames/shared/kit/kit_core.js`, `_phase()`, line 1162), so on the canvas such a link opens the layout in the view it chooses itself until the kit reads `location.hash` there (reported).
+A link to a view is `<file>#settings`, `<file>#results`; the kit opens the layout in that view (kit id f86fe7f).
 
 ## The Model part's run, in block E5's forms
 

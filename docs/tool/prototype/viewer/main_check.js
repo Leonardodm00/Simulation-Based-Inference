@@ -947,7 +947,7 @@ for (const src of ['synth', 'demo']) for (const L of LAYERS) { const x = new M.C
 // on this computer: Start, a second start refused, the stages, Stop, going on, the end, Load results, the model with its date
 { const x = new M.Component({}); x.setState({ entered: true, src: 'synth', wf: 'full', layer: 'guided', stage: 'run', route: 'local' }); let { v, info } = R(x, 'V5 local');
   need(v.pl.lanes.map((q) => q.label).join() === 'Data,Search,Training,Evaluation' && v.pl.lanes.reduce((a, q) => a + q.rows.length, 0) === x._plEng.describe.stages.length && info.tours.has('pl-start') && !info.tours.has('pl-stop') && !info.tours.has('pl-load'), 'V5.2: every stage in its column; Start, no Stop');
-  v.pl.dry(); need(x.state.pl.on && x.state.pl.until === 'dry', 'V5.2: the dry run'); v = R(x, 'V5 dry').v; need(x._plEng.describe.stages.every((q) => q.state === 'not run') && !v.pl.startOn, 'V5.2: a dry run changes no stage and blocks a start'); v.pl.start(); need(x.state.pl.until === 'dry', 'V5.2: a second start is refused');
+  v.pl.dry(); need(x.state.pl.on && x.state.pl.until === 'dry', 'V5.2: the dry run'); v.pl.start(); need(x.state.pl.until === 'dry', 'V5.2: a second start is refused also before the page is drawn again'); v = R(x, 'V5 dry').v; need(x._plEng.describe.stages.every((q) => q.state === 'not run') && !v.pl.startOn, 'V5.2: a dry run changes no stage and blocks a start'); v.pl.start(); need(x.state.pl.until === 'dry', 'V5.2: a second start is refused');
   tick(12); v = R(x, 'V5 dry done').v; need(!x.state.pl.on && v.pl.dryLabel === 'Dry run: done' && x._plEng.describe.last_report.result === 'PASS' && INTERVALS.size === 0, 'V5.2: the dry run ends');
   v.pl.start(); need(x.state.pl.on && x.state.pl.until === 'evaluation' && INTERVALS.size === 1, 'V5.2: Start goes to the evaluation'); v.pl.start(); need(INTERVALS.size === 1, 'V5.2: one run at a time');
   tick(90); ({ v, info } = R(x, 'V5 running')); const D = x._plEng.describe; need(D.stages.filter((q) => q.state === 'running').length === 1 && D.stages.findIndex((q) => q.state === 'running') === D.stages.filter((q) => q.state === 'done').length && info.tours.has('pl-stop') && !info.tours.has('pl-start') && D.search && /^\d+ of 60 trials, best [\d.]+ nats per window\.$/.test(D.stages[3].detail), 'V5.2: one stage under way, those before it done, Stop shown, the search\'s line as the engine writes it (' + D.stages[3].detail + ')');
@@ -980,7 +980,7 @@ print(json.dumps([k for k in E.KEYS if k not in ('gate', 'jobs')] + ['gate.' + k
   for (const src of ['synth', 'demo']) { const x = new M.Component({}); x.setState({ entered: true, src, wf: 'full', stage: 'run', layer: 'expert', evOpen: true }); const { v, info } = R(x, 'V5 eval'), rows = v.evGroups.reduce((a, g) => a.concat(g.rows), []);
     need(K && rows.map((q) => q.key).slice().sort().join() === K.slice().sort().join(), 'V5.3: the group holds the pipeline\'s required keys and no other: ' + rows.map((q) => q.key).join());
     need(info.texts.includes('proposed') && info.tours.has('ev-groups') && rows.every((q) => q.value.length && typeof q.mount === 'function' && infoText(x, null, q.mount).length > 20 && Object.keys(q).every((k) => k === 'mount' || typeof q[k] !== 'function')), 'V5.3: marked proposed; every key has a value and an explanation; none can be changed');
-    if (src === 'synth') { const J = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/synth_rec_eval.json', 'utf8')), g = (k) => rows.filter((q) => q.key === k)[0].value; need(g('oracle_tol') === String(J.oracle_tol) && g('gate.alpha') === String(J.gate.alpha) && g('level') === String(J.level) && g('edge_eps') === String(J.edge_eps) && g('gate.donor_fracs') === J.gate.donor_fracs.join(', ') && g('seed') === String(J.seed), 'V5.3: the synthetic project\'s values are its file\'s'); } } }
+    if (src === 'synth') { const J = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/synth_rec_eval.json', 'utf8')), g = (k) => (rows.filter((q) => q.key === k)[0] || {}).value; need(g('oracle_tol') === String(J.oracle_tol) && g('gate.alpha') === String(J.gate.alpha) && g('level') === String(J.level) && g('edge_eps') === String(J.edge_eps) && g('gate.donor_fracs') === J.gate.donor_fracs.join(', ') && g('seed') === String(J.seed), 'V5.3: the synthetic project\'s values are its file\'s'); } } }
 // the cluster: keys in config.py's schema, the cross rule on passing and failing values, against config.validate
 const CFG = fs.readFileSync(TOOL + '/hpc/pipeline/config.py', 'utf8');
 const block = (name) => { const a = CFG.indexOf(name + ' = ('); let d = 0, i = CFG.indexOf('(', a); for (let k = i; k < CFG.length; k++) { if (CFG[k] === '(') d++; if (CFG[k] === ')') { d--; if (!d) return CFG.slice(i, k); } } };
@@ -1119,7 +1119,8 @@ T.tours.forEach((t) => {
   cc._tourStart(t.id); pg.sync(); let v = cc.renderVals();
   const btn = (k) => pg.card() && pg.card().querySelector('[data-tour="tour-' + k + '"]'), bare = (x) => x.replace(/[_^]\{([^}]*)\}/g, '$1');
   const has = (tg) => !!pg.root.querySelector('[data-tour="' + tg + '"]');
-  t.steps.forEach((s, i) => {
+  let stuck = false;   // a step that cannot be passed is one failure (above), not a crash of the check
+  t.steps.forEach((s, i) => { if (stuck) return;
     need(s.title && LAYERS.every((L) => typeof s.text[L] === 'string' && s.text[L].length > 3), 'A: ' + t.id + ' step ' + (i + 1) + ' has a title and four texts');
     need(!s.action || typeof D2[s.action] === 'function', 'A: action ' + s.action + ' exists');
     need(!s.expect || typeof O2[s.expect] === 'function', 'A: predicate ' + s.expect + ' exists');
@@ -1137,7 +1138,7 @@ T.tours.forEach((t) => {
     if (s.action) { btn('do').click(); pg.sync(); v = cc.renderVals(); }
     if (s.expect) need(O2[s.expect](cc.state), 'A: ' + t.id + ' step ' + (i + 1) + ': ' + s.expect + ' holds after ' + s.action);
     const last = i === t.steps.length - 1; need(!/Waiting for you/.test(pg.card().textContent) && !!btn('next') === !last && !!btn('end'), 'A: the step can be passed (the last one ends)');
-    if (last) btn('end').click(); else btn('next').click(); pg.sync(); v = cc.renderVals();
+    { const nb = btn(last ? 'end' : 'next'); if (nb) nb.click(); else stuck = true; } pg.sync(); v = cc.renderVals();
   });
   need(!K() && !pg.card() && !pg.ring(), 'A: tour ' + t.id + ' reaches its end');
   pg.off(); cc.componentWillUnmount(); INTERVALS.clear();

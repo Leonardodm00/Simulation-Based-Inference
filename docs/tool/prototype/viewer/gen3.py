@@ -3361,7 +3361,7 @@ def interactive(pal):
              + '</div></sc-if>'
              # the evaluation's settings: PROPOSED (shown, marked, never enabled, as the kit does with a proposed tool)
              + discl("Evaluation", "dEv", "pl-eval", "infoEval", nums("evNums", "en"),
-                     '<div data-tour="ev-groups" data-display="The evaluation&rsquo;s settings: proposed, read only" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px 40px; align-items: start"><sc-for list="{{ evGroups }}" as="eg" hint-placeholder-count="5">'
+                     '<div data-tour="ev-groups" data-display="The evaluation&rsquo;s settings: proposed, read only" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px 40px; align-items: start"><sc-for list="{{ evGroups }}" as="eg" hint-placeholder-count="5">'
                      '<div role="group" aria-label="{{ eg.label }}" style="min-width: 0; display: flex; flex-direction: column"><p style="margin: 0 0 2px; font-size: 12px; color: var(--muted)">{{ eg.label }}</p>'
                      '<sc-for list="{{ eg.rows }}" as="er" hint-placeholder-count="4"><div data-evkey="{{ er.key }}" style="display: flex; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid var(--line)">'
                      '<span style="flex: 1 1 auto; min-width: 0"><span style="display: flex; align-items: center; gap: 2px; font-size: 14px">{{ er.label }}<span ref="{{ er.mount }}" style="flex: none; display: inline-flex"></span></span>'
