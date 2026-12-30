@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Smoke test of block 102: the Embeddings page (specs/SPEC.md block 102, checks T102*; section 0.5 of
-blocks 98 to 102).
+"""Smoke test of the Embeddings page (specs/SPEC.md block 102, checks T102*; section 0.5 of blocks 98 to
+102; since block G5 of wave G the page has two views, Settings with the stages Projections and Comparison,
+and Results).
 
 The model, the recordings' windows and the networks are the toy of block 90's suite
 (test_smoke_tool_embeddings.toys: 9 subregions x 4 windows, embeddings of 16 dimensions, two
@@ -15,7 +16,8 @@ Checks
                          have no step on the example switch
     test_t102b_frame     the frame regenerated from its scripts, the script's numbers compared with
                          the pipeline's functions, and the frame's own check on it
-    test_t102c_contract  steps = the engine's LAYOUT; rows = config.params("embeddings"); no error
+    test_t102c_contract  steps = the engine's LAYOUT; rows = config.params("embeddings"); no error; the two
+                         stages hold every step and, through them, every row; the view at opening
     test_t102d_adapter   every value of the page against results.read, three transports: the toy,
                          where the two forms of the test lie on the two sides of the level and the
                          page's verdict is embeddings.verdict(summary); another recording on the
@@ -26,7 +28,13 @@ Checks
                          each step; each array of the records away in turn
     test_t102f_problems  the engine's problems as Problems, with the layout's fixes; each fix
                          removes its problem
-    test_t102g_browser   headless Chrome (embeddings_check.mjs)
+    test_t102h_kit       the kit's own checks `host`, `pageNeeds` and `views` on the page with a record
+    test_t102i_left_out  block E1, on a real small bundle and a real recording: the windows, the ids and
+                         the numbers of a recording that leaves an electrode and a subregion out; the
+                         advice on a centre that is none; another recording's list; every subregion
+                         discarded: the stage fails with the engine's words
+    test_t102j_cluster   the second stage as a job: written, run by `steps task`, loaded
+    test_t102g_browser   headless Chrome (embeddings_check.mjs): both views, stage by stage
 
 Run
     PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 SBITOOL_TEST_LOCK=/tmp/heavy.lock \\
@@ -34,12 +42,15 @@ Run
         Prints a PASS / FAIL / ERROR / SKIP table, then the full message of every failure. Exit 1
         if any check failed or errored. SBITOOL_PAGE_KEEP=<dir>: the browser's pictures are kept.
 
-Not run here: a real bundle, a real recording, records of real size through the engine (the drawing
-time is measured on synthetic values of that size), the cluster, a browser other than Chrome.
+Not run here: a real bundle beyond the step `load` (T102i), records of real size through the engine (the drawing
+time is measured on synthetic values of that size), a cluster (T102g and T102j run a job's tasks in this
+process, by the entry its own command calls, because the toy's stand-ins live here), a browser other than Chrome.
 
 Pure ASCII, LF only.
 """
 
+import contextlib
+import datetime
 import json
 import logging
 import os
@@ -137,13 +148,13 @@ def _project(tag, small=True):
     return prj
 
 
-def _node(prj, mode, b64=S.B64_MAX, bundle=None, from_file=TE.toy_windows, **more):
+def _node(prj, mode, b64=S.B64_MAX, bundle=None, from_file=TE.toy_windows, toy=True, **more):
     """embeddings_adapt.test.mjs over a real socket: (what it wrote, its PASS lines)."""
     from sbitool.tests import test_smoke_tool_server_project as TS
     d = _tmpdir("node")
     cfg = dict({"mode": mode, "token": TS.TOKEN, "page": PAGE, "kitCheck": KIT_CHECK, "subject": SUBJ,
                 "out": os.path.join(d, "out.json")}, **more)
-    with _Toy(bundle, from_file), mock.patch.object(S, "B64_MAX", b64):
+    with _Toy(bundle, from_file) if toy else contextlib.nullcontext(), mock.patch.object(S, "B64_MAX", b64):
         c = TS._open(prj, cls=TS.Socket)
         try:
             cfg["port"] = c.port
@@ -200,9 +211,20 @@ def test_t102a_build():
     with open(os.path.join(FRAME, "embeddings.tours.json")) as f, \
             open(os.path.join(WEB, "pages", "src", "embeddings", "tours.json")) as g:
         frame, page = json.load(f), json.load(g)
+    sys.path.insert(0, FRAME)
+    try:
+        import make_tours
+    finally:
+        sys.path.remove(FRAME)
+    assert os.path.dirname(os.path.abspath(make_tours.__file__)) == FRAME and page == make_tours.page_tours(), \
+        "tours.json is not what make_tours.py --page writes"
+    layout = BP.strip(open(os.path.join(FRAME, "emb_layout.js"), encoding="ascii").read(), "emb_layout.js")
+    for q in (q for t in page["tours"] for q in t["steps"]):       # an action or a predicate that the build cut has no meaning
+        for k in ("action", "expect"):
+            assert k not in q or re.search(r"\b%s: function" % q[k], layout), q
     n = [sum(len(t["steps"]) for t in q["tours"]) for q in (frame, page)]
     kept = json.dumps(page)
-    assert n == [15, 13] and "view-example" not in kept and "culture" not in kept and "example" not in kept, n
+    assert n == [21, 19] and "view-example" not in kept and "culture" not in kept and "example" not in kept, n
     print("[T102a] %d bytes; tours of %d steps in the frame, %d on the page" % ((len(text),) + tuple(n)))
 
 
@@ -237,7 +259,20 @@ def test_t102c_contract():
     assert [(p["name"], p["unit"], p["range"]) for p in d["model"]["parameters"]] == list(zip(P_NAMES, ["nS", "ms", ""], BOUNDS))
     assert d["model"]["M"] == 2 and o["bar"] == ["conditional on the encoder of network 1 of 2"] and d["model"]["member"] == E.MEMBER
     assert o["T"] == d["duration"] == DURATION and d["windowS"] == TE.D * TE.EXTRACTION["w_size_s"]
-    print("[T102c] 5 steps, 10 rows, no error of the host")
+    # the two stages: every step in one of them, and through its step every row; the engine takes every step on both routes
+    prj = _project("t102c2")
+    q, _g = _node(prj, "stages")
+    assert [(g["id"], g["name"], g["steps"], g["check"], g["next"]) for g in q["stages"]] == [
+        ("load", "Projections", STEPS[:1], "space", "cmp"), ("cmp", "Comparison", STEPS[1:], "witness", None)], q["stages"]
+    assert {p for s in STEPS for p in q["params"][s]} == set(rows.values()) and set(map(tuple, q["routes"].values())) == {("both", None)}, q
+    keys = {v: k for k, v in rows.items()}
+    assert {s.id: {k for k in s.keys if k.startswith(KE)} for s in E.LAYOUT.steps} == {s: {keys[p] for p in q["params"][s]} for s in STEPS}, q["params"]
+    assert q["presets"]["space"] == ["rank", "map"] and q["presets"]["witness"] == ["witness", "nullmap"], q["presets"]
+    assert q["opens"] == "settings" and q["before"][0] == "Not run", q
+    _runs(prj, STEPS[:1])
+    q, _g = _node(prj, "stages")
+    assert q["opens"] == "results" and q["before"][0].startswith("Computed") and q["before"][1] == "Not run", q
+    print("[T102c] 5 steps, 10 rows, no error of the host; 2 stages: %s" % q["before"])
 
 
 # ------------------------------------------------------------------ T102d
@@ -252,6 +287,9 @@ def _same_values(prj, o):
         for part in ("sim", "real"):
             _bits(v["spaces"][sp][part], a["%s_%s" % (sp, part)], sp + part)
     assert (v["spaces"]["pca"]["held"], v["spaces"]["contrast"]["held"], v["spaces"]["tsne"]["held"]) == (s["held_pca"], s["held_contrast"], None)
+    assert [v[k] for k in ("centres", "excluded", "excludedAbsent", "dropped", "dropAbsent")] == [
+        s[k] for k in ("centres", "excluded", "excluded_absent", "dropped", "drop_absent")]
+    assert sorted({w["c"] for w in v["win"]}) == s["subregion"]
     assert v["trust"] == s["trust"] and [v[k] for k in ("T", "n", "d", "nSim", "rankSim", "rankReal")] == [
         s["T_rec"], s["n"], s["d"], s["N_ref"] + s["N_rank"] + s["N_null"], s["rank_sim"], s["rank_real"]]
     _bits(v["evSim"], a["share_sim"], "share_sim")
@@ -310,6 +348,7 @@ def _heldout(prj):
 def _one_window(manifest, path, adapter, options):
     r = TE.toy_windows(manifest, path, adapter, options)
     r["windows"], r["ids"] = r["windows"][:1], {k: v[:1] for k, v in r["ids"].items()}
+    r["subregions"] = r["subregions"][:1]
     return r
 
 
@@ -412,6 +451,181 @@ def test_t102f_problems():
     print("[T102f] %s" % "; ".join(told))
 
 
+# ------------------------------------------------------------------ T102h
+def test_t102h_kit():
+    """The kit's own checks of the seam and of the two views on the real page, with its adapter's values."""
+    _need()
+    prj = _project("t102h")
+    _runs(prj)
+    rec, _g = _node(prj, "record")
+    d = _tmpdir("kit")
+    with open(os.path.join(d, "recorded.json"), "w") as f:
+        json.dump(rec, f)
+    r = subprocess.run(TW._heavy([shutil.which("node"), os.path.join(TESTS, "host_kit_check.mjs"), PAGE, f.name, KIT_CHECK]),
+                       capture_output=True, text=True)
+    m = re.search(r"host (\d+), pageNeeds (\d+), views (\d+)\nALL PASS (\d+) of \4 checks", r.stdout)
+    assert r.returncode == 0 and m and int(m.group(3)) > 400, r.stdout[-3000:] + r.stderr[-2000:]
+    print("[T102h] %s" % m.group(0).replace("\n", "; "))
+
+
+# ------------------------------------------------------------------ T102i
+def test_t102i_left_out():
+    """The exclusions of block E1 as this page meets them, with nothing stood in for: T90h's bundle and recording."""
+    _need()
+    from sbitool import _sources
+    from sbitool import project as P
+    from sbitool import windows as WIN
+    from sbitool.recordings import ptrain
+    from sbitool.tests import test_smoke_tool_infer as T45
+    try:
+        _sources.extractor_dir()
+    except _sources.SourceError as exc:
+        raise unittest.SkipTest("the Sbi-extractor's checkout is absent: %s" % exc)
+    TE._T45.append(T45)
+    side = T45._sim_sidecar()
+    top = _tmpdir("t102i")
+    data = os.path.join(top, "data")
+    for k, name in enumerate(("rec", "two")):
+        T45._ptrain_folder(os.path.join(data, name), np.random.default_rng(TE.SEED + k), T45._n_samples(side))
+    ext = T45._extraction(side)
+    options = {"fs_raw_hz": T45.FS, "grid_width": T45.GW, "index_base": T45.BASE, "pitch_um": T45.PITCH}
+    prj = P.create(top, "prj")
+    prj.add_source("recordings", data, label="b", adapter="ptrain", options=options)
+    prj.set_model(T45._bundle_with_extraction(ext))
+    for k, v in ((E.K_PERPLEXITY, 10), (E.K_TRUST, 2)):
+        T.set_value(prj, k, v)
+    subj, other, e = "b/rec", "b/two", T45.BASE + 1
+
+    def page(mode="values", **more):
+        return _node(prj, mode, toy=False, subject=subj, **dict({"more": {"path": {"sub": "all"}}}, **more))[0]
+
+    def named(o, kept):
+        """The path, its legend, its list and the list beside the map name and colour the subregions `kept` (indices before removal)."""
+        assert o["path"] == [["S%d" % (j + 1), o["colours"][j], T45.N_PER] for j in kept] and len(set(o["colours"][:T45.NSUB])) == T45.NSUB, o["path"]
+        assert o["pathLegend"][2:] == ["S%d" % (j + 1) for j in kept], o["pathLegend"]
+        assert o["options"][0] == ["all", "All"] and [q[1] for q in o["options"][1:]] == ["S%d" % (j + 1) for j in kept], o["options"]
+        assert [q.split(",")[0] for q in o["near"]] == ["S%d window %d" % (j + 1, k + 1) for j in kept for k in range(T45.N_PER)], o["near"]
+        assert all(re.search(r"window \d+ of S(%s)\b" % "|".join(str(j + 1) for j in kept), n) for _i, n in o["map"]["names"]), o["map"]["names"]
+    E.run(prj, subj, "load")
+    o = page()
+    whole = o["results"]["load"]
+    # nothing set aside: the names, and not a word of it anywhere
+    named(o, range(T45.NSUB))
+    said = json.dumps([o["card"], o["state"], o["near"]])
+    assert o["card"] == [] and not re.search(r"set aside|left out|iscarded|\d of \d+ subregions", said), said
+    subs = WIN.subregions(ptrain.read(os.path.join(data, "rec"), **options), ext, exclude=[e])
+    centers = [int(s.center) for s in subs]
+    gone, none = centers[0], next(m for m in range(T45.BASE, T45.BASE + 100) if m not in centers and m != e)
+    T.set_value(prj, E.K_EXCLUDED_HERE, {subj: [e], other: [e]})
+    T.set_value(prj, E.K_DROPPED, {subj: [gone, none]})
+    q = page("stages")
+    assert q["before"][0].startswith("Out of date"), q["before"]        # the last result stays, and says it is an older one
+    E.run(prj, subj, "load")
+    o = page()
+    rec, v = E.read(prj, subj, "load"), o["results"]["load"]
+    s, a = rec["summary"], rec["arrays"]
+    assert [v[k] for k in ("excluded", "excludedAbsent", "dropped", "dropAbsent")] == [[e], [], [gone], [none]] == [
+        s[k] for k in ("excluded", "excluded_absent", "dropped", "drop_absent")], v
+    assert v["n"] == s["n"] == len(v["win"]) == whole["n"] - T45.N_PER and [w["c"] for w in v["win"]] == a["subregion"].tolist()
+    # the first one is discarded: the others keep the number and the colour they had; the card says it once, by count
+    left = list(range(1, T45.NSUB))
+    assert v["centres"] == s["centres"] == centers[1:] and s["subregion"] == left and sorted({w["c"] for w in v["win"]}) == left
+    named(o, left)
+    assert o["card"] == [["Windows", "%d of %d subregions, 1 electrode left out" % (T45.NSUB - 1, T45.NSUB)]], o["card"]
+    names = "Discarded in Processing: S1; the others keep their numbers. Left out in Processing: 1 electrode."
+    assert names in o["state"]["map"][4][0] and names in o["state"]["path"][4][0], o["state"]["map"]
+    _bits(v["spaces"]["pca"]["real"], a["pca_real"], "the windows that are left")
+    assert len(o["map"]["names"]) == s["n"] and "%d windows in %d subregion" % (s["n"], T45.NSUB - 1) in o["state"]["path"][4][0], o["state"]["path"]
+    told = [p for p in o["problems"] if p[0] == "A discarded subregion no longer exists"]
+    assert len(told) == 1 and str(none) in told[0][1] and told[0][2] == "advice", o["problems"]
+    T.set_value(prj, E.K_DROPPED, {subj: [gone, none], other: centers[:1]})
+    assert page("stages")["before"][0].startswith("Computed"), "another recording's list"
+    # a record written before block E7: no centres, its subregions numbered by those that were left. Still computed; the card
+    # has no total to give, and the numbers are that record's
+    sold = {k: x for k, x in s.items() if k not in ("subregion", "centres")}
+    R.write(prj, "embeddings", subj, "load", dict(a, subregion=a["subregion"] - 1), sold, rec["params"], rec["inputs"], rec["needs"], "local", rec["timing"])
+    assert page("stages")["before"][0].startswith("Computed")
+    q = page()
+    assert q["errors"] == [] and q["results"]["load"]["centres"] is None and q["results"]["load"]["dropped"] == [gone], q["errors"]
+    named(q, range(T45.NSUB - 1))
+    assert q["card"] == [["Windows", "1 subregion discarded, 1 electrode left out"]], q["card"]
+    old = q["state"]["map"][4][0]
+    # every subregion discarded: refused by the engine at the run; the step fails with its words
+    T.set_value(prj, E.K_DROPPED, {subj: centers})
+    q = page("stages", run="load")
+    assert "No subregion is left" in q["fail"]["load"] and "keep at least one" in q["fail"]["load"] and "ailed" in q["after"][0], q
+    print("[T102i] %d of %d windows; %s; %s; %s" % (s["n"], whole["n"], o["card"], told[0][1], q["after"][0]))
+    print("[T102i] a record from before block E7: %s" % old[old.index("Discarded in"):])
+
+
+# ------------------------------------------------------------------ T102j
+def _utc_ms(record):
+    t = datetime.datetime.strptime(record["timing"]["finished_utc"], "%Y-%m-%dT%H:%M:%SZ")
+    return int(t.replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
+
+
+def _cluster_file(prj, hold):
+    """The project's cluster (this computer's folders), and what stands in for it: once a folder of a job is written into
+    hold/job, every task of it is run by `steps.main(["task", ...])`, the entry of the job's own command, in this process: the
+    toy's stand-ins (_Toy, which the caller holds) are here alone. Then hold/job-done says so."""
+    from sbitool import jobs as J
+    from sbitool import steps as ST
+    J.save_cluster(prj, {
+        "schema": J.CLUSTER_SCHEMA, "name": "here", "sbi_dir": _REPO, "sbix_dir": os.environ.get("SBIX_CLONE"), "env": "sbi_env",
+        "queue": "q", "max_running": 2, "roadmap_stage": None,
+        "resources": {k: {"ncpus": 2, "mem": "4gb", "walltime": "01:00:00", "rounds": 1} for k in J.KINDS},
+        "paths": {"model": prj.describe(list_sources=False)["model"]["path"], "simulations": {}, "recordings": {"batch1": os.path.join(os.path.dirname(prj.folder), "data")}}})
+    said = []
+
+    def run():
+        while not os.path.exists(os.path.join(hold, "job")):
+            if os.path.exists(os.path.join(hold, "stop")):
+                return
+            time.sleep(0.1)
+        time.sleep(0.2)
+        with open(os.path.join(hold, "job")) as f:
+            folder = f.read().strip()
+        try:
+            plan = J.read_plan(folder)
+            for st in plan["stages"]:
+                for k in range(len(st["tasks"])):
+                    said.append((st["name"], ST.main(["task", "--job", folder, "--stage", st["name"], "--task", str(k)])))
+            said.append(plan)
+        except BaseException:           # told by the test, not by a thread's own print
+            said.append(("raised", traceback.format_exc()[-3000:]))
+        with open(os.path.join(hold, "job-done"), "w"):
+            pass
+    t = threading.Thread(target=run)
+    t.start()
+    return t, said
+
+
+def test_t102j_cluster():
+    """The stage Comparison for the cluster, through the page's host and the real server: written, run, loaded."""
+    _need()
+    if not os.environ.get("SBIX_CLONE"):
+        raise unittest.SkipTest("SBIX_CLONE is not set")
+    prj, hold, cmp_ = _project("t102j"), _tmpdir("cluster"), STEPS[1:]
+    _runs(prj, STEPS[:1])
+    with _Toy():
+        t, said = _cluster_file(prj, hold)
+        try:
+            o, lines = _node(prj, "cluster", toy=False, steps=cmp_, hold=hold)
+        finally:
+            with open(os.path.join(hold, "stop"), "w"):
+                pass
+            t.join(300)
+    plan = said[-1]
+    assert [x[1] for x in said[:-1]] == [0] * (len(said) - 1) and len(said) > 1, said
+    assert (plan["layout"], plan["subjects"], plan["steps"], plan["id"]) == ("embeddings", [SUBJ], cmp_, o["job"]["id"]), plan
+    assert set(o["states"].values()) == {"done"} and sorted(o["has"]) == sorted(STEPS), o
+    for k in STEPS:
+        rec = E.read(prj, SUBJ, k)
+        assert o["ran"][k] == [rec["route"], _utc_ms(rec)] and rec["route"] == ("hpc" if k in cmp_ else "local"), (k, o["ran"][k])
+    assert "from a job on the cluster" in o["stage"] and "on this computer" in o["withs"][0], o
+    print("[T102j] %s: %d tasks" % (lines[0], len(said) - 1))
+
+
 # ------------------------------------------------------------------ T102g
 def test_t102g_browser():
     _need()
@@ -420,24 +634,28 @@ def test_t102g_browser():
     if not TW._puppeteer_dir():
         raise unittest.SkipTest("puppeteer-core not found (SBITOOL_WEB_NODE_MODULES)")
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    prj, work = _project("t102g"), _tmpdir("browser")
+    prj, work, hold = _project("t102g"), _tmpdir("browser"), _tmpdir("cluster")
     shots = os.environ.get("SBITOOL_PAGE_KEEP") or os.path.join(work, "shots")
     for d in (shots, os.path.join(work, "profile")):
         os.makedirs(d, exist_ok=True)
     twin = _project("t102g2")                      # the same numbers from the engine alone
     _runs(twin)
+    _runs(twin, subject=OTHER)
     audit = os.path.join(_REPO, "docs", "tool", "prototype", "render", "audit.js")
+    with open(os.path.join(WEB, "pages", "src", "embeddings", "tours.json")) as f:
+        tours = [[t["id"], [q["target"] for q in t["steps"]]] for t in json.load(f)["tours"]]
     with _Toy(), mock.patch.object(S, "B64_MAX", 1000):
         _runs(prj, ("load",))
         _heldout(prj)
         shutil.rmtree(R.record_dir(prj, "embeddings", SUBJ))       # the evaluation stays, the step has not run
+        cluster, said = _cluster_file(prj, hold)
         app = S.create_app({}, TOKEN, project=prj)
         server, base = S.serve(app, "127.0.0.1", 0)
         th = threading.Thread(target=server.serve_forever)
         th.start()
         cfg = {"base": base, "token": TOKEN, "outdir": shots, "out": os.path.join(shots, "observed.json"), "chrome": TW._chrome(),
-               "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(), "subject": SUBJ, "other": OTHER,
-               "audit": audit if os.path.isfile(audit) else None}
+               "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(), "subject": SUBJ, "other": OTHER, "centre": 10,
+               "audit": audit if os.path.isfile(audit) else None, "tours": tours, "cluster": hold}
         path = os.path.join(work, "config.json")
         with open(path, "w") as f:
             json.dump(cfg, f)
@@ -445,19 +663,42 @@ def test_t102g_browser():
             r = subprocess.run(TW._heavy([shutil.which("node"), os.path.join(TESTS, "embeddings_check.mjs"), path]),
                                capture_output=True, text=True, timeout=None if os.environ.get("SBITOOL_TEST_LOCK") else BROWSER_TIMEOUT_S)
         finally:
+            with open(os.path.join(hold, "stop"), "w"):
+                pass
             app.extensions["sbitool"].desk.stop()
             server.shutdown()
             server.server_close()
             th.join(30)
+            cluster.join(120)
         over, params = E.overlay(prj, SUBJ, OTHER), E.neighbour_parameters(prj, SUBJ)
     assert os.path.exists(cfg["out"]), "the driver wrote nothing: %s" % r.stderr[-3000:]
     with open(cfg["out"]) as f:
         obs = json.load(f)
     assert r.returncode == 0 and "error" not in obs, "%s\nconsole: %s\n%s" % (obs.get("error"), obs["console"][-8:], obs.get("appErrors"))
     s = obs["steps"]
+    # a new project: Settings, the second stage locked
+    q = s["opened"]
+    assert (q["hash"], q["view"], q["errors"]) == ("#/embeddings", "settings", []) and q["load"] == {
+        "state": "Not run", "locked": False, "main": "Run projections"} and q["cmp"]["locked"] and "Projections" in q["cmp"]["state"], q
     b = s["bare"]
-    assert b["errors"] == [] and b["look"]["load"] is None and b["look"]["marks"] == 0 and b["look"]["T"] == DURATION, b
+    assert b["at"] == {"hash": "#/embeddings/results", "view": "results"} and b["look"]["load"] is None and b["look"]["marks"] == 0 and b["look"]["T"] == DURATION, b
     assert [p for p, _w in b["pending"]] == ["map", "path"] and all("run \u201cEmbeddings and projections\u201d" in w for _p, w in b["pending"]), b
+    # a setting written, an advice of the engine and its fix
+    q = s["set"]
+    assert q["row"]["value"] == "3" and q["row"]["err"] is None and q["file"][E.K_NEIGHBOURS] == 3, q
+    assert "fewer than 5 draws beyond the family-wise level" in s["advice"]["text"] and s["advice"]["main"] != "true", s["advice"]
+    # each stage alone, then its results in its preset, and the way on
+    q = s["first"]
+    assert q["ran"] == {"load": "done"} and q["load"]["main"] == "Open the results" and q["cmp"] == {
+        "state": "Not run", "locked": False, "main": "Run comparison"}, q
+    q = q["results"]
+    assert (q["hash"], q["view"]) == ("#/embeddings/results", "results") and q["panels"] == ["map", "rank"] and q["bar"]["tour"] == "guide-line" \
+        and "Go to Comparison" in q["bar"]["buttons"] and "omputed" in q["withs"][0] and "Not run" in q["withs"][1], q
+    assert s["first"]["looked"] == [["cmp", "Run comparison"]] and re.search(r"omputed today at \d\d:\d\d", s["first"]["lookedState"]["state"]), s["first"]
+    print("[T102g] stage 1 looked at; the filled button after a reload of the tab: %s" % s["first"]["reloaded"])
+    q = s["second"]
+    assert q["ran"] == dict.fromkeys(STEPS[1:], "done") and q["cmp"]["main"] == "Open the results" and q["results"]["panels"] == ["witness", "nullmap"] \
+        and q["results"]["bar"] is None and all("omputed" in x and "on this computer" in x for x in q["results"]["withs"]), q
     rec = {k: E.read(twin, SUBJ, k) for k in STEPS}
     g, A, M = s["ran"], {k: v["arrays"] for k, v in rec.items()}, {k: v["summary"] for k, v in rec.items()}
     assert g["load"] == {"pca0": A["load"]["pca_real"][0].tolist(), "tsne": TE.N_REF + TE.N_RANK + TE.N_NULL, "held": M["load"]["held_pca"], "rank": M["load"]["rank_sim"], "T": DURATION}, g["load"]
@@ -475,8 +716,45 @@ def test_t102g_browser():
     assert s["other"]["other"] == {"id": OTHER, "pca0": over["pca"][0].tolist(), "n": N} and "well_A2: " in s["other"]["info"] and "cannot place new windows" in s["other"]["tsne"], s["other"]
     assert s["path"] == [[["S1", 4]], [["S2", 4]], [["S%d" % (k + 1), 4] for k in range(9)]], s["path"]
     assert s["reloaded"]["digests"] == g["digests"] and s["reloaded"]["test"] == g["test"] and s["reloaded"]["verdict"] == g["verdict"]
-    assert s["refusedRow"], "the refused level"
+    assert (s["reloadedAt"]["hash"], s["reloadedAt"]["view"]) == ("#/embeddings/results", "results") and all(
+        re.search(r"omputed today at \d\d:\d\d, on this computer", x) for x in s["reloadedAt"]["withs"]), s["reloadedAt"]
+    # a level that is refused: the row shows the value in force, at once and through what follows; its line names the one refused
+    q = s["refusedRow"]
+    assert [x["value"] for x in q] == ["0.1"] * 5 and "0.5" in q[0]["err"], q
+    assert s["staleStage"]["main"] == "Run again" and s["staleStage"]["state"].startswith("Out of date") and s["staleBar"]["tour"] == "changed-bar" \
+        and s["staleBar"]["text"] == "2 settings changed", (s["staleStage"], s["staleBar"])
+    assert s["rerun"] == dict.fromkeys(STEPS[1:], "done") and s["again"]["bar"] is None, (s["rerun"], s["again"]["bar"])
+    # the second recording: its own states, its own records; the first one's as they were
+    q = s["second_rec"]
+    assert q["before"] == {"load": "done", "test": "stale", "witness": "not_run", "nullmap": "not_run", "nbrs": "not_run"} and set(q["ran"].values()) == {"done"}, q
+    with _Toy():
+        E.run(twin, OTHER, "test", {E.K_ALPHA: 0.1, E.K_N_REF: 60})
+    w = {k: E.read(twin, OTHER, k) for k in STEPS}
+    assert q["look"]["subject"] == OTHER and set(q["look"]["digests"]) == set(STEPS)
+    assert q["look"]["load"]["pca0"] == w["load"]["arrays"]["pca_real"][0].tolist()
+    assert q["look"]["test"]["t"] == w["test"]["arrays"]["t"].tolist() and q["back"] == s["again"]["digests"], q["back"]
+    # its second subregion set aside: the names and colours of the others, and the card, before and after
+    q = s["aside"]
+    was, now = q["before"], q["after"]
+    assert was["paths"] == [["S%d" % (k + 1), c] for k, c in enumerate(was["colours"])] and was["dropped"] == [] and "subregion" not in (was["card"] or ""), was
+    assert now["paths"] == [p for p in was["paths"] if p[0] != "S2"] and now["dropped"] == [10] and "8 of 9 subregions" in now["card"], now
+    assert q["states"]["load"] == "stale" and "Discarded in Processing: S2; the others keep their numbers." in q["info"], (q["states"], q["info"])
+    r2 = E.read(prj, OTHER, "load")["summary"]
+    assert (now["dropped"], now["centres"]) == (r2["dropped"], r2["centres"]) == ([10], [0, 20, 30, 40, 50, 60, 70, 80])
+    # a tour step's target is on the page when the tour stands on it
+    assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in tours] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]
+    # the comparison as a job: written, run, loaded
+    q, plan = s["cluster"], said[-1]
+    assert [x[1] for x in said[:-1]] == [0] * (len(said) - 1) and len(said) > 1, said
+    assert (plan["layout"], plan["subjects"]) == ("embeddings", [SUBJ]) and set(plan["steps"]) == {"test", "witness", "nullmap"}, plan["steps"]
+    assert os.path.basename(q["folder"]) == plan["id"] and q["loaded"]["main"] == "Open the results" and "from a job on the cluster" in q["loaded"]["state"], q
+    assert q["routes"] == {k: "hpc" if k in plan["steps"] else "local" for k in STEPS} and "on this computer" in q["withs"][0], q
+    assert q["written"] == [["cmp", "Load results"]], q["written"]
     now = E.read(prj, SUBJ, "test")
+    assert now["route"] == "hpc" and now["summary"]["n_reference_used"] == 70
+    with _Toy():                    # what the page showed after the second run, whose record the job has replaced
+        E.run(twin, SUBJ, "test", {E.K_ALPHA: 0.1, E.K_N_REF: 60})
+    now = E.read(twin, SUBJ, "test")
     assert now["summary"]["alpha"] == 0.1 and now["summary"]["n_reference_used"] == 60 and s["again"]["test"]["t"] == now["arrays"]["t"].tolist()
     assert s["again"]["digests"]["load"] == g["digests"]["load"] and s["again"]["digests"]["nbrs"] == g["digests"]["nbrs"] and s["again"]["digests"]["nullmap"] != g["digests"]["nullmap"]
     x = s["picture"]
@@ -484,7 +762,7 @@ def test_t102g_browser():
     assert set(x["sent"]) == {"test", "map", "nullmap"} and all(v["w"] == 1920 and v["bytes"] > 5000 for v in x["sent"].values()), x["sent"]
     assert "embeddings:witness" in x["sent"]["nullmap"]["drawn"], x["sent"]["nullmap"]
     bad = [(n["name"], f) for n in s["looks"] for f in n["findings"] or [] if f["severity"] in ("high", "medium")]
-    assert len(s["looks"]) == 24 and not bad, bad[:6]
+    assert len(s["looks"]) == 30 and not bad, bad[:6]
     away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}
     assert not away, away
     # the browser's own line for an answer that is not 2xx: the overlay refused, the other layouts' pages
