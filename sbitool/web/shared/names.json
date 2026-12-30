@@ -86,7 +86,7 @@
   "waiting": "Waiting",
   "running": "Running",
   "done": "Done",
-  "stale": "Stale",
+  "stale": "Out of date",
   "failed": "Failed",
   "blocked": "Blocked",
   "flagged": "Flagged"

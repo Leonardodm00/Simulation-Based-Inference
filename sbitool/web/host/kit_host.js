@@ -42,12 +42,21 @@
  *                                        the recording or the choice changes. folder: {title, button}: the folder dialog
  *                                        comes first, given.folder what was chosen
  *              job(c, steps) -> {...}    more arguments of jobs.write (diagnostics: {heldout: ...})
+ *              perRecording: {id: key}, or {id: {key, plain}}
+ *                                        a parameter of the frame that is kept for each recording: its id, and a
+ *                                        configuration key that holds one list per recording (toolconfig: by_recording). The
+ *                                        row is that key's, whatever key the frame names; it shows the page's recording's
+ *                                        list and writes that list alone. plain: the explanation, where the frame's own
+ *                                        speaks of one list for all. A key that the frame's id belonged to before is listed
+ *                                        on the Configuration page as <id>_project
  *            c = {subj, subject, node, choice, answers, model (diagnostics.model, or null without one), project, data, S (kit.state(), or null before the page stands),
  *                 values ({configuration key: value in force}), digests ({step: digest of the record on the page}),
  *                 kept (what the page keeps, below), size(panel) -> {w, h} it was last drawn at or null, params()
  *                 ({key: value} of the section, for a run)}
  *   store    kept between the pages of one tab (newStore()): the recording, the time windows, the view of each layout, the
  *            arrays, the last job written, the settings on their way to the server
+ *   view     (a member, set before the page is made) 'settings', 'results' or null: the view its address names; null: the
+ *            kit's rule. onView(view), set by the page's owner: the user switched it. showView(view): the page turns to it
  *   names    {layout id: its name}; pick(options) -> a folder or null (folders.js); notice(text or null)
  *
  * data.host, for the layout (a frame has none: `kit.data.host` is undefined there)
@@ -77,6 +86,11 @@
  *     was left alone goes as null, not as the duration it is shown as.
  *   - The server refuses Processing's short questions (problems, metadata, compliance) while a view of it is being read, in
  *     the words of a run. Only a run is told as one; behind a view the question is asked again until it is answered.
+ *   - A change belongs to the recording the page showed when it was made: it is sent before another one is read, and a list
+ *     kept for each recording is not changed while the page is on its way to another.
+ *   - What a result was computed with (`ran`) is its record's: the values, the place, and when it ended (`at`, ms), also for a
+ *     step this page ran. A record knows no example, so `ex` is never given.
+ *   - Nothing is asked for a picture while the page shows Settings.
  *   - A run that this page did not start (another page's, or this page's before it was loaded again) is looked for when the
  *     page opens and every WATCH_MS while it is looked at. One of a step of this layout is shown by the kit as the page's own,
  *     with its Cancel (H10); any other refuses Run with a Problem that names it. Its results are read when it ends.
@@ -95,9 +109,10 @@ export const PREPARE_FIRST_MS = 40;     // the first look at the hashing job: it
 export const WATCH_MS = 2000;           // between two looks for a run that another page started
 export const NO_RECORDING = 'No recording';
 export const RUNNING = 'A run is in progress';
+const TURNING = { name: 'Another recording', line: 'the recording is being opened', what: 'This list is kept for each recording: change it once the page shows the new one\u2019s.' };
 const QUEUED = 'It starts when the run before it has ended';
 const LOST = { name: 'The run was lost', line: 'the server no longer knows this run', what: 'sbitool view was started again meanwhile; nothing of this step is recorded.' };
-/** Where a run is performed, in the Run panel (H11), after "This computer:" and "The HPC:". */
+/** Where a run is performed, in the Run panel (H11), after "This computer:" and "The cluster:". */
 export const ROUTE_LINES = {
   local: 'each step runs in the sbitool program on this computer, so the step under way goes on when this page is closed, and those after it wait for Run.',
   hpc: 'sbitool writes a job folder and never connects to the cluster: you copy the folder there, submit the job, and load its results here.'
@@ -169,6 +184,8 @@ export function visiblePanels(L, view, layer) {
 
 function same(a, b) { return a === b || JSON.stringify(a) === JSON.stringify(b); }
 function sameSet(a, b) { return Array.isArray(a) && Array.isArray(b) ? same(a.slice().sort(), b.slice().sort()) : same(a, b); }
+/** A record's end [ms], what the kit orders results by; undefined without one. */
+function endOf(rec) { const t = Date.parse((rec.timing || {}).finished_utc || ''); return t === t ? t : undefined; }
 function reducedMotion() { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
 class Host {
@@ -180,6 +197,10 @@ class Host {
     this.errors = []; this.unlisted = [];      // the ids of the configuration's rows that the layout does not declare
     this.bare = !!o.bare;
     this.gone = false;            // the page was left
+    this.view = null; this.onView = null;
+    this.own = {};                // {the frame's id: {key, plain}} of the adapter's perRecording
+    Object.keys(this.adapt.perRecording || {}).forEach((id) => { const q = this.adapt.perRecording[id]; this.own[id] = typeof q === 'string' ? { key: q } : q; });
+    this.lists = new Set(Object.keys(this.own).map((id) => this.own[id].key));      // the keys that hold a list per recording
     this.panels = o.panels || null;            // a picture's: those its records are read for
     this.data = {}; this.project = null; this.cancelLine = '';
     this.L = null; this.kit = null;
@@ -237,6 +258,7 @@ class Host {
   async _openSubject() {
     await this._readChoice();
     await this._readConfig();
+    this._patch({ params: this._shownAll() });   // this recording's own lists, before its file is hashed
     await this._prepare();
     await Promise.all([this._refresh(), this._readData(), this._watch()]);
   }
@@ -287,15 +309,28 @@ class Host {
   }
 
   async _readConfig() {
-    const section = this._section(), a = this._ask(null), of = { section: section, subject: a.subject, node: a.node || null };
+    const section = this._section(), a = this._ask(null), key = this._key(), of = { section: section, subject: a.subject, node: a.node || null };
     const got = await Promise.all([this.api.call('config', 'params', of), this.api.call('config', 'values', of),
       this.api.call('config', 'stored', {}), this.api.call('config', 'params', { section: section })]);
-    this.rows = got[0]; this.values = got[1]; this.stored = got[2];
+    if (key !== this._key()) return;             // the page went on to another recording meanwhile, which reads its own
+    this.rows = got[0].map((r) => this._named(r)); this.values = got[1]; this.stored = got[2];
+    // of a list per recording the file holds a mapping; here it is this recording's list, or nothing of the user's own
+    this.rows.forEach((r) => {
+      const v = this.stored[r.key];
+      if (r.kind !== 'ids' || !v || typeof v !== 'object' || Array.isArray(v)) return;
+      this.lists.add(r.key);
+      if (a.subject in v) this.stored[r.key] = v[a.subject]; else delete this.stored[r.key];
+    });
     this.free = {};                              // the rows without the recording: their default is the file's own form
     got[3].forEach((r) => { this.free[r.key] = r; });
     this.ids = {}; this.keys = {}; this.row = {};
     this.rows.forEach((r) => { this.ids[r.key] = r.id; this.keys[r.id] = r.key; this.row[r.key] = r; });
     if (this.L) this._applyRows(this.L);
+  }
+  /** A row under the frame's id for it (perRecording); the row that had this id gives way. */
+  _named(r) {
+    const mine = Object.keys(this.own).filter((id) => this.own[id].key === r.key)[0];
+    return mine !== undefined ? Object.assign({}, r, { id: mine }) : r.id in this.own ? Object.assign({}, r, { id: r.id + '_project' }) : r;
   }
   _section() { return this.adapt.section || (this.layoutId === 'posteriors' ? 'inference' : this.layoutId); }
 
@@ -361,7 +396,7 @@ class Host {
   }
   _compare() {
     if (this._turning) return;                   // on the way to another recording or choice, which looks when it is there
-    const c = this._context(), on = visiblePanels(this.L, this.store.view[this.layoutId], this.settings.layer);
+    const c = this._context(), on = c.S && c.S.phase === 'settings' ? [] : visiblePanels(this.L, this.store.view[this.layoutId], this.settings.layer);
     if (!c.S) return;
     let drawn = false;
     Object.keys(this._live).forEach((id) => {
@@ -539,6 +574,7 @@ class Host {
     if (this.subj !== null) o.subj = this.subj;
     if (this.settings.motion === false || !reducedMotion()) o.motion = this.settings.motion;     // else the browser's wish, which the kit asks itself
     if (this.still) { o.results = this._bySubject(this.results[this._key()] || {}); o.ran = this._bySubject(this._ranAll()); return o; }
+    if (this.view) o.phase = this.view;
     o.route = this.route; o.time = Object.assign({}, this.store.time);
     if (this.store.view[this.layoutId]) o.view = this.store.view[this.layoutId];
     if (this.other && this.other.run) o.running = this.other.run;
@@ -556,11 +592,12 @@ class Host {
   }
   _shownAll() { const o = {}; this.rows.forEach((r) => { o[r.id] = this._shown(r.key, this.values[r.key]); }); return o; }
   _held(key) { return key in this.stored ? this.stored[key] : this.free[key].default; }
-  /** {key: value} of the whole section for a run: the file's own value where the page still shows it. */
+  /** {key: value} of the whole section for a run: the file's own value where the page still shows it. A list per recording is
+   *  always the file's: what was changed is in it by now, and a run pressed on the way to another recording has the last one's. */
   _params(kitParams) {
     const out = {};
     this.rows.forEach((r) => {
-      const v = kitParams[r.id], kept = v === undefined || sameSet(v, this._shown(r.key, this.values[r.key]));
+      const v = kitParams[r.id], kept = v === undefined || this.lists.has(r.key) || sameSet(v, this._shown(r.key, this.values[r.key]));
       out[r.key] = kept ? this._held(r.key) : v;
     });
     return out;
@@ -593,6 +630,8 @@ class Host {
     }
   }
   _put(key, item) {
+    if (this._turning && this.lists.has(key)) { item.no(Object.assign({ id: this.ids[key] }, TURNING)); return; }
+    item.subj = this.subj;
     const old = this._queue.get(key);
     // refused, not accepted: the kit takes the last ACCEPTED value as the one to go back to, and this one never was
     if (old) { this._queue.delete(key); old.no({ superseded: true, line: '' }); }
@@ -613,15 +652,16 @@ class Host {
   async _drain() {
     let any = false;
     while (this._queue.size) {
-      const key = this._queue.keys().next().value, it = this._queue.get(key), a = this._ask(null);
+      const key = this._queue.keys().next().value, it = this._queue.get(key), a = this._ask(null, it.subj);
       this._queue.delete(key);
       const args = { key: key, subject: a.subject, node: a.node || null };
       if (it.kind === 'set') args.value = it.v;
       try {
         const before = this._shownAll(), now = await this.api.call('config', it.kind === 'set' ? 'set_value' : 'reset', args);
         any = true;
+        if (it.subj !== this.subj) { it.ok(); continue; }      // the page shows another recording by now, and reads the file after this
         this.values = now;
-        if (it.kind === 'reset') delete this.stored[key];
+        if (it.kind === 'reset' || (this.lists.has(key) && !it.v.length)) delete this.stored[key];
         else this.stored[key] = this.row[key].none_at !== null && it.v === this.row[key].none_at ? null : it.v;
         const also = this._shownAll(), moved = {};
         Object.keys(also).forEach((id) => { if (id !== this.ids[key] && !same(also[id], before[id])) moved[id] = also[id]; });
@@ -669,6 +709,12 @@ class Host {
   _applyRows(L) {
     const had = {}, before = this.unlisted;
     this.unlisted = [];
+    Object.keys(this.own).forEach((id) => {
+      const q = L.params.filter(function (p) { return p.id === id; })[0], own = this.own[id];
+      if (!q) { this._error('the layout has no parameter "' + id + '" to keep for each recording'); return; }
+      q.key = own.key;
+      if (own.plain) q.explain = Object.assign({}, typeof q.explain === 'object' ? q.explain : {}, { plain: own.plain });
+    });
     L.params.forEach((q) => {
       had[q.key] = true;
       const r = this.row[q.key];
@@ -694,7 +740,10 @@ class Host {
       const mine = labels.map(function (o) { return o.v; }), theirs = r.options.map(function (o) { return o.v; });
       if (labels.length && !sameSet(mine, theirs)) this._error('the options of "' + q.key + '" differ: ' + mine + ' in the layout, ' + theirs + ' in the configuration');
       q.options = r.options.map(function (o) { return labels.filter(function (l) { return l.v === o.v; })[0] || { v: o.v, label: String(o.v) }; });
-    } else delete q.options;
+    } else {                                     // the word for "none" is the frame's own (the kit's README (21))
+      const none = labels.filter(function (o) { return r.none_at !== null && r.none_at !== undefined && o.v === r.none_at; });
+      if (none.length) q.options = none; else delete q.options;
+    }
     ['kind', 'range', 'step', 'stepOnly', 'default', 'unit'].forEach(function (k) { q[k] = r[k]; });
     ['display', 'fixed', 'none_at'].forEach(function (k) { if (r[k] !== null && r[k] !== undefined) q[k] = r[k]; else delete q[k]; });
   }
@@ -751,10 +800,14 @@ class Host {
     if (rec === null || chosen !== this._chosen(key)) return null;      // no record, or another choice meanwhile
     const R = this.results[key] = this.results[key] || {}, W = this.records[key] = this.records[key] || {};
     const value = this.adapt.result(step, rec, rec.arrays, R, { subj: subj === undefined ? this.subj : subj, data: this.data, project: this.described, choice: this.choices[key] ? this.choices[key].choice : null });
-    R[step] = value; W[step] = { digest: rec.digest, params: rec.params, route: rec.route, waiting: rec.waiting };
+    R[step] = value; W[step] = { digest: rec.digest, params: rec.params, route: rec.route, at: endOf(rec), waiting: rec.waiting };
     return value;
   }
-  _ran(step, subj) { const w = this.records[this._key(subj)][step]; return { params: this._kitParams(w.params), route: w.route }; }
+  _ran(step, subj) {
+    const w = this.records[this._key(subj)][step], out = { params: this._kitParams(w.params), route: w.route };
+    if (w.at !== undefined) out.at = w.at;
+    return out;
+  }
   _ranAll() { const o = {}; Object.keys(this.records[this._key()] || {}).forEach((s) => { o[s] = this._ran(s); }); return o; }
   _put1(step, value, subj) {
     const r = {}, w = {};
@@ -829,6 +882,7 @@ class Host {
       const value = await this._load(step, subj);
       await this._ended(subj).catch(function () { /* the server went away: the kit's own rule holds until it is back */ });
       if (value === null) throw { name: 'The result changed', line: this._title({ layout: this.layoutId, step: step }), what: 'Its record was replaced or removed after the run.' };
+      setTimeout(() => { if (this.records[key] && this.records[key][step]) this._patch({ ran: this._bySubject({ [step]: this._ran(step, subj) }, subj) }); }, 0);      // after the kit has put the result in: its record's own words
       return value;
     }
     await this._ended(subj);
@@ -973,7 +1027,11 @@ class Host {
 
   // ---------------------------------------------------------------- H7
   changed(key, value) {
-    if (key === 'view') { this.store.view[this.layoutId] = value; this._more(); this._soon(); return; }
+    if (key === 'view') {
+      this.store.view[this.layoutId] = value; this._more(); this._soon();
+      if (value.phase && value.phase !== this.view) { this.view = value.phase; if (this.onView && !this.gone) this.onView(value.phase); }
+      return;
+    }
     if (key === 'time') { Object.assign(this.store.time, value); this._soon(); return; }
     if (key === 'subj') { this.store.subj = value; this._change(value); return; }
     const call = key === 'route' ? ['set_route', { route: value }] : ['set_settings', { changes: {} }];
@@ -982,6 +1040,11 @@ class Host {
     this.store.saving = this.store.saving.then(() => this.api.call('project', call[0], call[1])).catch((err) => { this._notice('Not saved with the project: ' + this.api.problemOf(err).line); });
     if (this.onSetting) this.onSetting(key, value);
   }
+  /** The page turns to a view that its address now names. */
+  showView(view) {
+    const S = this.kit && !this.gone ? this.kit.state() : null;
+    if (S && S.phase && S.phase !== view) this._patch({ phase: view });
+  }
   _change(subj) { return this._turn(this._other(subj)); }
   async _other(subj) {
     const mine = ++this._opened;
@@ -989,6 +1052,8 @@ class Host {
     this._forget();
     this.data.host.refused = null;
     try {
+      await this._flush();                       // what was changed for the last one is in the file, under its name
+      if (this.gone || mine !== this._opened) return;
       await this._openSubject();
       if (this.gone || mine !== this._opened) return;
       this._patch({ params: this._shownAll() });

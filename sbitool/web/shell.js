@@ -2,7 +2,9 @@
  * "Layers of use", "Palettes", G1, V7).
  *
  * Over a project (block 96, 96.7; `view` without the old engines): #/ the front page (a plain one until block 103), and
- * a route per layout of shared/names.json, #/processing ... A layout's page is built from its frame (pages/src/
+ * a route per layout of shared/names.json, #/processing ..., with or without the view it opens in (#/processing/results;
+ * host/address.js): a view chosen in the page is written into the address in place, so that a reload and the browser's
+ * Back keep it, and an address changed to the other view turns the page that stands. A layout's page is built from its frame (pages/src/
  * build_pages.py) and mounted with its host (host/kit_host.js) as the name KIT_HOST; it brings its own bar, so the shell
  * draws none: only one line at the bottom when there is something to say (the server does not answer, a run of another
  * page). What is kept between pages lives in the store of kit_host.js, one per project opened. Without a project every
@@ -36,6 +38,7 @@ import { DataLayer, spinner, waiting, WORD } from './data.js';
 import { createKitHost, newStore } from './host/kit_host.js';
 import { drawFigures, panels } from './host/figures.js';
 import { pickFolder } from './host/folders.js';
+import { readAddress, addressOf } from './host/address.js';
 import { readRecent, addRecent, removeRecent, setRecentFound } from './front_model.js';
 
 /** The layouts. page: null (the placeholder) or the URL of the page's source, e.g. '/web/pages/x.dc.html'. */
@@ -71,7 +74,9 @@ export const STORE = { layer: 'sbitool.layer', palette: 'sbitool.palette', motio
 function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function store(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* storage refused */ } }
 function routeOf(id) { return ROUTES.filter(function (r) { return r.id === id; })[0] || null; }
-function hashRoute() { const m = /^#\/([a-z]+)/.exec(location.hash || ''); return m ? m[1] : null; }
+function here() { return readAddress(location.hash); }
+/** The address changed in place: no entry in the browser's history, no event. */
+function writeAddress(route, view) { history.replaceState(history.state, '', location.pathname + location.search + addressOf(route, view)); }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 /** Whether `view` was started with an engine of block 50: then this is its shell, and no project can be opened. */
 function isOld(info) { return !!(info.engines.workbench || info.engines.session); }
@@ -139,7 +144,7 @@ class Shell extends DCLogic {
     this.state = {
       layer: LAYERS.some(function (l) { return l[0] === layer; }) ? layer : DEFAULTS.layer,
       palette: pal || DEFAULTS.palette, paused: stored(STORE.motion) === 'paused', explain: false,
-      route: hashRoute(), info: null, infoError: null, pals: null, pending: 0, jobs: 0,
+      route: here().route, view: here().view, info: null, infoError: null, pals: null, pending: 0, jobs: 0,
       names: null, project: undefined, epoch: null, line: null, act: null, opening: false, notice: null, server: 'up'
     };
     // over a project
@@ -157,7 +162,11 @@ class Shell extends DCLogic {
     this._picks = {};
     LAYERS.forEach(function (l) { self._picks['layer:' + l[0]] = function () { store(STORE.layer, l[0]); self.setState({ layer: l[0] }); }; });
     api.onActivity(function (n) { self.setState({ jobs: n }); });
-    window.addEventListener('hashchange', function () { self.setState({ route: hashRoute() }); });
+    window.addEventListener('hashchange', function () {
+      const a = here(), stays = a.route === self.state.route;
+      self.setState(a);
+      if (stays && a.view && self._host) self._host.showView(a.view);      // the page stands: it turns to that view
+    });
     app.shell = { api: api, data: this.data, routes: ROUTES, ready: false, route: null,
       host: function () { return self._host; }, pageSource: pageSource,
       figures: function (o) { return drawFigures(Object.assign({ api: api, source: pageSource, names: self._layoutNames() }, o)); },
@@ -204,8 +213,8 @@ class Shell extends DCLogic {
   _goDefault() {
     const info = this.state.info;
     const first = ROUTES.filter(function (r) { return info.engines[r.engine]; })[0] || ROUTES[0];
-    history.replaceState(history.state, '', location.pathname + location.search + '#/' + first.id);
-    this.setState({ route: first.id });
+    writeAddress(first.id, null);
+    this.setState({ route: first.id, view: null });
   }
 
   // ---------------------------------------------------------------- over a project (block 96)
@@ -239,7 +248,7 @@ class Shell extends DCLogic {
     const s = this.state;
     if (!s.pals || !s.names || s.project === undefined || s.server === 'key' || s.server === 'project' || !this._centre) return;
     const layout = this._layouts().filter(function (l) { return l.id === s.route; })[0];
-    if (s.route && (!layout || !s.project)) { history.replaceState(history.state, '', location.pathname + location.search + '#/'); this.setState({ route: null }); return; }
+    if (s.route && (!layout || !s.project)) { writeAddress(null, null); this.setState({ route: null, view: null }); return; }
     const want = (layout ? layout.id : FRONT) + ' ' + s.epoch;
     if (want === this._at) return;
     this._leave();
@@ -270,7 +279,9 @@ class Shell extends DCLogic {
       host = await createKitHost({ api: api, layout: id, adapt: adapt, store: this._store, names: this._layoutNames(), pick: pickFolder,
         notice: function (t) { if (live()) self.setState({ notice: t }); } });
       if (!live()) { host.dispose(); return; }
+      host.onView = function (v) { if (live() && here().route === id) { writeAddress(id, v); self.setState({ view: v }); } };      // the user's switch, told by the kit (H7)
       host.onSetting = function (key, value) { if (key === 'pal') self._palette(value); };
+      host.view = here().route === id ? here().view : null;      // the address as it is now, after the host's questions
       this._host = host;
       this._palette(host.settings.palette);
       this._page = mount(text, this._centre, {}, { KIT_HOST: host });

@@ -15,6 +15,8 @@ here and nowhere else, each change asserted to be made exactly once:
     // @illustrative .. // @end -> removed from a layout's file: the frame's
                                    generators and stand-ins
     Main.dc.html, and the files of names.json -> #/, #/<id>
+    <file>#settings, <file>#results           -> #/<id>/settings, #/<id>/results (the
+                                   kit's links that open a view; block G0, point 1)
     the fonts' link, the support script       -> removed (web/fonts/, the shell)
     pages/src/<layout>/adapt.js               -> added as the page's adapter
     pages/src/<layout>/tours.json             -> the page's tours, when it exists,
@@ -68,6 +70,7 @@ LAYOUTS = {
                        "embeddings/embeddings.tours.json"),
 }
 FRONT = "Main.dc.html"
+VIEWS = ("settings", "results")      # the views a link may name (the kit's README (24)); web/host/address.js
 HOST_LAYOUT = ("var kitLayout0 = kitLayout; kitLayout = function (kit) { "
                "return KIT_HOST.layout(kitLayout0(kit), kit); };\n")
 _CUT = re.compile(r"^[ \t]*// @illustrative\b.*?^[ \t]*// @end\b[^\n]*\n", re.S | re.M)
@@ -97,6 +100,25 @@ def routes():
     return out
 
 
+def readdress(text, title):
+    """`text` with every link to a frame as the application's address, a link that names a view
+    (`<file>#<view>`) as that view's. Each rewrite is counted against the links that were there;
+    a view of the front page, or a fragment that is no view, is refused."""
+    for name, to in routes().items():
+        link = r"(?<![\w-])%s" % re.escape(name)
+        named = re.findall(link + r"#([\w-]*)", text)
+        bad = sorted(v for v in set(named) if v not in VIEWS or name == FRONT)
+        assert not bad, "%s: a link to %s names no view of it: %s" % (title, name, bad)
+        for view in VIEWS:
+            text, n = re.subn(link + "#%s(?![\\w-])" % view, "%s/%s" % (to, view), text)
+            assert n == named.count(view), "%s: %s#%s: %d of %d links rewritten" % (
+                title, name, view, n, named.count(view))
+        text = re.sub(link, to, text)
+    left = re.findall(r"[\w-]*\.dc\.html", text)
+    assert not left, "%s: links to frames remain: %s" % (title, sorted(set(left)))
+    return text
+
+
 def page(title, files, tours, adapt=None):
     """The page's text from the layout's files (paths), its tours (a dict) and its adapter's text."""
     with tempfile.TemporaryDirectory(prefix="sbitool_pages_") as d:
@@ -120,10 +142,7 @@ def page(title, files, tours, adapt=None):
     t = _once(t, r'^<link rel="stylesheet" href="%s">\n' % re.escape(kit_build.FONTS), "",
               "the fonts' link")
     t = _once(t, r'^<script src="\./support\.js"></script>\n', "", "the support script")
-    for name, to in routes().items():
-        t = re.sub(r"(?<![\w-])%s" % re.escape(name), to, t)
-    left = re.findall(r"[\w-]*\.dc\.html", t)
-    assert not left, "%s: links to frames remain: %s" % (title, sorted(set(left)))
+    t = readdress(t, title)
     if adapt is not None:
         assert "kitAdapt" in adapt and "</script" not in adapt, "%s: not an adapter" % title
         adapt.encode("ascii")
