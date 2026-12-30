@@ -24,7 +24,7 @@ The tutorial data, the flowchart and the state of each step, the workflows, the 
 6. **The workflows' menu.** Press the workflow's name at the top right, beside Project file: the menu of the workflows opens. It lists every workflow with its number of steps, then the page on how preprocessing works.
 7. **The workflows.** Choose Full pipeline, with training. A workflow is a chain of steps, as long as the analysis needs: from 1 step to 6.
 8. **The Layouts menu.** Press Layouts at the top. It leads to every layout of the tool, the same list in every layout.
-9. **Where the page leads.** The layouts: Processing, Neuronal dynamics, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on. Each is also opened from the step that uses it: Processing and Neuronal dynamics from Processing, the other three from Results.
+9. **Where the page leads.** The layouts: Processing, Network diagnostics, Posteriors, Embeddings, and the model builder. Close the menu to go on. Each is also opened from the step that uses it: Processing from Processing, the model builder from Architecture, the other three from Results.
 10. **Open the first step.** Click the first circle, Processing. Opening a step condenses the flowchart into a row of dots at the top, so the step's window has the room. Each dot keeps its state's mark.
 11. **The step bar.** The bar shows where you are, a Settings button when the step has settings, and Back and Next. The dots after the current step are faded. Settings opens the settings of this step; Back and Next move along the workflow.
 12. **Go to the next step.** Press Next. Next opens the following step of the workflow: here, Simulation.
@@ -88,8 +88,7 @@ The sources of the recordings and their labels, one recording at a time, the set
 14. **Close the settings.** Close the settings. Close the window.
 15. **Processing, one entry.** Each analysis has one entry: its state for the recording shown, and one button that opens it. It opens in Settings while nothing is computed, in Results otherwise.
 16. **Straight to one view.** Settings and Results open the layout in that view. Results is off while nothing is computed. Settings is where everything is chosen and started; Results shows what was computed.
-17. **Neuronal dynamics.** After Processing: look at its results, leave out electrodes or regions, then go on to the analyses. Neuronal dynamics needs a processed recording, not a model. The Synthetic tutorial data have no electrodes, so it is off here.
-18. **How preprocessing works.** The i beside an entry's name says what the layout does; Processing's also leads to How preprocessing works. That page draws the path from spikes to windows, stage by stage.
+17. **How preprocessing works.** The i beside an entry's name says what the layout does; Processing's also leads to How preprocessing works. That page draws the path from spikes to windows, stage by stage.
 
 In more detail: The Processing step replaces the Recording, Regions and Preprocessing steps: the recording, its electrodes and regions, and its preprocessing are set in one layout, Processing, where the data are always shown and the results of the preprocessing and of the analysis are drawn on them. The step's settings window lists the spike detection (method, peak sign, threshold, peak isolation window), the regions (excluded electrodes, rate threshold, electrodes per region) and the preprocessing (bin width, smoothing width, window length), read only. The synthetic project's windows are x[s] = R~[s] / N: the population count per bin of 1 / f_s (f_s = 100 Hz), smoothed by a Gaussian of sd 40 ms and divided by N = 100 neurons; a window is 180 s, 18,000 bins.
 
