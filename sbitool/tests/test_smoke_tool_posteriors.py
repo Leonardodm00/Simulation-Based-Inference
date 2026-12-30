@@ -67,7 +67,8 @@ Checks
     test_te2_nodes        (block E2) a node on a removed subregion, and one on a kept one
     test_te7_foreseen     (block E7) problems() gives the refusal "No subregion is left" that the
                           run gives, word for word, of the step `windows`, from the record
-                          `windows` or Processing's `win`, no recording opened; nothing where no record tells
+                          `windows` or Processing's `win`, no recording opened; nothing
+                          where no record tells
     test_te7_probe        (block E7) the record's `probe` = panels.grid of the recording, excluded
                           electrodes too; positions alone; no lattice: None and the reason; a record
                           written before the block
