@@ -38,7 +38,7 @@ Choose what the posterior is drawn from.
 
 1. **The windows first.** There is something to choose from once the windows are cut.
 2. **Choose a subregion.** Click one of its electrodes, or its strip beside.
-3. **Leave it out.** Only the posterior changes. Processing, Neuronal dynamics and Embeddings keep the subregion.
+3. **Leave it out.** Only the posterior changes. Processing and Embeddings keep the subregion.
 4. **Choose the time.** Move the navigator to a stretch, then make it the span.
 5. **Where it is written.** The subregions left out are a setting of this recording. The windows have to be cut again to use it.
 

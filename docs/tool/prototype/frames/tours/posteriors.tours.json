@@ -152,7 +152,7 @@
     {
      "target": "tool-subs-leave-out",
      "title": "Leave it out",
-     "text": "Only the posterior changes. Processing, Neuronal dynamics and Embeddings keep the subregion.",
+     "text": "Only the posterior changes. Processing and Embeddings keep the subregion.",
      "open": {
       "phase": "results",
       "preset": "regions"
