@@ -16142,6 +16142,27 @@ Changelog: 2026-12-30, written before any code. The user, on the Posteriors fram
 
 **Gate (orchestrator).** The five analyses' frames regenerated on the new kit id with their checks ALL PASS (a layout check that tested the connector is listed for its owner, not edited here); the Boards of Processing (2), Diagnostics (3) and Posteriors (4) looked at, at 1440 x 900 and 1100 x 760; then the canvas.
 
+### Block X1: the layout Neuronal dynamics leaves the tool (D-344)
+
+Changelog: 2026-12-30, written before any code. The user: "let's entirely dro the Neuron dynamics layout. Let's keep things simple" (D-344). Supersedes block V1 as a deliverable, the stages of Dynamics in the wave V table, and block G2 of the plan. Nothing of the mathematics of another layout changes.
+
+**What 'dropped' means.** After the block the tool has four analyses: Processing, Network diagnostics, Posteriors, Embeddings. There is no layout `dynamics`: no frame, no page, no entry on the front page or in a Layouts menu, no step, no engine, no setting `dynamics.*`, no test and no document of it, on any branch that is delivered. The code stays in git's history only; nothing is kept 'switched off'.
+
+**Rules for both parts.**
+
+1. **Kept if used elsewhere.** Before a function, a file or a fixture is deleted, its callers are searched. Anything another layout or the common code calls is KEPT: it moves into the module of its caller, or stays under a name that no longer says 'dynamics', with its tests. Each such case is named in the report (what, who calls it, where it lives now). Nothing of another layout's results may change: its suites pass as before, and where a suite compared numbers these are the same.
+2. **A project written before this block.** A configuration that still holds `dynamics.*` keys follows the engine's existing rule for unknown keys, whatever it is; the report says what that rule does (read, refused, dropped on save) and the SPEC records it. Records of the layout already on a project's disk (`analysis/<label>/<name>/dynamics/`) are left where they are and are not listed, loaded or exported; nothing deletes a user's files.
+3. **Counts.** Every test that counts layouts, steps, settings' rows, pages or tours changes by exactly what the removal takes away; each changed count is named in the report with the old and the new value.
+4. **Words.** A sentence in another layout that names Neuronal dynamics is rewritten without it, saying the same thing of the layouts that remain.
+
+**Part X1e, the engine and the application (branch from `sci/tool`; one implementer).** Removed: `sbitool/dynamics.py`, `sbitool/dyn_engine.py`, the page `sbitool/web/pages/dynamics.dc.html` with `src/dynamics/` and its web tests, the three suites `test_smoke_tool_dynamics`, `test_smoke_tool_dyn_engine`, `test_smoke_tool_page_dynamics`, the rows `dynamics.*` of `toolconfig`, the layout's entries in `results.LAYOUTS` and `ANALYSIS_LAYOUTS`, `steps.ENGINES` and `PACKAGES`, `stepping`, `jobs`, `exporting`, `server_project`, `project`, `build_pages.py` and every other list of layouts, the exclusions' branch for it (block E1's `step_params` and the `by_recording` rows where they exist only for this layout), and the old frame folder `docs/tool/prototype/frames/dynamics/` with `frames/tours/dynamics.tours.json` as they stand on sci/tool. Docstrings and documents (`docs/tool/`) that describe the layout are cut; the plan and SPEC history are not rewritten. Checks: every suite of `sbitool.tests` that exists after the removal passes (the full list run, each with its count; a suite that could not run here is named); `grep -ri "dynamics\|dyn_engine"` over `sbitool/` returns only lines the report justifies one by one (a word of English in another sense, a kept function); the pages are rebuilt and their tests pass.
+
+**Part X1f, the frames (branch `wave-v`).** Removed: `frames/dynamics/` (block V1's), `frames/tours/dynamics.tours.json`, the entry in `frames/shared/names.json` and in the kit's fallback list of layouts (`kit_parts.js`), the kit demo's link to it, Processing's link to it and the check that asked for it (`proc_check.js` V12.2), the front page's entry 'Neuronal dynamics' in its Processing window with its state, its links, its tours and its checks (`viewer/`), and the three sentences of Posteriors that name it (`post_layout.js`, `make_tours.py`). Owners: the kit's editor for `shared/` and `processing/` (with block 107d, one kit id for both); block V5's implementer for `viewer/`, `frames/tours/main.*` and the deletion of `frames/dynamics/`; the orchestrator for the three sentences of Posteriors (a quick fix at the gate). Checks: the kit demo, Processing, Diagnostics, Posteriors, Embeddings and the front page ALL PASS on the new kit id; no file under `docs/tool/prototype/` names the layout except history sections of READMEs marked as history.
+
+**The canvas.** The artboard 'Neuronal dynamics' (`Dynamics.dc.html`) is removed from the user's canvas at the gate, with the frames of the new kit id; the row's heading is reworded.
+
+**Gate (orchestrator).** X1e: a scratch merge with sci/tool, the suites rerun. X1f with 107d: every frame regenerated, the checks rerun, the screens looked at. Then sci/tool is merged into `wave-v` (both sides delete the frame folder: no conflict is expected; if one appears the deletion wins).
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
