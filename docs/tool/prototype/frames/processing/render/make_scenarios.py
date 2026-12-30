@@ -55,10 +55,11 @@ pre = [
     S('check-probe-info', click='tour:info-probe', wait=300), esc(), S('check-values', click='tour:params-probe', wait=300), esc(), S('check-more', click='tour:more-probe', wait=300), esc(),
     S('check-regions', click='tour:tool-trace-regions', wait=300), S('check-region-hover', eval="%s.kitHover('r3')" % I, wait=300), {'eval': "%s.kitHover(null)" % I}, esc(),
     S('check-region', eval=REGION, wait=2500), S('check-picker', click='tour:tool-raster-pick', wait=500), esc(),
-    S('check-excluded', click='tour:tool-trace-exclude-region', wait=600), S('check-excluded-values', click='tour:params-probe', wait=300), esc(), S('check-excluded-status', click='tour:status-trace', wait=300), esc(),
-    S('set-after-exclusion', click='tour:bar-change', wait=500), S('set-excluded-row', eval="%s.kitSetPhase('settings',{param:'excluded_electrodes'})" % I, wait=500),
-    S('set-ran-again', click='tour:run-pre', waitMax=120000, wait=3000), S('check-again', click='tour:open-results-pre', wait=2500),
-    {'eval': "%s._setParam('excluded_electrodes',[])" % I}, S('bar-back', click='tour:bar-back', wait=500), {'eval': "%s._setParam('excluded_electrodes',[])" % I}, dict(view('settings')), {'click': 'tour:run-pre', 'waitMax': 120000, 'wait': 2500}, {'eval': "%s.kitSelect([],'set')" % I},
+    S('check-discarded', click='tour:tool-trace-drop-region', wait=600), S('check-taken-back', click='tour:tool-trace-take-back', wait=500), {'click': 'tour:tool-trace-drop-region', 'wait': 300},
+    {'eval': "%s.kitSelect(['e148'],'set')" % I, 'wait': 300}, S('check-excluded', click='tour:tool-probe-exclude', wait=600), S('check-excluded-values', click='tour:params-probe', wait=300), esc(), S('check-excluded-status', click='tour:status-trace', wait=300), esc(),
+    S('set-after-exclusion', click='tour:bar-change', wait=500), S('set-excluded-row', eval="%s.kitSetPhase('settings',{param:'dropped_here'})" % I, wait=500),
+    S('set-ran-again', click='tour:run-pre', waitMax=120000, wait=3000), S('check-again', click='tour:open-results-pre', wait=2500), S('check-again-regions', click='tour:tool-trace-regions', wait=300), esc(),
+    {'eval': "(function(){var c=%s;c._setParam('excluded_here',[]);c._setParam('dropped_here',[]);return 1})()" % I, 'wait': 200}, S('bar-back', click='tour:bar-back', wait=500), {'eval': "(function(){var c=%s;c._setParam('excluded_here',[]);c._setParam('dropped_here',[]);return 1})()" % I, 'wait': 200}, dict(view('settings')), {'click': 'tour:run-pre', 'waitMax': 120000, 'wait': 2500}, {'eval': "%s.kitSelect([],'set')" % I},
 ]
 # the analysis, and everything computed
 an = [
@@ -107,7 +108,7 @@ fz = [S('rest'), dict(RUNALL, name='ran', screenshot=True, audit=True), view('se
 for t in TOURS:   # every tour, step by step: the cards beside their targets
     fz += [{'eval': "%s.setState({page:'tours'})" % I, 'wait': 300}, S('tour-%s-1' % t['id'], click='tour:tour-start-' + t['id'], wait=800)]
     for k in range(2, len(t['steps']) + 1):
-        if t['steps'][k - 2].get('expect') == 'region':
+        if t['steps'][k - 2].get('expect') in ('region', 'dropped'):
             fz.append({'click': 'tour:tour-do', 'wait': 400})
         fz.append(S('tour-%s-%d' % (t['id'], k), click='tour:tour-next', wait=800))
     fz += [{'click': 'tour:tour-end'}, {'eval': "%s.setState({route:'local'})" % I}]
