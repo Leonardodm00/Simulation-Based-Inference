@@ -1,0 +1,55 @@
+{
+ "frame": "KitDemoStages4",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "rest",
+   "screenshot": true,
+   "audit": true,
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};return 1})()"
+  },
+  {
+   "name": "stage-1",
+   "screenshot": true,
+   "audit": true,
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};all(1);return 1})()"
+  },
+  {
+   "name": "running",
+   "screenshot": true,
+   "audit": true,
+   "wait": 250,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};c._runStage(V[Math.min(1,V.length-1)].id);return 1})()"
+  },
+  {
+   "name": "all",
+   "screenshot": true,
+   "audit": true,
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};if(c._running())c._runCancel();all(9);return 1})()"
+  },
+  {
+   "name": "stale",
+   "screenshot": true,
+   "audit": true,
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};var g=V.filter(function(q){return q.steps.some(function(s){return c._bdOwn(s).length})})[0],s=g.steps.filter(function(s){return c._bdOwn(s).length})[0],q=c._bdOwn(s).map(function(i){return c._par(i)}).filter(function(q){return q.kind==='int'||q.kind==='float'})[0];window.__q=[q.id,c._params()[q.id]];c._setParam(q.id,(q.options||[]).map(function(o){return o.v}).filter(function(v){return v!==c._params()[q.id]})[0]);return 1})()"
+  },
+  {
+   "name": "open",
+   "screenshot": true,
+   "audit": true,
+   "wait": 900,
+   "eval": "(function(){var c=window.__dc.inst,V=c._vw().stages,all=function(n){V.slice(0,n).forEach(function(g){g.steps.forEach(function(s){if(!c._done(s)&&!(c._step(s).unavailable&&!c._step(s).card))c._compute(s,'local',c._runSubj)})})};c._setParam(window.__q[0],window.__q[1]);var g=V.slice().sort(function(a,b){return b.steps.length-a.steps.length})[0],s=g.steps.slice().sort(function(a,b){return c._bdOwn(b).length-c._bdOwn(a).length})[0];c._bdOpen(s);return 1})()"
+  }
+ ]
+}

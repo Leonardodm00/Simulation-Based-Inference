@@ -53,7 +53,7 @@ function kitLayout(kit) {
         compute: function (P) { return D.pca[P.standardise ? 'std' : 'centred']; } },
       { id: 'predictive', name: 'Predictive check', short: 'Predictive check', group: 'an', needs: ['embedding'], params: ['n_pred'], route: 'hpc', needsWhat: 'the simulator', ms: 1200,
         compute: function (P) { return { n: P.n_pred }; } }],
-    stepGroups: [{ id: 'prep', name: 'Preprocessing', links: [] }, { id: 'an', name: 'Analysis', links: [{ label: 'Neuronal dynamics', href: 'Dynamics.dc.html' }] }],
+    stepGroups: [{ id: 'prep', name: 'Preprocessing', links: [] }, { id: 'an', name: 'Analysis', links: [{ label: 'Network diagnostics', href: 'Diagnostics.dc.html' }] }],
     // step 2c: the probe picker is the kit's (kit_probe.js): the tool on Event rate, the popovers "picker" and "regions"
     probe: { electrodes: function () { return { rows: 8, cols: 8, list: EL.map(function (e) { return { id: e.n, row: e.r, col: e.c }; }) }; },
       regions: function () { return [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return { name: 'S' + k, members: EL.filter(function (e) { return e.reg === k; }).map(function (e) { return e.n; }) }; }); },
