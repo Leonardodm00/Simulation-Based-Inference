@@ -823,7 +823,7 @@ button downwards, runs back to the left and enters the first step of the third. 
 
 **A step that a card fills: `step.card`** (optional; the id of one of the layout's `cards`). For a step that no run fills (`unavailable`), such as Network diagnostics' held-out set: the
 card's rows stand in the open step, and while the step has no result and nothing else in its stage can run, the stage's button is the card's first button that can be pressed. The card
-stays in the menu of Results as before. `kit_check.stepCard(F)` checks it; `all`, `host`, `pageNeeds` and `pageFaults` fill such a step first (20).
+stays in the menu of Results, to read only (23) [corrected 2026-12-30: before, with its buttons]. `kit_check.stepCard(F)` checks it; `all`, `host`, `pageNeeds` and `pageFaults` fill such a step first (20).
 
 **An empty list that means something: `params[].empty`** (optional; a short text, for `kind: 'ids'`). Where `[]` means "all", as in Neuronal dynamics' electrodes: the kit prints that text for the
 empty list instead of "none" or "0 electrodes", and a change gives the old and the new value ("every active electrode", then "114 electrodes") instead of "114 added".
@@ -879,7 +879,24 @@ All optional; a layout that declares none of them is as before, but for the firs
 - **`step.shows: '<card id>'`**: the open step holds the card's rows above its own settings, and the step runs by Run as any other (`step.card` is for a step that no run fills; a step has one of the two). What is chosen there
   is a setting of the step: the values of the card's rows that have `set` and `options` are kept with the result (`ran.<step>.shown`), one that differs puts the step and what needs it out of date, the bar
   lists it ("Node: A to B") and "Put the settings back" sets it back. Without a `brief` the step's row names the choices. During a run the rows are read only. A result that comes without `shown` (a host's
-  file, or a layout that keeps a result for each choice) is not judged by it. The card has no default, so it does not count in "n changed"; it stays in the right column of Results, as a `step.card` card does.
+  file, or a layout that keeps a result for each choice) is not judged by it. The card has no default, so it does not count in "n changed"; in Results it is read only (23).
 - **`stages[].run`**: the words of the stage's Run button, and of its accessible name; "Run <name> first." and "run <name> in Settings" say them too. "Run again", "Write the job", "Open the results" and "Done" are unchanged.
 
 `kit_check.views` asserts each where a layout has it, and that up to seven steps stand above the button at 1100 x 760 without the box of (20); `probe` asserts `dim`. The demo: `KitDemoStages3.dc.html` (`run`, `shows`), `KitDemo.dc.html` (`dim`).
+
+## Added 2026-12-30 (22): a tour's highlight on what slides in (block 107c, item 26)
+
+A step that goes from Results to Settings points at a row, a name or a button of the board while it still slides in (up to 0.4 s). The highlight is placed again at the end of every animation and transition of the page,
+beside every update, resize and scroll as before; without motion nothing slides and it is right at once. `kit_check.views` asserts it; `demo/render/sc_ring.json` (on `KitDemoStages3`, whose third stage slides in last) with `tour_measure.js` measures it in a browser: the
+highlight is the target's rectangle and 3 px around it, within 1 px, with and without motion.
+
+## Added 2026-12-30 (23): a card that a step holds is read only in Results (block 107c, item 27)
+
+Every choice is made in Settings; Results is for looking. A card named by a step's `card` or `shows` stands in the right column of Results with its values as text, without its buttons, choices and lists, and with one
+line, "Change in Settings" (`change-card-<id>`), that opens Settings on that step. A row that is a panel's view choice (`more`) stays a choice there. In Settings, in a layout with one view, and for a card no step
+holds, nothing changes. A card's button that needs something selected in a picture still works: the selection is kept when the view changes. `kit_check.views` asserts it; the demo: `KitDemoStagesCard.dc.html`.
+
+## Added 2026-12-30 (24): a link that opens a view (block 107c, item 28)
+
+`<frame>#settings` and `<frame>#results` open a layout with two views in that view. At opening the order is: the generator's prop `phase`, the fragment, then the rule of (16) (Results when a step has a result, else
+Settings). What was saved ("My arrangement", a host's `view`) decides nothing at opening, as before. Any other fragment is ignored. It is read once: the switch, a tour or a host changes the view afterwards as ever.
