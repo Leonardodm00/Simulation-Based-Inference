@@ -1,7 +1,8 @@
 /* posteriors_adapt.test.mjs -- the Posteriors page's adapter on a real server's records, without a browser (specs/SPEC.md block
  * 101, T101c to T101f). Started by test_smoke_tool_page_posteriors.py, which writes the project and compares the values.
  *
- * Run: node posteriors_adapt.test.mjs CONFIG.json   CONFIG {mode, port, token, page, kitCheck, subject, node, picks, problems, out}
+ * Run: node posteriors_adapt.test.mjs CONFIG.json   CONFIG {mode, port, token, page, kitCheck, subject, node, picks, problems, out,
+ *      other, leave, steps, hold}
  *   mode "values"    opens the page's host on the server, with the node `node` chosen (null: the page's own), reads every saved
  *                    record through it; writes to `out` the values the layout is given (typed arrays as hex of their
  *                    little-endian float64, functions as tables), the rows, the steps, the host's errors, what the panels say
@@ -10,10 +11,20 @@
  *   mode "choice"    each entry of `picks` chosen in turn: the node, its records on the page, what was refused, the card's words
  *   mode "problems"  each entry of `problems` {name, set, fix, back, node}: the values set through the page, the engine's
  *                    problem with the layout's fixes, the fix taken; fix null: a problem that the page cannot fix
+ *   mode "own"       a subregion left out of ONE recording (blocks E2, G4): `subject` with every record of its own, `other` with a
+ *                    list; the frame's tools press, the server writes, the stage runs again. `leave`: the index of the subregion
+ *   mode "first"     the first stage of a project in which nothing has run, from its button
+ *   mode "notice"    a tool of Results whose write the server refuses (kit item 33): the value put back, the notice, Close
+ *   mode "span"      the tool "Use the time shown as the span"
+ *   mode "later"     the same tool with a stretch that begins after the span's present end
+ *   mode "empty"     every subregion left out: the Problem before the run, the stage it stands at, its fix taken
+ *   mode "refused"   the stage run although no record tells that nothing is left: what the run answers
+ *   mode "cluster"   the job of `steps` written, its folder told to the caller, who runs it (`hold`/job, `hold`/job-done), loaded
+ *   mode "record"    what the page holds after a whole run, for posteriors_kit_check.mjs
  * One PASS or FAIL line per check. Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8')), K = createRequire(import.meta.url)(cfg.kitCheck);
@@ -28,11 +39,11 @@ async function check(name, f) {
   catch (e) { failed++; console.log('FAIL posteriors/' + name + ': ' + String(e && e.stack || e).split('\n').slice(0, 6).join(' | ')); }
 }
 const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-async function until(f, what) { for (let i = 0; i < 400; i++) { if (f()) return; await sleep(25); } throw new Error('timed out: ' + what); }
+async function until(f, what) { for (let i = 0; i < 2400; i++) { if (f()) return; await sleep(25); } throw new Error('timed out: ' + what); }
 
 const adapt = adapterOf(readFileSync(cfg.page, 'utf8')), store = newStore(api);
-const host = await createKitHost({ api: api, layout: 'posteriors', adapt: adapt, store: store, names: { posteriors: 'Posteriors' } });
-const F = K.load(cfg.page, { host: host }), c = F.mk({}), KEY = cfg.subject;
+const host = await createKitHost({ api: api, layout: 'posteriors', adapt: adapt, store: store, names: { posteriors: 'Posteriors' }, pick: async function (o) { return o.start; } });
+const F = K.load(cfg.page, { host: host }), c = F.mk(cfg.mode === 'own' ? { phase: null } : {}), KEY = cfg.subject;
 F.render(c);
 await sleep(50);                                                       // the host reads the saved results after the page stands
 const known = function () { return Object.keys(host.states[KEY]).filter(function (s) { return host.states[KEY][s] && host.states[KEY][s].state !== 'not_run'; }); };
@@ -78,12 +89,12 @@ function told(R) {
 }
 
 if (cfg.mode === 'values') {
-  const D = host.data, o = { errors: host.errors, steps: c._L().steps.map(function (s) { return { id: s.id, name: s.name, needs: s.needs, unavailable: c._unav(s.id) }; }), rows: c._L().params.map(function (q) { return { id: q.id, key: q.key, range: q.range, default: q.default }; }), waiting: {}, results: whole(told(c._results())),
-    data: {}, choice: D.host.choice, answers: D.host.answers, state: {}, T: c._time().T, marks: c._L().time.marks(c._S()).length, problems: c._problems().map(function (q) { return [q.severity, q.name, q.line, q.fixes.length]; }) };
-  ['model', 'M', 'W', 'window_s', 'n_sub', 'batch_rows', 'gate', 'subject', 'subjects', 'T', 'localWhy'].forEach(function (k) { o.data[k] = whole(D[k]); });
+  const D = host.data, o = { errors: host.errors, steps: c._L().steps.map(function (s) { return { id: s.id, name: s.name, needs: s.needs, unavailable: c._unav(s.id) }; }), rows: c._L().params.map(function (q) { return { id: q.id, key: q.key, name: q.name, range: q.range, default: q.default }; }), waiting: {}, results: whole(told(c._results())),
+    data: {}, choice: D.host.choice, answers: D.host.answers, state: {}, legends: {}, hits: {}, held: c._stageState(c._stage('ppc')), why: c._L().views.stages.reduce(function (r, g) { r[g.id] = c._stageWhy(g, c._stagePlan(g), c._problems()); return r; }, {}), T: c._time().T, marks: c._L().time.marks(c._S()).length, problems: c._problems().map(function (q) { return [q.severity, q.name, q.line, q.fixes.length]; }) };
+  ['model', 'M', 'W', 'window_s', 'n_sub', 'batch_rows', 'gate', 'subject', 'subjects', 'T', 'localWhy', 'probe', 'probeWhy'].forEach(function (k) { o.data[k] = whole(D[k]); });
   Object.keys(host.records[KEY] || {}).forEach(function (s) { o.waiting[s] = Object.keys(host.records[KEY][s].waiting); });
   c.setState({ layer: 'author' }); F.render(c);
-  panels().forEach(function (p) { const q = shown(p); o.state[p.id] = [q.drawn, q.none, q.status, q.says, q.info]; });
+  panels().forEach(function (p) { const q = shown(p); o.state[p.id] = [q.drawn, q.none, q.status, q.says, q.info]; o.legends[p.id] = q.none ? [] : c._legendOf(p.id).map(function (g) { return g.name; }); o.hits[p.id] = (c._hits[p.id] || []).map(function (h) { return h.id; }); });
   writeFileSync(cfg.out, JSON.stringify(o));
   console.log('PASS posteriors/values: written');
 }
@@ -116,7 +127,7 @@ if (cfg.mode === 'choice') {
   for (const v of cfg.picks) await check('choose ' + v, async function () {
     await choose(v); F.render(c);
     const rows = c._L().cards[0].rows(c._S()), row = function (id) { return rows.filter(function (q) { return q.id === id; })[0]; }, R = c._results();
-    out.push({ pick: v, choice: host.data.host.choice, refused: host.data.host.refused && host.data.host.refused.line, level: row('level').value, which: row('which').options.map(function (o) { return [o.v, o.label]; }), of: c._L().stepGroups[1].note(), used: rows.filter(function (q) { return q.name === 'Its windows'; })[0].text,
+    out.push({ pick: v, choice: host.data.host.choice, refused: host.data.host.refused && host.data.host.refused.line, level: row('level').value, which: row('which').options.map(function (o) { return [o.v, o.label]; }), of: c._L().stepGroups[2].note(), used: rows.filter(function (q) { return q.name === 'Its windows'; })[0].text,
       digests: Object.keys(R).reduce(function (o, k) { o[k] = R[k].digest; return o; }, {}), info: c._L().panels.filter(function (p) { return p.id === 'marginals'; }).map(function (p) { return R.structure ? p.info.result(c._S('marginals')) : null; })[0], errors: host.errors.slice() });
     return host.data.host.choice;
   });
@@ -139,6 +150,84 @@ if (cfg.mode === 'problems') {
     return p.line + ' -> ' + fix.label;
   });
   writeFileSync(cfg.out, JSON.stringify(out));
+}
+// ---- block G4: what is left out of one recording, the span, the cluster
+const KEYL = 'inference.left_out_subregions_by_recording';
+const out_ = function () { return c._params().left_out_here; }, tool = function (p, id) { return c._actVals(c._P(p)).filter(function (t) { return t.tour === 'tool-' + p + '-' + id; })[0]; };
+const stored = function (k) { return api.call('config', 'stored', {}).then(function (v) { return v[k] === undefined ? null : v[k]; }); }, st = function (u) { const r = {}; host.steps.forEach(function (q) { const a = host.state(q.id, u); r[q.id] = a && a.state; }); return r; };
+const settled = async function () { await host._flush(); await host._refresh(); F.render(c); }, rested = function () { return until(function () { return !c._running() && !host._turning && !Object.keys(host.runs).length; }, 'the page at rest'); };
+const regions = function () { return c._results().windows.subregions.map(function (q) { return [q.index, q.center, q.state, q.n]; }); };
+const sayOf = function (p) { const q = shown(c._P(p)); return { drawn: q.drawn, none: q.none, info: q.info, legend: c._legendOf(p).map(function (g) { return g.name; }), count: c._P(p).count(c._S(p)) }; };
+
+if (cfg.mode === 'own') {
+  const o = {}, at = c._results().windows.subregions[cfg.leave];
+  await check('the view at opening is the records\u2019', function () { assert.equal(c._phase(), 'results'); return 'some step has a record'; });
+  await check('computed with, from the records', function () { const w = c._ranWith(); o.ran = {}; known().forEach(function (q) { o.ran[q] = { at: w[q].at, route: w[q].route, params: w[q].params }; }); return known().length + ' steps'; });
+  await check('a subregion left out on the probe', async function () {
+    c.kitSetPhase('results', { preset: 'regions' }); F.render(c); assert.ok(tool('subs', 'leave-out').dis && tool('subs', 'put-back').dis, 'nothing is selected');
+    shown(c._P('subs')); const hit = (c._hits.subs || []).filter(function (h) { return h.id === 'e' + at.members[0]; })[0]; assert.ok(hit, 'the electrode is on the picture'); c._P('subs').click(hit.id, c._kitApi(), {}); F.render(c);
+    assert.ok(!tool('subs', 'leave-out').dis); tool('subs', 'leave-out').run(); assert.deepEqual(out_(), [at.center]); await settled(); o.file1 = await stored(KEYL); o.states1 = st(); const b = c._rbar(); assert.equal(b.kind, 'old'); o.bar = [b.text, b.list]; assert.deepEqual(Object.keys(b.back), ['left_out_here']); assert.equal(c._phase(), 'results'); return b.text;
+  });
+  await check('the stage run again', async function () {
+    c._runStage('win'); assert.ok(c._running(), c._stageWhy(c._stage('win'), c._stagePlan(c._stage('win')), c._problems()) + ' ' + JSON.stringify(c._problems())); o.ranSteps = c._running().steps; await rested(); await settled(); await until(function () { return regions()[cfg.leave][2] === 'left_out'; }, 'the subregion left out'); o.fail = c._st().runFail || {}; o.regions = regions(); o.windows = c._results().windows.win.map(function (q) { return q.w; }); o.nSpan = c._results().windows.nSpan; o.subs = sayOf('subs'); o.strip = sayOf('strip'); return o.strip.count; });
+  await check('another recording has its own', async function () {
+    c.setState({ subj: cfg.other }); await rested(); await settled(); await until(function () { return !!c._results().windows; }, 'its windows'); o.other = { list: out_().slice(), states: st(cfg.other), probe: host.data.probe };
+    const q = c._results().windows.subregions[0]; c._P('strip').click('r1', c._kitApi(), {}); F.render(c); assert.ok(!tool('strip', 'put-back').dis, 'S1 is left out there'); tool('strip', 'put-back').run(); await settled(); o.other.after = out_().slice(); o.other.center = q.center; o.file2 = await stored(KEYL);
+    c.setState({ subj: KEY }); await rested(); await settled(); o.back = out_().slice(); o.backProbe = host.data.probe; return JSON.stringify(o.file2);
+  });
+  await check('put back', async function () {
+    await until(function () { return !!c._results().windows; }, 'its windows'); c._P('strip').click('r' + (cfg.leave + 1), c._kitApi(), {}); F.render(c); tool('subs', 'put-back').run(); await settled(); o.file3 = await stored(KEYL); assert.deepEqual(out_(), []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); return 'its list is empty'; });
+  writeFileSync(cfg.out, JSON.stringify(o));
+}
+
+if (cfg.mode === 'first') await check('the first stage of a new project', async function () {
+  c.kitSetPhase('settings'); F.render(c); const why = c._stageWhy(c._stage('win'), c._stagePlan(c._stage('win')), c._problems()); assert.ok(!why, why + ' ' + JSON.stringify(c._problems().filter(function (q) { return q.severity === 'refuse'; })));
+  c._runStage('win'); assert.ok(c._running()); await rested(); await settled(); await sleep(50); const o = { stage: c._stageState(c._stage('win')).t, stale: c._stale('windows'), next: c._stageWhy(c._stage('eval'), c._stagePlan(c._stage('eval')), c._problems()), span_b: c._params().span_b };
+  writeFileSync(cfg.out, JSON.stringify(o)); return JSON.stringify(o);
+});
+
+if (cfg.mode === 'span') await check('the time shown as the span', async function () {
+  const tw = c._results().windows.tw; c.kitSetPhase('results', { preset: 'regions' }); c.kitSetTime(0, tw + 0.01); F.render(c); const t = tool('strip', 'span'); assert.ok(!t.dis); t.run(); await settled();
+  writeFileSync(cfg.out, JSON.stringify({ tw: tw, a: c._params().span_a, b: c._params().span_b, file: [await stored('inference.span.start_s'), await stored('inference.span.end_s')], states: st(), again: tool('strip', 'span').dis })); return String(c._params().span_b);
+});
+
+if (cfg.mode === 'empty') await check('every subregion left out', async function () {
+  const NAME = 'No subregion is left', all = c._results().windows.subregions.map(function (q) { return q.center; }), o = { at: {}, tags: {} }; c.kitSetPhase('settings'); c._setParam('left_out_here', all); await settled();
+  const found = function () { return c._problems().filter(function (q) { return q.name === NAME; }); }, p = found()[0]; assert.ok(p, JSON.stringify(c._problems().map(function (q) { return q.name; })));
+  c._L().views.stages.forEach(function (g) { o.at[g.id] = c._stageProbs(g, c._problems()).filter(function (q) { return q.severity === 'refuse'; }).map(function (q) { return q.name; }); });
+  o.problem = { line: p.line, what: p.what, step: p.step, cause: p.cause, severity: p.severity }; o.why = c._stageWhy(c._stage('win'), c._stagePlan(c._stage('win')), c._problems()); c._runStage('win'); o.ran = !!c._running();
+  assert.deepEqual(p.fixes[0].patch, { left_out_here: [] }); c._setParam('left_out_here', p.fixes[0].patch.left_out_here); await settled(); o.after = [found().length, st().windows, await stored(KEYL)]; writeFileSync(cfg.out, JSON.stringify(o)); return p.line + ' -> ' + p.fixes[0].label;
+});
+
+if (cfg.mode === 'refused') await check('nothing left, known at the run alone', async function () {
+  c.kitSetPhase('settings'); F.render(c); assert.ok(!c._problems().some(function (q) { return q.name === 'No subregion is left'; })); c._runStage('win'); assert.ok(c._running()); await rested(); await settled(); writeFileSync(cfg.out, JSON.stringify({ fail: c._st().runFail, has: !!c._results().windows })); return JSON.stringify(c._st().runFail);
+});
+
+if (cfg.mode === 'notice') await check('a refused write of a tool', async function () {
+  c.kitSetPhase('results', { preset: 'regions' }); c._P('strip').click('r1', c._kitApi(), {}); F.render(c); tool('strip', 'leave-out').run(); const at = out_().slice(); await settled(); await sleep(30);
+  let v = F.render(c); const o = { at: at, back: out_().slice(), file: await stored(KEYL), shown: v.rendered.has('refused-bar'), text: v.v.barText, go: v.v.barGo, phase: c._phase() }; v.v.barGoTo(); v = F.render(c); o.closed = !v.rendered.has('refused-bar'); writeFileSync(cfg.out, JSON.stringify(o)); return o.text;
+});
+
+if (cfg.mode === 'later') await check('a later stretch as the span', async function () {
+  const tw = c._results().windows.tw, two = function (x) { return Math.round(x * 100) / 100; }, o = { asked: [two(tw + 0.1), two(2 * tw + 0.2)] }; c.kitSetPhase('results', { preset: 'regions' });
+  for (const t of [[0, two(tw + 0.01)], o.asked]) { c.kitSetTime(t[0], t[1]); F.render(c); tool('strip', 'span').run(); await settled(); await sleep(30); }
+  const b = c._rbar(); o.said = b && b.kind === 'no' ? b.text : null; o.page = [c._params().span_a, c._params().span_b]; o.file = [await stored('inference.span.start_s'), await stored('inference.span.end_s')]; writeFileSync(cfg.out, JSON.stringify(o)); return JSON.stringify(o);
+});
+
+if (cfg.mode === 'cluster') await check('a stage for the cluster', async function () {
+  const job = await host.writeJob(cfg.steps); writeFileSync(cfg.hold + '/job', job.folder); await until(function () { return existsSync(cfg.hold + '/job-done'); }, 'the job run');
+  const got = await host.loadResults(cfg.steps); await sleep(20); const w = c._ranWith(), o = { job: job, line: got.line, states: st(), ran: {}, has: Object.keys(c._results()) }; host.steps.forEach(function (q) { o.ran[q.id] = w[q.id] ? [w[q.id].route, w[q.id].at] : null; });
+  c.kitSetPhase('settings'); o.stage = c._stageState(c._stage('eval')).t; writeFileSync(cfg.out, JSON.stringify(o)); return job.id;
+});
+
+if (cfg.mode === 'record') {
+  const D = host.data, KEEP = ['kind', 'range', 'step', 'stepOnly', 'default', 'unit', 'none_at', 'fixed', 'options', 'key'], data = {}, nodes = {};
+  const flat = function (v) { return JSON.parse(JSON.stringify(v, function (k, x) { return ArrayBuffer.isView(x) ? Array.from(x) : x; })); };
+  for (const l of D.host.answers[1]) { try { nodes[l.name] = await api.call('nodes', 'nodes_of', { level: l.name }); } catch (e) { nodes[l.name] = []; } }
+  Object.keys(D).forEach(function (k) { if (k !== 'host') data[k] = D[k]; });
+  writeFileSync(cfg.out, JSON.stringify(flat({ subject: KEY, data: data, node: { choice: D.host.choice, answers: D.host.answers, of: nodes }, project: host.project, results: told(c._results()),
+    params: c._L().params.map(function (q) { const r = { id: q.id }; KEEP.forEach(function (k) { if (q[k] !== undefined) r[k] = q[k]; }); return r; }) })));
+  console.log('PASS posteriors/record: written');
 }
 host.dispose();
 process.exit(failed ? 1 : 0);

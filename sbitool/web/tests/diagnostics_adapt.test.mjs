@@ -4,8 +4,9 @@
  *
  * Run: node diagnostics_adapt.test.mjs CONFIG.json
  *   CONFIG {base, token, page (the built page), out}
- * Writes {values, data, layout, errors, drawn}: the value of every step as the drawings get it, its numbers as JSON has them (NaN
- * and the infinities as text); a typed array as {shape, v}. Prints PASS / FAIL lines.
+ * Writes {values, data, layout, errors, drawn, recorded}: the value of every step as the drawings get it, its numbers as JSON has
+ * them (NaN and the infinities as text); a typed array as {shape, v}; recorded: what diagnostics_kit_check.mjs reads.
+ * Prints PASS / FAIL lines.
  * Pure ASCII, LF only. */
 
 import assert from 'node:assert/strict';
@@ -51,6 +52,9 @@ await check('T100c, T100d the page opens on the records; every step in the layou
   out.data = plain({ model: H.data.model, embeddingDim: H.data.embeddingDim, training: H.data.training, search: H.data.search, card: H.data.card, simulations: H.data.simulations });
   out.layout = { steps: L.steps.map(function (s) { return [s.id, s.name, s.needs]; }), params: L.params.map(function (q) { return [q.id, q.key, q.default, q.fixed || null]; }) };
   out.errors = H.errors; out.refs = refs;
+  out.recorded = { data: out.data, project: plain(H.project), results: out.values, params: L.params.map(function (q) { const r = { id: q.id }; ['kind', 'range', 'step', 'stepOnly', 'default', 'unit', 'none_at', 'fixed', 'options', 'key', 'display'].forEach(function (k) { if (q[k] !== undefined) r[k] = q[k]; }); return r; }) };
+  out.layout.stages = L.views.stages.map(function (g) { return [g.id, g.name, g.steps, g.check || null, g.next]; }); out.layout.held = L.steps.map(function (s) { return [s.id, s.params, s.card || null]; });
+  assert.equal(c._phase(), 'results');
   L.steps.forEach(function (s) { assert.ok(!s.compute && typeof s.run === 'function', s.id); });
   assert.ok(!L.example && !L.tourDo.exOver && !L.opened);
   ['guided', 'standard', 'expert', 'author'].forEach(function (layer) { c.setState({ layer: layer });

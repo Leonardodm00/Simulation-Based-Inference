@@ -16,7 +16,7 @@ def page_data(sim):
     """kit.data in the form the head of post_layout.js names; `sim` is post_data.json, which only the marked blocks of the layout's files read."""
     keys = ('id', 'name', 'symbol', 'unit', 'range', 'log')
     return {'model': {'name': sim['model_name'], 'placeholder': True, 'parameters': [{k: m[k] for k in keys} for m in sim['model']]},
-            'M': sim['M'], 'W': sim['W'], 'window_s': sim['tw'], 'n_sub': len(sim['regions']), 'probe': sim['probe'], 'batch_rows': sim['batch_rows'],
+            'M': sim['M'], 'W': sim['W'], 'window_s': sim['tw'], 'n_sub': len(sim['regions']), 'probe': sim['probe'], 'probeWhy': None, 'batch_rows': sim['batch_rows'],
             'T': sim['T_rec'],
             'gate': {k: sim['gate'][k] for k in ('alpha', 'n_null', 'n_rank', 'level')},
             # U4: the recordings from the kit's illustrative project; the frame's data are those of culture_01 (DIV21)

@@ -2,7 +2,7 @@
 """Smoke test of block 100: the Network diagnostics page of the application (specs/SPEC.md block 100,
 section 0.5; checks T100*). The page is the frame's own layout (docs/tool/prototype/frames/diagnostics)
 built by build_pages.py with the adapter sbitool/web/pages/src/diagnostics/adapt.js; the records are
-written by the real engine on the cases of test_smoke_tool_diagnostics.py: a synthetic evaluation of
+written by the real engine (block G3: the page of the two views, Settings and Results) on the cases of test_smoke_tool_diagnostics.py: a synthetic evaluation of
 known calibration (exact, overconfident, shifted, and one with two windows per network), whose bundle
 is duck-typed, and block 41's fixture, a real bundle of two small networks.
 
@@ -11,16 +11,22 @@ Every comparison of a number on the page with its record is exact; no tolerance 
 Checks
     test_t100a_build     the committed page is what its sources give; nothing of the frame's data in it
     test_t100b_frame     the frame's own check on the frame built here from data made here
-    test_t100c_contract  step ids, names, needs and parameter rows are the engine's; no error of the host
+    test_t100c_contract  step ids, names, needs, the settings of each step and every parameter's row are the
+                         engine's; the three stages hold the twelve steps; no error of the host
     test_t100d_values    every value of the page equals results.read's, with the arrays as lists, in
                          base64 and by reference; the training record, the search, the model's card;
                          the drawings and texts before a run, after each step and without the arrays
                          (T100e); the fixes of the engine's problems, applied, take them away (T100f)
-    test_t100g_browser   in headless Chrome on the real server: no held-out set; an evaluation loaded
-                         through the folder dialog, cancelled, loaded; every step run; the overconfident
-                         case flagged; numbers read back; a reload; one parameter changed; pictures
-                         exported; palettes and sizes with the audit; then the real bundle: held-out
-                         set computed from a bank, the engine's refusals and a fix; the drawing time
+    test_t100h_kit       the kit's own checks (the seam, what pages need, the step a card fills, the two
+                         views) on the page with its adapter's values (diagnostics_kit_check.mjs)
+    test_t100g_browser   in headless Chrome on the real server: a new project opens in Settings; the first
+                         stage's button loads the evaluation (cancelled, reloaded meanwhile, loaded); a
+                         setting changed; each stage run and its results opened; the overconfident case
+                         flagged; every preset; numbers read back; a reload; one parameter out of date, put
+                         back, run again; a refusal and its fix; the tour; pictures exported; palettes and
+                         sizes of both views with the audit; then the real bundle: the held-out set computed
+                         from a bank, the engine's refusal and its fix, the encoder's stage as a job for the
+                         cluster, whose tasks this suite runs with the job's own command; the drawing time
                          of the heaviest panels on made-up values of real size (measured, not judged)
 
 Run
@@ -30,12 +36,12 @@ Run
         any check failed or errored. SBITOOL_PAGE_KEEP=<dir> keeps the browser's pictures.
         REC_FIXTURE=<a kept fixture> reuses block 41's.
 
-Not run here: a real evaluation of real size, the cluster, a browser other than Chrome.
+Not run here: a real evaluation of real size, a real cluster, a browser other than Chrome.
 
 Pure ASCII, LF only.
 """
 
-import hashlib
+import datetime
 import json
 import logging
 import os
@@ -206,16 +212,17 @@ def test_t100a_build():
     assert not left, left
     with open(os.path.join(WEB, "pages", "src", "diagnostics", "tours.json"), encoding="ascii") as f:
         tours = json.load(f)
-    steps = [s for q in tours["tours"] for s in q["steps"]]
-    assert not [s for s in steps if "example" in s["target"]] and len(steps) >= 8
+    with open(os.path.join(FRAME, "diagnostics.tours.json"), encoding="ascii") as f:
+        frame = [t for t in json.load(f)["tours"] if t["id"] == "read"]     # the other tour switches the frame's example
+    assert tours["tours"] == frame and len(frame[0]["steps"]) == 10, "make_tours.py --page"
     with open(os.path.join(FRAME, "diag_layout.js"), encoding="ascii") as f:
         layout = BP.strip(f.read(), "diag_layout.js")
-    for s in steps:                             # what a tour points at is something of the page
-        kind, _, what = s["target"].partition("-")
-        assert kind not in ("panel", "info", "status") or "id: '%s'" % what in layout, s["target"]
-        assert s["target"] != "card-heldout" or "cards: [{ id: 'heldout'" in layout
+    for s in frame[0]["steps"]:                 # what a tour does, waits for and opens is something of the page
         for k in ("action", "expect"):
             assert k not in s or re.search(r"\b%s: function" % s[k], layout), s[k]
+        assert s["open"]["phase"] in ("settings", "results") and "{ id: '%s'" % s["open"].get(
+            "preset", "overview") in layout, s["open"]
+    assert [s["action"] for s in frame[0]["steps"] if "action" in s] == ["loadSet", "runNpe", "runEnc"]
 
 
 def test_t100b_frame():
@@ -235,11 +242,40 @@ def test_t100b_frame():
 def test_t100c_contract():
     prj, _folder = _case("mixed")
     got = _adapted(prj, say=False)
+    lay = got["layout"]
     want = [[s.id, s.name, [n for _lay, n in s.needs]] for s in D.STEPS]
-    assert got["layout"]["steps"] == want, got["layout"]["steps"]
-    rows = T.params_for_kit("diagnostics")
-    assert sorted(q[:2] for q in got["layout"]["params"]) == sorted([q["id"], q["key"]] for q in rows)
+    assert lay["steps"] == want, lay["steps"]
+    # as many draws as the loaded set holds: M networks, PER draws of each
+    rows = T.params_for_kit("diagnostics", {"heldout_arrays": {"n_post": TD.M_ * TD.PER}})
+    assert sorted(q[:2] for q in lay["params"]) == sorted([q["id"], q["key"]] for q in rows)
+    page = dict((q["id"], q) for q in got["recorded"]["params"])
+    for q in rows:                              # every row is the configuration's
+        for k in ("key", "kind", "range", "step", "stepOnly", "default", "unit"):
+            assert page[q["id"]].get(k) == q[k], (q["id"], k, page[q["id"]].get(k), q[k])
+        assert "fixed" not in page[q["id"]], q["id"]
+        assert not q["options"] or [o["v"] for o in page[q["id"]]["options"]] == [o["v"] for o in q["options"]], q["id"]
+    # a step's settings are the keys its computation reads; what the engine's step does not read is not offered in it
+    ids = dict((q["key"], q["id"]) for q in rows)
+    assert [[s.id, sorted(ids[k] for k in s.keys)] for s in D.STEPS] == [[q[0], sorted(q[1])] for q in lay["held"]], lay["held"]
+    assert [q[0] for q in lay["held"] if q[2]] == ["heldout"]
+    assert lay["stages"] == [["data", "Held-out set", STEPS[:1], None, "npe"], ["npe", "NPE", STEPS[1:8], "calibration", "enc"],
+                             ["enc", "Encoder", STEPS[8:], "encoder", None]], lay["stages"]
     assert got["errors"] == [], got["errors"]
+
+
+def test_t100h_kit():
+    """The kit's own checks on the real page with its adapter's values, every step recorded."""
+    prj, _folder = _case("mixed")
+    _run_all(prj)
+    work = TD._tmpdir("kit")
+    path = os.path.join(work, "recorded.json")
+    with open(path, "w") as f:
+        json.dump(_adapted(prj, say=False)["recorded"], f)
+    r = _node([os.path.join(WEB, "tests", "diagnostics_kit_check.mjs"), PAGE, path,
+               os.path.join(FRAMES, "shared", "kit", "kit_check.js")], heavy=True, timeout=1800)
+    m = re.search(r"host (\d+), pageNeeds (\d+), stepCard (\d+), views (\d+)\nALL PASS (\d+) of \5 checks", r.stdout)
+    assert r.returncode == 0 and m and int(m.group(3)) > 5 and int(m.group(4)) > 500, r.stdout[-4000:] + r.stderr[-2000:]
+    print("[T100h] %s" % m.group(0).replace("\n", "; "))
 
 
 # ------------------------------------------------------------------ T100d
@@ -414,8 +450,49 @@ def test_t100d_values():
 
 
 # ------------------------------------------------------------------ T100g
+def _cluster_file(prj, hold):
+    """The cluster of the project (this computer's folders) and what stands in for it: once the driver has written the folder
+    of a job into hold/job, every task of it is run by the job's own command, then hold/job-done says so. -> (thread, said)"""
+    from sbitool import jobs as J
+    src = prj.describe(list_sources=False)
+    J.save_cluster(prj, {
+        "schema": J.CLUSTER_SCHEMA, "name": "here", "sbi_dir": _REPO, "sbix_dir": os.environ.get("SBIX_CLONE"), "env": "sbi_env",
+        "queue": "q", "max_running": 2, "roadmap_stage": None,
+        "resources": dict((k, {"ncpus": 2, "mem": "4gb", "walltime": "01:00:00", "rounds": 1}) for k in J.KINDS),
+        "paths": {"model": src["model"]["path"], "recordings": {},
+                  "simulations": dict((q["label"], q["path"]) for q in src["sources"]["simulations"])}})
+    said = []
+
+    def run():
+        while not os.path.exists(os.path.join(hold, "job")):
+            if os.path.exists(os.path.join(hold, "stop")):
+                return
+            time.sleep(0.1)
+        time.sleep(0.2)
+        with open(os.path.join(hold, "job")) as f:
+            folder = f.read().strip()
+        plan = J.read_plan(folder)
+        for st in plan["stages"]:
+            for k in range(len(st["tasks"])):
+                r = subprocess.run([sys.executable, "-m", "sbitool", "steps", "task", "--job", folder, "--stage", st["name"],
+                                    "--task", str(k)], cwd=_REPO, capture_output=True, text=True,
+                                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                said.append((st["name"], r.returncode, (r.stdout + r.stderr)[-1500:]))
+        said.append(plan)
+        open(os.path.join(hold, "job-done"), "w").close()
+    t = threading.Thread(target=run)
+    t.start()
+    return t, said
+
+
+def _utc_ms(record):
+    t = datetime.datetime.strptime(record["timing"]["finished_utc"], "%Y-%m-%dT%H:%M:%SZ")
+    return int(t.replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
+
+
 def _drive(prj, samples, second):
-    """diagnostics_check.mjs on the real server over `prj`, then over the folder `second`; what it saw."""
+    """diagnostics_check.mjs on the real server over `prj`, then over the project `second` (or None): (what it saw, the
+    server's address, what the cluster's stand-in did)."""
     keep, work = os.environ.get("SBITOOL_PAGE_KEEP"), TD._tmpdir("browser")
     shots, hold = keep or os.path.join(work, "shots"), os.path.join(work, "hold")
     for d in (shots, hold, os.path.join(work, "profile")):
@@ -433,10 +510,14 @@ def _drive(prj, samples, second):
                 time.sleep(0.02)
         return real(*a, **k)
     audit = os.path.join(_REPO, "docs", "tool", "prototype", "render", "audit.js")
+    with open(os.path.join(WEB, "pages", "src", "diagnostics", "tours.json")) as f:
+        tours = [[t["id"], [q["target"] for q in t["steps"]]] for t in json.load(f)["tours"]]
+    cluster, said = _cluster_file(second, hold) if second else (None, [])
     with mock.patch.object(D, "_read_sim", held), _Server(prj, 1000) as srv:
         cfg = {"base": srv.base, "token": TOKEN, "outdir": shots, "out": out, "chrome": TW._chrome(),
                "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(),
-               "samples": samples, "hold": hold, "second": second,
+               "samples": samples, "hold": hold, "tours": tours,
+               "second": second and second.folder, "cluster": hold,
                "audit": audit if os.path.isfile(audit) else None}
         path = os.path.join(work, "config.json")
         with open(path, "w") as f:
@@ -448,13 +529,16 @@ def _drive(prj, samples, second):
         finally:
             for i in (1, 2):
                 open(os.path.join(hold, "go-%d" % i), "w").close()
+            open(os.path.join(hold, "stop"), "w").close()
+            if cluster:
+                cluster.join(300)
         base = srv.base
     assert os.path.exists(out), r.stderr[-3000:]
     with open(out) as f:
         obs = json.load(f)
     assert r.returncode == 0 and "error" not in obs, "%s\nconsole: %s\n%s" % (
         obs.get("error"), obs["console"][-8:], obs.get("appErrors"))
-    return obs, base
+    return obs, base, said, tours
 
 
 def test_t100g_browser():
@@ -471,49 +555,111 @@ def test_t100g_browser():
     try:
         T41 = TD._t41()
         c, name = T41._ctx(), T41.ENSEMBLES[0]
-        second = TD._fixture_project("t100g_fix", c["bundles"][name][0], os.path.dirname(c["view"].sim_glob)).folder
+        second = TD._fixture_project("t100g_fix", c["bundles"][name][0], os.path.dirname(c["view"].sim_glob))
     except (unittest.SkipTest, ImportError) as exc:
         print("[T100g] the real bundle NOT run: %s" % exc)
-    obs, base = _drive(prj, folder, second)
+    obs, base, said, tours = _drive(prj, folder, second)
     s = obs["steps"]
-    # nothing yet: the engine's refusal, Run off, every step waits, the two buttons
+    # a new project: Settings; the first stage's button is the card's, the two others wait for it
+    # (the refusal stands on every stage: G3's finding 3, the engine's problem names no step yet)
     q = s["empty"]
-    assert q["errors"] == [] and q["run"] and ["No held-out arrays", "refuse",
-                                               "load the evaluation or give a held-out bank"] in q["problems"], q
-    assert "nothing yet" in q["card"] and not q["load"] and all("kt-stoff" in x[1] for x in q["stepper"]) \
-        and len(q["stepper"]) == 12, q
-    # the action on the step no run can start: shown as that step's run, with its Cancel
-    for k in ("filling", "reloaded"):
+    assert q["errors"] == [] and (q["hash"], q["view"]) == ("#/diagnostics", "settings") and [
+        "No held-out arrays", "refuse", "load the evaluation or give a held-out bank"] in q["problems"], q
+    assert q["stages"]["data"]["main"] == "Load the evaluation" and not q["stages"]["data"]["locked"] and q["main"] == [
+        "Load the evaluation"] and all(q["stages"][k]["locked"] and "Load the evaluation, or compute it" in q["stages"][k][
+            "state"] for k in ("npe", "enc")), q["stages"]
+    assert list(q["circles"]) == STEPS and all(v[0] == "rest" for v in q["circles"].values()), q["circles"]
+    q = s["emptyStep"]                          # no source of simulations in this project: nothing to compute it from
+    assert "nothing yet" in q["text"] and ["cardbtn-heldout-compute", True] in q["buttons"], q
+    q = s["emptyResults"]
+    assert (q["hash"], q["view"]) == ("#/diagnostics/results", "results") and "nothing yet" in q["card"] and q["cardButtons"] == [
+        "Change in Settings"] and all("Load the evaluation, or compute it from simulations." in p for p in q["pictures"]) \
+        and q["pictures"], q
+    # the action on the step that no run can start: shown as that step's run, with its Cancel, after a reload too
+    for k, step in (("filling", "fillingStep"), ("reloadedFilling", "reloadedStep")):
         q = s[k]
-        assert q["cancel"] and q["run"] and [x[0] for x in q["stepper"]] == ["heldout"] and \
-            "kt-st-running" in q["stepper"][0][1] and "kt-stoff" not in q["stepper"][0][1], (k, q)
-    assert all("It is being filled now." in s[k] for k in ("fillingPanel", "reloadedPanel")), (s["fillingPanel"], s["reloadedPanel"])
-    assert "It is being filled" not in s["emptyPanel"] and s["reloaded"]["load"] is True, (s["emptyPanel"], s["reloaded"])
-    assert s["filling"]["load"] is True and not s["cancelled"]["cancel"] and s["cancelled"]["run"] \
-        and "heldout" not in s["cancelled"]["results"], s["cancelled"]
+        assert q["stages"]["data"]["main"] == "Cancel" and q["circles"]["heldout"][0] == "run" and q["results"] == [] and all(
+            q["stages"][w]["locked"] and "It is being filled now." in q["stages"][w]["state"] for w in ("npe", "enc")), (k, q)
+        assert all(off for _b, off in s[step]["buttons"]) and s[step]["buttons"], (step, s[step])
+    q = s["cancelled"]
+    assert q["results"] == [] and q["stages"]["data"]["main"] == "Load the evaluation" and q["stages"]["npe"]["locked"], q
     q = s["filled"]
-    assert not q["run"] and "400, one window each" in q["card"] and "the model\u2019s evaluation" in q["card"] \
-        and ["No replicate pairs", "advice", "one row per simulated network"] in q["problems"], q
-    # run: every step but the replicate check, which one window per network cannot serve
-    done = dict((x[0], x[1]) for x in s["ran"]["stepper"])
-    assert all("kt-st-done" in done[k] for k in STEPS[:-1]) and "kt-stoff" in done["replicate"], done
-    assert any("No replicate pairs: one row per simulated network." in x for x in s["preset_encoder-all"]), \
-        s["preset_encoder-all"]
-    assert all("Flagged" in x[1] or "flagged" in x[1] for x in s["flags"]) and len(s["flags"]) == 3, s["flags"]
-    assert "below the diagonal" in s["why"], s["why"]
+    assert q["stages"]["data"]["main"] == "Done" and q["main"] == ["Run NPE"] and not q["stages"]["npe"]["locked"] \
+        and not q["stages"]["enc"]["locked"] and q["circles"]["heldout"][0] == "done" and "400 networks" in q["circles"][
+            "heldout"][1] and ["No replicate pairs", "advice", "one row per simulated network"] in q["problems"], q
+    assert "400, one window each" in s["filledStep"]["text"] and "evaluation" in s["filledStep"]["text"] and [
+        "cardbtn-heldout-load", False] in s["filledStep"]["buttons"], s["filledStep"]
+    q = s["set"]
+    assert (q["row"]["value"], q["row"]["err"], q["file"], q["after"]) == ("12", None, 12, None), q
+    # stage by stage: its steps alone; then its results, in the view and the preset that it leads to
+    npe, enc = STEPS[1:8], STEPS[8:]
+    assert s["ranNpe"] == dict.fromkeys(npe, "done") and s["npe"]["main"] == ["Open the results"] and all(
+        s["npe"]["circles"][k][0] == "done" for k in npe) and all(s["npe"]["circles"][k][0] == "rest" for k in enc), s["npe"]
+    q = s["npeResults"]
+    assert (q["hash"], q["view"], q["preset"]) == ("#/diagnostics/results", "results", "calibration") and q["cardButtons"] == [
+        "Change in Settings"] and "omputed" in q["withs"][1] and "ot run" in q["withs"][2] and q["bar"]["tour"] == "guide-line" \
+        and "Go to Encoder" in q["bar"]["buttons"], q
+    assert len(s["flags"]) == 3 and all("lagged" in x[1] for x in s["flags"]), s["flags"]
+    assert "below the diagonal" in s["why"] and "too narrow" in s["info"], (s["why"], s["info"])
+    assert s["ranEnc"] == dict(dict.fromkeys(enc, "done"), replicate="not_run") and s["enc"]["main"] == ["Open the results"], s["enc"]
+    # G3's finding 2, carried to an engine block: a loaded evaluation has the engine's route "hpc" (diagnostics.load_evaluation),
+    # so the words are these for a folder of this computer too; they are the present text, not the wanted one
+    def made(withs):
+        return len(withs) == 3 and all(re.match(r"%s today at \d\d:\d\d, %s\." % x, w) for x, w in zip(
+            (("Held-out set: Loaded", "from a job on the cluster"), ("NPE: Computed", "on this computer"),
+             ("Encoder: Computed", "on this computer")), withs))
+    assert (s["encResults"]["view"], s["encResults"]["preset"]) == ("results", "encoder") and made(
+        s["encResults"]["withs"]), s["encResults"]
+    # every panel is in a preset; every one is drawn but the replicate check, which one window per network cannot serve
+    with open(os.path.join(FRAME, "diag_layout.js"), encoding="ascii") as f:
+        presets = re.findall(r"\{ id: '([\w-]+)', title: '[^']+',(?: min: \d,)? arrangement:", f.read())
+    assert list(s["presets"]) == presets and len(presets) == 6, list(s["presets"])
+    for k, q in s["presets"].items():
+        none = [p for p in q["pictures"] if "No replicate pairs: one row per simulated network." in p]
+        assert q["preset"] == k and len(none) == (k == "encoder-all") and not [
+            p for p in q["pictures"] if "Nothing to draw" in p or "ot run" in p], (k, q)
+    assert "par_2" in s["focus"] and "par_2" not in s["unfocused"], (s["focus"], s["unfocused"])
     prj = PR.open(prj.folder)
-    want, got = _wanted(prj), s["values"]
+    want, got = _wanted(prj), s["values"]       # sbc was run again with 16 bins since: its counts are T100d's
     for a, b in ((got["ens"], want["coverage"]["ens"]), (got["ecp"], want["tarp"]["random"]["ecp"]),
                  (got["q50"], want["recovery"]["q50"]["v"]), (got["logq"], want["logprob"]["ens"]),
                  (got["share"], want["spectrum"]["ev"]), (got["scores"], want["embedding"]["scores"]),
                  (got["theta"], want["heldout"]["theta"]["v"]), (got["eig"], want["info"]["eig"]),
-                 (got["p"], [o["p"] for o in want["local"]["obs"]])):
+                 (got["contraction"], want["contraction"]["c"]), (got["p"], [o["p"] for o in want["local"]["obs"]])):
         assert a == b and len(a), (len(a), len(b))
     assert "A test" in s["model"] and "Network 5" in s["model"], s["model"][:300]
-    assert s["stale"]["sbc"] == "stale" and [k for k, v in s["stale"].items() if v == "stale"] == ["sbc"]
+    # after a reload: the same view and pictures, what they were computed with from the records
+    a, b = s["before"], s["again"]
+    assert (b["hash"], b["view"]) == ("#/diagnostics/results", "results") and len(b["pictures"]) == 4 and sorted(
+        a["pictures"]) == sorted(b["pictures"]) and sorted(a["results"]) == sorted(b["results"]), (a, b)
+    assert made(b["withs"]), b["withs"]
+
+    def clock(ran, stage):                      # the end of the newest record of a stage, as the page writes it
+        return time.strftime("%H:%M", time.localtime(max(ran[k][1] for k in stage if k in ran) / 1000.0))
+    stages = (STEPS[:1], npe, enc)
+    assert b["times"] == [clock(s["ran"], g) for g in stages], (b["times"], s["ran"])
+    q = s["looked"]                             # the NPE's results were looked at, the encoder's checks not run
+    assert q["times"] == [clock(q["ran"], g) for g in stages[:2]] + [None] and q["timesBefore"][0] == q["times"][0], q
+    assert q["before"] == q["back"] == ["Run encoder"], q
+    # what was looked at (`opened`) outlives a reload of the browser since block G0b (the host keeps it in the session's
+    # storage by project folder): the main button is not "Open the results" again
+    assert q["reloaded"] == ["Run encoder"], q
+    assert set(s["ran"]) == set(STEPS[:-1])
+    for k in STEPS[:-1]:
+        rec = R.read(prj, "diagnostics", None, k)
+        assert s["ran"][k][0] == rec["route"] == ("hpc" if k == "heldout" else "local") and (k == "sbc" or s["ran"][k][1] == _utc_ms(rec)), (k, s["ran"][k])
+    # one setting: its own step alone
+    assert [k for k, v in s["stale"].items() if v == "stale"] == ["sbc"] and s["staleBoard"]["main"] == ["Run again"] \
+        and s["staleBoard"]["stages"]["npe"]["main"] == "Run again" and s["staleBoard"]["circles"]["sbc"][0] == "stale", s["staleBoard"]
+    q = s["staleBar"]
+    assert q["tour"] == "changed-bar" and q["text"] == "1 setting changed" and "Put the settings back" in q["buttons"] and (
+        s["putBack"] is None or s["putBack"]["tour"] != "changed-bar"), (q, s["putBack"])
     assert s["bins"] == 16 and want["sbc"]["B"] == 16
-    assert s["split"]["run"] and "the evaluation holds the report split only" in s["splitText"] \
-        and "Use the test split" in s["splitText"], s["splitText"]
+    assert "prevents the run" in s["splitText"] and "cannot be written" not in s["splitText"], s["splitText"]
+    assert "cannot be written" in s["splitCluster"] and "prevents the run" not in s["splitCluster"], s["splitCluster"]
+    assert "the evaluation holds the report split only" in s["splitText"] and "Use the test split" in s["splitText"], s["splitText"]
+    assert s["splitFixed"] == "test" and [p for p in s["split"]["problems"] if p[1] == "refuse"], s["split"]["problems"]
+    assert [[t, len(x)] for t, x in s["tours"]] == [[t, len(x)] for t, x in tours] and all(ok for _t, x in s["tours"] for ok in x), s["tours"]
     x = s["export"]
     assert x["state"] == "done" and x["figures"] and len(x["sent"]) + len(x["missing"]) == len(x["figures"]), x
     assert all(m["name"].endswith("replicate") for m in x["missing"]), x["missing"]
@@ -522,16 +668,30 @@ def test_t100g_browser():
         for k, dg in v["drawn"].items():
             assert dg == R.digest(prj, "diagnostics", None, k.split(":")[1]), (name, k)
     bad = [(n["name"], f) for n in s["looks"] for f in n["findings"] or [] if f["severity"] in ("high", "medium")]
-    assert len(s["looks"]) == 6 and not bad, bad
+    assert len(s["looks"]) == 24 and not bad, bad
     if second:
-        assert "sims" in s["bank"]["card"] and not s["bank"]["load"], s["bank"]["card"]
-        assert "simulations \u201csims\u201d" in s["computed"]["card"] and s["computed"]["run"], s["computed"]
-        assert len(s["fix"]) == 1 and T.read(PR.open(second))[D.K_DRAWS] == s["fix"][0]["patch"]["draws"]
-        done = dict((x[0], x[1]) for x in s["small"]["stepper"])
+        q, info = s["bankStep"], R.read(PR.open(second.folder), "diagnostics", None, "heldout")["summary"]
+        assert "sims" in q["text"] and ["cardbtn-heldout-compute", False] in q["buttons"] and "Windows per network" in q["text"], q
+        q = s["computed"]
+        assert "sims" in q["circles"]["heldout"][1] and q["stages"]["data"]["main"] == "Done" and [
+            p for p in q["problems"] if p[:2] == ["Draws per observation", "refuse"]], q
+        assert "simulations" in s["computedCard"] and "sims" in s["computedCard"] and "Windows per network" in s["computedCard"], s["computedCard"]
+        assert len(s["fix"]) == 1 and s["fix"][0]["label"] in s["drawsText"] and T.read(
+            PR.open(second.folder))[D.K_DRAWS] == s["fix"][0]["patch"]["draws"], (s["fix"], s["drawsText"])
         # 8 networks for 10 parameters: the information spectrum is left out with the engine's reason, the rest runs
-        assert all("kt-st-done" in done[k] for k in STEPS if k != "info") and "kt-stoff" in done["info"], done
-        assert "Too few held-out networks: %d simulated networks for 10 parameters." % (
-            R.read(PR.open(second), "diagnostics", None, "heldout")["summary"]["N"]) in s["smallInfo"], s["smallInfo"]
+        assert s["smallNpe"] == dict.fromkeys(npe, "done"), s["smallNpe"]
+        q, plan = s["cluster"], said[-1]
+        assert len(said) > 2 and [x[1] for x in said[:-1]] == [0] * (len(said) - 1), said[:-1]
+        assert (plan["layout"], plan["steps"], plan["heldout"]) == ("diagnostics", [k for k in enc if k != "info"], None) and \
+            os.path.basename(q["folder"]) == plan["id"] and q["before"]["main"] == "Write the job" and q["loaded"][
+                "main"] == "Open the results" and "from a job on the cluster" in q["loaded"]["state"], (plan["steps"], q)
+        for k in STEPS:
+            rec = R.read(PR.open(second.folder), "diagnostics", None, k)
+            assert (rec is None) == (k == "info") and (rec is None or rec["route"] == ("hpc" if k in plan["steps"] else "local")), k
+        q = s["small"]["circles"]
+        assert all(q[k][0] == ("rest" if k == "info" else "done") for k in STEPS), q
+        assert any("Too few held-out networks: %d simulated networks for 10 parameters." % info["N"] in p
+                   for p in s["smallResults"]["pictures"]), s["smallResults"]["pictures"]
     away = {q["url"] for q in obs["requests"] if not q["url"].startswith((base, "data:", "blob:"))}
     assert not away, away
     bad = [m for m in obs["console"] if m["type"] in ("error", "pageerror") and "Failed to load resource" not in m["text"]]

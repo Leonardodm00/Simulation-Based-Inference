@@ -10,6 +10,12 @@
  * Asked while the page is looked at (live): the verdict; the neighbours' parameters (null without the model's evaluation);
  * another recording, chosen on the map, on the axes of this one, with its test's flags and its verdict.
  *
+ * What the recording leaves out (blocks E1, E7) is the record's: a window's subregion c is the index in the recording's
+ * partition BEFORE any removal; centres, the centre electrode of each subregion that is left, in the order of the indices;
+ * dropped, the centres of those discarded; excluded, the electrodes left out: the frame says them by count and by name.
+ * excludedAbsent and dropAbsent, ids that the recording does not have, are the engine's advice. A record from before E7 has
+ * no centres (null), and its c numbers the subregions that were left; one from before E1 has no list at all: empty ones.
+ *
  * Pure ASCII, LF only. */
 var kitAdapt = (function () {
   var FORMS = { p_one: 'pOneGroup', p_group: 'pSubregionGroups' }, PLANES = ['pca', 'contrast'];
@@ -28,7 +34,8 @@ var kitAdapt = (function () {
     function space(k, held) { return a[k + '_sim'] && a[k + '_real'] ? { sim: rows(a[k + '_sim']), real: rows(a[k + '_real']), held: held } : null; }
     return { win: a.subregion && a.window_idx && a.t_start_s ? plain(a.subregion).map(function (c, j) { return { w: j, c: c, k: a.window_idx[j], t0: a.t_start_s[j], t1: a.t_start_s[j] + s.window_s }; }) : null,
       T: s.T_rec, n: s.n, d: s.d, nSim: s.N_ref + s.N_rank + s.N_null, spaces: { pca: space('pca', s.held_pca), contrast: space('contrast', s.held_contrast), tsne: space('tsne', null) },
-      trust: s.trust, rankSim: s.rank_sim, rankReal: s.rank_real, evSim: a.share_sim ? plain(a.share_sim) : null, evReal: a.share_real ? plain(a.share_real) : null };
+      trust: s.trust, rankSim: s.rank_sim, rankReal: s.rank_real, evSim: a.share_sim ? plain(a.share_sim) : null, evReal: a.share_real ? plain(a.share_real) : null,
+      centres: s.centres || null, excluded: s.excluded || [], excludedAbsent: s.excluded_absent || [], dropped: s.dropped || [], dropAbsent: s.drop_absent || [] };
   }
   function test(s, a) {
     return { t: a.t ? plain(a.t) : null, p: a.p ? plain(a.p) : null, flag: flags(a.flag), nullT: a.t_null ? plain(a.t_null) : null, T: s.T, crit: s.crit, kFlag: s.k_flag,
