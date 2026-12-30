@@ -55,6 +55,8 @@ example values of D-239 (`CARD` in `diag_data.py`): the illustrative project hol
 - No run fills `heldout`: it names its card (`card: 'heldout'`), whose rows stand in the open step and whose first button, "Load the
   evaluation", is the stage's button while the step is empty. While it is filled the button is Cancel. Filled again, every check is out of date.
 - The encoder's stage needs the held-out set only: both locks open once it is there.
+- In Results the card says what filled the step: From, Networks, Draws, Ensemble, Held out; computed from simulations, also the bank and the
+  windows per network it was computed with. The choices are in Settings only.
 - The frame opens with nothing computed [corrected 2026-12-29: before, it opened as on a project whose evaluation is loaded].
 - `calibration`, `encoder` and the panels TARP coverage and SBC, one parameter had a lowest layer; they are now in every layer, because a
   stage leads to them.
