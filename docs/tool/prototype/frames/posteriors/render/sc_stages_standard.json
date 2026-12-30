@@ -1,0 +1,240 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "name": "board-rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "board-open-windows",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-windows",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._bdSet({open:{}});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "board-open-node",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-node",
+   "wait": 700
+  },
+  {
+   "name": "board-open-sample",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-sample",
+   "wait": 700
+  },
+  {
+   "name": "board-open-structure",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-structure",
+   "wait": 700
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-open-cond",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-cond",
+   "wait": 700
+  },
+  {
+   "name": "board-open-ccorr",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-ccorr",
+   "wait": 700
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._bdSet({open:{},pop:null});c._setParam('n_post',50);return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "board-changed-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:set-changed"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('n_post',100);return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "board-steps-node",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:stage-steps-node"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-win",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-win",
+   "wait": 2000
+  },
+  {
+   "name": "regions-selected",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._P('strip').click('r3',c._kitApi(),{});return 1})()",
+   "wait": 500
+  },
+  {
+   "name": "regions-left-out",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-subs-leave-out",
+   "wait": 500
+  },
+  {
+   "name": "board-left-out",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{param:'left_out_here'});return 1})()",
+   "wait": 600
+  },
+  {
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "regions-again",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-win",
+   "wait": 2000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('left_out_here',[]);c.kitSelect([],'set');c.kitSetPhase('settings');c._bdSet({open:{}});return 1})()",
+   "wait": 300
+  },
+  {
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "board-eval",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-eval",
+   "waitMax": 60000,
+   "wait": 9000
+  },
+  {
+   "name": "evaluation",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-eval",
+   "wait": 2000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "board-node",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-node",
+   "waitMax": 60000,
+   "wait": 14000
+  },
+  {
+   "name": "structure",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-node",
+   "wait": 2000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "board-done-open-cond",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-cond",
+   "wait": 700
+  },
+  {
+   "name": "board-done-open-node",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-node",
+   "wait": 700
+  },
+  {
+   "name": "board-region",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');return 1})()",
+   "wait": 700
+  },
+  {
+   "name": "board-unmixed",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-node",
+   "waitMax": 60000,
+   "wait": 14000
+  },
+  {
+   "name": "unmixed-structure",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-node",
+   "wait": 2000
+  },
+  {
+   "name": "unmixed",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-conditional",
+   "wait": 1500
+  },
+  {
+   "name": "unmixed-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-cond"
+  },
+  {
+   "key": "Escape"
+  }
+ ]
+}

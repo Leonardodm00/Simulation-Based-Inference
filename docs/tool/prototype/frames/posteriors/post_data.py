@@ -5,21 +5,26 @@ Writes:
   post_data.json  the illustrative model the page samples from, for the two examples ("well specified",
                   "misspecified"): per window the centre of its posterior in logit coordinates of the unit box,
                   the two Cholesky factors, the members' offsets, the gate's statistics and its null set, the
-                  local-calibration levels, the recording's population-rate profile for the time navigator.
+                  local-calibration levels, the recording's population-rate profile for the time navigator; the probe, the
+                  partition into 5 subregions with the one discarded in Processing and the electrodes excluded there, a
+                  subregion to leave out as the example, and the node whose draws do not mix (block V3).
   post_ref.json   the reference numbers, computed here with numpy / scipy from the SAME draws the page makes
                   (the page's generator is replayed below, bit for bit in its integer part): per window and pooled
                   quantiles (numpy.quantile, linear), contraction 1 - var / (1/12) (block 36's window_summary),
                   the members' quantiles, the gate's p-values (R8) and size (R9, R10: scipy.stats.beta.ppf); of the
                   NODE's posterior, by the ENGINE's own functions (sbitool/poststruct.py, sbitool/conditionals.py, which
                   call sbi) on the product's density written here: the best vector, the structure of its draws, the
-                  conditionals, the conditional correlations.
+                  conditionals (at a draw on the draws' range, at the best vector on the candidates' range), the conditional
+                  correlations. The recording also with the example's subregion left out.
 Everything is seeded (SEED below); nothing is read but this file, the kit's model and sbitool. It needs torch and sbi and
 does not depend on the number of threads. Pure ASCII, LF only.
 
 What the data stand for (the engine's shapes, sbitool/session.py and sbitool/infer.py): p = 23 parameters in block
 35's unit box (the bundle declares no names, units or bounds that this script could read: see the README), an
-ensemble of M = 5 networks, n = 44 windows (4 subregions x 11 windows of W = 256 bins of 0.01 s in a 30-s recording),
-n_post draws per window, member k drawing n_post / M of them from seed + k. The gate: N_rank = 200 rank rows,
+ensemble of M = 5 networks, n = 44 windows fed (4 subregions x 11 windows of W = 256 bins of 0.01 s in a 30-s recording; the
+partition has a 5th subregion, discarded in Processing: 55 windows in the span before it is removed),
+n_post draws per window, member k drawing n_post / M of them from seed + k; as in the engine a window's draws depend on its ROW
+among the windows fed (specs/SPEC.md, block E2 as built, ruling 2). The gate: N_rank = 200 rank rows,
 N_null = 199 null rows, alpha 0.05, the size band at level 0.95. The posterior of a NODE is the product over its windows of
 their posteriors (D-305); the frame takes each window's as one Gaussian IN u, the coordinate the product is made in: the
 window's Gaussian in z = logit(u), carried to u at its centre. (A product of n densities in z holds one Jacobian too few
@@ -37,6 +42,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/post/
 SEED = 20261201
 P, M, C, W, DT, T_REC = 23, 5, 4, 256, 0.01, 30.0
 TW = W * DT
+N_REGIONS, PROBE = C + 1, 8                         # the partition's subregions (the last one is discarded in Processing); the probe's side
 K = int(round(T_REC / DT)) // W                     # whole windows per subregion (sbitool/windows.py: floor(K / W))
 N = C * K
 N_RANK, N_NULL, ALPHA, LEVEL = 200, 199, 0.05, 0.95
@@ -44,7 +50,9 @@ N_CAL = 200                                         # held-out simulations; LOCA
 LOCAL_K, LOCAL_NULL = 50, 200
 GROUPS = [3, 2, 2, 3, 2, 1, 2, 3, 2, 1, 2]          # parameters that compensate one another (rotations within a group)
 assert sum(GROUPS) == P
-CONFIGS = [{'seed': 4242, 'n_post': 100, 'span': [0.0, 30.0]}, {'seed': 7, 'n_post': 50, 'span': [5.12, 20.48]}]
+LEFT_OUT, SLOW = 2, 3                               # the example: subregion 3 left out of the posterior; the node of subregion 4 does not mix
+CONFIGS = [{'seed': 4242, 'n_post': 100, 'span': [0.0, 30.0], 'left_out': []}, {'seed': 7, 'n_post': 50, 'span': [5.12, 20.48], 'left_out': []},
+           {'seed': 4242, 'n_post': 100, 'span': [0.0, 30.0], 'left_out': [LEFT_OUT]}]
 # the placeholder model (D-241): the frames' ONE model, read from the kit (placeholder_model.json via
 # kit_build.placeholder_model); its own 'log' flag says whether a prior is log-uniform (u in [0, 1] maps to
 # lo + u (hi - lo), or to lo (hi / lo)^u on a log axis). No names table of this layout's own.
@@ -97,8 +105,9 @@ def normals(r, k):
     return out[:k]
 
 
-def draws_of(ex, w, seed, n_post):
-    """(n_post, P) draws of window w in the unit box; rows member-major (member k's n_post / M draws, k = 0..M-1)."""
+def draws_of(ex, w, seed, n_post, row=None):
+    """(n_post, P) draws of window w in the unit box; rows member-major (member k's n_post / M draws, k = 0..M-1);
+    row: the window's place among the windows fed, which chooses its stream (w itself when all are fed)."""
     win = ex['windows'][w]
     L = np.array(ex['L'][win['L']])
     mu = np.array(win['mu'])
@@ -106,7 +115,7 @@ def draws_of(ex, w, seed, n_post):
     per = n_post // M
     rows = []
     for m in range(M):
-        r = mulberry32(stream_seed(seed, m, w))
+        r = mulberry32(stream_seed(seed, m, w if row is None else row))
         base = mu + win['ms'] * dm[m]
         for _ in range(per):
             e = np.array(normals(r, P))
@@ -211,8 +220,73 @@ def build():
     for key in ('well', 'mis'):
         ex[key]['local'] = local_curves(ex[key], data['local'], bad if key == 'mis' else [])
     ppc(data, traces)
-    data['traces'] = [[r6(round(x, 3)) for x in row] for row in traces]
+    data['traces'] = [[r6(round(x, 3)) for x in row] for row in traces] + [discarded_trace()]
+    data.update(probe())
+    data['slow'] = {'index': SLOW, 'chain': NODE['chains'] - 1, 'tau': SLOW_TAU}
+    for key in ('well', 'mis'):
+        data['slow'][key] = slow_node(data, ex[key])
     return data
+
+
+# ------------------------------------------------------------------ the probe and the partition (illustrative; block V3)
+def probe():
+    """The electrodes (8 x 8, numbered as a patch of a 48-column array), those excluded in Processing, and the partition with
+    them left out: each subregion the free electrode nearest to a drawn point and its 8 nearest free ones. In the forms of the
+    record `windows`: index, center, members. `discarded` as Processing lists it, `left_out` the example: centre electrodes."""
+    rng = np.random.default_rng([SEED, 20])
+    place = {(3 + i) * 48 + 4 + j: (i, j) for i in range(PROBE) for j in range(PROBE)}
+    ids = sorted(place)
+    excluded = sorted(int(e) for e in rng.choice(ids, size=3, replace=False))
+    free, regions = [e for e in ids if e not in excluded], []
+
+    def near(p):
+        return sorted(free, key=lambda e: ((place[e][0] - p[0]) ** 2 + (place[e][1] - p[1]) ** 2, e))
+    for index, p in enumerate([(1, 1), (1, 6), (4, 3), (6, 6), (6, 0)]):
+        q = near(np.array(p) + rng.uniform(-0.4, 0.4, size=2))[0]
+        mem = near(place[q])[:9]
+        free = [e for e in free if e not in mem]
+        regions.append({'index': index, 'center': int(q), 'members': sorted(int(e) for e in mem)})
+    assert len(regions) == N_REGIONS
+    return {'probe': {'rows': PROBE, 'cols': PROBE, 'list': [{'id': e, 'row': place[e][0], 'col': place[e][1]} for e in ids]},
+            'regions': regions, 'excluded': excluded, 'discarded': [regions[-1]['center']], 'left_out': [regions[LEFT_OUT]['center']]}
+
+
+def discarded_trace():
+    """The IFR of the subregion discarded in Processing, by make_traces' recipe with a generator of its own: a high floor and bursts that
+    are not the other subregions', which is why it was discarded."""
+    rng, nb = np.random.default_rng([SEED, 21]), int(round(T_REC / DT))
+    t = (np.arange(nb) + 0.5) * DT
+    v = 0.03 + 0.02 * rng.gamma(2.0, size=nb)
+    for c0, wd in zip(rng.uniform(0.5, T_REC - 0.5, size=5), rng.uniform(0.05, 0.1, size=5)):
+        v += 0.12 * np.exp(-0.5 * ((t - c0) / wd) ** 2)
+    return [r6(round(x, 3)) for x in v]
+
+
+SLOW_TAU, SLOW_FAR = 130.0, 5.0
+
+
+def slow_node(data, ex):
+    """The node whose draws do not mix (the region of index SLOW, at the default settings): its last chain started far away, SLOW_FAR
+    standard deviations along the direction of largest variance, and still approaches the others over its kept draws, with the time constant
+    SLOW_TAU. {shift (P) in u, reasons, rhat_max, ess_min}: what the engine's own diagnostic (poststruct.mixing) says of these draws."""
+    from sbitool import poststruct as PS
+    flag = pvals(np.array(ex['gate_c']), np.array(data['gate']['null_c'])) < ALPHA
+    den = Density(ex, [w for w in range(SLOW * K, (SLOW + 1) * K) if not flag[w]])
+    prec, mean = den.gaussian()
+    lam, V = np.linalg.eigh(np.linalg.inv(prec))
+    shift = [r6(x) for x in SLOW_FAR * math.sqrt(lam[-1]) * V[:, -1]]
+    U = slowed(node_draws(prec, mean, NODE['chains'] * NODE['keep'], CONFIGS[0]['seed']), NODE['keep'], NODE['chains'] - 1, shift)
+    m = PS.mixing(U.reshape(NODE['chains'], NODE['keep'], P), den.log_joint(U).reshape(NODE['chains'], NODE['keep']), names=[q[0] for q in MODEL])
+    assert not m['mixed']
+    return {'shift': shift, 'reasons': m['reasons'], 'rhat_max': r6(m['rhat_max']), 'ess_min': r6(m['ess_min'])}
+
+
+def slowed(U, keep, chain, shift):
+    """The draws with chain `chain` displaced by shift exp(-t / SLOW_TAU), t its kept iteration, held inside the box."""
+    U = U.copy()
+    for t in range(keep):
+        U[chain * keep + t] = np.clip(U[chain * keep + t] + np.array(shift) * math.exp(-t / SLOW_TAU), 0.001, 0.999)
+    return U
 
 
 # ------------------------------------------------------------------ the local calibration (illustrative)
@@ -343,8 +417,8 @@ def make_traces(rng):
 
 
 # ------------------------------------------------------------------ the reference numbers
-def in_span(data, span):
-    return [w for w in range(data['n']) if data['ex']['well']['windows'][w]['t0'] >= span[0] - 1e-9 and data['ex']['well']['windows'][w]['t0'] + data['tw'] <= span[1] + 1e-9]
+def in_span(data, span, left_out=()):
+    return [w for w in range(data['n']) if data['ex']['well']['windows'][w]['c'] not in left_out and data['ex']['well']['windows'][w]['t0'] >= span[0] - 1e-9 and data['ex']['well']['windows'][w]['t0'] + data['tw'] <= span[1] + 1e-9]
 
 
 def reference(data):
@@ -359,11 +433,11 @@ def reference(data):
         p = pvals(np.array(ex['gate_c']), np.array(g['null_c']))
         ref['gate_' + key] = {'p': p.tolist(), 'flag': (p < g['alpha']).tolist(), 'T': [c / float(M * N_RANK) for c in ex['gate_c']]}
     for cfg in CONFIGS:
-        rows = in_span(data, cfg['span'])
+        rows = in_span(data, cfg['span'], cfg['left_out'])
         out = {'cfg': cfg, 'rows': rows}
         for key in ('well', 'mis'):
             ex = data['ex'][key]
-            D = [draws_of(ex, w, cfg['seed'], cfg['n_post']) for w in rows]
+            D = [draws_of(ex, w, cfg['seed'], cfg['n_post'], i) for i, w in enumerate(rows)]
             per = cfg['n_post'] // M
             pooled = np.concatenate(D)
             q = np.quantile(pooled, [0.05, 0.5, 0.95], axis=0)
@@ -402,6 +476,11 @@ class Density(object):
             m = 1.0 / (1.0 + np.exp(-(np.array(win['mu']) + win['ms'] * dm)))
             s = (m * (1.0 - m))[:, None] * Ls[win['L']]
             self.parts.append(multivariate_normal(m, s.dot(s.T), allow_singular=False))
+
+    def gaussian(self):
+        """The product as one Gaussian (cut to the box): its precision and its mean."""
+        prec = sum(np.linalg.inv(q.cov) for q in self.parts)
+        return prec, np.linalg.solve(prec, sum(np.linalg.solve(q.cov, q.mean) for q in self.parts))
 
     def log_joint(self, U):
         U = np.atleast_2d(np.asarray(U, dtype=float))
@@ -443,8 +522,7 @@ def node_ref(data, ex, rows, draws, seed):
     cand = np.concatenate([draws[w][t] for w, t in zip(rows, top)])
     J = den.log_joint(cand)
     best = cand[int(np.argmax(J))]
-    prec = sum(np.linalg.inv(q.cov) for q in den.parts)
-    mean = np.linalg.solve(prec, sum(np.linalg.solve(q.cov, q.mean) for q in den.parts))
+    prec, mean = den.gaussian()
     U = node_draws(prec, mean, NODE['chains'] * NODE['keep'], seed)
     q, R_, st = PS.quantiles(U), PS.correlation(U)['r'], PS.stiff_sloppy(U, [(m[3], m[4]) for m in MODEL])
     lim, idx = PS.limits(U), cond_draw_indices(seed, CONDITIONS, U.shape[0])
@@ -455,12 +533,22 @@ def node_ref(data, ex, rows, draws, seed):
            'structure': dict({k: v.tolist() for k, v in q.items()}, r=R_.tolist(), lam=st['lambda'].tolist(), V=st['V'].tolist(), prior_var=st['prior_var'].tolist(), lim=lim.tolist(),
                              order=PS.order_contraction(q['contraction']).tolist(), aoe=PS.order_angular(R_).tolist(), density=PS.marginals(U, 25)['density'].tolist(),
                              pairs=[[a, b, ph[iu.index((a, b))].tolist()] for a, b in pairs])}
-    d = CO.distributions(den, best, NODE['grids'][0])
-    out['cond'] = {'one': d['one'].tolist(), 'narrow_one': d['narrow_one'].tolist(), 'narrow_two': d['narrow_two'].tolist(), 'pairs': [[a, b, d['two'][iu.index((a, b))].tolist()] for a, b in pairs]}
-    sub = NODE['subset']
-    d = CO.distributions(den, U[NODE['draw']], NODE['grids'][1], subset=sub)
-    out['cond_draw'] = {'draw': NODE['draw'], 'subset': sub, 'one': d['one'].tolist(), 'narrow_one': d['narrow_one'].tolist(), 'narrow_two': d['narrow_two'].tolist()}
-    c = CO.correlations_at(den, U[idx], NODE['grids'][0])
+    # the conditionals: at the best vector the grid spans the candidates, at a draw the node's draws (block E3)
+    def dist(u, L, G, subset=None):
+        d = CO.distributions(den, u, G, subset=subset, lo=L[:, 0], hi=L[:, 1])
+        every = np.concatenate([d['narrow_one'], d['narrow_two']])
+        bad = every[~CO.resolved(every)]
+        over = any(CO.grid_exceeds(v, G) for v in bad)
+        need = [g for g in (CO.grid_needed(v, G) for v in bad) if g is not None]
+        o = {'limits': L.tolist(), 'one': d['one'].tolist(), 'narrow_one': d['narrow_one'].tolist(), 'narrow_two': d['narrow_two'].tolist(), 'grid_needed': max(need) if need and not over else None, 'grid_exceeds': over}
+        if subset is None:
+            o['pairs'] = [[a, b, d['two'][iu.index((a, b))].tolist()] for a, b in pairs]
+        return o
+    first = cond_draw_indices(seed, 1, U.shape[0])[0]
+    out['cond'] = dict(dist(U[first], lim, NODE['grids'][0]), draw=first)
+    out['cond_best'] = dist(best, PS.limits(cand), NODE['grids'][0])
+    out['cond_draw'] = dict(dist(U[NODE['draw']], lim, NODE['grids'][1], NODE['subset']), draw=NODE['draw'], subset=NODE['subset'])
+    c = CO.correlations_at(den, U[idx], NODE['grids'][0], lo=lim[:, 0], hi=lim[:, 1])
     a = CO.average(c['r'], c['narrow'], float(U.shape[0]))
     out['ccorr'] = {'draws': idx, 'R': [[None if math.isnan(v) else v for v in row] for row in a['R'].tolist()], 'unresolved_share': a['unresolved_share']}
     return out

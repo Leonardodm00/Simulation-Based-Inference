@@ -1,12 +1,13 @@
-"""Writes the Posteriors layout's render scenarios (the kit's form, kit/demo/render/make_scenarios.py): sc_<layer>.json,
-every layer at the three sizes: rest (not run), running (the spiral on every panel, frozen), ran, each panel's
-information, parameters, status and view options, a flag's popover, the Run panel on both routes with Load results,
-the Configuration page, the Arrangement page, a splitter dragged, the misspecified example, the layout's own presets and
-interactions (a window selected, a cell of the pairs enlarged, the conditionals, the predictive check's place); sc_node.json,
-the node: its card, its levels, its panels for a region, a window and a batch, the mixture, the problems, the estimate, the
-conditionals at a draw, a gate without a band; sc_tours.json, every step of the tours as they stand in posteriors.tours.json.
+"""Writes the Posteriors layout's render scenarios (the kit's form, shared/kit/demo/render/make_scenarios.py):
+sc_<layer>.json, every layer at the three sizes, both views: the Board with nothing run, a step open, a setting changed, the
+popovers, a stage while it runs, the job, after each stage; Results with nothing computed, the regions, a subregion left out,
+the presets of the layer with each panel's information, values and options, the misspecified example, the rail's pages;
+sc_light.json, the main screens in one light palette; sc_node.json, the node: its card, its levels, its panels for a region, a
+window and a batch, the node whose draws do not mix, the conditionals at a chosen draw and at the best candidate, a gate
+without a band; sc_tours.json, every tour walked; sc_stages_<layer>.json and sc_stages_light.json, the short round: the Board and the
+Results stage by stage.
 Usage: python3 ../make_tours.py; python3 make_scenarios.py [frame]; then, in the render tool's folder,
-for L in guided standard expert author; do flock /tmp/heavy.lock node render.js <this folder>/sc_$L.json --out <out>/$L; done"""
+for L in guided standard expert author light node tours; do flock /tmp/heavy.lock node render.js <this folder>/sc_$L.json --out <out>/$L; done"""
 import json
 import os
 import sys
@@ -14,19 +15,15 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 FRAME = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/post/Posteriors.dc.html'
 I = 'window.__dc.inst'
-STEPS = "{windows:true,draws:true,gate:true,summaries:true,local:true,node:true,sample:true,structure:true,cond:true,ccorr:true}"
-# the run through the kit's own path: Run with the timer held (the "running" shot), then the held callbacks released to
-# the real timer, and the run left to finish by itself (lastRun, the total, the stepper as a user sees it)
-HOLD = "(function(){var c=%s;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:%s});return 1})()" % (I, STEPS)   # the timer held; Run is then CLICKED
-THAW = "(function(){var c=%s,q=window.__pq||[];c._hostExtra=null;window.__pq=[];q.forEach(function(f){setTimeout(f,0)});return 1})()" % I
+SIZES = ['1440x900', '1280x800', '1100x760']
+# a stage frozen while it runs (the clock's timer does nothing), at its step k: the picture of a run that is under way
+FREEZE = "(function(){var c=%s;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('%%s');setTimeout(function(){var r=c._running(),k=%%d;r.steps.slice(0,k).forEach(function(id){c._compute(id,'local',c._runSubj)});c.setState({running:Object.assign({},r,{i:k,frac:0.6})});},60);return 1})()" % I
+THAW = "(function(){var c=%s;c._hostExtra=null;c.setState({running:null});return 1})()" % I
 LAYERS = ['guided', 'standard', 'expert', 'author']
-PRESETS = {0: [('verdict', ['misspec', 'window1', 'marginals', 'windows'])],
-           1: [('verdict', ['misspec', 'window1', 'marginals', 'windows']), ('structure', ['corr', 'pairs', 'sloppy']), ('conditional', ['ccorr', 'cond']), ('predictive', ['ppc', 'windows'])],
-           2: [('verdict', ['misspec', 'window1', 'marginals', 'windows']), ('structure', ['corr', 'pairs', 'sloppy']), ('conditional', ['ccorr', 'cond']), ('predictive', ['ppc', 'windows']), ('ensemble', ['members', 'local'])]}
-PRESETS[3] = PRESETS[2]
-TITLES = {'verdict': 'Overview', 'structure': 'Structure', 'conditional': 'Conditionals', 'predictive': 'Predictive check', 'ensemble': 'Ensemble and calibration'}
+PRESETS = [('structure', ['corr', 'pairs', 'sloppy'], 0), ('conditional', ['ccorr', 'cond'], 1), ('predictive', ['ppc', 'windows'], 0), ('ensemble', ['members', 'local'], 2)]
 MORE = {'marginals', 'pairs', 'corr', 'cond', 'ccorr', 'sloppy', 'windows', 'window1', 'members'}
 PARAMS = {'marginals', 'cond', 'ccorr', 'ppc'}
+WAIT = {'win': 3000, 'eval': 9000, 'node': 14000}
 
 
 def S(name, **k):
@@ -35,89 +32,129 @@ def S(name, **k):
     return d
 
 
+def ev(s, **k):
+    return dict({'eval': "(function(){var c=%s;%s;return 1})()" % (I, s), 'wait': 300}, **k)
+
+
+def E(name, s, **k):
+    return S(name, **ev(s, **k))
+
+
+def esc():
+    return {'key': 'Escape'}
+
+
+def view(phase, more='', **k):
+    return ev("c.kitSetPhase('%s',{%s})" % (phase, more), wait=600, **k)
+
+
+def stage(g):
+    return dict(click='tour:run-' + g, waitMax=60000, wait=WAIT[g])
+
+
+def panel(tag, p):
+    out = [S('%s-info-%s' % (tag, p), click='tour:info-' + p), esc()]
+    if p in PARAMS:
+        out += [S('%s-values-%s' % (tag, p), click='tour:params-' + p), esc()]
+    if p in MORE:
+        out += [S('%s-more-%s' % (tag, p), click='tour:more-' + p), esc()]
+    return out
+
+
 def scenario(li):
-    L = LAYERS[li]
-    st = [S('rest'),
-          {'name': 'hold', 'eval': HOLD, 'wait': 200}, S('running', click='tour:run-go', wait=600), {'name': 'thaw', 'eval': THAW, 'wait': 400},
-          S('ran', wait=22000),
-          S('rec-chooser', click='tour:subject-chooser'), {'name': 'esc', 'key': 'Escape'},
-          S('layouts', click='tour:layouts-open'), {'name': 'esc', 'key': 'Escape'},
-          S('explain-on', eval="(function(){var c=%s;c.setState({explain:true,rp:true,exOpen:'par:n_post'});return 1})()" % I), {'name': 'explain-off', 'eval': "%s.setState({explain:false,rp:false,exOpen:null})" % I},
-          S('runpanel-local', click='tour:run-open'), {'name': 'esc', 'key': 'Escape'},
-          {'name': 'hpc', 'click': 'tour:route-hpc'}, {'name': 'bins', 'eval': "%s._setParam('bins',26)" % I}, S('runpanel-hpc', click='tour:run-open'), S('loaded', click='tour:load-results'),   # every step is done: a changed number of bins leaves two to load
-          {'name': 'bins-back', 'eval': "%s._setParam('bins',25)" % I, 'wait': 300}, {'name': 'load-again', 'eval': "%s._loadResults()" % I, 'wait': 300}, {'name': 'local', 'click': 'tour:route-local'},
-          S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), {'name': 'close', 'click': 'tour:sheet-close'},
-          S('split-drag', eval="(function(){var c=%s;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()" % I), {'name': 'split-end', 'eval': "%s.setState({dragKey:null})" % I}]
-    for ps, panels in PRESETS[li]:
-        st.append(S('preset-' + ps, click='tour:preset-' + ps))
+    st = [S('board-rest'), S('board-open-windows', click='tour:row-windows', wait=500), S('board-info-stage', click='tour:i-stage-win'), esc(), S('board-info-left-out', click='tour:i-par-left_out_here'), esc(),
+          S('board-info-step', click='tour:i-step-gate'), esc(), S('board-open-draws', click='tour:row-draws', wait=500), S('board-open-sample', click='tour:row-sample', wait=500), S('board-open-cond', click='tour:row-cond', wait=500), S('board-info-draw', click='tour:i-par-cond_draw'), esc(),
+          E('board-changed', "c._setParam('n_post',50)"), S('board-changed-list', click='tour:set-changed'), esc(), ev("c._setParam('n_post',100);c._bdSet({open:{}})"),
+          S('board-steps-node', click='tour:stage-steps-node'), esc(), S('board-info-ppc', click='tour:i-stage-ppc'), esc(),
+          {'click': 'tour:route-hpc', 'wait': 200}, S('board-job', click='tour:write-win', wait=400), esc(), {'click': 'tour:route-local', 'wait': 200},
+          dict(view('results')), S('results-empty'), dict(view('settings'))]
+    st += [S('board-win', **stage('win')), S('regions', click='tour:open-results-win', wait=2500), S('regions-info-subs', click='tour:info-subs'), esc(), S('regions-info-strip', click='tour:info-strip'), esc(), S('regions-values', click='tour:params-strip'), esc(), S('regions-list', click='tour:tool-subs-regions'), esc(),
+           E('regions-selected', "c._P('strip').click('r3',c._kitApi(),{})", wait=700), S('regions-left-out', click='tour:tool-subs-leave-out', wait=700), S('regions-bar', click='tour:bar-info'), esc(), S('board-left-out', click='tour:bar-change', wait=700), S('board-left-out-row', **view('settings', "param:'left_out_here'")),
+           S('board-win-again', **stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), E('regions-time', "c.kitSetTime(5.12,20.48)", wait=700), S('regions-span', click='tour:tool-strip-span', wait=700),
+           ev("c._setParam('span_a',0);c._setParam('span_b',30);c._setParam('left_out_here',[]);c.kitSetTime(0,30);c.kitSelect([],'set')"), dict(view('settings')), dict(stage('win'))]
+    st += [S('board-running', eval=FREEZE % ('eval', 1), wait=700), {'eval': THAW, 'wait': 300}, S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2500)]
+    for p in ('misspec', 'local', 'windows', 'window1'):
+        st += panel('evaluation', p)
+    st += [dict(view('settings')), S('board-node', **stage('node')), S('structure', click='tour:open-results-node', wait=2500), S('overview-full', click='tour:preset-verdict', wait=1500)] + panel('overview', 'marginals') + [
+           E('window-selected', "c.kitSelect(['w1-7'],'set')"), S('window-detail', click='tour:tool-windows-detail'), esc(), E('marginals-selected', "c.kitSelect(['g_AMPA','tau_m','rate_bg'],'set')"), E('marginals-scrolled', "c._scrollBy('marginals',400);c.setState({})"), ev("c.kitSelect([],'set')")]
+    for ps, panels, least in PRESETS:
+        if li < least:
+            continue
+        st.append(S(ps, click='tour:preset-' + ps, wait=1500))
         for p in panels:
-            st.append(S(ps + '-info-' + p, click='tour:info-' + p)); st.append({'name': 'x', 'key': 'Escape'})
-            if p in PARAMS:
-                st.append(S(ps + '-params-' + p, click='tour:params-' + p)); st.append({'name': 'x', 'key': 'Escape'})
-            if p in MORE:
-                st.append(S(ps + '-more-' + p, click='tour:more-' + p)); st.append({'name': 'x', 'key': 'Escape'})
-        if ps == 'verdict':
-            st.append(S('window-selected', eval="%s.kitSelect(['w1-7'],'set')" % I))
-            st.append(S('window-detail', click='tour:tool-windows-detail')); st.append({'name': 'x', 'key': 'Escape'})
-            st.append(S('marginals-scrolled', eval="(function(){var c=%s;c._scrollBy('marginals',400);c.setState({});return 1})()" % I))
-            st.append(S('marginals-selected', eval="%s.kitSelect(['g_AMPA','tau_m','rate_bg'],'set')" % I)); st.append({'name': 'clear', 'eval': "%s.kitSelect([],'set')" % I})
+            st += [q for q in panel(ps, p) if ps != 'predictive' or p == 'ppc']
         if ps == 'structure':
-            st.append(S('pairs-chooser', click='tour:tool-pairs-pick')); st.append({'name': 'x', 'key': 'Escape'})
-            st.append(S('pairs-all', eval="%s.setState({more:{pairs:{pick:'all'}}})" % I))
-            st.append(S('pairs-expanded', click='tour:expand-pairs')); st.append({'name': 'unexpand', 'click': 'tour:expand-pairs'})
-            st.append(S('pairs-enlarged', eval="(function(){var c=%s,o=c._results().structure.order;c.setState({more:{pairs:{pick:'corr',n:6}},hov:'cell:'+o[3]+','+o[1]});return 1})()" % I))
-            st.append({'name': 'unhover', 'eval': "%s.setState({hov:null})" % I})
+            st += [S('pairs-chooser', click='tour:tool-pairs-pick'), esc(), E('pairs-all', "c.setState({more:{pairs:{pick:'all'}}})"), S('pairs-expanded', click='tour:expand-pairs', wait=800), {'click': 'tour:expand-pairs', 'wait': 500},
+                   E('pairs-enlarged', "var o=c._results().structure.order;c.setState({more:{pairs:{pick:'corr',n:6}},hov:'cell:'+o[3]+','+o[1]})"), ev("c.setState({hov:null})")]
         if ps == 'conditional':
-            st.append(S('cond-chooser', click='tour:tool-cond-pick')); st.append({'name': 'x', 'key': 'Escape'})
-            st.append(S('cond-all', eval="%s.setState({more:{cond:{pick:'all'}}})" % I))
-            st.append(S('cond-enlarged', eval="(function(){var c=%s,o=c._results().structure.order;c.setState({more:{cond:{pick:'all'}},hov:'cell:'+o[3]+','+o[1]});return 1})()" % I))
-            st.append({'name': 'unhover', 'eval': "%s.setState({hov:null})" % I})
-        st.append(S(ps + '-expand', click='tour:expand-' + panels[-1])); st.append({'name': 'unexpand', 'click': 'tour:expand-' + panels[-1]})
-    st += [{'name': 'to-verdict', 'click': 'tour:preset-verdict'}, S('mis', click='tour:example-mis', waitMax=20000), S('mis-ran', click='tour:run-go', waitMax=40000, wait=18000), S('flag', click='tour:status-misspec'), {'name': 'x', 'key': 'Escape'},
-           S('mis-verdict', click='tour:preset-verdict'), S('mis-flag', click='tour:status-marginals'), {'name': 'x', 'key': 'Escape'},
-           S('settings', click='tour:settings-open'), {'name': 'x', 'key': 'Escape'}]
-    return {'frame': FRAME, 'sizes': ['1440x900', '1280x800', '1100x760'], 'props': {'layer': L}, 'steps': st}
+            st += [S('cond-chooser', click='tour:tool-cond-pick'), esc(), E('cond-all', "c.setState({more:{cond:{pick:'all'}}})"),
+                   E('cond-enlarged', "var o=c._results().structure.order;c.setState({more:{cond:{pick:'all'}},hov:'cell:'+o[3]+','+o[1]})"), ev("c.setState({hov:null,more:{}})")]
+        st += [S(ps + '-expand', click='tour:expand-' + panels[-1], wait=800), {'click': 'tour:expand-' + panels[-1], 'wait': 500}]
+    st += [S('regions-full', click='tour:preset-regions', wait=1500), S('regions-expand', click='tour:expand-strip', wait=800), {'click': 'tour:expand-strip', 'wait': 500},
+           S('config', click='tour:rail-config'), S('arrange', click='tour:rail-arrange'), S('model', click='tour:rail-model'), S('tours', click='tour:rail-tours'), {'click': 'tour:sheet-close', 'wait': 300},
+           S('menu', click='tour:settings-open'), esc(), S('layouts', click='tour:layouts-open'), esc(), S('recordings', click='tour:subject-chooser'), esc(),
+           {'click': 'tour:preset-verdict', 'wait': 1000}, S('mis', click='tour:example-mis', wait=800), S('board-mis', click='tour:bar-change', wait=700), dict(stage('win')), dict(stage('eval')), S('mis-evaluation', click='tour:open-results-eval', wait=2000), S('mis-flag', click='tour:status-misspec'), esc()]
+    return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': LAYERS[li]}, 'steps': st}
+
+
+ALL = [dict(stage('win')), dict(stage('eval')), dict(stage('node'))]
+
+
+def light_scenario():
+    out = [ev("c.setState({pal:'forest'})", wait=1000), S('board-rest'), S('board-win', **stage('win')), S('regions', click='tour:open-results-win', wait=2500), E('regions-selected', "c._P('strip').click('r3',c._kitApi(),{})", wait=700), S('regions-left-out', click='tour:tool-subs-leave-out', wait=700), S('board-left-out', click='tour:bar-change', wait=700),
+           dict(stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), dict(view('settings')), S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2500), dict(view('settings')), S('board-node', **stage('node'))]
+    out += [S('structure', click='tour:open-results-node', wait=2000), S('conditional', click='tour:preset-conditional', wait=1500), S('predictive', click='tour:preset-predictive', wait=1500), S('verdict', click='tour:preset-verdict', wait=1500)]
+    return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': 'standard'}, 'steps': out}
 
 
 def node_scenario():
-    """What commit B added, in the Expert layer."""
-    ev = lambda s: "(function(){var c=%s;%s;return 1})()" % (I, s)     # noqa: E731
-    run = dict(click='tour:run-go', waitMax=40000, wait=9500)
-    x = {'name': 'x', 'key': 'Escape'}
-    st = [{'name': 'run', 'click': 'tour:run-go', 'waitMax': 40000, 'wait': 18000},
-          S('marginals-mixture', eval=ev("c.setState({more:{marginals:{of:'mix'}}})")), {'name': 'node-back', 'eval': ev("c.setState({more:{}})")},
-          S('problems', click='tour:problems-count'), {'name': 'close', 'eval': ev("c.setState({rp:false})")},
-          S('estimate', eval=ev("['node','sample','cond','ccorr'].forEach(function(s){c._L().steps.filter(function(q){return q.id===s})[0].line(c._S()).buttons[0].do()});c.setState({rp:true})"), wait=300), S('estimate-lines', eval="(function(){document.querySelector('[data-tour=step-line-sample]').scrollIntoView({block:'center'});return 1})()"), {'name': 'close', 'eval': ev("c.setState({rp:false})")},
-          S('level-list', click='tour:pick-card-node-level'), x,
-          {'name': 'to-region', 'eval': ev("c._L().cards[0].rows(c._S())[0].set('region')")}, S('node-region'), S('node-region-ran', **run),
-          {'name': 'pick', 'eval': "%s.kitSelect(['w1-7'],'set')" % I}, S('node-window', eval=ev("c._L().cards[0].rows(c._S())[2].buttons[0].do()")), S('node-window-ran', **run),
-          S('node-batch', eval=ev("c._L().cards[0].rows(c._S())[0].set('batch')")), S('node-well-again', eval=ev("c._L().cards[0].rows(c._S())[0].set('well')")), {'name': 'clear', 'eval': "%s.kitSelect([],'set')" % I},
-          {'name': 'conditional', 'click': 'tour:preset-conditional'}, S('cond-stale', eval=ev("c._setParam('cond_point','draw');c._setParam('cond_draw',123);c._setParam('cond_grid',200)")), S('cond-draw-200', **run),
-          S('cond-draw-200-all', eval=ev("c.setState({more:{cond:{pick:'all'}}})")), {'name': 'few', 'eval': ev("c.setState({more:{}})"), 'wait': 400}, S('cond-draw-200-enlarged', eval=ev("c.setState({hov:c._hits.cond[4*6+2].id})")), {'name': 'unhover', 'eval': ev("c.setState({hov:null})")},
-          {'name': 'ensemble', 'click': 'tour:preset-ensemble'}, S('local-window', eval="%s.kitSelect(['w1-7'],'set')" % I),
-          {'name': 'verdict', 'click': 'tour:preset-verdict'}, S('gate-no-band', eval=ev("var k=c._skey(),R={},W={};R[k]={gate:Object.assign({},c._results().gate,{tCrit:null,size:null,verdict:null})};W[k]={gate:c._ranWith().gate};c.kitPatch({results:R,ran:W})"))]
+    card = "c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())"   # the node is chosen in its step
+    run = "c.setState({phase:'results'});c._runGo()"
+    st = ALL + [dict(view('results', "preset:'verdict'")), E('marginals-mixture', "c.setState({more:{marginals:{of:'mix'}}})"), ev("c.setState({more:{}})"), S('node-said'), S('node-from-results', click='tour:change-card-node', wait=700), S('level-list', click='tour:pick-card-node-level'), esc(),
+           E('node-region', card + "[0].set('region')"), E('node-region-ran', run, wait=14000), ev("c.kitSelect(['w1-7'],'set')"), E('node-window', card + "[2].buttons[0].do()"), E('node-window-ran', run, wait=14000),
+           E('node-batch', card + "[0].set('batch')"), S('node-batch-board'), ev(card + "[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');c.kitSelect([],'set')"), dict(view('results', "preset:'conditional'")),
+           E('unmixed', run, wait=14000), S('unmixed-info', click='tour:info-cond'), esc(), S('unmixed-status', click='tour:status-ccorr'), esc(), dict(view('settings')), S('unmixed-board'), S('unmixed-problems', click='tour:badge-node'), esc(),
+           ev("c._setParam('cond_point','best')"), S('best-board', **view('settings', "param:'cond_point'")), dict(view('results')), E('best-ran', run, wait=6000), ev(card + "[0].set('well');c._setParam('cond_point','draw');c._setParam('cond_draw',123);c._setParam('cond_grid',200)"),
+           E('cond-draw-200', run, wait=12000), E('cond-draw-200-enlarged', "c.setState({hov:c._hits.cond[4*6+2].id})"), ev("c.setState({hov:null})"), {'click': 'tour:preset-ensemble', 'wait': 800}, E('local-window', "c.kitSelect(['w1-7'],'set')"), {'click': 'tour:preset-verdict', 'wait': 800},
+           E('gate-no-band', "var k=c._skey(),R={},W={};R[k]={gate:Object.assign({},c._results().gate,{tCrit:null,size:null,verdict:null})};W[k]={gate:c._ranWith().gate};c.kitPatch({results:R,ran:W})"),
+           dict(view('settings')), {'click': 'tour:stage-steps-node', 'wait': 400}, E('estimate', "['node','sample','cond','ccorr'].forEach(function(s){c._L().steps.filter(function(q){return q.id===s})[0].line(c._S()).buttons[0].do()})", wait=600)]
     return {'frame': FRAME, 'sizes': ['1440x900', '1100x760'], 'props': {'layer': 'expert'}, 'steps': st}
 
 
+def stages_scenario(layer, pal=None):
+    """The Board with nothing run, each step of the node open, after each stage; the Results of each stage; the node that does not mix."""
+    st = [ev("c.setState({pal:'%s'})" % pal, wait=1000)] if pal else []
+    st += [S('board-rest'), S('board-open-windows', click='tour:row-windows', wait=500), ev("c._bdSet({open:{}})")]
+    for q in ('node', 'sample', 'structure', 'cond', 'ccorr'):
+        st.append(S('board-open-' + q, click='tour:row-' + q, wait=700))
+        if q == 'structure':
+            st.append(esc())
+    st += [ev("c._bdSet({open:{},pop:null});c._setParam('n_post',50)"), S('board-changed-list', click='tour:set-changed'), esc(), ev("c._setParam('n_post',100)"), S('board-steps-node', click='tour:stage-steps-node'), esc(),
+           S('board-win', **stage('win')), S('regions', click='tour:open-results-win', wait=2000), E('regions-selected', "c._P('strip').click('r3',c._kitApi(),{})", wait=500), S('regions-left-out', click='tour:tool-subs-leave-out', wait=500),
+           S('board-left-out', **view('settings', "param:'left_out_here'")), dict(stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), ev("c._setParam('left_out_here',[]);c.kitSelect([],'set');c.kitSetPhase('settings');c._bdSet({open:{}})"), dict(stage('win')),
+           S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2000), dict(view('settings')), S('board-node', **stage('node')), S('structure', click='tour:open-results-node', wait=2000),
+           dict(view('settings')), S('board-done-open-cond', click='tour:row-cond', wait=700), S('board-done-open-node', click='tour:row-node', wait=700),
+           E('board-region', "c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3')", wait=700), S('board-unmixed', **stage('node')), S('unmixed-structure', click='tour:open-results-node', wait=2000)]
+    if layer != 'guided':
+        st += [S('unmixed', click='tour:preset-conditional', wait=1500), S('unmixed-info', click='tour:info-cond'), esc()]
+    return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': layer}, 'steps': st}
+
+
 def tours_scenario():
-    T = json.load(open(os.path.join(HERE, '..', 'posteriors.tours.json')))['tours']
-    st = [{'name': 'run', 'click': 'tour:run-go', 'waitMax': 40000, 'wait': 18000}]
-    for t in T:
-        for i, s in enumerate(t['steps']):
-            st.append({'name': 'tour-%s-%d' % (t['id'], i), 'wait': 400, 'eval':
-                       "(function(){var c=%s,o=%s;var s={tour:{id:'%s',i:%d},zoom:null,page:null};s.rp=o.rp!==undefined?o.rp:false;if(o.layer)s.layer=o.layer;if(o.route)s.route=o.route;"
-                       "if(o.page!==undefined)s.page=o.page;if(o.zoom!==undefined)s.zoom=o.zoom;c.setState(s);if(o.preset)c._applyPreset(o.preset);return 1})()" % (I, json.dumps(s.get('open', {})), t['id'], i)})
-            st.append(S('shot-%s-%d' % (t['id'], i)))
-        st.append({'name': 'end-' + t['id'], 'wait': 300, 'eval': "%s.setState({tour:null,zoom:null,rp:false,page:null,layer:'standard',route:'local'})" % I})
-    return {'frame': FRAME, 'sizes': ['1440x900'], 'props': {'layer': 'standard'}, 'steps': st}
+    st = []
+    for t in json.load(open(os.path.join(HERE, '..', 'posteriors.tours.json')))['tours']:
+        st += [{'eval': "%s.setState({page:'tours'})" % I, 'wait': 300}, S('tour-%s-1' % t['id'], click='tour:tour-start-' + t['id'], wait=900)]
+        for k in range(1, len(t['steps'])):
+            if t['steps'][k - 1].get('expect') and not (t['id'] == 'regions' and k == 1):   # the windows are cut already there: nothing to do
+                st.append({'click': 'tour:tour-do', 'waitMax': 60000, 'wait': {'runWin': 2500, 'runEval': 8000, 'runNode': 13000}.get(t['steps'][k - 1]['action'], 600)})
+            st.append(S('tour-%s-%d' % (t['id'], k + 1), click='tour:tour-next', wait=900))
+        st += [{'click': 'tour:tour-end'}, {'eval': "%s.setState({route:'local'})" % I, 'wait': 300}]
+    return {'frame': FRAME, 'sizes': ['1440x900', '1100x760'], 'props': {'layer': 'guided'}, 'steps': st}
 
 
-for li, L in enumerate(LAYERS):
-    with open(HERE + 'sc_%s.json' % L, 'w') as fh:
-        json.dump(scenario(li), fh, indent=1)
-        fh.write('\n')
-for name, sc in (('node', node_scenario()), ('tours', tours_scenario())):
+OUT = [(L, scenario(li)) for li, L in enumerate(LAYERS)] + [('light', light_scenario()), ('node', node_scenario()), ('tours', tours_scenario())] + [('stages_' + L, stages_scenario(L)) for L in LAYERS] + [('stages_light', stages_scenario('standard', 'forest'))]
+for name, sc in OUT:
     with open(HERE + 'sc_%s.json' % name, 'w') as fh:
         json.dump(sc, fh, indent=1)
         fh.write('\n')
-print('written', ', '.join('sc_%s.json' % L for L in LAYERS + ['node', 'tours']))
+print('written', ', '.join('sc_%s.json' % name for name, _ in OUT))

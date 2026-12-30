@@ -1,0 +1,129 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1440x900",
+  "1280x800",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 1000
+  },
+  {
+   "name": "board-rest",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "board-win",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-win",
+   "wait": 2500
+  },
+  {
+   "name": "regions-selected",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._P('strip').click('r3',c._kitApi(),{});return 1})()",
+   "wait": 700
+  },
+  {
+   "name": "regions-left-out",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-subs-leave-out",
+   "wait": 700
+  },
+  {
+   "name": "board-left-out",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:bar-change",
+   "wait": 700
+  },
+  {
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "regions-again",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-win",
+   "wait": 2000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "board-eval",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-eval",
+   "waitMax": 60000,
+   "wait": 9000
+  },
+  {
+   "name": "evaluation",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-eval",
+   "wait": 2500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "board-node",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-node",
+   "waitMax": 60000,
+   "wait": 14000
+  },
+  {
+   "name": "structure",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-node",
+   "wait": 2000
+  },
+  {
+   "name": "conditional",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-conditional",
+   "wait": 1500
+  },
+  {
+   "name": "predictive",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-predictive",
+   "wait": 1500
+  },
+  {
+   "name": "verdict",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-verdict",
+   "wait": 1500
+  }
+ ]
+}

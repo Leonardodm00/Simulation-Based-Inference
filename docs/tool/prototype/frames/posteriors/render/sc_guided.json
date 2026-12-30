@@ -10,106 +10,603 @@
  },
  "steps": [
   {
-   "name": "rest",
+   "name": "board-rest",
    "screenshot": true,
    "audit": true
   },
   {
-   "name": "hold",
-   "eval": "(function(){var c=window.__dc.inst;window.__pq=[];c._hostExtra={timer:{set:function(f){window.__pq.push(f);return window.__pq.length},clear:function(){}}};c.setState({runSel:{windows:true,draws:true,gate:true,summaries:true,local:true,node:true,sample:true,structure:true,cond:true,ccorr:true}});return 1})()",
+   "name": "board-open-windows",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-windows",
+   "wait": 500
+  },
+  {
+   "name": "board-info-stage",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-stage-win"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-info-left-out",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-par-left_out_here"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-info-step",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-step-gate"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-open-draws",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-draws",
+   "wait": 500
+  },
+  {
+   "name": "board-open-sample",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-sample",
+   "wait": 500
+  },
+  {
+   "name": "board-open-cond",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-cond",
+   "wait": 500
+  },
+  {
+   "name": "board-info-draw",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-par-cond_draw"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-changed",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('n_post',50);return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "board-changed-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:set-changed"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('n_post',100);c._bdSet({open:{}});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "board-steps-node",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:stage-steps-node"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-info-ppc",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-stage-ppc"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:route-hpc",
    "wait": 200
   },
   {
-   "name": "running",
+   "name": "board-job",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-go",
-   "wait": 600
-  },
-  {
-   "name": "thaw",
-   "eval": "(function(){var c=window.__dc.inst,q=window.__pq||[];c._hostExtra=null;window.__pq=[];q.forEach(function(f){setTimeout(f,0)});return 1})()",
+   "click": "tour:write-win",
    "wait": 400
   },
   {
-   "name": "ran",
-   "screenshot": true,
-   "audit": true,
-   "wait": 22000
-  },
-  {
-   "name": "rec-chooser",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:subject-chooser"
-  },
-  {
-   "name": "esc",
    "key": "Escape"
   },
   {
-   "name": "layouts",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:layouts-open"
+   "click": "tour:route-local",
+   "wait": 200
   },
   {
-   "name": "esc",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "results-empty",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "board-win",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "regions",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-win",
+   "wait": 2500
+  },
+  {
+   "name": "regions-info-subs",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-subs"
+  },
+  {
    "key": "Escape"
   },
   {
-   "name": "explain-on",
+   "name": "regions-info-strip",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({explain:true,rp:true,exOpen:'par:n_post'});return 1})()"
+   "click": "tour:info-strip"
   },
   {
-   "name": "explain-off",
-   "eval": "window.__dc.inst.setState({explain:false,rp:false,exOpen:null})"
-  },
-  {
-   "name": "runpanel-local",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:run-open"
-  },
-  {
-   "name": "esc",
    "key": "Escape"
   },
   {
-   "name": "hpc",
-   "click": "tour:route-hpc"
-  },
-  {
-   "name": "bins",
-   "eval": "window.__dc.inst._setParam('bins',26)"
-  },
-  {
-   "name": "runpanel-hpc",
+   "name": "regions-values",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-open"
+   "click": "tour:params-strip"
   },
   {
-   "name": "loaded",
+   "key": "Escape"
+  },
+  {
+   "name": "regions-list",
    "screenshot": true,
    "audit": true,
-   "click": "tour:load-results"
+   "click": "tour:tool-subs-regions"
   },
   {
-   "name": "bins-back",
-   "eval": "window.__dc.inst._setParam('bins',25)",
+   "key": "Escape"
+  },
+  {
+   "name": "regions-selected",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._P('strip').click('r3',c._kitApi(),{});return 1})()",
+   "wait": 700
+  },
+  {
+   "name": "regions-left-out",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-subs-leave-out",
+   "wait": 700
+  },
+  {
+   "name": "regions-bar",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:bar-info"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "board-left-out",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:bar-change",
+   "wait": 700
+  },
+  {
+   "name": "board-left-out-row",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{param:'left_out_here'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "board-win-again",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "regions-again",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-win",
+   "wait": 2000
+  },
+  {
+   "name": "regions-time",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetTime(5.12,20.48);return 1})()",
+   "wait": 700
+  },
+  {
+   "name": "regions-span",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-strip-span",
+   "wait": 700
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('span_a',0);c._setParam('span_b',30);c._setParam('left_out_here',[]);c.kitSetTime(0,30);c.kitSelect([],'set');return 1})()",
    "wait": 300
   },
   {
-   "name": "load-again",
-   "eval": "window.__dc.inst._loadResults()",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "name": "board-running",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra={timer:{set:function(){return 0},clear:function(){}}};c._runStage('eval');setTimeout(function(){var r=c._running(),k=1;r.steps.slice(0,k).forEach(function(id){c._compute(id,'local',c._runSubj)});c.setState({running:Object.assign({},r,{i:k,frac:0.6})});},60);return 1})()",
+   "wait": 700
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._hostExtra=null;c.setState({running:null});return 1})()",
    "wait": 300
   },
   {
-   "name": "local",
-   "click": "tour:route-local"
+   "name": "board-eval",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-eval",
+   "waitMax": 60000,
+   "wait": 9000
+  },
+  {
+   "name": "evaluation",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-eval",
+   "wait": 2500
+  },
+  {
+   "name": "evaluation-info-misspec",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-misspec"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "evaluation-info-local",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-local"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "evaluation-info-windows",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-windows"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "evaluation-more-windows",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-windows"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "evaluation-info-window1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-window1"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "evaluation-more-window1",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-window1"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "board-node",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:run-node",
+   "waitMax": 60000,
+   "wait": 14000
+  },
+  {
+   "name": "structure",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-node",
+   "wait": 2500
+  },
+  {
+   "name": "overview-full",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-verdict",
+   "wait": 1500
+  },
+  {
+   "name": "overview-info-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-marginals"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "overview-values-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-marginals"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "overview-more-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-marginals"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "window-selected",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSelect(['w1-7'],'set');return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "window-detail",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-windows-detail"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "marginals-selected",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSelect(['g_AMPA','tau_m','rate_bg'],'set');return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "marginals-scrolled",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._scrollBy('marginals',400);c.setState({});return 1})()",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSelect([],'set');return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "structure",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-structure",
+   "wait": 1500
+  },
+  {
+   "name": "structure-info-corr",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-corr"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "structure-more-corr",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-corr"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "structure-info-pairs",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-pairs"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "structure-more-pairs",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-pairs"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "structure-info-sloppy",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-sloppy"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "structure-more-sloppy",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:more-sloppy"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pairs-chooser",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tool-pairs-pick"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "pairs-all",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({more:{pairs:{pick:'all'}}});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "pairs-expanded",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-pairs",
+   "wait": 800
+  },
+  {
+   "click": "tour:expand-pairs",
+   "wait": 500
+  },
+  {
+   "name": "pairs-enlarged",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;var o=c._results().structure.order;c.setState({more:{pairs:{pick:'corr',n:6}},hov:'cell:'+o[3]+','+o[1]});return 1})()",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({hov:null});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "structure-expand",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-sloppy",
+   "wait": 800
+  },
+  {
+   "click": "tour:expand-sloppy",
+   "wait": 500
+  },
+  {
+   "name": "predictive",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-predictive",
+   "wait": 1500
+  },
+  {
+   "name": "predictive-info-ppc",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-ppc"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "predictive-values-ppc",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:params-ppc"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "predictive-expand",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-windows",
+   "wait": 800
+  },
+  {
+   "click": "tour:expand-windows",
+   "wait": 500
+  },
+  {
+   "name": "regions-full",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:preset-regions",
+   "wait": 1500
+  },
+  {
+   "name": "regions-expand",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-strip",
+   "wait": 800
+  },
+  {
+   "click": "tour:expand-strip",
+   "wait": 500
   },
   {
    "name": "config",
@@ -130,200 +627,84 @@
    "click": "tour:rail-model"
   },
   {
-   "name": "close",
-   "click": "tour:sheet-close"
-  },
-  {
-   "name": "split-drag",
+   "name": "tours",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c.setState({dragKey:'root:0'});c._moveSplit('root',0,-90);return 1})()"
+   "click": "tour:rail-tours"
   },
   {
-   "name": "split-end",
-   "eval": "window.__dc.inst.setState({dragKey:null})"
+   "click": "tour:sheet-close",
+   "wait": 300
   },
   {
-   "name": "preset-verdict",
+   "name": "menu",
    "screenshot": true,
    "audit": true,
-   "click": "tour:preset-verdict"
+   "click": "tour:settings-open"
   },
   {
-   "name": "verdict-info-misspec",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:info-misspec"
-  },
-  {
-   "name": "x",
    "key": "Escape"
   },
   {
-   "name": "verdict-info-window1",
+   "name": "layouts",
    "screenshot": true,
    "audit": true,
-   "click": "tour:info-window1"
+   "click": "tour:layouts-open"
   },
   {
-   "name": "x",
    "key": "Escape"
   },
   {
-   "name": "verdict-more-window1",
+   "name": "recordings",
    "screenshot": true,
    "audit": true,
-   "click": "tour:more-window1"
+   "click": "tour:subject-chooser"
   },
   {
-   "name": "x",
    "key": "Escape"
   },
   {
-   "name": "verdict-info-marginals",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:info-marginals"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "verdict-params-marginals",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:params-marginals"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "verdict-more-marginals",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:more-marginals"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "verdict-info-windows",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:info-windows"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "verdict-more-windows",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:more-windows"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "window-selected",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.kitSelect(['w1-7'],'set')"
-  },
-  {
-   "name": "window-detail",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:tool-windows-detail"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "marginals-scrolled",
-   "screenshot": true,
-   "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._scrollBy('marginals',400);c.setState({});return 1})()"
-  },
-  {
-   "name": "marginals-selected",
-   "screenshot": true,
-   "audit": true,
-   "eval": "window.__dc.inst.kitSelect(['g_AMPA','tau_m','rate_bg'],'set')"
-  },
-  {
-   "name": "clear",
-   "eval": "window.__dc.inst.kitSelect([],'set')"
-  },
-  {
-   "name": "verdict-expand",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:expand-windows"
-  },
-  {
-   "name": "unexpand",
-   "click": "tour:expand-windows"
-  },
-  {
-   "name": "to-verdict",
-   "click": "tour:preset-verdict"
+   "click": "tour:preset-verdict",
+   "wait": 1000
   },
   {
    "name": "mis",
    "screenshot": true,
    "audit": true,
    "click": "tour:example-mis",
-   "waitMax": 20000
+   "wait": 800
   },
   {
-   "name": "mis-ran",
+   "name": "board-mis",
    "screenshot": true,
    "audit": true,
-   "click": "tour:run-go",
-   "waitMax": 40000,
-   "wait": 18000
+   "click": "tour:bar-change",
+   "wait": 700
   },
   {
-   "name": "flag",
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "click": "tour:run-eval",
+   "waitMax": 60000,
+   "wait": 9000
+  },
+  {
+   "name": "mis-evaluation",
    "screenshot": true,
    "audit": true,
-   "click": "tour:status-misspec"
-  },
-  {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "mis-verdict",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:preset-verdict"
+   "click": "tour:open-results-eval",
+   "wait": 2000
   },
   {
    "name": "mis-flag",
    "screenshot": true,
    "audit": true,
-   "click": "tour:status-marginals"
+   "click": "tour:status-misspec"
   },
   {
-   "name": "x",
-   "key": "Escape"
-  },
-  {
-   "name": "settings",
-   "screenshot": true,
-   "audit": true,
-   "click": "tour:settings-open"
-  },
-  {
-   "name": "x",
    "key": "Escape"
   }
  ]
