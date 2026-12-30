@@ -6,16 +6,15 @@
 //                             N_e / T_rec [Hz]
 //   kit.data.activity         the spikes of all electrodes in bins of 0.25 s; null before Detection
 //   view, compliance          live: the voltage that the layout asks for (kit.data.request.view), the comparison with the bank
-//   excluded_electrodes       the list of THIS recording (block E1; host/kit_host.js, perRecording): the frame's tools and its row write it.
-//                             The project's one list, processing.excluded_electrodes, is united with it by the engine; it is read on
-//                             the Configuration page. The subregions to discard, processing.excluded_subregions_by_recording, have no
-//                             parameter in the frame: `win` gives what the record says of them (dropped, dropAbsent: centres)
+//   excluded_here, dropped_here   the lists of THIS recording (block E1; host/kit_host.js, perRecording): its electrodes left out, and the
+//                             centres of its subregions discarded. `win` gives what the record says of the second (dropped, dropAbsent).
+//                             The project's one list, processing.excluded_electrodes, is united with the first by the engine; no
+//                             layout sets it, and the Configuration page lists it
 // Pure ASCII, LF only.
 var kitAdapt = (function () {
   var X = 'processing.extraction.', BIN_S = 0.25, STATUS = ['ok', 'hand', 'below', 'above'];          // panels.STATUSES
   var STATS = [['n', 'n'], ['rate_hz', 'rate'], ['isi_cv', 'cv'], ['mean_isi_s', 'meanIsi'], ['burst_rate_per_min', 'burstRate'], ['burst_spike_fraction', 'burstFrac'], ['burst_count', 'burstCount']];      // [processing.STATS, the layout's id]
   var UNDER_VIEW = [X + 'preprocessing.bandpass_filter', X + 'preprocessing.bandpass_filter.filter_order', X + 'preprocessing.common_reference.operator', X + 'preprocessing.common_reference.by', X + 'detection.detect_threshold', X + 'detection.exclude_sweep_ms'];
-  var OWN = 'Electrodes you leave out by hand, for example noisy ones; each is treated like an electrode below the rate threshold and joins no subregion. They are chosen on the probe, in Results; the list is this recording\u2019s own, and no other recording changes with it.';
   function num(v) { return v === v && v !== undefined ? v : null; }
   function list(a) { return a ? Array.from(a) : null; }
   function rows(a) {                                 // the rows of a matrix, views of it; the inline form (lists, null for NaN) copied
@@ -58,7 +57,7 @@ var kitAdapt = (function () {
       return { rule: s.rule, per: per }; } };
   return { engine: 'processing', layout: 'processing',
     subject: function (c) { return { subject: c.subj, node: null }; },
-    perRecording: { excluded_electrodes: { key: 'processing.excluded_electrodes_by_recording', plain: OWN } },
+    perRecording: { excluded_here: 'processing.excluded_electrodes_by_recording', dropped_here: 'processing.excluded_subregions_by_recording' },
     extra: [['processing', 'metadata', function (c) { return { subject: c.subject }; }]],
     data: function (project, extra, c) { var D = c.data, m = extra[0];
       ['rec', 'activity', 'metaRows'].forEach(function (k) { if (!D[k]) D[k] = {}; });

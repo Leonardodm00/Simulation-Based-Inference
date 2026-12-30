@@ -96,8 +96,8 @@ RAW = "batch1/rec_A"
 BANK = {"w_size": 0.02, "W": 32}         # a bank's sidecar: the values of the project's own extraction
 _TMP = []
 # the rows whose controls come with blocks 98 (2) and 101 (6): until then the host tells them as `unlisted`
-# excluded_here, dropped_here: block E1 (2026-12-29), the exclusions of one recording; their controls come with wave G
-LATER = {"excluded_here", "dropped_here", "raw_filter_order", "raw_reference_by", "node_exclude_flagged",
+# excluded_electrodes: the project's one list, which has no control since block 107e (each recording has its own)
+LATER = {"excluded_electrodes", "raw_filter_order", "raw_reference_by", "node_exclude_flagged",
          "node_candidates", "node_chains", "node_warmup", "node_draws", "node_whiten"}
 
 # Processing's records in the value forms of its frame's layout (block 98, commit A: the head of proc_layout.js and the
@@ -548,7 +548,7 @@ def test_t96j_browser():
     assert o["params"]["mfr_max_hz"] == 0 and o["n_subsets"]["range"] == [1, 16], o["n_subsets"]
     with open(os.path.join(FRAMES, "processing", "proc_layout.js"), encoding="utf8") as f:
         frame = f.read()
-    later = [q for q in T.params_for_kit("processing") if q["key"] not in frame]
+    later = [q for q in T.params_for_kit("processing") if "'%s'" % q["key"] not in frame]
     assert {q["id"] for q in later} <= LATER and o["listed"] == [], (later, o["listed"])
     assert o["errors"] == [] and o["unlisted"] == [q["id"] for q in later], (o["errors"], o["unlisted"])
     told = [m["text"] for m in obs["console"] if m["type"] == "info" and "no control for" in m["text"]]

@@ -498,6 +498,16 @@ await check('G0-1, G0-7 the view: the address\u2019s at opening, told when it is
   assert.deepEqual([p.h.initial().phase, p.h.initial().view], ['settings', view]); p.h.dispose();
   return 'what `opened` holds is the kit\u2019s; the host stores it';
 });
+await check('G0b what was looked at outlives a reload of the tab, by project', async function () {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'), kept = {}; Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: function (k) { return k in kept ? kept[k] : null; }, setItem: function (k, v) { kept[k] = v; } } });
+  try {
+    const W = world(); W.store = newStore(W.api, '/x/p'); assert.deepEqual(W.store.view, {}); const o = await open(W); assert.ok(!('view' in o.h.initial()));
+    o.h.changed('view', { arr: 'one', slots: {}, phase: 'results', opened: { 'b/r1|s': 12 } }); o.h.dispose();
+    W.store = newStore(W.api, '/x/p'); const p = await open(W); assert.deepEqual(p.h.initial().view, { opened: { 'b/r1|s': 12 } }); p.h.changed('view', { opened: {} }); p.h.dispose();
+    assert.deepEqual([newStore(W.api, '/x/p').view, newStore(W.api, '/x/other').view, newStore(W.api).view], [{ t: { opened: {} } }, {}, {}]);
+  } finally { if (had) Object.defineProperty(globalThis, 'sessionStorage', had); else delete globalThis.sessionStorage; }
+  return 'the arrangement does not; another project has its own';
+});
 await check('G0-2 the states are known before the kit asks', async function () {
   const W = world({ states: { a: 'stale', b: 'not_run' } }); W.records.a = rec('a', {});
   const h = await createKitHost({ api: W.api, layout: 't', adapt: ADAPT, store: newStore(W.api), names: {} });
@@ -525,11 +535,11 @@ function listed(over) {
   A['config.reset'] = function (a) { const m = Object.assign({}, held()); delete m[a.subject]; if (a.key === LIST && Object.keys(m).length) W.stored[LIST] = m; else delete W.stored[a.key]; return values(a); };
   return W;
 }
-const OUT = { perRecording: { out: { key: LIST, plain: 'This recording\u2019s own.' } } };
-const withOut = function () { const L = layoutOf(); L.params.push({ id: 'out', name: 'Left out', kind: 'ids', key: 't.out', explain: { plain: 'One for all.', formal: 'X' } }); return L; };
+const OUT = { perRecording: { out: LIST } };
+const withOut = function () { const L = layoutOf(); L.params.push({ id: 'out', name: 'Left out', kind: 'ids', key: 't.out' }); return L; };
 await check('G0-5 a list kept for each recording', async function () {
   const W = listed({ T: 60 }); W.stored[LIST] = { 'b/r1': [3, 1], 'b/r2': [7] }; const o = await open(W, OUT); o.h.errors.length = 0; const L = o.h.layout(withOut(), o.kit), q = L.params.filter(function (r) { return r.id === 'out'; })[0];
-  assert.deepEqual([q.key, q.explain, q.default, o.h.initial().params.out, o.h.stored[LIST]], [LIST, { plain: 'This recording\u2019s own.', formal: 'X' }, [], [3, 1], [3, 1]]);
+  assert.deepEqual([q.key, q.default, o.h.initial().params.out, o.h.stored[LIST]], [LIST, [], [3, 1], [3, 1]]);
   assert.deepEqual([o.h.errors, o.h.unlisted], [[], ['t.quiet', 'out_project']]);      // the project's own list gives way: listed by its key
   // its own entry alone; the others stay
   let p = o.h.setParam('out', [1]); await o.h._flush(); await p; assert.deepEqual([W.stored[LIST], named(W, 'config.set_value').at(-1)], [{ 'b/r2': [7], 'b/r1': [1] }, { key: LIST, subject: 'b/r1', node: null, value: [1] }]);
