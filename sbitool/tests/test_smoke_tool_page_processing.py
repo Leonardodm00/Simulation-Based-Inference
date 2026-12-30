@@ -40,6 +40,7 @@ its row; the frame's check has the fix), the cluster, a browser other than Chrom
 Pure ASCII, LF only.
 """
 
+import datetime
 import json
 import logging
 import os
@@ -88,8 +89,10 @@ BANK = {"w_size": 0.02, "W": 32, "latent_spec": {"n_e": 3}, "provenance": {"extr
     "gaussian_window_s": 0.04, "mfr_threshold_hz": 0.1, "rate_rule": "recorded, not applied"}}}
 IDS = {"n": "n", "rate_hz": "rate", "isi_cv": "cv", "mean_isi_s": "meanIsi", "burst_rate_per_min": "burstRate",
        "burst_spike_fraction": "burstFrac", "burst_count": "burstCount"}
+OWN, ALL_LIST = "processing.excluded_electrodes_by_recording", "processing.excluded_electrodes"
 LATER = {"raw_filter_order", "raw_reference_by",     # no control yet (the user's question U2)
-         "excluded_here", "dropped_here"}             # block E1: their controls come with wave G
+         "dropped_here",                             # block E1: the frame has no parameter for it (block G0's report)
+         "excluded_electrodes_project"}              # the project's one list: the page's row is the recording's own
 BROWSER_TIMEOUT_S = 1500
 _TMP, _MORE = [], {}
 
@@ -174,11 +177,6 @@ def _node(prj, mode, subject=RAW, b64=S.B64_MAX, **more):
         return json.load(f), good
 
 
-def _said(errors):
-    """The host's errors but the two of the rows without a control."""
-    return [e for e in errors if not any('no parameter "%s"' % q in e for q in LATER)]
-
-
 KIND = {"Float32Array": "<f4", "Float64Array": "<f8", "Int8Array": "|i1", "Int32Array": "<i4"}
 
 
@@ -259,6 +257,9 @@ def test_t98c_contract():
     assert [(s["id"], s["name"], s["needs"]) for s in o["steps"]] == [
         (s.id, s.name, [n for lay, n in s.needs if lay == "processing"]) for s in PR.STEPS], o["steps"]
     rows = {q["key"]: q["id"] for q in T.params_for_kit("processing")}
+    # the frame's row is this recording's list; the project's gives way (block G0, point 5)
+    assert (rows[OWN], rows[ALL_LIST]) == ("excluded_here", "excluded_electrodes")
+    rows.update({OWN: "excluded_electrodes", ALL_LIST: "excluded_electrodes_project"})
     assert {q["key"]: q["id"] for q in o["rows"]} == rows and o["model"] is None
     assert {q["id"] for q in o["rows"] if q["name"] == q["key"]} == LATER
     assert o["subjects"] == [{"id": r["subject"], "name": r["name"], "batch": r["label"]} for r in prj.recordings()]
@@ -345,7 +346,7 @@ def test_t98d_adapter():
         _run(prj, subject)
         for b64 in B64_FORMS:
             o, _g = _node(prj, "values", subject, b64)
-            assert _said(o["errors"]) == [], o["errors"]
+            assert o["errors"] == [], o["errors"]
             undefined = _same_values(prj, subject, o)
         assert all(v["drawn"] and v["none"] is None for k, v in o["state"].items()), o["state"]
         assert (undefined, subject) in ((0, RAW), (0, TRAINS), (1, SPARSE)), (undefined, subject)
@@ -423,6 +424,66 @@ def test_t98f_problems():
     print("[T98f] %s" % "; ".join(ln.split(": ", 1)[1] for ln in lines))
 
 
+# ------------------------------------------------------------------ T98h
+def _utc_ms(record):
+    t = datetime.datetime.strptime(record["timing"]["finished_utc"], "%Y-%m-%dT%H:%M:%SZ")
+    return int(t.replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
+
+
+def test_t98h_own():
+    """Block G0, points 4 to 6, on the real server: what is left out of ONE recording."""
+    _need()
+    prj, other = _project("t98h", bank=None), "batch1/rec_B"
+    T.set_value(prj, X + "n_subsets", 1)            # eight electrodes: room for what is left out
+    T.set_value(prj, OWN, {other: [6]})
+    for subject in (RAW, other):
+        _run(prj, subject)
+    before = {s: R.read(prj, "processing", RAW, s) for s in TP.ORDER}
+    o, lines = _node(prj, "own", RAW, other=other, electrode=int(before["win"]["arrays"]["sub_members"][0][1]))
+    # computed with: the record's own values, place and end
+    ids = {q["key"]: q["id"] for q in T.params_for_kit("processing")}
+    ids[OWN] = "excluded_electrodes"
+    for s, rec in before.items():
+        want = {ids[k]: v for k, v in rec["params"].items() if k != ALL_LIST and ids.get(k)}
+        got = {k: v for k, v in o["ran"][s]["params"].items() if k != "excluded_electrodes_project"}
+        assert (o["ran"][s]["at"], o["ran"][s]["route"]) == (_utc_ms(rec), "local"), (s, o["ran"][s])
+        assert {k: got[k] for k in want if want[k] is not None} == {k: v for k, v in want.items() if v is not None}, (s, got, want)
+    e = int(before["win"]["arrays"]["sub_members"][0][1])
+    assert o["opened"] == [] and o["file1"] == {other: [6], RAW: [e]}, o["file1"]
+    # out of date: what rests on the partition, of this recording alone; the bar says which setting
+    assert o["states1"] == {k: "done" if k in ("filt", "ref", "det") else "stale" for k in TP.ORDER}, o["states1"]
+    assert "1 setting changed" in o["bar"][0] and o["reasons"], (o["bar"], o["reasons"])
+    # run again: the engine's record, its own time
+    rec = R.read(prj, "processing", RAW, "win")
+    assert o["ranSteps"] == ["win"] and o["fail"] == {} and o["states2"]["win"] == "done" and o["at"] == _utc_ms(rec), (o["states2"], o["ranSteps"], o["fail"], o["at"], _utc_ms(rec))
+    assert o["status"][str(e)] == "hand" and [k for k, v in o["status"].items() if v == "hand"] == [str(e)], o["status"]
+    assert o["subs"] == [[int(c), m] for c, m in zip(rec["arrays"]["sub_center"], rec["arrays"]["sub_members"].tolist())]
+    assert e not in o["subs"][0][1] and o["given"] == [rec["summary"]["dropped"], rec["summary"]["drop_absent"]] == [[], []]
+    # a subregion: its electrodes join this recording's list
+    assert o["list2"] == sorted([e] + o["subs"][0][1]) and o["file2"] == {other: [6], RAW: o["list2"]}, o["file2"]
+    # the other recording: its own list, its steps untouched by all this; emptied, it leaves the file
+    q = o["other"]
+    assert (q["list"], q["own"], set(q["states"].values())) == ([6], [6], {"done"}) and q["after"] == [[], False], q
+    assert o["file3"] == {RAW: o["list2"]} and o["back"] == o["list2"] and o["file4"] == {} and T.stored(prj).get(OWN) in (None, {})
+    print("[T98h] %s" % "; ".join(ln.split("processing/", 1)[1] for ln in lines))
+
+
+def test_t98i_kit():
+    """The kit's own checks of the seam and of the two views (block G0, point 8) on the real page, with its adapter's values."""
+    _need()
+    prj = _project("t98i")
+    _run(prj, RAW)
+    rec, _g = _node(prj, "record")
+    d = _tmpdir("kit")
+    with open(os.path.join(d, "recorded.json"), "w") as f:
+        json.dump(rec, f)
+    r = subprocess.run(TW._heavy([shutil.which("node"), os.path.join(TESTS, "host_kit_check.mjs"), PAGE, f.name, KIT_CHECK]),
+                       capture_output=True, text=True)
+    m = re.search(r"host (\d+), pageNeeds (\d+), views (\d+)\nALL PASS (\d+) of \4 checks", r.stdout)
+    assert r.returncode == 0 and m and int(m.group(3)) > 500, r.stdout[-3000:] + r.stderr[-2000:]
+    print("[T98i] %s" % m.group(0).replace("\n", "; "))
+
+
 # ------------------------------------------------------------------ T98g
 def _unbuilt(m):
     """The 404 of another layout's page that this checkout does not have yet."""
@@ -471,7 +532,7 @@ def test_t98g_browser():
     s = obs["steps"]
     # before a run: the first electrodes' voltage, the engine's; the probe says what it waits for
     b = s["bare"]
-    assert _said(b["errors"]) == [] and b["view"]["electrodes"] == list(range(8)) and b["view"]["thr"] is None, b
+    assert b["errors"] == [] and b["view"]["electrodes"] == list(range(8)) and b["view"]["thr"] is None, b
     w = PR.view(prj, RAW, b["view"]["t0"], b["view"]["t1"], b["view"]["n_px"], stage="raw")
     assert b["view"]["min0"] == w["min"][0].tolist() and "places are known after Detection" in b["probe"], b["probe"][-600:]
     # every local step from the Run button; what the page holds is the records'
