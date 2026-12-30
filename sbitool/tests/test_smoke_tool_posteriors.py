@@ -755,6 +755,10 @@ def test_t89i_states():
         assert PO.state(prj, WELL, "cond", other) == {"state": "stale", "reasons": [why]}
         refused(lambda: PO.run(prj, WELL, "sample", other), "Draws of the node", why)
         assert why in [q["line"] for q in PO.problems(prj, WELL, other)]
+        # block 107e, item 35: that refusal names its step, so that a page with stages gives it
+        # to the stage of the node alone and the member's own stages can still be run
+        mine = [q for q in PO.problems(prj, WELL, other) if q["line"] == why]
+        assert mine == [dict(mine[0], severity="refuse", key=None, step="node")]
         PO.run(prj, A1, "draws", other)
         got = PO.state(prj, WELL, "node", other)
         src = PO.read(prj, A1, "draws")["inputs"]["source"][:12]
@@ -951,7 +955,7 @@ def test_t89l_local():
 
     def lacks(params=None):                         # what `problems` says of it before a run
         q = [v for v in PO.problems(prj, A1, params) if v["name"] == PO.NAME_NO_LOCAL]
-        assert all(v["severity"] == "advise" for v in q) and len(q) < 2
+        assert all(v["severity"] == "advise" and v["step"] == "local" for v in q) and len(q) < 2
         assert not [v for v in PO.problems(prj, WELL, params) if v["name"] == PO.NAME_NO_LOCAL]
         return q[0]["line"] if q else None
     held = next(s.name for s in D.STEPS if s.id == "heldout")
