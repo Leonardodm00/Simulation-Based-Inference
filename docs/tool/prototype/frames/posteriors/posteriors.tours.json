@@ -94,7 +94,7 @@
     {
      "target": "stage-foot-node",
      "title": "The node",
-     "text": "A node is a group of windows taken as recordings of one parameter set. It starts as the whole well.",
+     "text": "A node is a group of windows taken as recordings of one parameter set. It starts as the whole well, unless the project names another level.",
      "open": {
       "phase": "settings"
      },
