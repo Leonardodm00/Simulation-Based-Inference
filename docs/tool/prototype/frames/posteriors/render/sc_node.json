@@ -39,6 +39,18 @@
    "wait": 300
   },
   {
+   "name": "node-said",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "node-from-results",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:change-card-node",
+   "wait": 700
+  },
+  {
    "name": "level-list",
    "screenshot": true,
    "audit": true,
@@ -51,7 +63,7 @@
    "name": "node-region",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('region');return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[0].set('region');return 1})()",
    "wait": 300
   },
   {
@@ -69,7 +81,7 @@
    "name": "node-window",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[2].buttons[0].do();return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[2].buttons[0].do();return 1})()",
    "wait": 300
   },
   {
@@ -83,12 +95,8 @@
    "name": "node-batch",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('batch');return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[0].set('batch');return 1})()",
    "wait": 300
-  },
-  {
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{});return 1})()",
-   "wait": 600
   },
   {
    "name": "node-batch-board",
@@ -96,16 +104,12 @@
    "audit": true
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{});return 1})()",
-   "wait": 600
-  },
-  {
-   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');c.kitSelect([],'set');return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');c.kitSelect([],'set');return 1})()",
    "wait": 300
   },
   {
-   "click": "tour:preset-conditional",
-   "wait": 800
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{preset:'conditional'});return 1})()",
+   "wait": 600
   },
   {
    "name": "unmixed",
@@ -173,7 +177,7 @@
    "wait": 6000
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('well');c._setParam('cond_point','draw');c._setParam('cond_draw',123);c._setParam('cond_grid',200);return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[0].set('well');c._setParam('cond_point','draw');c._setParam('cond_draw',123);c._setParam('cond_grid',200);return 1})()",
    "wait": 300
   },
   {

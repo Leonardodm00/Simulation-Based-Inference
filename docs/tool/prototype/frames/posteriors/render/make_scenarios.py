@@ -108,11 +108,11 @@ def light_scenario():
 
 
 def node_scenario():
-    card = "c._L().cards[0].rows(c._S())"
+    card = "c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())"   # the node is chosen in its step
     run = "c.setState({phase:'results'});c._runGo()"
-    st = ALL + [dict(view('results', "preset:'verdict'")), E('marginals-mixture', "c.setState({more:{marginals:{of:'mix'}}})"), ev("c.setState({more:{}})"), S('level-list', click='tour:pick-card-node-level'), esc(),
+    st = ALL + [dict(view('results', "preset:'verdict'")), E('marginals-mixture', "c.setState({more:{marginals:{of:'mix'}}})"), ev("c.setState({more:{}})"), S('node-said'), S('node-from-results', click='tour:change-card-node', wait=700), S('level-list', click='tour:pick-card-node-level'), esc(),
            E('node-region', card + "[0].set('region')"), E('node-region-ran', run, wait=14000), ev("c.kitSelect(['w1-7'],'set')"), E('node-window', card + "[2].buttons[0].do()"), E('node-window-ran', run, wait=14000),
-           E('node-batch', card + "[0].set('batch')"), dict(view('settings')), S('node-batch-board'), dict(view('results')), ev(card + "[0].set('region');" + card + "[1].set('node:region:culture_01:3');c.kitSelect([],'set')"), {'click': 'tour:preset-conditional', 'wait': 800},
+           E('node-batch', card + "[0].set('batch')"), S('node-batch-board'), ev(card + "[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');c.kitSelect([],'set')"), dict(view('results', "preset:'conditional'")),
            E('unmixed', run, wait=14000), S('unmixed-info', click='tour:info-cond'), esc(), S('unmixed-status', click='tour:status-ccorr'), esc(), dict(view('settings')), S('unmixed-board'), S('unmixed-problems', click='tour:badge-node'), esc(),
            ev("c._setParam('cond_point','best')"), S('best-board', **view('settings', "param:'cond_point'")), dict(view('results')), E('best-ran', run, wait=6000), ev(card + "[0].set('well');c._setParam('cond_point','draw');c._setParam('cond_draw',123);c._setParam('cond_grid',200)"),
            E('cond-draw-200', run, wait=12000), E('cond-draw-200-enlarged', "c.setState({hov:c._hits.cond[4*6+2].id})"), ev("c.setState({hov:null})"), {'click': 'tour:preset-ensemble', 'wait': 800}, E('local-window', "c.kitSelect(['w1-7'],'set')"), {'click': 'tour:preset-verdict', 'wait': 800},
