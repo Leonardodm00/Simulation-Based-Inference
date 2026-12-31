@@ -29,6 +29,7 @@ Checks
                             the stages of an Embeddings job
     test_t91e_node          a batch of two, one member not cut nor drawn, two rounds, there and
                             back: every record equal; submitted again: nothing is computed again
+    test_te8_set            (block E8) a job for a set of three regions, one done here: there and back
     test_t91f_element       an array element that never starts: the merge refuses "1 of 3 parts are
                             not there"; the parts loaded; submitted again, it ends
     test_t91f_stopped       SIGTERM to an array element's job: exit 4, state "stopped"; run
@@ -72,6 +73,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
+
+import numpy as np  # noqa: E402
 
 from sbitool import jobs as J  # noqa: E402
 from sbitool import nodes as N  # noqa: E402
@@ -610,6 +613,47 @@ def test_t91e_node():
     print("[T91e] a node of two recordings there and back: 7 records equal bit for bit")
 
 
+def test_te8_set():
+    """Block E8: a job for a set of three regions, one of them done here: the tasks of the other
+    two, there and back; the set is then done, its average that of a local run."""
+    names = TP.REGIONS[:3]
+    of = {"level": "region", "names": names}
+    prj, there = well_project("te8j", ())
+    ref = TS.copy_of(TP.ctx().prj, "te8j_ref")
+    with TP.cheap():
+        for s in NODE_STEPS:
+            PO.run(ref, of, s, CC)
+            PO.run(prj, "node:region:" + names[0], s, CC)
+        spec = N.resolve_set(prj, of)["spec"]
+        job = J.write(prj, "posteriors", [spec], NODE_STEPS, CC, n_parts=2)
+        cost = J.expected(prj, "posteriors", spec, ["node"], CC)
+        assert [(c["stage"], c["seconds"] is not None) for c in cost] == [("node", True)]
+    left = ["node:region:" + n for n in names[1:]]
+    assert [(s["name"], len(s["tasks"])) for s in job["stages"]] == [
+        ("check", 1), ("node", 2), ("sample", 4), ("sample_merge", 2), ("cond", 2), ("ccorr", 4),
+        ("ccorr_merge", 2)]
+    assert [t[0]["subject"] for t in job["stages"][1]["tasks"]] == left
+    assert [e["subject"] for e in job["stages"][1]["expected"]] == left
+    folder, env = send(job, there), fake()
+    inner = P.open(os.path.join(folder, "project"))
+    sid = N.SET_PREFIX + N.resolve_set(prj, of)["id"]
+    assert N.resolve_set(inner, sid)["names"] == names      # its description went along
+    submit(folder, env)
+    assert set(sum(finish(folder, env).values(), [])) == {0}, logs(folder)
+    got = J.load(prj, folder)
+    assert got["refused"] == [], got
+    with TP.cheap():
+        for s in NODE_STEPS:
+            a, b = (PO.read(q, sid, s, CC) for q in (prj, ref))
+            assert (a["state"], a["line"]) == ("done", "3 of 3 nodes computed"), (s, a["reasons"])
+            for k, v in b["average"]["results"].items():
+                assert all(np.array_equal(x, y, equal_nan=True) for x, y in zip(
+                    v["mean"], a["average"]["results"][k]["mean"])), (s, k)
+        # every node done: the job is written for all of them, as for one node asked for again
+        job = J.write(prj, "posteriors", [spec], ["cond"], CC)
+    assert len(job["stages"][1]["tasks"]) == 3
+
+
 # ------------------------------------------------------------------ T91f
 def _sampling(tag, **over):
     """A project whose node is there, and a job of `sample` alone."""
@@ -1010,7 +1054,7 @@ def test_t91j_check():
     assert lines[0].startswith("STEPS REFUSE: The recordings: b/A1: not in "), lines
 
 
-CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_t91")]
+CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith(("test_t91", "test_te8"))]
 
 if __name__ == "__main__":
     sys.exit(TS.run_checks(CHECKS, TS.cleanup))
