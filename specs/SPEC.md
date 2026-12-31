@@ -16413,6 +16413,46 @@ Read in the code by the page's implementer before building (engine ad97f13, fram
 | 7 | Frame: a chosen node whose state is done but whose value is still being read is said 'not computed yet'; the view does not go to 'Show' after a change of nodes unless the stand-in does it. | **Frame:** it waits (`pending`) in the first case; the layout's own row sets the view in the second, so that page and frame behave alike. |
 | 8 | The application's host knows one node and one record per step. | **G4c:** through OPTIONAL members of an adapter, so that the other three pages do not change: the choice as a list with fields beside it (`level`), kept in session storage by project folder; what stands for a record's digest, parameters, route and time when the answer is a set's; a member's record read on demand; `shown` in `ran`; an adapter's Problems from what it read; the state of a step and the progress note through the adapter ('1 of 3 nodes computed' is shown though the engine's state of the set is not run). Gate: the four pages' suites, `kithost`, `host.test.mjs`. |
 
+### Blocks E8b and V3d: as built, the gates, the canvas (2026-12-31)
+
+**Block E8b as built** (wip/block-e8 9024511, merged into sci/tool d34af6b, into wave-v fc2abc9).
+
+| row of the entry above | as built |
+|---|---|
+| 1 | `read(set, "structure").average.results.sd` = `{kind, mean, min, max, sd}`, each (p,), in u; the outer `sd` is the spread over the nodes of the nodes' own sd_{k,j} |
+| 2 | `read(set, "cond").average.points` (K, p) float64, row k = u*_k in the set's order, and `.point` (K strings, 'draw' or 'best'); beside `results`, not in it |
+| 3 | `read(set, "ccorr").average.results.unresolved_share` = `{kind, mean, min, max, sd}`, single numbers |
+| 5 | `posteriors.problems({level, names: []}, params)` answers with one Problem: name 'No node is chosen', line 'level <level>', severity refuse, `step: "node"`; every other call given an empty set (`nodes.resolve_set`, `states`, `read`, `run`, `expected_cost`, `parts`, `job_plan`, `average_pairs`) is refused with the same Problem and step |
+| 6 | over the server `read(set, "cond").average.results.two` = `{kind, grid, withheld, n_unresolved, shape}`, `shape` = [n_pairs, G, G], no tables; `posteriors.average_pairs(subject, pairs, params=None)` -> `{pairs, mean, withheld, digests}`: `pairs` [[a, b], ...] with 0 <= a < b < p; `mean` float32 (n, G, G) in the order asked, axis a first, NaN where `withheld`; `digests` the K digests of the nodes' `cond` records (the page reads again when they differ from `read`'s). Refusals: 'The pairs', 'No average', 'Not every node is computed'. Over the server `read(set, "structure").average.results.pairs` = `{kind, lim, mean}`, `mean` float32 (n_pairs, 20, 20). The Python `read` keeps every table. |
+
+Sizes measured by the implementer at p = 23 (253 pairs), 9 nodes: `two` whole 15.2 MB at G = 50 and 243 MB at G = 200 (left out over the server); `one` 0.34 MB and 1.3 MB (sent whole; grows with the number of nodes); `structure.pairs` 2.4 MB whole, 0.40 MB as sent. *Known cost, not mended (E6):* the server's `read` still computes every table of `two` before leaving them out (0.3 s at G = 50, 3.4 s and 243 MB for that moment at G = 200); `average_pairs` computes only the pairs asked for.
+
+*Gate (orchestrator, scratch merge).* nodes 6/6, conditionals 7/7, poststruct 17/17, posteriors 23/25 (2 behind `SBITOOL_REAL_NODES`), exporting 18/18, jobs 16/16, server_project 16/16, results 11/11, problems 10/10, `smoke_average_nodes.py` SMOKE OK, ASCII and LF.
+
+**Block V3d as built** (wip/v3-posteriors 6c95a87, merged into wave-v 7d7e581; frame on kit 46da9c0).
+
+| what | as built |
+|---|---|
+| Settings, step Node | the level; the checklist of the level's nodes (kit block 107f) with each node's windows fed, 'All', 'None', 'k of n'; windows grouped by subregion; the stage's head says 'of 3 regions'; with none ticked the step warns, 'Run node' is not offered and the Problem 'No node is chosen' blocks that stage alone |
+| the list of steps to run | per step 'k of K regions computed'; under 'Draws of the node' the sampler's line, e.g. 'Largest R-hat 1.095 (S4), smallest effective sample size 65 (S4).' (the average's `worst`); a single node shows its own |
+| Results, the card Node | level, the nodes, the windows, and 'Show': each chosen node or 'Average of K' (the default for K >= 2); it writes no setting and puts nothing out of date; one node shown equals that node chosen alone |
+| averaged pictures | marginals with the envelope (least and greatest of the nodes) and the means of the intervals and medians; pairs (mean density, common limits) and the mean correlation; conditional distributions: the mean curve on the union of the knots with the envelope and the K conditioning points, the mean table per pair (no envelope in two dimensions); mean conditional correlations with empty cells outlined; every head says 'average of K <level>s' |
+| never averaged | stiff and sloppy directions: 'Shown per node' and one button per node; no averaged best vector is drawn or named |
+| marks | 'k of K nodes computed' (the average withdrawn until every node is computed); 'the draws of 1 of 3 nodes do not mix: S4'; 'not resolved in m of K nodes'; 'not resolved on the common grid'; a pair's table not yet there waits |
+| left out for the average | the sentence on the spread kept by the conditionals (no ratio is formed from the mean curve, row 1 of the entry above) |
+| what the average is | the definition and formula behind the info of the five averaged pictures and of the card |
+| Problems | the engine's names: 'Some pairs have no average', 'Not resolved in every node', 'No node is chosen' (`step: 'node'`), each made by the stand-in host; the layout gives the fixes |
+| host fields the layout reads | `choice` (list of specs, [] when none), `level`, `answers`, `choose(list or spec or 'node:<level>:')`, `actions`, `start(id)`, `refused` |
+| the frame's averages | computed in `post_core.js` and compared by the check with numpy's (`nodes_ref()` in `post_data.py`) in both examples |
+
+*The implementer's deliberate faults:* 12 of 12 caught (sum for mean, sd with K, a mean over some nodes, no end knot, extrapolation, no renormalisation, no five-cell rule, the average of only the done nodes, unmixed unnamed, none chosen unsaid, silent heads, the average unexplained), run before the checklist and the last corrections and not repeated after.
+
+*Gate (orchestrator, clean folder `/home/claude/work/gateV3d`; the illustrative data regenerated and byte-identical to the implementer's; every frame regenerated on kit 46da9c0).* Posteriors ALL PASS 19202 of 19202, kit demo 2288, Processing 4563, Diagnostics 13191, Embeddings 15214, front page 1233130. The scenario `several` rendered at 1440 x 900 and 1100 x 760 (48 screens): no high or medium audit finding. Looked at: the checklist with 3 of 4 regions; the list of steps with the sampler's line; the averaged pairs with the mean correlation matrix and 'Shown per node'; the averaged marginals with 'Show' open at 1100 x 760; none ticked (the warning, 'Run node' not offered); earlier builds' averaged conditionals and overview. One screen each of Processing, Diagnostics and Embeddings on the new kit.
+
+*The canvas.* Updated to version 1798724682-48a9: Posteriors, Processing, Diagnostics, Embeddings from `/home/claude/work/gateV3d` (kit 46da9c0). `Main.dc.html` not replaced (its build differs from the canvas's only by the tours' copy; its check passes; its screen was not judged at this gate). Untouched as before: `Builder`, `SettingsBoard`, `Preprocess`, `Logo`.
+
+*Carried.* Kit (next block): a narrow panel head cuts the count ('average of 3 ...'); a tour's `open` cannot open a step without scrolling to a parameter (the tour uses the layout's action `openNode`). Frame (E6): the row 'Windows: not counted yet' in the open step Node wraps onto two lines; the frame offers 4 regions, not 9; the run button's time does not grow with the number of nodes; tours not rendered at 1100 x 760 after the last correction; the Expert and Author layers not rendered for this block.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
