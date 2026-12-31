@@ -1730,7 +1730,7 @@ def _check_average(prj, names, p):
         assert np.array_equal(np.isnan(res["sd"]), np.isnan(sd)) and np.nanmax(
             np.abs(res["sd"] - sd)) < 1e-14
     st = [r["arrays"] for r in recs["structure"]]
-    for k in ("q05", "q50", "q95", "contraction", "r"):
+    for k in ("q05", "q50", "q95", "sd", "contraction", "r"):
         number(A["structure"][k], [a[k] for a in st])
     R_bar = A["structure"]["r"]["mean"]
     assert np.abs(np.diag(R_bar) - 1).max() < 1e-12 and np.linalg.eigvalsh(R_bar).min() > -1e-12
@@ -1791,6 +1791,11 @@ def _check_average(prj, names, p):
             v.append(t / (t.sum() * ha * hb))
         assert np.abs(two["mean"][i] - np.mean(v, axis=0)).max() < 1e-9 * np.max(v)
         assert abs(two["mean"][i].sum() * ha * hb - 1) < 1e-9
+    V = got["cond"]["average"]
+    assert bits(V["points"], np.stack([q["u_star"] for q in c]).astype(np.float64)) and \
+        V["points"].shape == (K, 10) and V["point"] == [r["summary"]["point"] for r in recs["cond"]]
+    number(A["ccorr"]["unresolved_share"],
+           [r["summary"]["unresolved_share"] for r in recs["ccorr"]])
     number(A["node"]["best_u"], [r["arrays"]["best_u"] for r in recs["node"]])
     return got, recs, n_ok
 
@@ -1874,6 +1879,35 @@ def test_te8_average():
                         got["structure"]["average"]["results"]["r"]["mean"])
             json.dumps(SV.encode(t), allow_nan=False)
         assert eng.states(of, p)["ccorr"]["line"] == "3 of 3 nodes computed"
+        # block E8b: the tables over pairs of parameters are not sent whole
+        t, whole = eng.read(of, "cond", p), got["cond"]["average"]["results"]["two"]
+        two = t["average"]["results"]["two"]
+        assert not {"mean", "min", "max"} & set(two) and two["shape"] == list(whole["mean"].shape)
+        assert all(np.array_equal(two[k], whole[k]) for k in ("grid", "withheld", "n_unresolved"))
+        ask = [[4, 7], [0, 1]]
+        q, at = eng.average_pairs(of, ask, p), [CO.pairs(10).tolist().index(ab) for ab in ask]
+        assert q["pairs"] == ask and bits(q["mean"], whole["mean"][at].astype(np.float32))
+        assert np.array_equal(q["withheld"], whole["withheld"][at])
+        assert q["digests"] == [n["record"]["digest"] for n in t["nodes"]]
+        json.dumps(SV.encode(q), allow_nan=False)
+        s, full = (v["average"]["results"]["pairs"] for v in (eng.read(of, "structure", p),
+                                                              got["structure"]))
+        assert set(s) == {"kind", "lim", "mean"} and bits(s["mean"], full["mean"].astype("f4"))
+        for wrong in ([], [[1, 0]], [[0, 10]], "0,1", [0, 1]):
+            refused(lambda: eng.average_pairs(of, wrong, p), "The pairs")
+        refused(lambda: eng.average_pairs(_set(names[:1]), ask, p), "No average")
+        refused(lambda: eng.average_pairs(of, ask, dict(p, **{PO.K_GRID: 17})), NS.NAME_INCOMPLETE,
+                "0 of 3 nodes computed")
+        # an empty set: the step `node` alone, whoever is asked
+        none = _set([])
+        for call in (lambda: SP.engines(prj)["nodes"].resolve_set("region", []),
+                     lambda: eng.states(none, p), lambda: eng.read(none, "node", p),
+                     lambda: eng.run(none, "node", p), lambda: eng.expected_cost(none, "node", p),
+                     lambda: eng.parts(none, "sample", p), lambda: eng.job_plan(none, "node", p),
+                     lambda: eng.average_pairs(none, ask, p)):
+            assert refused(call, "No node is chosen").as_problem()["step"] == "node"
+        assert [(v["name"], v["step"]) for v in eng.problems(none, p)] == [
+            ("No node is chosen", "node")]
     print("[TE8] 3 regions: R_bar and the pooled draws' correlation differ by up to %.2f; %d of 45 "
           "pairs on the common grid; not mixed: %d" % (far, n_ok, len(bad)))
 
