@@ -4,7 +4,7 @@
 |---|---|
 | 2026-12-31 | v0. The frame only: what the user decided (D-352, D-353, D-354), the notation, the rules agreed so far, the plan's five steps, the toy's numbers. No block is specified yet and nothing here is code. |
 
-Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5, topics T1 to T4). Branch: `sci/posttrain`, from
+Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
 apart from the blocks of `specs/SPEC.md`. Decisions: `docs/project/SBI_decisions_and_ideas_log.md` on `main`.
 
