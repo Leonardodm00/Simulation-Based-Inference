@@ -1,12 +1,13 @@
 /* posteriors_check.mjs -- the Posteriors page in headless Chrome over the real server and a real project (specs/SPEC.md block
  * 101, T101g; block G4: Settings and Results). Started by test_smoke_tool_page_posteriors.py, which made the project and asserts on what this driver saw.
  * Run: node posteriors_check.mjs CONFIG.json
- * CONFIG {base, token, outdir, out, chrome, userDataDir, puppeteerDir, subject, other, well, tours: [[id, [targets]]], audit, expected}
+ * CONFIG {base, token, outdir, out, chrome, userDataDir, puppeteerDir, subject, other, well, tours: [[id, [targets]]], audit, expected,
+ *         set: a project of three subregions with its windows, draws and check done (block G4c): `several` below in place of the rest}
  *   expected   the refusals that this driver provokes, as page_drive.mjs `unexpected` takes them, path a pattern as text
  *
  * Pure ASCII, LF only. */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch, observations, sleep, tour as T, unexpected } from './page_drive.mjs';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8')), SUBJ = cfg.subject, obs = observations();
@@ -17,7 +18,7 @@ let d = null;
 // in the page: the numbers it holds, and the node's card
 const look = function () {
   const h = __app.shell.host(), S = h.kit.state(), R = S.results, list = function (a) { return a ? Array.from(a) : null; }, card = h.L.cards[0].rows(S), row = function (n) { return card.filter(function (q) { return q.name === n; })[0]; };
-  return { subject: S.subject, choice: h.data.host.choice, refused: h.data.host.refused, digests: Object.keys(R).reduce(function (o, k) { o[k] = R[k].digest; return o; }, {}), params: S.params, T: S.time.T, marks: h.L.time.marks(S).length, note: h.L.stepGroups[2].note(), used: row('Its windows').text, level: row('Level').value, nodes: row('Node').options.length,
+  return { subject: S.subject, choice: h.data.host.choice, refused: h.data.host.refused, digests: Object.keys(R).reduce(function (o, k) { o[k] = R[k].digest; return o; }, {}), params: S.params, T: S.time.T, marks: h.L.time.marks(S).length, note: h.L.stepGroups[2].note(), used: row('Windows').text, level: row('Level').value, nodes: row('Nodes').options.length, ticked: row('Nodes').value,
     x0: R.windows ? list(R.windows.x[0]) : null, gate: R.gate ? R.gate.win.map(function (q) { return [q.w, q.T, q.p, q.flag]; }) : null, median: R.structure ? list(R.structure.S.q50) : null, r01: R.structure ? R.structure.r[0][1] : null, h01: R.structure ? R.structure.h2(1, 0).map(list) : null, best: R.node ? list(R.node.bestU) : null, two: R.cond ? list(R.cond.two(0, 1)[3]) : null, point: R.cond ? [R.cond.point, R.cond.draw] : null, usable: [R.cond ? R.cond.usable : null, R.ccorr ? R.ccorr.usable : null], regions: R.windows ? R.windows.subregions.map(function (q) { return [q.index, q.center, q.state, q.n]; }) : null, fed: R.windows ? [R.windows.win.length, R.windows.nSpan] : null, probe: h.data.probe, rc: R.ccorr ? R.ccorr.R[0][1] : null,
     problems: h.L.problems(S).map(function (q) { return [q.severity, q.name, q.line]; }), localWhy: h.data.localWhy };
 };
@@ -27,9 +28,10 @@ async function run() {
   const has = function (what) { return until(function (s) { const R = __app.shell.host().kit.state().results; return s.every(function (q) { return !!R[q]; }); }, 'the results on the page', 30000, what); };
   const status = async function (p) { await click(T('status-' + p)); await sleep(200); const t = await ev(function () { const e = document.querySelector('.kt-pop'); return e ? e.textContent : null; }); await page.keyboard.press('Escape'); return t; };
   const info = async function (p) { await click(T('info-' + p)); await sleep(200); const t = await text(T('info-result')); await page.keyboard.press('Escape'); return t; };
-  // the node is chosen inside its step, in Settings
+  // the level is picked, the nodes are ticked, inside the step in Settings
   const pick = async function (row, label) { await d.openStep('node'); await click(T('pick-card-node-' + row)); await sleep(150); await ev(function (a) { const e = Array.from(document.querySelectorAll('[id^="pick-card-node-' + a[0] + '-"].kt-po')).filter(function (q) { return q.textContent.trim() === a[1]; })[0]; if (!e) throw new Error('no option ' + a[1]); e.click(); }, [row, label]); };
-  const chosen = function (spec) { return until(function (s) { const h = __app.shell.host(); return h.data.host.choice === s && !h._turning; }, 'the node ' + spec, 15000, spec); };
+  const tick = async function (i) { await d.openStep('node'); await click(T('many-card-node-nodes-' + i)); };
+  const chosen = function (spec) { return until(function (s) { const h = __app.shell.host(); return JSON.stringify(h.data.host.choice) === JSON.stringify(s) && !h._turning; }, 'the node ' + spec, 15000, spec); };
   const patch = async function (o) { await d.toView('settings'); await ev(async function (q) { const k = __app.shell.host().kit; Object.keys(q).forEach(function (n) { k.setParam(n, q[n]); }); }, o); };
   const at = function () { return ev(function () { return { hash: location.hash, view: __app.shell.host().kit.state().phase }; }); };
   const file = function () { return ev(function () { return __app.shell.api.call('config', 'stored', {}); }); };
@@ -78,7 +80,7 @@ async function run() {
   S.cost = { line: await text(T('step-line-cond')), value: await ev(function () { return __app.shell.host().data.host.actions.cost_cond; }), done: await text(T('step-line-ccorr')), other: await text(T('step-line-node')), digests: (await ev(look)).digests }; await shot('estimate'); await click(T('set-pop-close'));
   // ---- another node: the level Region, by hand; its steps have not run, the recording's stay
   await pick('level', 'Region'); await chosen('node:region:' + SUBJ + ':0'); await sleep(300); S.region = await ev(look); S.region.states = await d.states(SUBJ); await shot('region');
-  await pick('which', 'S2'); await chosen('node:region:' + SUBJ + ':1'); await sleep(200); S.regionRan = { ran: await d.runStage('node') }; await quiet(); await has(NODE); await d.toView('results'); await sleep(300); Object.assign(S.regionRan, await ev(look)); S.regionRan.marginals = await info('marginals'); S.regionRan.card = await text(T('card-node')); await shot('region_ran');
+  await tick(1); await chosen(['node:region:' + SUBJ + ':0', 'node:region:' + SUBJ + ':1']); await tick(0); await chosen('node:region:' + SUBJ + ':1'); await sleep(200); S.regionRan = { ran: await d.runStage('node') }; await quiet(); await has(NODE); await d.toView('results'); await sleep(300); Object.assign(S.regionRan, await ev(look)); S.regionRan.marginals = await info('marginals'); S.regionRan.card = await text(T('card-node')); await shot('region_ran');
   // ---- the selected window as the node, by its button only, in the step
   await ev(function () { __app.shell.host().kit.select(['w0-1'], 'set'); }); await sleep(300); S.selected = (await ev(look)).choice; await d.openStep('node'); await click(T('cardbtn-node-window')); await chosen('node:window:' + SUBJ + ':0:1'); await sleep(200); S.window = await ev(look);
   // ---- back to the well: done without a run
@@ -148,8 +150,37 @@ async function run() {
   }, SUBJ);
 }
 
+// several nodes of a level (block G4c): three regions ticked, run, averaged, shown one by one; one of them out of date; a reload
+async function several() {
+  const S = obs.steps, { page, ev, until, shot, text, click, ready, quiet } = d, R3 = [0, 1, 2].map(function (j) { return 'node:region:' + SUBJ + ':' + j; });
+  const api = function (e, m, a) { return ev(function (q) { return __app.shell.api.call(q[0], q[1], q[2]); }, [e, m, a]); };
+  const chosen = function (v) { return until(function (s) { const h = __app.shell.host(); return JSON.stringify(h.data.host.choice) === JSON.stringify(s) && !h._turning; }, 'the nodes ' + v, 15000, v); };
+  const drawn = async function () { await until(function () { const c = __app.shell.page().instance; return ['marginals', 'pairs', 'corr', 'cond', 'ccorr', 'sloppy'].every(function (p) { const q = c._pend(p); return !q || !q.wait; }); }, 'what is read for the pictures', 20000); await sleep(400); };
+  const looks = function () { return ev(function () { const h = __app.shell.host(), c = __app.shell.page().instance, X = h.kit.state(), G = X.results.structure, o = { choice: h.data.host.choice, view: X.views.marginals.show, state: h.state('structure'), refused: G && G.refused, average: G && G.average ? { hist: G.average.hist.map(function (q) { return Array.from(q); }), nodes: G.average.nodes, unmixed: G.average.unmixed } : null, shown: c._ranWith().structure ? c._ranWith().structure.shown : null, stale: c._stale('structure') };
+    ['marginals', 'corr', 'cond', 'ccorr', 'sloppy', 'pairs'].forEach(function (p) { const q = c._P(p); o[p] = { count: q.count ? q.count(c._S(p)) : null, none: (c._none(p) || {}).reason || null, legend: c._none(p) ? [] : c._legendOf(p).map(function (g) { return g.name; }) }; }); return o; }); };
+  const audit = async function () { if (!cfg.audit) return null; await page.evaluate(readFileSync(cfg.audit, 'utf8')); return ev(async function () { const a = await window.__dcAudit({}); return (a.findings || a).map(function (q) { return { kind: q.kind, severity: q.severity, a: q.a && q.a.path, text: q.a && q.a.text, b: q.b && q.b.text }; }); }); };
+  // the stage's run, with every word it says of its progress
+  const run = async function () { const said = []; let began = false; await d.press('node'); const start = Date.now(), end = start + 90000; for (;;) { const q = await ev(function () { const e = document.querySelector('[data-tour="run-note"]'), h = __app.shell.host(); return [e ? e.textContent.trim() : null, Object.keys(h.runs).length > 0 || !!__app.shell.page().instance._running()]; }); if (q[0] && said.indexOf(q[0]) < 0) said.push(q[0]); began = began || q[1]; if (!q[1] && (began || Date.now() > start + 5000)) break; if (Date.now() > end) throw new Error('the run of the set did not end: ' + said.join(' | ')); await sleep(15); } await quiet(); return said; };
+  S.looks = []; const look1 = async function (name) { await shot(name); S.looks.push({ name: name, findings: await audit() }); };
+  await page.goto(cfg.base + '/?token=' + encodeURIComponent(cfg.token) + '#/posteriors/settings', { waitUntil: 'load' }); await ready(); await ev(function () { return __app.shell.api.call('project', 'set_settings', { changes: { layer: 'expert' } }); }); await page.reload({ waitUntil: 'load' }); await ready(); await sleep(500);
+  // ---- the level Region, all of its nodes; none; all again
+  await d.openStep('node'); await click(T('pick-card-node-level')); await sleep(150); await ev(function () { Array.from(document.querySelectorAll('[id^="pick-card-node-level-"].kt-po')).filter(function (q) { return q.textContent.trim() === 'Region'; })[0].click(); }); await chosen(R3[0]);
+  await d.openStep('node'); await click(T('many-card-node-nodes-none')); await chosen([]); await sleep(400); S.none = { stage: await d.stage('node'), off: await ev(function (s) { return document.querySelector(s).getAttribute('aria-disabled') === 'true'; }, T('stage-foot-node') + ' .kt-bdgo'), win: await d.stage('win'), problems: await ev(function () { const h = __app.shell.host(); return h.L.problems(h.kit.state()).filter(function (q) { return q.severity === 'refuse'; }).map(function (q) { return [q.name, q.step]; }); }) }; await look1('set_none');
+  await click(T('many-card-node-nodes-all')); await chosen(R3); await sleep(300); await look1('set_chosen');
+  // ---- the run; the average; one node; the settings of the view of each node's curve
+  S.said = await run(); await d.openResults('node'); await drawn(); S.average = await looks(); await look1('set_structure'); await click(T('preset-verdict')); await drawn(); await look1('set_overview'); await click(T('preset-conditional')); await drawn(); await look1('set_conditional'); S.card = await text(T('card-node'));
+  await ev(function (q) { __app.shell.host().kit.setView('marginals', 'show', q); }, R3[1]); await drawn(); S.one = await looks(); await click(T('preset-verdict')); await drawn(); await look1('set_one');
+  await ev(function () { const k = __app.shell.host().kit; k.setView('marginals', 'show', 'average'); k.setView('marginals', 'each', 'on'); }); await sleep(200); await until(function () { const m = __app.shell.host().kit.state().results.structure.members; return m.every(function (q) { return !!q.value; }); }, 'each node\u2019s curve', 20000); await sleep(300); await look1('set_each');
+  // ---- a reload: the set, the average, what the results were made with
+  await page.reload({ waitUntil: 'load' }); await ready(); await until(function () { const R = __app.shell.host().kit.state().results; return ['node', 'sample', 'structure', 'cond', 'ccorr'].every(function (s) { return !!R[s]; }); }, 'the results of the set', 30000); await drawn(); S.reloaded = await looks(); S.reloaded.states = await d.states(SUBJ);
+  // ---- one of the three put out of date by the suite: no average; the stage again; the average is back
+  writeFileSync(cfg.set + '/member', ''); for (const end = Date.now() + 30000; !existsSync(cfg.set + '/member-done');) { if (Date.now() > end) throw new Error('no member was changed'); await sleep(50); }
+  await page.reload({ waitUntil: 'load' }); await ready(); await until(function () { const h = __app.shell.host(), a = h.state('structure'); return a && a.state === 'stale' && !!h.kit.state().results.structure; }, 'one node out of date', 20000); await d.toView('results'); await sleep(500); S.member = await looks(); await look1('set_member'); S.member.stage = await d.stage('node');
+  S.again = await run(); await d.toView('results'); await drawn(); S.mended = await looks();
+}
+
 let code = 0;
-try { d = await launch(cfg, obs); await run(); } catch (err) { obs.error = String(err && err.stack || err); code = 1; if (d) { try { await d.shot('failed'); } catch (e) { /* the page is gone */ } } }
+try { d = await launch(cfg, obs); await (cfg.set ? several() : run()); } catch (err) { obs.error = String(err && err.stack || err); code = 1; if (d) { try { await d.shot('failed'); } catch (e) { /* the page is gone */ } } }
 finally {
   try { obs.appErrors = await d.ev(function () { return __app.errors.slice(); }); } catch (e) { obs.appErrors = null; }
   obs.unexpected = unexpected(obs.console, cfg.expected.map(function (e) { return Object.assign({}, e, { path: new RegExp(e.path) }); }));

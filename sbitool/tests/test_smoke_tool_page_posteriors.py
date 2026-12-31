@@ -17,6 +17,12 @@ two views, Settings and Results).
                           on both routes
     test_t101l_first      a project in which nothing has run, Processing's Detection neither: the first stage runs from its button
                           and is then done, and Evaluation can run
+    test_t101o_set        three regions chosen: every averaged value the engine's, the marginals' means numpy's from the three
+                          records; one node; a pair withheld on the common grid; a reload with the set; none chosen
+    test_t101p_member     one of three regions put out of date: no average, the stage run again computes that one alone
+    test_t101q_set_job    the job of a set of regions, written, run by its own command, loaded
+    test_t101r_set_browser  headless Chrome: three regions ticked, run ('S2, 2 of 3' while it runs), averaged, one shown, a
+                          reload, one of them out of date and run again
     test_t101m_reload     what was looked at stays so across a reload
     test_t101n_later      a stretch after the present span's end taken as the span
     test_t101g_browser    headless Chrome, the real server, a real project (the suites' small case): Settings and Results, stage
@@ -193,7 +199,7 @@ def test_t101a_build():
         frame, page = json.load(f), json.load(g)
     n = [sum(len(t["steps"]) for t in q["tours"]) for q in (frame, page)]
     kept = json.dumps(page)
-    assert n == [34, 29] and "view-example" not in kept and "culture" not in kept and "example" not in kept, (n, kept)
+    assert n == [35, 30] and "view-example" not in kept and "culture" not in kept and "example" not in kept, (n, kept)
     with open(os.path.join(FRAME, "post_layout.js"), encoding="ascii") as f:
         layout = BP.strip(f.read(), "post_layout.js")
     for s in (s for t in page["tours"] for s in t["steps"]):
@@ -639,7 +645,9 @@ def test_t101i_regions():
 def test_t101j_kit():
     """The kit's own checks of the seam and of the two views on the real page, with its adapter's values."""
     _need()
-    rec, _g = _node(_done("t101j"), "record")
+    prj = _regions("t101j")
+    with TP.three(), TP.cheap(), TP._means_differ():
+        rec, _g = _node(prj, "record", specs=REGIONS3)
     d = _tmpdir("kit")
     with open(os.path.join(d, "recorded.json"), "w") as f:
         json.dump(rec, f)
@@ -651,14 +659,9 @@ def test_t101j_kit():
 
 
 # ------------------------------------------------------------------ T101k
-def test_t101k_cluster():
-    """One stage for the cluster through the page's host and the real server: written, every task of it run by the job's own
-    command, loaded; and the predictive check, held: refused on both routes, said by its stage, with no error."""
-    _need()
-    if not os.environ.get("SBIX_CLONE"):
-        raise unittest.SkipTest("SBIX_CLONE is not set")
-    prj, hold, steps = _bare("t101k"), _tmpdir("cluster"), ["gate", "draws", "summaries"]
-    _runs(prj, ("windows",))
+def _cluster(prj, hold):
+    """The project's cluster (this computer's folders) and what stands in for it: once the page has written the folder of a job
+    into hold/job, every task of it is run by the job's own command, then hold/job-done says so. (thread, what was run)."""
     c, said = TP.ctx(), []
     J.save_cluster(prj, {
         "schema": J.CLUSTER_SCHEMA, "name": "here", "sbi_dir": _REPO, "sbix_dir": os.environ["SBIX_CLONE"], "env": "sbi_env",
@@ -685,6 +688,18 @@ def test_t101k_cluster():
             pass
     t = threading.Thread(target=run)
     t.start()
+    return t, said
+
+
+def test_t101k_cluster():
+    """One stage for the cluster through the page's host and the real server: written, every task of it run by the job's own
+    command, loaded; and the predictive check, held: refused on both routes, said by its stage, with no error."""
+    _need()
+    if not os.environ.get("SBIX_CLONE"):
+        raise unittest.SkipTest("SBIX_CLONE is not set")
+    prj, hold, steps = _bare("t101k"), _tmpdir("cluster"), ["gate", "draws", "summaries"]
+    _runs(prj, ("windows",))
+    t, said = _cluster(prj, hold)
     try:
         o, lines = _node(prj, "cluster", steps=steps, hold=hold)
     finally:
@@ -716,6 +731,178 @@ def test_t101l_first():
     o, lines = _node(_bare("t101l"), "first")
     assert o["stale"] is False and o["stage"].startswith("Computed") and not o["next"], o
     print("[T101l] %s" % lines[0])
+
+
+# ------------------------------------------------------------------ T101o, T101p, T101q: several nodes of a level (block G4c)
+REGIONS3 = ["node:region:%s:%d" % (SUBJ, j) for j in range(3)]
+
+
+def _spec_set(specs=REGIONS3):
+    return {"level": "region", "names": [q[len("node:region:"):] for q in specs]}
+
+
+def _regions(tag, steps=NODE_STEPS):
+    """A project whose recording has three subregions (`TP.three`, to be entered by the caller beside `TP._means_differ`), the
+    steps of the set of its three regions done on the stand-in density, the conditionals at a draw."""
+    if "three" not in _DONE:
+        prj = _bare("t101o")
+        _set(prj, {PO.K_POINT: "draw", PO.K_KEEP: 100})
+        with TP.three():
+            _runs(prj, ("windows",))
+        _evaluation(prj)
+        _runs(prj, ("draws", "gate", "summaries", "local"))
+        _DONE["three"] = prj
+    prj = TP.clone_of(_DONE["three"], tag)
+    with TP.three(), TP.cheap(), TP._means_differ():
+        for s in steps:
+            PO.run(prj, _spec_set(), s)
+    return prj
+
+
+def _same_average(prj, specs, o):
+    """What the layout is given for the average, against the engine's `average` read here, bit for bit; and the marginals
+    against numpy's mean of the three records."""
+    A = {s: PO.read(prj, _spec_set(specs), s)["average"] for s in NODE_STEPS}
+    recs = {s: [PO.read(prj, q, s)["arrays"] for q in specs] for s in NODE_STEPS}
+    V, K = o["average"], len(specs)
+    for s in NODE_STEPS:
+        bad = A[s]["not_mixed"]["names"] if A[s]["not_mixed"] else []
+        assert V[s]["avg"] is True and V[s]["nodes"] == list(specs) and [q[len("node:region:"):] for q in V[s]["unmixed"]] == bad, V[s]["unmixed"]
+    q, v = A["structure"]["results"], V["structure"]
+    f = np.stack([a["counts"] * a["counts"].shape[1] / a["counts"].sum(axis=1, keepdims=True) for a in recs["structure"]])
+    _bits(v["hist"], f.mean(axis=0), "the mean of the three records' marginals")
+    for k, name, where in (("mean", "", 0), ("min", "_lo", 0), ("max", "_hi", 0)):
+        _bits(v["hist" + name], q["marginals"][k], "marginals " + k)
+        _bits(v["mix"]["hist" + name], q["mix_marginals"][k], "mix " + k)
+        _bits(v["r" + name], q["r"][k], "r " + k)
+        for n in ("q05", "q50", "q95", "sd", "contraction"):
+            _bits(v["S" + name][n], q[n][k], n + " " + k)
+    _bits(v["r_sd"], q["r"]["sd"], "r sd")
+    _bits(v["lim"], q["pairs"]["lim"], "the pairs' common limits")
+    assert v["order"] == A["structure"]["order_contraction"].tolist() and v["aoe"] == A["structure"]["order_angular"].tolist()
+    c, w = A["cond"]["results"], V["cond"]
+    for k, name in (("knots", "grid"), ("mean", "one"), ("min", "one_lo"), ("max", "one_hi")):
+        for a in range(P_):
+            if name == "grid" or not c["one"]["withheld"][a]:
+                _bits(w[name][a], c["one"][k][a], (name, a))
+    _bits(w["grid2"], c["two"]["grid"], "the common grid")
+    _bits(w["us"], np.stack([a["u_star"] for a in recs["cond"]]), "the conditioning points")
+    assert w["withheld"] == c["one"]["withheld"].tolist() and [int(x) for x in w["n_unresolved"]] == c["one"]["n_unresolved"].tolist()
+    held, lack = c["two"]["withheld"], c["two"]["n_unresolved"]
+    assert (w["nBad"], w["nOff"], w["nPairs"]) == (held.sum(), (held & (lack == 0)).sum(), P_ * (P_ - 1) // 2)
+    for i, (x, y) in enumerate(zip(*np.triu_indices(P_, 1))):
+        for key, turned in (("%d,%d" % (x, y), False), ("%d,%d" % (y, x), True)):
+            at32 = q["pairs"]["mean"][i].astype(np.float32).astype(np.float64)         # as the server sends the tables
+            _bits(v["h2"][key], at32.T if turned else at32, ("pairs", key))
+            assert w["withheld2"][key] is bool(held[i]) and w["n_unresolved2"][key] == lack[i], key
+            if not held[i]:
+                got, want = _floats(w["two"][key]), c["two"]["mean"][i].astype(np.float32).astype(np.float64)
+                assert np.array_equal(got, want.T if turned else want), ("two", key)
+    worst, u = A["sample"]["worst"], V["sample"]["worst"]
+    for k in ("rhat", "ess"):
+        _bits(u[k]["value"], worst[k]["value"], "worst " + k)
+        assert u[k]["node"] == worst[k]["node"].tolist(), k
+    C, u = A["ccorr"]["results"], V["ccorr"]
+    for k, name in (("mean", "R"), ("min", "R_lo"), ("max", "R_hi"), ("sd", "R_sd")):
+        assert np.array_equal(_floats(u[name]), C["Rc"][k], equal_nan=True), name
+    assert np.array_equal(_floats(u["lacks"]), C["Rc"]["n_missing"]) and u["unresolved"] == float(C["unresolved_share"]["mean"]) and u["N"] == SHORT[PO.K_N]
+    return A
+
+
+def test_t101o_set():
+    _need()
+    prj, names = _regions("t101o1"), [q[len("node:region:"):] for q in REGIONS3]
+    # the third region's own grid of one parameter made narrow: its pairs with the others are not resolved on the common grid
+    r = PO.read(prj, REGIONS3[2], "cond")
+    g = r["arrays"]["grid"].copy()
+    g[4] = g[4].mean() + (g[4] - g[4].mean()) * 0.05
+    narrow = TP.clone_of(prj, "t101o2")
+    R.write(narrow, "posteriors", "node:" + N.resolve(narrow, REGIONS3[2])["id"], "cond", dict(r["arrays"], grid=g), r["summary"], r["params"], r["inputs"], r["needs"], "local", r["timing"])
+    told = []
+    for p, b64 in ((prj, S.B64_MAX), (narrow, 1000)):
+        with TP.three(), TP.cheap(), TP._means_differ():
+            o, lines = _node(p, "set", b64, specs=REGIONS3)
+            A = _same_average(p, REGIONS3, o)
+        assert o["host"] == {"choice": REGIONS3, "level": "region", "refused": None} and o["row"][0] == REGIONS3 and [q[1] for q in o["row"][1]] == ["S1", "S2", "S3"], (o["host"], o["row"])
+        assert o["shown"] == {"level": {"v": "region"}, "nodes": {"v": REGIONS3}} and o["stale"] is o["stale1"] is False and all(
+            (o["states"][s]["state"], o["states"][s]["line"]) == ("done", "3 of 3 nodes computed") for s in NODE_STEPS), o["states"]
+        q = o["avgView"]
+        assert all(q[k]["drawn"] and q[k]["none"] is None for k in ("marginals", "pairs", "corr", "cond", "ccorr", "sloppy")), {k: q[k]["none"] for k in q}
+        assert all(q[k]["count"].startswith("average of 3 regions") for k in ("marginals", "pairs", "corr", "cond", "ccorr", "sloppy")) and "Shown per node" in q["sloppy"]["says"], q["marginals"]["count"]
+        bad = A["structure"]["not_mixed"]
+        words = "draws of %d of 3 nodes do not mix: %s" % (bad["count"], ", ".join("S%d" % (names.index(n) + 1) for n in bad["names"])) if bad else None
+        assert all((words is not None and any(words in x for x in q[k]["legend"])) is (bad is not None) for k in ("marginals", "pairs", "corr", "cond", "ccorr")), (words, q["corr"]["legend"])
+        # the engine's Problems of the average, as advice; the withheld pairs empty, each with its reason
+        want = [(x["name"], x["line"]) for s in ("structure", "cond", "ccorr") for x in A[s]["problems"].values()]
+        got = [(x[0], x[1]) for x in o["problems"] if x[0] in ("Some pairs have no average", "Not resolved in every node")]
+        assert sorted(got) == sorted(want) and all(x[2] == "advice" for x in o["problems"] if x[0] in dict(want)), (got, want)
+        held, lack = (A["cond"]["results"]["two"][k] for k in ("withheld", "n_unresolved"))
+        off = {"cell:%d,%d" % (y, x) for i, (x, y) in enumerate(zip(*np.triu_indices(P_, 1))) if held[i] and not lack[i]}
+        said = {h[0] for h in o["avgAll"]["cond"]["hits"] if "not resolved on the common grid" in (h[1] or "")}
+        assert {frozenset(x[5:].split(",")) for x in said} == {frozenset(x[5:].split(",")) for x in off}, (said, off)
+        assert (p is prj) or any("4" in x[5:].split(",") for x in off), off
+        # one node: its own record's values, read by its own subject and only then
+        q = o["oneView"]
+        assert all(w == [False, True] for w in o["waits"]) and all(q[k]["drawn"] and q[k]["count"].startswith("S2") for k in ("marginals", "pairs", "corr", "cond", "ccorr")), (o["waits"], q["marginals"])
+        for s, keys in (("structure", (("r", "r"), ("lam", "lambda"), ("priorVar", "prior_var"))), ("cond", (("u", "u_star"), ("grid", "grid"), ("one", "one"))), ("ccorr", (("R", "Rc"),))):
+            a = PO.read(p, REGIONS3[1], s)["arrays"]
+            for k, name in keys:
+                assert np.array_equal(_floats(o["one"][s][k]), a[name].astype(np.float64), equal_nan=True), (s, k)
+        # the page opened again in the same tab: the set, what the results were made with, the states
+        assert o["again"] == {"choice": REGIONS3, "level": "region", "shown": {"level": {"v": "region"}, "nodes": {"v": REGIONS3}}, "stale": False, "done": [True] * 5, "avg": True}, o["again"]
+        told.append("%d pairs withheld, %d of them on the common grid; not mixed: %s" % (held.sum(), len(off), bad["count"] if bad else 0))
+    with TP.three(), TP.cheap(), TP._means_differ():
+        v, _g = _node(prj, "none", specs=REGIONS3)
+    assert v["choice"] == [] == v["value"] and v["level"] == "region" and len(v["problems"]) == 1 and v["problems"][0][1:3] == ["refuse", "node"] and v["problems"][0][3] > 0, v
+    assert v["at"]["node"] == ["No node is chosen"] and v["at"]["win"] == v["at"]["eval"] == [] and v["errors"] == [] and v["back"] == [REGIONS3[0], False, True], v
+    print("[T101o] %s" % "; ".join(told))
+
+
+def test_t101p_member():
+    _need()
+    prj = _regions("t101p")
+    ids = ["node:" + N.resolve(prj, q)["id"] for q in REGIONS3]
+    r = PO.read(prj, REGIONS3[1], "node")
+    R.write(prj, "posteriors", ids[1], "node", r["arrays"], r["summary"], dict(r["params"], **{PO.K_CANDIDATES: 3}), r["inputs"], r["needs"], "local", r["timing"])
+    before = {s: [R.digest(prj, "posteriors", i, s) for i in ids] for s in NODE_STEPS}
+    with TP.three(), TP.cheap(), TP._means_differ():
+        o, lines = _node(prj, "member", specs=REGIONS3)
+        after = {s: PO.state(prj, _spec_set(), s) for s in NODE_STEPS}
+    assert (o["state"]["state"], o["state"]["done"], o["refused"]["name"], o["refused"]["line"]) == ("stale", 2, "Not every node is computed", "2 of 3 nodes computed"), (o["state"], o["refused"])
+    q = o["view"]
+    assert all(not q[k]["drawn"] and "2 of 3 nodes computed" in q[k]["none"] for k in ("marginals", "pairs", "corr", "cond", "ccorr")), {k: q[k]["none"] for k in q}
+    assert all(o["one"][k]["drawn"] for k in ("marginals", "pairs", "corr", "cond", "ccorr")) and o["main"] == "Run again", (o["main"], o["bar"])
+    # that node alone is computed again, named in the progress; the others' records are untouched
+    now = {s: [R.digest(prj, "posteriors", i, s) for i in ids] for s in NODE_STEPS}
+    assert all((now[s][0], now[s][2]) == (before[s][0], before[s][2]) and now[s][1] != before[s][1] for s in NODE_STEPS), (before, now)
+    assert o["fail"] == {} and o["avg"] and not o["stale"] and all(v["state"] == "done" for v in after.values()) and all(o["after"][s]["line"] == "3 of 3 nodes computed" for s in NODE_STEPS), o["after"]
+    assert all(x.startswith("S2, 2 of 3") for x in o["said"]), o["said"]      # (it may be over before it is looked at: T101r reads it)
+    assert o["words"] == ["S2, 2 of 3: cut", "S1, window 3, 2 of 3: cut", "batch b, 2 of 3: cut", "mine, 2 of 3: cut"], o["words"]
+    print("[T101p] %s" % "; ".join(lines))
+
+
+def test_t101q_set_job():
+    """One step of a set of the recording's two regions, one of them done: a task for the other alone (the job's own command, the
+    tests' networks), loaded; the set is then done."""
+    _need()
+    if not os.environ.get("SBIX_CLONE"):
+        raise unittest.SkipTest("SBIX_CLONE is not set")
+    prj, hold, two = _bare("t101q"), _tmpdir("cluster"), REGIONS3[:2]
+    _runs(prj, ("windows", "draws"))
+    PO.run(prj, two[0], "node")
+    first = R.digest(prj, "posteriors", "node:" + N.resolve(prj, two[0])["id"], "node")
+    t, said = _cluster(prj, hold)
+    try:
+        o, lines = _node(prj, "cluster", steps=["node"], hold=hold, specs=two)
+    finally:
+        with open(os.path.join(hold, "stop"), "w"):
+            pass
+        t.join(300)
+    plan = said[-1]
+    assert [x[1] for x in said[:-1]] == [0] * (len(said) - 1) and [x[0] for x in said[:-1]].count("node") == 1, said[:-1]
+    assert (o["states"]["node"], o["lineOf"]) == ("done", "2 of 2 nodes computed") and "node" in o["has"], o
+    assert R.digest(prj, "posteriors", "node:" + N.resolve(prj, two[0])["id"], "node") == first and PO.read(prj, two[1], "node")["route"] == "hpc"
+    print("[T101q] %s: %d tasks" % (lines[0], len(said) - 1))
 
 
 # ------------------------------------------------------------------ T101g
@@ -872,6 +1059,95 @@ def test_t101g_browser():
     t = s["times"]
     print("[T101g] %d pictures; drawing time at 900 x 520 on synthetic values (%d parameters, %d windows, a grid of %d), first and median of the next 3 [ms]: %s" % (
         len(obs["shots"]), t["p"], t["windows"], t["grid"], {k: [round(q) for q in v] for k, v in t["ms"].items()}))
+
+
+# ------------------------------------------------------------------ T101r
+def test_t101r_set_browser():
+    """Several nodes of a level in the browser (block G4c), over the real server, on the stand-in density."""
+    _need()
+    if not TW._chrome():
+        raise unittest.SkipTest("no Chrome or Chromium found (set SBITOOL_CHROME)")
+    if not TW._puppeteer_dir():
+        raise unittest.SkipTest("puppeteer-core not found (SBITOOL_WEB_NODE_MODULES)")
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    prj, work, hold = _regions("t101r", ()), _tmpdir("browser"), _tmpdir("set")
+    shots = os.environ.get("SBITOOL_PAGE_KEEP") or os.path.join(work, "shots")
+    for d in (shots, os.path.join(work, "profile")):
+        os.makedirs(d, exist_ok=True)
+    audit = os.path.join(_REPO, "docs", "tool", "prototype", "render", "audit.js")
+    ids, kept = ["node:" + N.resolve(prj, q)["id"] for q in REGIONS3], {}
+
+    def member():
+        """When the driver says so: the record `node` of the second region written with another setting, as an older one."""
+        while not os.path.exists(os.path.join(hold, "member")):
+            if os.path.exists(os.path.join(hold, "stop")):
+                return
+            time.sleep(0.05)
+        kept["average"] = PO.read(prj, _spec_set(), "structure")["average"]["results"]["marginals"]["mean"]
+        kept["records"] = np.stack([a["counts"] * a["counts"].shape[1] / a["counts"].sum(axis=1, keepdims=True) for a in (
+            PO.read(prj, q, "structure")["arrays"] for q in REGIONS3)])
+        kept["digests"] = {s: [R.digest(prj, "posteriors", i, s) for i in ids] for s in NODE_STEPS}
+        r = PO.read(prj, REGIONS3[1], "node")
+        R.write(prj, "posteriors", ids[1], "node", r["arrays"], r["summary"], dict(r["params"], **{PO.K_CANDIDATES: 3}), r["inputs"], r["needs"], "local", r["timing"])
+        with open(os.path.join(hold, "member-done"), "w"):
+            pass
+    slow = TP.Cheap.logq_windows
+
+    def paced(self, U):                             # so that what a run says of itself can be read
+        time.sleep(0.0004)
+        return slow(self, U)
+    with TP.three(), TP.cheap(), TP._means_differ(), mock.patch.object(TP.Cheap, "logq_windows", paced), mock.patch.object(S, "B64_MAX", 1000):
+        app = S.create_app({}, TOKEN, project=prj)
+        server, base = S.serve(app, "127.0.0.1", 0)
+        th, by = threading.Thread(target=server.serve_forever), threading.Thread(target=member)
+        th.start()
+        by.start()
+        cfg = {"base": base, "token": TOKEN, "outdir": shots, "out": os.path.join(shots, "observed_set.json"), "chrome": TW._chrome(),
+               "userDataDir": os.path.join(work, "profile"), "puppeteerDir": TW._puppeteer_dir(), "subject": SUBJ, "set": hold, "expected": EXPECTED + [{"status": 400, "path": "/api/call/posteriors/states$", "why": "no node is ticked: the engine's refusal"}],
+               "audit": audit if os.path.isfile(audit) else None}
+        path = os.path.join(work, "config.json")
+        with open(path, "w") as f:
+            json.dump(cfg, f)
+        try:
+            r = subprocess.run(TW._heavy([shutil.which("node"), os.path.join(TESTS, "posteriors_check.mjs"), path]),
+                               capture_output=True, text=True, timeout=None if os.environ.get("SBITOOL_TEST_LOCK") else BROWSER_TIMEOUT_S)
+        finally:
+            with open(os.path.join(hold, "stop"), "w"):
+                pass
+            app.extensions["sbitool"].desk.stop()
+            server.shutdown()
+            server.server_close()
+            th.join(30)
+            by.join(30)
+    assert os.path.exists(cfg["out"]), "the driver wrote nothing: %s" % r.stderr[-3000:]
+    with open(cfg["out"]) as f:
+        obs = json.load(f)
+    assert r.returncode == 0 and "error" not in obs, "%s\nconsole: %s\n%s" % (obs.get("error"), obs["console"][-8:], obs.get("appErrors"))
+    s, of_node = obs["steps"], ("marginals", "pairs", "corr", "cond", "ccorr")
+    # none ticked: the stage Node alone cannot run
+    q = s["none"]
+    assert q["off"] and q["problems"] == [["No node is chosen", "node"]] and q["win"]["main"] == "Open the results", q
+    # the run says which node, and how many
+    assert {x.split(":")[0] for x in s["said"]} >= {"S1, 1 of 3", "S2, 2 of 3", "S3, 3 of 3"}, s["said"]
+    # the average: the mean of the three records, numpy's
+    a = s["average"]
+    assert a["view"] in (None, "average") and a["shown"] == {"level": {"v": "region"}, "nodes": {"v": REGIONS3}} or a["shown"]["nodes"]["v"] == REGIONS3, a["shown"]
+    assert a["choice"] == REGIONS3 == a["average"]["nodes"] and a["average"]["hist"] == kept["records"].mean(axis=0).tolist() == kept["average"].tolist()
+    assert all(a[k]["none"] is None and a[k]["count"].startswith("average of 3 regions") for k in of_node + ("sloppy",)) and not a["stale"] and "Change in Settings" in s["card"], a
+    assert all(s["one"][k]["none"] is None and s["one"][k]["count"].startswith("S2") for k in of_node) and s["one"]["state"] == a["state"], s["one"]
+    # a reload: the set, its average, its states
+    q = s["reloaded"]
+    assert (q["choice"], q["average"], q["shown"]["nodes"], q["stale"]) == (REGIONS3, a["average"], {"v": REGIONS3}, False) and all(q["states"][k] == "done" for k in NODE_STEPS), q["shown"]
+    # one node out of date: no average of the other two; run again, it alone
+    q = s["member"]
+    assert q["average"] is None and q["refused"]["line"] == "2 of 3 nodes computed" and all("2 of 3 nodes computed" in q[k]["none"] for k in of_node) and q["stage"]["main"] == "Run again", q
+    now = {k: [R.digest(prj, "posteriors", i, k) for i in ids] for k in NODE_STEPS}
+    assert all([now[k][j] == kept["digests"][k][j] for j in range(3)] == [True, False, True] for k in NODE_STEPS), (now, kept["digests"])
+    assert s["again"] and all(x.startswith("S2, 2 of 3") for x in s["again"]) and s["mended"]["average"]["nodes"] == REGIONS3 and not s["mended"]["stale"], s["again"]
+    bad = [(v["name"], f) for v in s["looks"] for f in v["findings"] or [] if f["severity"] in ("high", "medium")]
+    assert len(s["looks"]) == 8 and not bad, bad[:6]
+    assert obs["unexpected"]["errors"] == [] and obs["appErrors"] == [], (obs["unexpected"]["errors"][:5], obs["appErrors"])
+    print("[T101r] %d pictures; the run said: %s" % (len(obs["shots"]), " | ".join(s["said"][:6])))
 
 
 # ------------------------------------------------------------------ T101m, T101n: strict, each waits for a file that is not this page's

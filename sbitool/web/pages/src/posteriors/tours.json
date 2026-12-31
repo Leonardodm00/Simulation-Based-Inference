@@ -94,7 +94,7 @@
     {
      "target": "stage-foot-node",
      "title": "The node",
-     "text": "A node is a group of windows taken as recordings of one parameter set. It starts as the whole well, unless the project names another level.",
+     "text": "A node is a group of windows taken as recordings of one parameter set. One can be asked for, or several of a level.",
      "open": {
       "phase": "settings"
      },
@@ -112,13 +112,23 @@
      }
     },
     {
-     "target": "row-node",
-     "title": "Another node",
-     "text": "This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.",
+     "target": "card-node",
+     "title": "Which node is shown",
+     "text": "When several nodes are chosen, Show picks one of them or their average. It changes the pictures only.",
      "open": {
-      "phase": "settings",
-      "param": "node_exclude_flagged"
+      "phase": "results",
+      "preset": "verdict"
      }
+    },
+    {
+     "target": "row-node",
+     "title": "Other nodes",
+     "text": "This step opens on the nodes: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.",
+     "open": {
+      "phase": "settings"
+     },
+     "action": "openNode",
+     "expect": "nodeOpen"
     }
    ]
   },
