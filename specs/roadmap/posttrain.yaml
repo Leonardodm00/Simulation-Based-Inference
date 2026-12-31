@@ -81,3 +81,39 @@ implementation:
     depends_on: [S4]
     needs_theory: []
     needs_hpc: true
+  - id: I1
+    title: "The toy problem and its exact posterior"
+    summary: "A three-parameter simulator whose posterior is known on a grid, with a corner of the prior where simulated windows are sparse: the simulator, the posterior's draws and weights, and the error of any estimator against it."
+    block: 1
+    parent: S1
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I2
+    title: "The toy's estimator"
+    summary: "A small copy of the project's estimator (an encoder onto the unit sphere and a conditional flow, joint training with early stopping, HPD values), trained in minutes, with the hook the aimed batches of step S3 plug into."
+    block: 2
+    parent: S1
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I3
+    title: "The rule of need"
+    summary: "On arrays: the held-out simulated rows near a node (one per simulated network), their calibration gap over the 19 levels, a permutation null from region and bulk together, and the verdict per node: worse than the bulk, as the bulk, or too few to tell."
+    block: 3
+    parent: S2
+    depends_on: []
+    needs_theory: [T3]
+    needs_hpc: false
+    jobs: []
+  - id: I4
+    title: "The reference test on the toy"
+    summary: "Blocks 1 to 3 together at the toy's reference size, against its measured numbers: the estimator learns the bulk and fails in the corner, the rule finds the corner node and leaves a node of prior windows alone."
+    block: 4
+    parent: S2
+    depends_on: [I1, I2, I3]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
