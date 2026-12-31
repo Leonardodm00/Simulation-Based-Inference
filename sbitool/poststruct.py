@@ -787,7 +787,22 @@ def stiff_sloppy(U, bounds):
             "prior_var": prior_var}
 
 
-def average_nodes(values, kind, grids=None):
+def pairs_on_common_bins(draws, lims, bins=PAIR_BINS):
+    """(lim, tables): the pairs of K nodes on bins common to them (block E8, point 5 (ii)).
+
+    draws  U_1, ..., U_K, each (S_k, p), the draws of pi_{n_k}; lims their `limits`, each (p, 2)
+    lim (p, 2): per axis j, [min_k lims_k[j, 0], max_k lims_k[j, 1]]; tables: K arrays (p (p - 1)
+    / 2, bins, bins), densities in u: `pair_hists` of U_k over lim, divided by S_k and by the
+    cell's area. Counted again from the draws: nothing is interpolated."""
+    lims = np.stack([_finite(q, "the limits", 2) for q in lims])                    # (K, p, 2)
+    lim = np.stack([lims[:, :, 0].min(axis=0), lims[:, :, 1].max(axis=0)], axis=1)
+    side = (lim[:, 1] - lim[:, 0]) / bins
+    a, b = np.triu_indices(lim.shape[0], 1)
+    area = (side[a] * side[b])[:, None, None]
+    return lim, [pair_hists(U, lim, bins) / (len(U) * area) for U in draws]
+
+
+def average_nodes(values, kind, grids=None, holes=False):
     """The average of one result over K >= 2 nodes, every node with the weight 1/K (block E8,
     D-350).
 
@@ -795,6 +810,10 @@ def average_nodes(values, kind, grids=None):
             pi_{n_k}(u) = (1 / Z_{n_k}) prod_{i in I_{n_k}} q_E(u | x_i)
     kind    "density": curves or surfaces on one grid; "number": a matrix or numbers
     grids   None, or the K arrays that say where the values lie: they must be identical
+    holes   for matrices with cells that are no number in some nodes (a pair that a node's grid does
+            not resolve): such a cell is NaN in the average, never a mean over some of the nodes,
+            and "n_missing" (int64, the shape of s_k) counts the nodes that lack it. Without it a
+            value that is not finite is refused
 
     Returns {"kind", "mean": (1/K) sum_k s_k, "min": min_k s_k, "max": max_k s_k}, element by
     element, float64, and for "number" "sd": sqrt((1/(K-1)) sum_k (s_k - mean)^2). For "density"
@@ -822,13 +841,18 @@ def average_nodes(values, kind, grids=None):
                                 "Each node's values lie at points of its own: nothing is "
                                 "interpolated, so they are shown per node.")
     s = np.stack(v)
-    bad = [k + 1 for k in range(len(v)) if not np.isfinite(v[k]).all()]
-    if bad:
+    missing = ~np.isfinite(s)
+    bad = (np.flatnonzero(missing.reshape(len(v), -1).any(axis=1)) + 1).tolist()
+    if holes:
+        s = np.where(missing, np.nan, s)
+    elif bad:
         raise _data("a value of node %s of %d is not a number" % (
             ", ".join(map(str, bad)), len(v)), "An average needs every node's value.")
     out = {"kind": kind, "mean": s.mean(axis=0), "min": s.min(axis=0), "max": s.max(axis=0)}
     if kind == "number":
         out["sd"] = s.std(axis=0, ddof=1)
+    if holes:
+        out["n_missing"] = missing.sum(axis=0)
     return out
 
 

@@ -14,14 +14,20 @@ Notation (posteriors.py's and poststruct.py's; units in brackets)
     pi_{n_k}(u)   (1 / Z_{n_k}) prod_{i in I_{n_k}} q_E(u | x_i), node n_k's own posterior
     s_k, s_bar    a result of node n_k; s_bar = (1/K) sum_k s_k (poststruct.average_nodes)
 
-What is averaged (AVERAGED), each with the weight 1/K whatever |I_{n_k}|:
+What is averaged, each with the weight 1/K whatever |I_{n_k}|:
     node       best_u, best_theta: the mean of the K best vectors (a point of no node)
-    structure  marginals f_{k,j}(u_j), density in u on the bins of (0, 1); mix_marginals, the same of
-               the pooled mixture of the node's windows; the numbers q05, q50, q95, mean, contraction,
-               mix_q05, mix_q50, mix_q95 per parameter; r = R_k, the correlation matrix of the draws
-    cond       one = c_{k,a}(u_a | u_{-a} = u*_{k,-a}) and two = c_{k,ab}, densities, each at its own
-               node's conditioning point u*_k; only when the K nodes' grids are identical arrays
-    ccorr      Rc = C_k, the conditional correlation matrix (itself a mean over N conditions)
+    structure  marginals f_{k,j}(u_j) on the records' bins of (0, 1), and mix_marginals, the same
+               of the pooled mixture of the node's windows; pairs g_{k,jl}(u_j, u_l), the nodes'
+               DRAWS counted again on common bins (poststruct.pairs_on_common_bins), a node's own
+               table being over the range of its own draws; NUMBERS per parameter; r = R_k, the
+               correlation matrix of the draws
+    cond       c_{k,a}(u_a | u_{-a} = u*_{k,-a}) and c_{k,ab}(u_a, u_b | u_{-ab} = u*_{k,-ab}), each
+               at its own node's conditioning point u*_k and on its own node's grid: brought to
+               common points by conditionals.on_common_knots (exact) and on_common_grid (bilinear;
+               a pair that a node would hold too few cells of is withheld); one that a node's own
+               grid does not resolve is withheld too
+    ccorr      Rc = C_k, the conditional correlation matrix (itself a mean over N conditions), a
+               pair only where all K nodes have it
 Never averaged: the eigenvalues and eigenvectors of the stiff and sloppy directions (PER_NODE), and
 the sampler's diagnostics, of which the WORST value over the nodes is given (R-hat the largest,
 effective sample size the smallest).
@@ -31,6 +37,7 @@ Pure ASCII, LF only.
 
 import numpy as np
 
+from sbitool import conditionals as CO
 from sbitool import nodes, stepping
 from sbitool import poststruct as PS
 from sbitool import progress as PG
@@ -40,18 +47,11 @@ DONE, FAILED, STALE, NOT_RUN = "done", "failed", "stale", "not_run"
 _WORST_FIRST = (FAILED, STALE, NOT_RUN)     # the order in which one node decides the set's state
 PER_NODE = ("lambda", "V", "prior_var")     # of `structure`: shown per node only
 NAME_INCOMPLETE = "Not every node is computed"
-NAME_NO_COMMON_BINS = "The pairs have no common bins"
+NAME_COMMON_GRID = "Some pairs have no average"
+NAME_HOLES = "Not resolved in every node"
 
-DENSITY, NUMBER = "density", "number"
-AVERAGED = {
-    "node": (("best_u", NUMBER), ("best_theta", NUMBER)),
-    "sample": (),
-    "structure": (("marginals", DENSITY), ("pairs", DENSITY), ("mix_marginals", DENSITY)) + tuple(
-        (k, NUMBER) for k in ("q05", "q50", "q95", "mean", "contraction", "mix_q05", "mix_q50",
-                              "mix_q95", "r")),
-    "cond": (("one", DENSITY), ("two", DENSITY)),
-    "ccorr": (("Rc", NUMBER),),
-}
+DENSITY, NUMBER = "density", "number"       # poststruct.average_nodes' kinds
+NUMBERS = ("q05", "q50", "q95", "mean", "contraction", "mix_q05", "mix_q50", "mix_q95", "r")
 
 
 # ------------------------------------------------------------------ helpers
@@ -177,26 +177,22 @@ def _each(node, fn, *args):
 
 
 # ------------------------------------------------------------------ the average
-def _values(step, name, rec):
-    """The result `name` of one node's record, as it is averaged."""
-    a = rec["arrays"]
-    if name in ("marginals", "mix_marginals"):
-        counts = a["counts" if name == "marginals" else "mix_counts"]       # (p, bins), of S draws
-        return counts / (counts.sum(axis=1, keepdims=True) / counts.shape[1])
-    return a[name]
+def _density(counts):
+    """(p, bins) density in u of the counts of S draws on equal bins of (0, 1), as
+    poststruct.marginals gives it."""
+    return counts / (counts.sum(axis=1, keepdims=True) / counts.shape[1])
 
 
-def _worst(records, names):
+def _worst(records):
     """The sampler's diagnostics, never averaged: per parameter the worst over the nodes and whose
-    it is (its place in the set); a node of one window has independent draws and no R-hat."""
+    it is (its place in the set). A node of one window has independent draws and no R-hat: None when
+    no node has one."""
     rhat = np.stack([r["arrays"]["rhat"] for r in records])
     ess = np.stack([r["arrays"]["ess"] for r in records])
     out = {"ess": {"value": ess.min(axis=0), "node": ess.argmin(axis=0)}, "rhat": None}
     if not np.isnan(rhat).all():
         filled = np.where(np.isnan(rhat), -np.inf, rhat)
-        value = filled.max(axis=0)
-        out["rhat"] = {"value": np.where(np.isfinite(value), value, np.nan),
-                       "node": filled.argmax(axis=0)}
+        out["rhat"] = {"value": filled.max(axis=0), "node": filled.argmax(axis=0)}
     return out
 
 
@@ -209,43 +205,125 @@ def _not_mixed(records, names):
                                                                 ", ".join(bad))}
 
 
-def average(step, names, records):
+def _numbers(names, arrays, holes=()):
+    return {k: PS.average_nodes([a[k] for a in arrays], NUMBER, holes=k in holes) for k in names}
+
+
+def _average_structure(arrays, draws):
+    out = {"marginals": PS.average_nodes([_density(a["counts"]) for a in arrays], DENSITY),
+           "mix_marginals": PS.average_nodes([_density(a["mix_counts"]) for a in arrays], DENSITY)}
+    lim, tables = PS.pairs_on_common_bins(draws, [a["lim"] for a in arrays])
+    out["pairs"] = dict(PS.average_nodes(tables, DENSITY), lim=lim)
+    out.update(_numbers(NUMBERS, arrays, holes=("r",)))
+    return out, {}
+
+
+def _average_cond(arrays):
+    """`one` and `two` of `average`. A conditional that the OWN grid of one node does not resolve
+    (conditionals.resolved, block E3's rule) has no average, as a cell of C_bar has none."""
+    PO, (p, G) = _po(), arrays[0]["grid"].shape
+    ab = CO.pairs(p)
+    lacks1, lacks2 = (sum((~CO.resolved(a[k])).astype(np.int64) for a in arrays)
+                      for k in ("narrow_one", "narrow_two"))
+    one = {"kind": DENSITY, "knots": [], "mean": [], "min": [], "max": [],
+           "withheld": lacks1 > 0, "n_unresolved": lacks1}
+    two = {"kind": DENSITY, "grid": np.empty((p, G)), "withheld": lacks2 > 0,
+           "n_unresolved": lacks2}
+    for k in range(p):
+        knots, values = CO.on_common_knots([a["grid"][k] for a in arrays],
+                                           [a["one"][k] for a in arrays])
+        got = PS.average_nodes(values, DENSITY)
+        one["knots"].append(knots)
+        for q in ("mean", "min", "max"):
+            one[q].append(np.full(knots.size, np.nan) if lacks1[k] else got[q])
+        two["grid"][k] = np.linspace(knots[0], knots[-1], G)
+    two.update((k, np.full((len(ab), G, G), np.nan)) for k in ("mean", "min", "max"))
+    for i, (a, b) in enumerate(ab):
+        if two["withheld"][i]:
+            continue
+        common = CO.on_common_grid([q["grid"][a] for q in arrays], [q["grid"][b] for q in arrays],
+                                   [q["two"][i] for q in arrays], G)
+        if common is None:
+            two["withheld"][i] = True
+            continue
+        got = PS.average_nodes(common[2], DENSITY)
+        for k in ("mean", "min", "max"):
+            two[k][i] = got[k]
+    told, own, apart = {}, int((lacks2 > 0).sum()), int((two["withheld"] & (lacks2 == 0)).sum())
+    if one["withheld"].any():
+        n = int(one["withheld"].sum())
+        told["one"] = problem(
+            NAME_HOLES, "%d of %d parameters: not resolved in every node" % (n, p), "At least one "
+            "node's own grid does not resolve them, so they have no average: use a finer grid.",
+            key=PO.K_GRID, severity="report", values={"withheld": n, "parameters": p, "grid": G},
+            step="cond")
+    if own or apart:
+        told["two"] = problem(
+            NAME_COMMON_GRID, "of %d pairs %s" % (len(ab), " and ".join(
+                "%d %s" % q for q in ((own, "not resolved in every node"),
+                                      (apart, "not resolved on the common grid")) if q[0])),
+            "At least one node's own grid does not resolve them, or the nodes lie so far apart that "
+            "one covers fewer than %d cells of a grid over all of them: these pairs are shown per "
+            "node. Use a finer grid, or fewer nodes." % CO.MIN_COMMON_CELLS, key=PO.K_GRID,
+            severity="report", values={"withheld": own + apart, "own_grid": own,
+                                       "common_grid": apart, "pairs": len(ab), "grid": G},
+            step="cond")
+    return {"one": one, "two": two}, told
+
+
+def _average_ccorr(arrays):
+    C = PS.average_nodes([a["Rc"] for a in arrays], NUMBER, holes=True)
+    n, told = int(np.triu(C["n_missing"] > 0, 1).sum()), {}
+    if n:
+        told["Rc"] = problem(
+            NAME_HOLES, "%d of %d pairs" % (n, len(CO.pairs(len(C["mean"])))), "At least one node's "
+            "grid does not resolve them, so the average leaves them empty: use a finer grid.",
+            key=_po().K_GRID, severity="report", step="ccorr")
+    return {"Rc": C}, told
+
+
+def average(step, names, records, samples=None):
     """The averaged view of one step, a pure function of its K >= 2 nodes' records.
 
-    names    the nodes' names; records: theirs of `step`, with arrays, in the same order
-    Returns {
-      "K", "names",
-      "results"    {name of AVERAGED[step]: poststruct.average_nodes' dict, for "cond" with
-                   "grid" (p, G) [u]},
-      "refused"    {name: problem} of the results that have no average here,
-      "not_mixed"  {"count", "of", "names", "line"} or None,
-      "worst"      for "sample": {"rhat", "ess": {"value" (p,), "node" (p,) index into names}},
-                   else None,
-      "order_contraction", "order_angular"  for "structure": the parameters' orders by the averaged
-                   contraction and the averaged matrix (None without it), else absent}"""
-    out = {"K": len(names), "names": list(names), "results": {}, "refused": {},
+    names    the nodes' names; records: theirs of `step`, with arrays, in the same order; samples:
+             for "structure" also their records `sample`, whose draws the pairs are counted from
+
+    Returns {"K", "names",
+      "results"    {name: average}, each poststruct.average_nodes' dict: "kind", "mean", "min",
+                   "max", for a number also "sd"; all in u, float64. Beside them
+                     structure  marginals, mix_marginals (p, bins) on equal bins of (0, 1); pairs
+                                (n_pairs, 20, 20) with "lim" (p, 2), the common range; the NUMBERS
+                                (p,), and r (p, p) with "n_missing" (p, p)
+                     cond       one: "knots", "mean", "min", "max" are LISTS of p arrays (n_a,), one
+                                per parameter; two: (n_pairs, G, G), with "grid" (p, G). Both with
+                                "withheld" (p,) or (n_pairs,), where the values are NaN, and
+                                "n_unresolved" (the same shape), how many nodes' OWN grids do not
+                                resolve it: one is enough to withhold; a pair withheld with 0 there
+                                is not resolved on the common grid
+                     ccorr      Rc (p, p) with "n_missing" (p, p): NaN where it is not 0
+                     node       best_u, best_theta (p,)
+                     sample     nothing
+      "problems"   {name: problem} of a result that is there in part
+      "not_mixed"  {"count", "of", "names", "line"}, or None
+      "worst"      for "sample" {"rhat" (or None), "ess": {"value" (p,), "node" (p,) index into
+                   names}}, else None
+      "order_contraction", "order_angular"   for "structure" only: the parameters' orders (p,) by the
+                   averaged contraction and by the averaged matrix, as poststruct orders one node's}"""
+    arrays = [r["arrays"] for r in records]
+    out = {"K": len(names), "names": list(names), "results": {}, "problems": {},
            "not_mixed": _not_mixed(records, names),
-           "worst": _worst(records, names) if step == "sample" else None}
-    grids = [r["arrays"]["grid"] for r in records] if step == "cond" else None
-    for name, kind in AVERAGED[step]:
-        if name == "pairs":
-            # each node's histogram is over the range of its own draws (poststruct.limits)
-            out["refused"][name] = problem(
-                NAME_NO_COMMON_BINS, "each node's bins span its own draws", "The counts of two "
-                "nodes are of different cells: the pairs are shown per node.", severity="report",
-                step=step)
-            continue
-        try:
-            got = PS.average_nodes([_values(step, name, r) for r in records], kind, grids)
-        except PS.PostStructRefused as exc:
-            out["refused"][name] = problem(exc.name, exc.line, exc.what, severity="report",
-                                           step=step)
-            continue
-        out["results"][name] = got if grids is None else dict(got, grid=grids[0])
-    if step == "structure":
-        c, r = (out["results"].get(k) for k in ("contraction", "r"))
-        out["order_contraction"] = None if c is None else PS.order_contraction(c["mean"])
-        out["order_angular"] = None if r is None else PS.order_angular(r["mean"])
+           "worst": _worst(records) if step == "sample" else None}
+    if step == "node":
+        out["results"] = _numbers(("best_u", "best_theta"), arrays)
+    elif step == "structure":
+        out["results"], out["problems"] = _average_structure(
+            arrays, [s["arrays"]["u"].astype(np.float64) for s in samples])
+        out["order_contraction"] = PS.order_contraction(out["results"]["contraction"]["mean"])
+        out["order_angular"] = PS.order_angular(out["results"]["r"]["mean"])
+    elif step == "cond":
+        out["results"], out["problems"] = _average_cond(arrays)
+    elif step == "ccorr":
+        out["results"], out["problems"] = _average_ccorr(arrays)
     return out
 
 
@@ -270,7 +348,8 @@ def read(project, s, step, params=None, arrays=True):
            "per_node": list(PER_NODE) if step == "structure" else []}
     out.update((k, st[k]) for k in ("state", "reasons", "done", "of", "line"))
     if st["state"] == DONE and all(r is not None for r in recs):
-        out["average"] = average(step, s["names"], recs)
+        out["average"] = average(step, s["names"], recs, None if step != "structure" else [
+            PO.read(project, n["spec"], "sample") for n in s["nodes"]])
     else:
         out["refused"] = problem(NAME_INCOMPLETE, st["line"], "The average is over every chosen "
                                  "node: run the others, or show one node.", severity="report",

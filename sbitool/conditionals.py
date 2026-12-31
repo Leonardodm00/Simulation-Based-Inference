@@ -64,6 +64,7 @@ EPS = 1e-6               # margin from the box's faces [u]: density is -inf on t
 NARROW_MIN = 0.6         # smallest resolved width [grid steps] (SPEC 85.2)
 MIN_STEP = 100 * 2.0 ** -24   # smallest grid step [u]: float32 rounding of a point <= 0.5 % of a step
 MIN_G = 2                # a grid has two ends
+MIN_COMMON_CELLS = 5     # `on_common_grid`: the cells a node's range must cover, on each axis
 MAX_G = toolconfig.row("inference.conditional.grid")["range"][1]   # the largest grid that can be set
 
 NAME_FEW = "Fewer than two parameters"
@@ -369,6 +370,60 @@ def distributions(density, u_star, G, subset=None, lo=0.0, hi=1.0, progress=None
     grid = np.stack([torch.linspace(float(lim[a, 0]), float(lim[a, 1]), G).numpy() for a in axes])
     return {"grid": grid.astype(np.float64), "one": one, "two": two, "narrow_one": narrow_one,
             "narrow_two": narrow_two, "log_joint_at_point": log_joint}
+
+
+def on_common_knots(grids, curves):
+    """(knots, values): K nodes' one-dimensional conditionals of one axis at common points (block
+    E8, point 5 (iii)).
+
+    grids, curves  K arrays (G,) each: g_k, increasing, and f_k there (`distributions`' "one"). Node
+                   k's density is read as the piecewise-linear function through its values, 0 outside
+                   [g_k[0], g_k[-1]].
+    knots          the sorted union of the grids' points, and beside every end of a grid that lies
+                   inside the union's range the next float64 outside that grid, where that node's
+                   density is 0 already: a density that is not 0 at its grid's end stops there
+                   instead of sloping down to another node's next point
+    values         K arrays, numpy.interp of each at the knots
+
+    The mean of the K functions is linear between two knots, so its values there are the whole of
+    it, without a resampling error, and its trapezoid integral is the mean of the K trapezoid
+    integrals. Each of those is 1 - h_k (f_k[0] + f_k[-1]) / 2 and not 1: (C1) is normalised by the
+    sum over the G points times the step h_k, which counts the two end points whole."""
+    ends = np.concatenate([[np.nextafter(g[0], -np.inf), np.nextafter(g[-1], np.inf)]
+                           for g in grids])
+    lo, hi = min(g[0] for g in grids), max(g[-1] for g in grids)
+    knots = np.unique(np.concatenate(list(grids) + [ends[(ends > lo) & (ends < hi)]]))
+    return knots, [np.interp(knots, g, f, left=0.0, right=0.0) for g, f in zip(grids, curves)]
+
+
+def on_common_grid(grids_a, grids_b, tables, G):
+    """(grid_a, grid_b, values): K nodes' two-dimensional conditionals of one pair on a common grid
+    (block E8, point 5 (iv)), or None when they are not resolved on it.
+
+    grids_a, grids_b, tables   K of each: (G_k,), (G_k,) and f_ab (G_k, G_k), axis a first
+    grid_a, grid_b (G,)        equally spaced over the union of the nodes' ranges
+    values                     K arrays (G, G) float64: the table by bilinear interpolation, 0
+                               outside the node's own rectangle, normalised as (C2) is: its sum
+                               times the area of a cell is 1
+    None: on some axis a node's own range spans fewer than MIN_COMMON_CELLS steps of the common
+    grid, or its table is 0 at every common point."""
+    from scipy.interpolate import RegularGridInterpolator
+    axes, steps = [], []
+    for grids in (grids_a, grids_b):
+        lo, hi = min(g[0] for g in grids), max(g[-1] for g in grids)
+        steps.append((hi - lo) / (G - 1))
+        if min(g[-1] - g[0] for g in grids) < MIN_COMMON_CELLS * steps[-1]:
+            return None
+        axes.append(np.linspace(lo, hi, G))
+    points, values = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1), []
+    for ga, gb, f in zip(grids_a, grids_b, tables):
+        v = RegularGridInterpolator((ga, gb), np.asarray(f, dtype=np.float64), method="linear",
+                                    bounds_error=False, fill_value=0.0)(points)
+        mass = v.sum() * steps[0] * steps[1]
+        if not mass > 0.0:
+            return None
+        values.append(v / mass)
+    return axes[0], axes[1], values
 
 
 def correlations_at(density, conditions, G, subset=None, lo=0.0, hi=1.0, progress=None, cancel=None,
