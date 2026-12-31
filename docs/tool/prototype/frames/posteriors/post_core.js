@@ -152,6 +152,10 @@ function postCore(D) {
   function slowed(U, keep, chain, shift, tau) { return U.map(function (u, s) { if (Math.floor(s / keep) !== chain) return u; var f = Math.exp(-(s % keep) / tau); return u.map(function (v, a) { return Math.min(0.999, Math.max(0.001, v + shift[a] * f)); }); }); }
   // each axis' range of a set of points widened by 5 % of it on each side, within the box (sbitool/poststruct.py limits)
   function limitsOf(U) { var out = []; for (var a = 0; a < P; a++) { var lo = Infinity, hi = -Infinity; for (var i = 0; i < U.length; i++) { if (U[i][a] < lo) lo = U[i][a]; if (U[i][a] > hi) hi = U[i][a]; } out.push([Math.max(0, lo - 0.05 * (hi - lo)), Math.min(1, hi + 0.05 * (hi - lo))]); } return out; }
+  // the average over nodes (the user's definition, D-350): element by element, every node with the weight 1 / K; lo and hi the least and the
+  // greatest, sd the sample standard deviation (K - 1). An element that is not a number in one node has none; n counts the nodes that lack it
+  function average(vs) { var out = { mean: [], lo: [], hi: [], sd: [], n: [] }, K = vs.length, i, k; for (i = 0; i < vs[0].length; i++) { var t = 0, lo = Infinity, hi = -Infinity, q = 0, gone = 0; for (k = 0; k < K; k++) { var v = vs[k][i]; if (!isFinite(v)) { gone++; continue; } t += v; if (v < lo) lo = v; if (v > hi) hi = v; }
+      var m = gone ? NaN : t / K; for (k = 0; k < K; k++) q += (vs[k][i] - m) * (vs[k][i] - m); out.mean.push(m); out.lo.push(gone ? NaN : lo); out.hi.push(gone ? NaN : hi); out.sd.push(gone || K < 2 ? NaN : Math.sqrt(q / (K - 1))); out.n.push(gone); } return out; }
   function logUniformVar(lo, hi) { var h = 0.5 * Math.log(hi / lo); return 1 - Math.pow(h / Math.sinh(h), 2); }   // Var[ln x], x uniform on [lo, hi]
   // ------------------------------------------------------------------ its conditionals on a grid (sbitool/conditionals.py)
   var EPS = 1e-6, NARROW_MIN = 0.6, MAX_G = 200;
@@ -189,7 +193,7 @@ function postCore(D) {
     return { w: Pd.w, c: Pd.c, k: Pd.k, n: n, rec: rec, band: bandOf(post), pband: bandOf(prior), recF: fr, postF: fp, priorF: fpr, p: [0, 1, 2, 3].map(function (i) { return tailP(fp.map(function (f) { return f[i]; }), fr[i]); }) }; }
   return { phys: phys, logpar: logpar, features: features, tailP: tailP, bandOf: bandOf, ppc: ppc, rng: rng, streamSeed: streamSeed, windowDraws: windowDraws, quantileS: quantileS, sorted: sorted, summary: summary, covariance: covariance, corrOf: corrOf, eigh: eigh, aoe: aoe,
     pValue: pValue, ibeta: ibeta, betaPpf: betaPpf, gateSize: gateSize, gateFlags: gateFlags, hist: hist, hist2: hist2, col: col, windowsIn: windowsIn, infer: infer, structure: structure,
-    times: times, chol: chol, windowGauss: windowGauss, nodeOf: nodeOf, logJoint: logJoint, candidates: candidates, bestOf: bestOf, slowed: slowed, limitsOf: limitsOf, nodeDraws: nodeDraws, logUniformVar: logUniformVar, gridAt: gridAt, condOne: condOne, condPairAt: condPairAt, resolved: resolved, gridNeeded: gridNeeded, condDrawIndices: condDrawIndices };
+    times: times, chol: chol, windowGauss: windowGauss, nodeOf: nodeOf, logJoint: logJoint, average: average, candidates: candidates, bestOf: bestOf, slowed: slowed, limitsOf: limitsOf, nodeDraws: nodeDraws, logUniformVar: logUniformVar, gridAt: gridAt, condOne: condOne, condPairAt: condPairAt, resolved: resolved, gridNeeded: gridNeeded, condDrawIndices: condDrawIndices };
 }
 // @end
 if (typeof module !== 'undefined') module.exports = { postCore: postCore };

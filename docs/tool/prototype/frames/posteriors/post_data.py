@@ -67,6 +67,7 @@ PPC_N, PPC_THR, PPC_REF = 100, 0.1, (1, 7)       # simulated windows per check; 
 # conditioning draws only (the engine's default is 500: too slow for a page)
 NODE = {'chains': 10, 'keep': 400, 'candidates': 20, 'grids': [50, 200], 'draw': 123, 'subset': [0, 5, 11, 22]}
 CONDITIONS = 4
+NODES = [0, 1, SLOW]                                 # several nodes (block V3d): the regions chosen, the last one with draws that do not mix
 
 
 def r6(x):
@@ -199,12 +200,14 @@ def build():
                 isbad = mis and w in bad
                 if isbad:
                     m = m + shift
-                out.append({'c': c, 'k': k, 't0': r6(k * TW), 'mu': [r6(x) for x in m], 'L': 1 if isbad else 0, 'ms': 3.0 if isbad else 1.0})
+                out.append({'c': c, 'k': k, 't0': r6(k * TW), 'mu': [r6(x) for x in m], 'L': 1 if isbad else 2 if c == 0 else 0, 'ms': 3.0 if isbad else 1.0})
         return out
 
     def lower(A):
         return [[r6(A[i, j]) if j <= i else 0.0 for j in range(P)] for i in range(P)]
-    Ls = [lower(L), lower(L_over)]
+    # subregion 1 has a covariance of its own (the same spreads, other rotations within the groups), so that the nodes' matrices differ
+    Q1 = block_rotation(np.random.default_rng([SEED, 22]))
+    Ls = [lower(L), lower(L_over), lower(np.linalg.cholesky(Q1.dot(np.diag(s ** 2)).dot(Q1.T)))]
     ex = {}
     for key, mis in (('well', False), ('mis', True)):
         ex[key] = {'windows': windows(mis), 'L': Ls, 'dm': [[r6(x) for x in row] for row in dm],
@@ -456,6 +459,7 @@ def reference(data):
             if cfg is CONFIGS[0]:
                 flag = pvals(np.array(ex['gate_c']), np.array(g['null_c'])) < g['alpha']
                 out[key]['node'] = node_ref(data, ex, [w for w in rows if not flag[w]], {w: D[i] for i, w in enumerate(rows)}, cfg['seed'])
+                out[key]['nodes'] = nodes_ref(data, ex, key, rows, flag, {w: D[i] for i, w in enumerate(rows)}, cfg['seed'])
                 out[key]['ppc'] = ppc_ref(data, key)
         ref['configs'].append(out)
     return ref
@@ -551,6 +555,47 @@ def node_ref(data, ex, rows, draws, seed):
     c = CO.correlations_at(den, U[idx], NODE['grids'][0], lo=lim[:, 0], hi=lim[:, 1])
     a = CO.average(c['r'], c['narrow'], float(U.shape[0]))
     out['ccorr'] = {'draws': idx, 'R': [[None if math.isnan(v) else v for v in row] for row in a['R'].tolist()], 'unresolved_share': a['unresolved_share']}
+    return out
+
+
+def nodes_ref(data, ex, key, rows, flag, draws, seed):
+    """Several nodes (D-350): what each region of NODES gives by the engine's functions, and the average over them by numpy: the mean, the
+    least, the greatest and the sample standard deviation of the K members' arrays, element by element. The pairs are binned anew over the
+    nodes' ranges together; the conditionals are taken on the grid over those ranges ('set') and on each node's own ('own')."""
+    from sbitool import conditionals as CO, poststruct as PS
+    S_ALL, iu = NODE['chains'] * NODE['keep'], list(zip(*np.triu_indices(P, 1)))
+    M_ = []
+    for c in NODES:
+        mine = [w for w in rows if c * K <= w < (c + 1) * K and not flag[w]]
+        den = Density(ex, mine)
+        prec, mean = den.gaussian()
+        U = node_draws(prec, mean, S_ALL, seed)
+        if c == SLOW:
+            U = slowed(U, NODE['keep'], NODE['chains'] - 1, data['slow'][key]['shift'])
+        mix = np.concatenate([draws[w] for w in mine])
+        q, mq = PS.quantiles(U), np.quantile(mix, [0.05, 0.5, 0.95], axis=0)
+        M_.append({'den': den, 'U': U, 'lim': PS.limits(U), 'q': q, 'hist': PS.marginals(U, 25)['density'], 'r': PS.correlation(U)['r'], 'mix': PS.marginals(mix, 25)['density'], 'mq': mq})
+    lim = np.stack([np.min([m['lim'][:, 0] for m in M_], axis=0), np.max([m['lim'][:, 1] for m in M_], axis=0)], axis=1)
+
+    def avg(arrays):
+        a = np.stack([np.asarray(v, dtype=float) for v in arrays])
+        with np.errstate(invalid='ignore'):
+            o = {'mean': a.mean(axis=0), 'lo': a.min(axis=0), 'hi': a.max(axis=0), 'sd': a.std(axis=0, ddof=1)}
+        return {k: [[None if math.isnan(x) else x for x in row] for row in v.tolist()] if v.ndim == 2 else v.tolist() for k, v in o.items()}
+    first = cond_draw_indices(seed, 1, S_ALL)[0]
+    pairs = [(0, 1), (1, 10), (21, 22)]
+    dens = [PS.pair_hists(m['U'], lim) / float(S_ALL) for m in M_]
+    out = {'nodes': NODES, 'lim': lim.tolist(), 'hist': avg([m['hist'] for m in M_]), 'mix': avg([m['mix'] for m in M_]), 'r': avg([m['r'] for m in M_]),
+           'S': {k: avg([m['q'][k] for m in M_]) for k in ('q05', 'q50', 'q95', 'sd', 'contraction')},
+           'pairs': [[a, b, (np.mean([d[iu.index((a, b))] for d in dens], axis=0) / ((lim[a, 1] - lim[a, 0]) / 20 * (lim[b, 1] - lim[b, 0]) / 20)).tolist()] for a, b in pairs],
+           'pooled_r': PS.correlation(np.concatenate([m['U'] for m in M_]))['r'].tolist()}
+    C_ = []
+    for m in M_:
+        c = CO.correlations_at(m['den'], m['U'][cond_draw_indices(seed, CONDITIONS, S_ALL)], NODE['grids'][0], lo=m['lim'][:, 0], hi=m['lim'][:, 1])
+        C_.append(CO.average(c['r'], c['narrow'], float(S_ALL))['R'])
+    out['ccorr'] = dict(avg(C_), lacks=np.isnan(np.stack(C_)).sum(axis=0).tolist())
+    d = [CO.distributions(m['den'], m['U'][first], NODE['grids'][0], subset=NODE['subset'], lo=lim[:, 0], hi=lim[:, 1]) for m in M_]
+    out['cond'] = {'draw': first, 'subset': NODE['subset'], 'one': avg([q['one'] for q in d]), 'two01': np.mean([np.asarray(q['two'][0], dtype=float) for q in d], axis=0).tolist(), 'narrow_one': [q['narrow_one'].tolist() for q in d]}
     return out
 
 
