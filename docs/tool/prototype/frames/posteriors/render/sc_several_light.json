@@ -49,10 +49,10 @@
    "audit": true
   },
   {
-   "name": "draws-info",
+   "name": "draws-worst",
    "screenshot": true,
    "audit": true,
-   "click": "tour:i-step-sample"
+   "click": "tour:stage-steps-node"
   },
   {
    "key": "Escape"
