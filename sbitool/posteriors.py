@@ -1524,6 +1524,15 @@ def _seconds_per_call(bundle, digest, z, cand_u, points):
     return _TIMED[key] + (threads,)
 
 
+def average_pairs(project, subject, pairs, params=None):
+    """node_sets.average_pairs of a set of two nodes or more; one node has no average."""
+    chosen = nodes.resolve_set(project, subject) if nodes.is_set(subject) else {"nodes": []}
+    if len(chosen["nodes"]) < 2:
+        raise PosteriorsRefused("No average", "one node", "An average is over two nodes or more: "
+                                "read the node's own conditionals.")
+    return node_sets.average_pairs(project, chosen, pairs, params)
+
+
 @_or_of_a_set
 def expected_cost(project, subject, step, params=None):
     """{"seconds", "parts", "seconds_per_part", "basis": {"n_used", "p", "calls",

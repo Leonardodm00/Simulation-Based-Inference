@@ -47,11 +47,12 @@ DONE, FAILED, STALE, NOT_RUN = "done", "failed", "stale", "not_run"
 _WORST_FIRST = (FAILED, STALE, NOT_RUN)     # the order in which one node decides the set's state
 PER_NODE = ("lambda", "V", "prior_var")     # of `structure`: shown per node only
 NAME_INCOMPLETE = "Not every node is computed"
+_EVERY_NODE = "The average is over every chosen node: run the others, or show one node."
 NAME_COMMON_GRID = "Some pairs have no average"
 NAME_HOLES = "Not resolved in every node"
 
 DENSITY, NUMBER = "density", "number"       # poststruct.average_nodes' kinds
-NUMBERS = ("q05", "q50", "q95", "mean", "contraction", "mix_q05", "mix_q50", "mix_q95", "r")
+NUMBERS = ("q05", "q50", "q95", "mean", "sd", "contraction", "mix_q05", "mix_q50", "mix_q95", "r")
 
 
 # ------------------------------------------------------------------ helpers
@@ -218,9 +219,10 @@ def _average_structure(arrays, draws):
     return out, {}
 
 
-def _average_cond(arrays):
+def _average_cond(arrays, only=None):
     """`one` and `two` of `average`. A conditional that the OWN grid of one node does not resolve
-    (conditionals.resolved, block E3's rule) has no average, as a cell of C_bar has none."""
+    (conditionals.resolved, block E3's rule) has no average, as a cell of C_bar has none.
+    only: None, or the indices of the pairs whose tables are wanted; the others stay empty."""
     PO, (p, G) = _po(), arrays[0]["grid"].shape
     ab = CO.pairs(p)
     lacks1, lacks2 = (sum((~CO.resolved(a[k])).astype(np.int64) for a in arrays)
@@ -239,7 +241,7 @@ def _average_cond(arrays):
         two["grid"][k] = np.linspace(knots[0], knots[-1], G)
     two.update((k, np.full((len(ab), G, G), np.nan)) for k in ("mean", "min", "max"))
     for i, (a, b) in enumerate(ab):
-        if two["withheld"][i]:
+        if two["withheld"][i] or only is not None and i not in only:
             continue
         common = CO.on_common_grid([q["grid"][a] for q in arrays], [q["grid"][b] for q in arrays],
                                    [q["two"][i] for q in arrays], G)
@@ -271,7 +273,9 @@ def _average_cond(arrays):
     return {"one": one, "two": two}, told
 
 
-def _average_ccorr(arrays):
+def _average_ccorr(records):
+    arrays = [r["arrays"] for r in records]
+    share = PS.average_nodes([r["summary"]["unresolved_share"] for r in records], NUMBER)
     C = PS.average_nodes([a["Rc"] for a in arrays], NUMBER, holes=True)
     n, told = int(np.triu(C["n_missing"] > 0, 1).sum()), {}
     if n:
@@ -279,7 +283,7 @@ def _average_ccorr(arrays):
             NAME_HOLES, "%d of %d pairs" % (n, len(CO.pairs(len(C["mean"])))), "At least one node's "
             "grid does not resolve them, so the average leaves them empty: use a finer grid.",
             key=_po().K_GRID, severity="report", step="ccorr")
-    return {"Rc": C}, told
+    return {"Rc": C, "unresolved_share": share}, told
 
 
 def average(step, names, records, samples=None):
@@ -300,13 +304,16 @@ def average(step, names, records, samples=None):
                                 "n_unresolved" (the same shape), how many nodes' OWN grids do not
                                 resolve it: one is enough to withhold; a pair withheld with 0 there
                                 is not resolved on the common grid
-                     ccorr      Rc (p, p) with "n_missing" (p, p): NaN where it is not 0
+                     ccorr      Rc (p, p) with "n_missing" (p, p): NaN where it is not 0;
+                                unresolved_share, a number: of the nodes' N n_pairs conditionals
                      node       best_u, best_theta (p,)
                      sample     nothing
       "problems"   {name: problem} of a result that is there in part
       "not_mixed"  {"count", "of", "names", "line"}, or None
       "worst"      for "sample" {"rhat" (or None), "ess": {"value" (p,), "node" (p,) index into
                    names}}, else None
+      "points", "point"   for "cond" only, per node and not averaged: (K, p), row k the conditioning
+                   point u*_k of node n_k, in u; and K times "draw" or "best", what that point is
       "order_contraction", "order_angular"   for "structure" only: the parameters' orders (p,) by the
                    averaged contraction and by the averaged matrix, as poststruct orders one node's}"""
     arrays = [r["arrays"] for r in records]
@@ -322,8 +329,10 @@ def average(step, names, records, samples=None):
         out["order_angular"] = PS.order_angular(out["results"]["r"]["mean"])
     elif step == "cond":
         out["results"], out["problems"] = _average_cond(arrays)
+        out["points"] = np.stack([a["u_star"] for a in arrays]).astype(np.float64)
+        out["point"] = [r["summary"]["point"] for r in records]
     elif step == "ccorr":
-        out["results"], out["problems"] = _average_ccorr(arrays)
+        out["results"], out["problems"] = _average_ccorr(records)
     return out
 
 
@@ -351,13 +360,37 @@ def read(project, s, step, params=None, arrays=True):
         out["average"] = average(step, s["names"], recs, None if step != "structure" else [
             PO.read(project, n["spec"], "sample") for n in s["nodes"]])
     else:
-        out["refused"] = problem(NAME_INCOMPLETE, st["line"], "The average is over every chosen "
-                                 "node: run the others, or show one node.", severity="report",
+        out["refused"] = problem(NAME_INCOMPLETE, st["line"], _EVERY_NODE, severity="report",
                                  step=step)
     out["nodes"] = [dict(row, spec=n["spec"], record=r if arrays or r is None else
                          {k: v for k, v in r.items() if k != "arrays"})
                     for n, row, r in zip(s["nodes"], st["nodes"], recs)]
     return out
+
+
+def average_pairs(project, s, pairs, params=None):
+    """The averaged two-dimensional conditionals of the pairs asked for, as `read`'s average of
+    "cond" holds them in "two", without the others: {
+      "pairs"     the pairs [[a, b], ...], 0 <= a < b < p, as asked
+      "mean"      (n, G, G) float32, axis a first, on the rows a and b of two's "grid"; NaN where
+                  "withheld" (n,)
+      "digests"   the digest of each node's record `cond`: those of `read` if nothing ran since}
+    Refused with `read`'s own problem when there is no average."""
+    PO = _po()
+    st = state(project, s, "cond", params)
+    recs = [PO.read(project, n["spec"], "cond") for n in s["nodes"]]
+    if st["state"] != DONE or any(r is None for r in recs):
+        raise PO.PosteriorsRefused(NAME_INCOMPLETE, st["line"], _EVERY_NODE)
+    known = [tuple(ab) for ab in CO.pairs(recs[0]["arrays"]["grid"].shape[0]).tolist()]
+    ok = isinstance(pairs, (list, tuple)) and len(pairs) > 0
+    at = [known.index(tuple(q)) if isinstance(q, (list, tuple)) and tuple(q) in known else None
+          for q in (pairs if ok else ())]
+    if not ok or None in at:
+        raise PO.PosteriorsRefused("The pairs", "not a list of pairs of parameters", "Each is "
+                                   "[a, b] with 0 <= a < b < %d." % (known[-1][1] + 1))
+    two = _average_cond([r["arrays"] for r in recs], set(at))[0]["two"]
+    return {"pairs": [list(known[i]) for i in at], "mean": two["mean"][at].astype(np.float32),
+            "withheld": two["withheld"][at], "digests": [r["digest"] for r in recs]}
 
 
 # ------------------------------------------------------------------ problems, cost, plan

@@ -647,8 +647,9 @@ def test_te8_set():
             a, b = (PO.read(q, sid, s, CC) for q in (prj, ref))
             assert (a["state"], a["line"]) == ("done", "3 of 3 nodes computed"), (s, a["reasons"])
             for k, v in b["average"]["results"].items():
-                assert all(np.array_equal(x, y, equal_nan=True) for x, y in zip(
-                    v["mean"], a["average"]["results"][k]["mean"])), (s, k)
+                m, n = v["mean"], a["average"]["results"][k]["mean"]
+                for x, y in zip(m, n) if isinstance(m, list) else [(m, n)]:     # `one`: a list
+                    assert np.array_equal(x, y, equal_nan=True), (s, k)
         # every node done: the job is written for all of them, as for one node asked for again
         job = J.write(prj, "posteriors", [spec], ["cond"], CC)
     assert len(job["stages"][1]["tasks"]) == 3
