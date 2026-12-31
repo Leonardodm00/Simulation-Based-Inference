@@ -70,6 +70,8 @@ NAME_NO_COMMON = "No common parameter set"
 NAME_START = "The sampler cannot start"
 NAME_FEW = "Too few draws"
 NAME_DATA = "Invalid data"
+NAME_FEW_NODES = "Too few nodes"
+NAME_GRIDS = "The nodes' grids differ"
 NAME_SETTING = "Invalid setting"
 
 _CHECKPOINT_KEYS = ("x", "width", "rng_keys", "rng_pos", "rng_has_gauss", "rng_cached", "phase",
@@ -783,6 +785,51 @@ def stiff_sloppy(U, bounds):
     big = V[np.argmax(np.abs(V), axis=0), np.arange(p)]
     return {"lambda": lam, "V": V * np.where(big < 0, -1.0, 1.0), "y_kind": kind,
             "prior_var": prior_var}
+
+
+def average_nodes(values, kind, grids=None):
+    """The average of one result over K >= 2 nodes, every node with the weight 1/K (block E8,
+    D-350).
+
+    values  s_1, ..., s_K, arrays of one shape, s_k the result of node n_k: of its own posterior
+            pi_{n_k}(u) = (1 / Z_{n_k}) prod_{i in I_{n_k}} q_E(u | x_i)
+    kind    "density": curves or surfaces on one grid; "number": a matrix or numbers
+    grids   None, or the K arrays that say where the values lie: they must be identical
+
+    Returns {"kind", "mean": (1/K) sum_k s_k, "min": min_k s_k, "max": max_k s_k}, element by
+    element, float64, and for "number" "sd": sqrt((1/(K-1)) sum_k (s_k - mean)^2). For "density"
+    [min, max] is the envelope.
+
+    It is the mean of the nodes' results: neither a result of the product posterior of all their
+    windows (the node of the level above), nor a statistic of the pooled draws. A quantile averaged
+    so is the mean of the K quantiles, not the quantile of the mean density. A mean of correlation
+    matrices is one too (unit diagonal, positive semi-definite), but not that of the pooled draws,
+    which also holds the scatter of the nodes' means.
+    PostStructRefused: fewer than two nodes, shapes that differ, NAME_GRIDS, a value that is not
+    finite."""
+    if kind not in ("density", "number"):
+        raise PostStructRefused(NAME_SETTING, "kind %r" % (kind,), "It is density or number.")
+    v = [np.asarray(a, dtype=np.float64) for a in values]
+    if len(v) < 2:
+        raise PostStructRefused(NAME_FEW_NODES, "%d of them" % len(v),
+                                "An average is over two nodes or more.")
+    if any(a.shape != v[0].shape for a in v):
+        raise _data("the nodes' results have the shapes %s"
+                    % ", ".join(sorted({str(a.shape) for a in v})), "They must have one shape.")
+    if grids is not None and (len(grids) != len(v) or any(
+            not np.array_equal(g, grids[0]) for g in grids)):
+        raise PostStructRefused(NAME_GRIDS, "%d nodes, not one grid" % len(v),
+                                "Each node's values lie at points of its own: nothing is "
+                                "interpolated, so they are shown per node.")
+    s = np.stack(v)
+    bad = [k + 1 for k in range(len(v)) if not np.isfinite(v[k]).all()]
+    if bad:
+        raise _data("a value of node %s of %d is not a number" % (
+            ", ".join(map(str, bad)), len(v)), "An average needs every node's value.")
+    out = {"kind": kind, "mean": s.mean(axis=0), "min": s.min(axis=0), "max": s.max(axis=0)}
+    if kind == "number":
+        out["sd"] = s.std(axis=0, ddof=1)
+    return out
 
 
 def members(draws, draw_member, M):

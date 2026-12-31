@@ -64,7 +64,7 @@ CLUSTER_KEYS = ("schema", "name", "sbi_dir", "sbix_dir", "env", "queue", "max_ru
                 "resources", "roadmap_stage")
 PATHS_KEYS = ("model", "recordings", "simulations")
 RESOURCE_KEYS = ("ncpus", "mem", "walltime", "rounds")
-SENT_CONFIG = ("sbitool.json", "hierarchy.json")        # of config/
+SENT_CONFIG = ("sbitool.json", "hierarchy.json", "node_sets.json")        # of config/
 
 NAME_JOB, NAME_CLUSTER, NAME_LOAD = "The job", "The cluster", "Load results"
 NAME_NOT_YET = "Not available yet"
@@ -229,6 +229,7 @@ class _Draft(object):
         self._states = {}
         self.runs = {}          # {recording's subject or None: [its steps in the layout's order]}
         self.nodes = {}         # {id: (description, resolved node)}
+        self.sets = []          # the sets of nodes asked for (nodes.resolve_set's dicts)
         self.node_steps = []
         self.asked = []         # the subjects as the plan names them
         self.recordings_asked = False
@@ -291,7 +292,8 @@ class _Draft(object):
         if self.layout == "posteriors" and "ppc" in steps:
             _refuse("the predictive check is not built", "Leave this step out: neither this "
                     "computer nor the cluster can compute it yet.", NAME_NOT_YET)   # block 92
-        asked = [None] if self.layout in ST.MODEL_LAYOUTS else list(dict.fromkeys(subjects or ()))
+        asked = [None] if self.layout in ST.MODEL_LAYOUTS else \
+            list(dict.fromkeys(self._without_sets(subjects or (), steps)))
         if not asked:
             _refuse("nothing chosen", "A job is for at least one recording or node.")
 
@@ -332,6 +334,18 @@ class _Draft(object):
         self.asked = [s for s in recs if s is not None] + [v[0] for v in self.nodes.values()]
         self.recordings_asked = bool(recs)
         return steps
+
+    def _without_sets(self, subjects, steps):
+        """The subjects, a set of nodes (block E8) replaced by its nodes that are still to run: the
+        job's tasks are theirs, and there the set needs no name."""
+        from sbitool import node_sets, nodes
+        for s in subjects:
+            if self.layout == "posteriors" and nodes.is_set(s):
+                chosen = nodes.resolve_set(self.project, s)
+                self.sets.append(chosen)
+                yield from node_sets.nodes_to_run(self.project, chosen, steps, self.params)
+            else:
+                yield s
 
     def members(self, node):
         return list(dict.fromkeys(m["subject"] for m in node["members"]))
@@ -434,7 +448,8 @@ def expected(project, layout, subject, steps, params=None):
     estimated", for every other layout and step. Writes nothing."""
     from sbitool import nodes, posteriors as PO
     order = [s for s in ST.step_ids(layout) if s in steps]
-    is_node = isinstance(subject, str) and subject.startswith(nodes.PREFIX)
+    is_node = nodes.is_set(subject) or \
+        isinstance(subject, str) and subject.startswith(nodes.PREFIX)
     if layout != "posteriors" or not is_node:
         name = "model" if layout in ST.MODEL_LAYOUTS else "recordings"
         return [_estimate(project, name, None, subject, params)]
@@ -617,7 +632,8 @@ def write(project, layout, subjects, steps, params=None, heldout=None, n_parts=N
     """Writes <project>/jobs/<job id>/ (module docstring); submits nothing.
 
     layout    one of the four layouts
-    subjects  recordings "<label>/<name>" and, for Posteriors, nodes (a description or "node:<id>");
+    subjects  recordings "<label>/<name>" and, for Posteriors, nodes (a description or "node:<id>")
+              and sets of nodes (nodes.py), each replaced by its nodes that are still to run;
               None for Network diagnostics
     steps     step ids, in any order. For the step `node`, the draws of its members that are not
               done here are added
@@ -628,7 +644,7 @@ def write(project, layout, subjects, steps, params=None, heldout=None, n_parts=N
 
     Returns {"folder", "file" (submit.sh's path), "text" (its content), "stages", "problems": [the
     advice]}. JobsRefused, or a refusal of an engine or of a node, before anything is written."""
-    from sbitool import __version__, results as R
+    from sbitool import __version__, nodes, results as R
     cluster = read_cluster(project)
     if cluster is None:
         _refuse("config/cluster.json is not there", "Describe the cluster first: its checkouts, "
@@ -644,6 +660,8 @@ def write(project, layout, subjects, steps, params=None, heldout=None, n_parts=N
         st["resources"] = copy.deepcopy(cluster["resources"][st["kind"]])
     advice = _add_expected(draft, stages, n_parts)
     files = _files_of(draft)
+    for chosen in draft.sets:
+        nodes.save_set(project, chosen)         # before config/ is copied
 
     job = "%s-%s-%s" % (layout, time.strftime("%Y%m%dT%H%M%S", time.gmtime()),
                         secrets.token_hex(2))

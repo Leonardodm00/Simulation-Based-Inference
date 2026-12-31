@@ -510,8 +510,9 @@ def test_t93c_access():
         "posteriors": {"expected_cost": "subject step params=None", "parts":
                        "subject step params=None", "needs_on_disk": "step", "job_plan":
                        "subject step params=None n_parts=None",
-                       "states": "subject=None params=None"},
+                       "states": "subject=None params=None", "read": "subject step params=None"},
         "nodes": {"levels": "", "nodes_of": "level", "default_node": "subject", "resolve": "spec",
+                  "resolve_set": "level names='all'",
                   "read_hierarchy": "", "save_hierarchy": "data", "propose_level": "field"},
         "embeddings": {"overlay": "subject other", "neighbour_parameters": "subject",
                        "verdict": "subject"},
