@@ -944,3 +944,19 @@ The layouts' interface is unchanged. The connector that ran from a stage's butto
 - **`probe.regions(S)[].note`** (optional): a word in the list of Regions in place of the number of electrodes ("discarded").
 
 `kit_check.all` asserts 31, `kit_check.host` 32 to 34 and 36, `kit_check.views` 35 and 37 (`kit_check.host` for a layout with one view); Processing's check the last two.
+
+## Added 2026-12-31 (29): a card's row in which several options are chosen (D-350, SPEC block 107f)
+
+**`{id, name, many: true, options: [{v, label, group, note, dis, title}], value: [v, ...], set(list)}`**, a row of a card beside those with one value. `v` is a text or a number; `options` may be a function, `dis` a value or a function.
+
+- **In the open step, in Settings** (and in the card of a layout with one view): the name, the count ("2 of 3"), "All" and "None", and under them a list: a check mark, the label, `note` at the right in the muted tone, a heading for each
+  `group` (options of one group stand together). Beyond about six rows it scrolls in its own box, 198 px high at most (less, from 98 px, where the open step has less room), so the step does not grow with the options.
+- **`set(list)`** gets the whole new list, in the options' order. The empty list is allowed; what it means, and the Problem, are the layout's. An option with `dis` cannot be turned on or off: "All" and "None" leave it as it is.
+- **Keys**: one tab stop, a `listbox` with `aria-multiselectable` whose current option is `aria-activedescendant`. Up and Down (they stop at the ends and pass over `dis`), Page Up and Page Down by six, Home, End; Space or Enter turns the option on or off.
+- **Read only** (in Results, and during a run): the labels joined with commas, up to four, "k of n" beyond, "none" when empty.
+- **With `step.shows`** (21): `ran.<step>.shown.<row>` is `{v: [...], t: words, n: number of options}`; `t` and `n` may be missing in a host's record. Two lists are equal whatever their order. The bar: "Nodes: S1, S2 -> S1, S2, S3"; when one of the
+  two has more than four, "3 of 40 -> 39 of 40", and "5 of 40 -> 5 of 40 (2 replaced)" when only the members differ. "Put the settings back" sets the list the result had.
+- **Ids**: `many-card-<card>-<row>` (the list), `-all`, `-none`, and `-<i>` for the option of index i (from 0).
+
+The kit does not tell the host of a card's row: `set` is the layout's function, as for the rows with one value. A host that puts in a result with `kitPatch({results, ran})` must give `shown` in its `ran`, else the step is not judged by the card after it
+(21). `kit_check.views` asserts all of it for every such row; the demo: `KitDemoStages3.dc.html`, "Parameter recovery".
