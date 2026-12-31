@@ -1,0 +1,243 @@
+{
+ "frame": "/home/claude/work/frames_d232/post/Posteriors.dc.html",
+ "sizes": [
+  "1440x900",
+  "1100x760"
+ ],
+ "props": {
+  "layer": "standard"
+ },
+ "steps": [
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({pal:'forest'});return 1})()",
+   "wait": 1000
+  },
+  {
+   "click": "tour:run-win",
+   "waitMax": 60000,
+   "wait": 3000
+  },
+  {
+   "click": "tour:run-eval",
+   "waitMax": 60000,
+   "wait": 9000
+  },
+  {
+   "name": "nodes-open",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:row-node",
+   "wait": 700
+  },
+  {
+   "name": "nodes-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-step-node"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "click": "tour:run-node",
+   "waitMax": 60000,
+   "wait": 14000
+  },
+  {
+   "name": "nodes-ran",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "avg-structure",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:open-results-node",
+   "wait": 2000
+  },
+  {
+   "name": "avg-pairs-inset",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;var o=c._results().structure.average.order;c.setState({hov:'cell:'+o[3]+','+o[1]});return 1})()",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({hov:null});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "avg-sloppy",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-sloppy",
+   "wait": 800
+  },
+  {
+   "click": "tour:expand-sloppy",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{preset:'conditional'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "avg-conditional",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "avg-conditional-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:info-cond"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{preset:'verdict'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "avg-overview",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "avg-each",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._kitApi().setView('marginals','each','on');return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "avg-marginals",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:expand-marginals",
+   "wait": 800
+  },
+  {
+   "click": "tour:expand-marginals",
+   "wait": 500
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._kitApi().setView('marginals','each','off');return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "card-explained",
+   "screenshot": true,
+   "audit": true,
+   "eval": "window.__dc.inst.setState({exOpen:'card:node'})",
+   "wait": 400
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({exOpen:null});return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "show-list",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:pick-card-node-show",
+   "wait": 400
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "name": "one-overview",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._kitApi().setView('marginals','show','node:region:culture_01:1');return 1})()",
+   "wait": 700
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{preset:'structure'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "one-structure",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{preset:'conditional'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "one-conditional",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._kitApi().setView('marginals','show','average');c._setParam('cond_grid',16);return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "mark-grid",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({phase:'results'});c._runGo();return 1})()",
+   "wait": 14000
+  },
+  {
+   "name": "mark-grid-all",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.setState({more:{cond:{pick:'all'}}});return 1})()",
+   "wait": 700
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c._setParam('cond_grid',50);c.setState({more:{}});return 1})()",
+   "wait": 300
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.setState({phase:'results'});c._runGo();return 1})()",
+   "wait": 14000
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[1].set(['node:region:culture_01:0','node:region:culture_01:2']);return 1})()",
+   "wait": 300
+  },
+  {
+   "name": "mark-count-board",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{preset:'structure'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "mark-count",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('results',{preset:'verdict'});return 1})()",
+   "wait": 600
+  },
+  {
+   "name": "mark-count-overview",
+   "screenshot": true,
+   "audit": true
+  },
+  {
+   "name": "none-board",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[1].set([]);return 1})()",
+   "wait": 700
+  },
+  {
+   "name": "windows-list",
+   "screenshot": true,
+   "audit": true,
+   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('window');return 1})()",
+   "wait": 700
+  }
+ ]
+}

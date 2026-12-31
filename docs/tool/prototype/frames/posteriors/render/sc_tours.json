@@ -117,6 +117,13 @@
    "wait": 900
   },
   {
+   "name": "tour-first-13",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
    "click": "tour:tour-end"
   },
   {
