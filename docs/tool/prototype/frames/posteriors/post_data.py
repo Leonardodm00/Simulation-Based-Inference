@@ -595,12 +595,14 @@ def nodes_ref(data, ex, key, rows, flag, draws, seed):
         C_.append(CO.average(c['r'], c['narrow'], float(S_ALL))['R'])
     out['ccorr'] = dict(avg(C_), lacks=np.isnan(np.stack(C_)).sum(axis=0).tolist())
     # the conditionals (specs/SPEC.md, D-350, point 5 (iii), (iv)): one parameter on the union of the nodes' grids, each curve by numpy.interp, zero
-    # outside its own; two on G points per axis over their ranges together, bilinear (numpy.interp along each axis), scaled to integrate to 1
+    # outside its own; two on G points per axis over their ranges together, bilinear (numpy.interp along each axis), scaled: sum times cell = 1
     G, sub = NODE['grids'][0], NODE['subset']
     d = [CO.distributions(m['den'], m['U'][first], G, subset=sub, lo=m['lim'][:, 0], hi=m['lim'][:, 1]) for m in M_]
     one, two, at = [], [], list(zip(*np.triu_indices(len(sub), 1)))
     for k in range(len(sub)):
-        x = np.unique(np.concatenate([q['grid'][k] for q in d]))
+        gs = [q['grid'][k] for q in d]
+        end = np.array([[np.nextafter(g[0], -np.inf), np.nextafter(g[-1], np.inf)] for g in gs]).ravel()      # where a node's density is 0 already
+        x = np.unique(np.concatenate(gs + [end[(end > min(g[0] for g in gs)) & (end < max(g[-1] for g in gs))]]))
         one.append(dict({n: v[0] for n, v in avg([[np.interp(x, q['grid'][k], q['one'][k].astype(float), left=0.0, right=0.0)] for q in d]).items()}, x=x.tolist()))
     for n, (i, j) in enumerate(at):
         ga, gb = [np.linspace(min(q['grid'][k][0] for q in d), max(q['grid'][k][-1] for q in d), G) for k in (i, j)]

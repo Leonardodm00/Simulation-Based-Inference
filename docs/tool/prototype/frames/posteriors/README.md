@@ -35,7 +35,7 @@ python3 gen_post.py                                  # /home/claude/work/frames_
 flock /tmp/heavy.lock node post_check.js
 python3 render/make_scenarios.py
 cd /home/claude/work/proto/render
-for L in guided standard expert author light node tours; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/posteriors/render/sc_$L.json --out <out>/$L; done
+for L in guided standard expert author light node several several_light tours; do flock /tmp/heavy.lock node render.js <repo>/docs/tool/prototype/frames/posteriors/render/sc_$L.json --out <out>/$L; done
 ```
 
 The generated data and the frame are not in the repository.
@@ -78,8 +78,8 @@ The ids of the problems the engine has too are `"<name>:<configuration key>"`, s
 - **Tools that set a setting**: "Leave out the selected" and "Put back the selected" (`left_out_here`), "Use the time shown as the span" (`span_a`,
   `span_b`; before, a button on a card, which Results no longer allows). Discarded subregions and excluded electrodes are Processing's: read only.
 - **A new parameter** `left_out_here` (`inference.left_out_subregions_by_recording`), centre electrodes, empty by default.
-- **The node is chosen in its step** (`shows: 'node'`: the card's rows in the open step; the step's row names it). Each node keeps its own results, so
-  another node swaps them; nothing goes out of date.
+- **The nodes are chosen in their step** (`shows: 'node'`: the card's rows in the open step; the step's row names them). [2026-12-31: several of a level,
+  see the next section.] Each node keeps its own results, so other nodes swap them; nothing goes out of date.
 - **Presets and panels without a first layer**: `structure`, `predictive` and their panels are in Guided too, because a stage leads to them.
 - **From block E3**: the conditionals' point defaults to a draw, `cond_draw` to none (-1: the first conditioning draw); the grid spans the node's
   draws (at the best candidate, the candidates); `usable: false` puts "draws do not mix" in the legend of the conditionals and of their
@@ -87,6 +87,24 @@ The ids of the problems the engine has too are `"<name>:<configuration key>"`, s
 - **In the illustrative data**: the probe, the partition with one subregion discarded and three electrodes excluded, a subregion to leave out as the
   example (S3), and the node `region S4`, whose last chain is displaced; its reasons are what `poststruct.mixing` says of those draws at the default
   settings. A window's draws depend on its row among the windows fed, as in the engine: leaving S3 out gives S4 other draws.
+
+## Several nodes of a level, shown one at a time or averaged (2026-12-31, D-350, SPEC block V3d)
+
+- **Settings**: the step Node holds the level and the list of its nodes (a card row with `many: true`, kit block 107f). Running the stage computes each
+  chosen node that is not computed yet. With none chosen the stage cannot run ("No node is chosen", at that step).
+- **Results**: the card's "Show" (the view choice `marginals.show`) picks one chosen node or "Average of K", the default for K >= 2. No setting, nothing
+  goes out of date. The pictures' heads say which is shown.
+- **The average** of a result s_k over the K nodes is (1/K) sum_k s_k, each node counting the same; the spread is the least and the greatest, for a cell of
+  a matrix also the standard deviation with K - 1. Marginals: on the records' common bins. Pairs: the draws of each node counted again over common limits,
+  as densities. Conditionals: linear interpolation on the union of the grids (1-D; one knot more just outside each end), bilinear on G x G points over the union of the ranges (2-D), zero
+  outside a node's own range; each node at its own conditioning point. Matrices: a cell only where all the nodes have it. Stiff and sloppy directions: no
+  average, "Shown per node" with the nodes as buttons.
+- **Marks**: "k of K nodes computed" (no average then); "the draws of m of K nodes do not mix: names" on every averaged picture; a pair "not resolved on
+  the common grid" when a node covers fewer than `MIN_COMMON_CELLS` cells of it.
+- **The data**: with one node chosen a node step's value is that node's, as before. With several it is `{digest, set, members: [{spec, state, value}],
+  average, refused}`; the forms are in the head of `post_layout.js`. The application's engine gives `average`; here the marked block computes it with
+  `post_core.js`, and the check compares it with numpy's (`nodes_ref()` in `post_data.py`).
+- **Illustrative data**: the frame opens on S1, S2 and S4; the draws of S4 do not mix. S2 has a covariance of its own, so that the matrices differ.
 
 ## The frame follows its engine (commit B of block 101): the visible changes
 
@@ -99,7 +117,7 @@ One line per change, in the order of the commits.
   Summaries, Local calibration), "Node" (Node, Draws of the node, Structure, Conditionals, Conditional correlations) and
   "Checks" (Predictive check), each group with whose it is beside its name (U8, on its first option).
 - A card "Node": the level (Window, Region, Well, Batch, a level of the user's), the node, "Use the selected window", and how
-  many windows it takes. The frame opens on the well; each node keeps its own results; the batch is refused because its
+  many windows it takes. [2026-12-31: it opens on three regions] The frame opens on the well; each node keeps its own results; the batch is refused because its
   other two recordings have no draws (U10, first option).
 - Marginals open with the posterior of the node and can show the mixture over its windows instead; the mixture has no
   contraction column, and the words say what each is (U9, first option).
