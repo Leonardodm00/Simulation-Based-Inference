@@ -343,6 +343,10 @@ def test_te8_sets():
             ("nodes:" + s["id"], "Nodes: \"nodes:%s\" is not a set of nodes" % s["id"],
              N.NAME_SET)):
         _refused(lambda: N.resolve_set(prj, spec), line, name)
+    try:
+        N.set_of(prj, "region", [])
+    except N.NodeRefused as exc:
+        assert exc.as_problem()["step"] == "node"
     # kept: found by its id; one of one node is that node and is not kept
     assert N.save_set(prj, s) == "nodes:" + s["id"] and N.resolve_set(prj, "nodes:" + s["id"]) == s
     N.save_set(prj, N.set_of(prj, "region", ["two/b:0"]))

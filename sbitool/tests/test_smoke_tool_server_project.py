@@ -507,7 +507,7 @@ def test_t93c_access():
                        "compliance": "subject simulations=None", "metadata": "subject"},
         "diagnostics": {"load_evaluation": "path", "compute_heldout":
                         "simulations rows_per_network=2 params=None", "training": "", "model": ""},
-        "posteriors": {"expected_cost": "subject step params=None", "parts":
+        "posteriors": {"average_pairs": "subject pairs params=None", "expected_cost": "subject step params=None", "parts":
                        "subject step params=None", "needs_on_disk": "step", "job_plan":
                        "subject step params=None n_parts=None",
                        "states": "subject=None params=None", "read": "subject step params=None"},
