@@ -121,9 +121,9 @@
      }
     },
     {
-     "target": "row-node",
+     "target": "many-card-node-nodes",
      "title": "Other nodes",
-     "text": "This step opens on the nodes: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.",
+     "text": "The nodes of the level: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.",
      "open": {
       "phase": "settings",
       "param": "node_exclude_flagged"

@@ -31,7 +31,7 @@ Check the regions and the windows, evaluate them, then ask for the posterior of 
 10. **The node.** A node is a group of windows taken as recordings of one parameter set. One can be asked for, or several of a level.
 11. **Its structure.** Which parameters move together in the posterior of the node.
 12. **Which node is shown.** When several nodes are chosen, Show picks one of them or their average. It changes the pictures only.
-13. **Other nodes.** This step opens on the nodes: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.
+13. **Other nodes.** The nodes of the level: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.
 
 ## Leave a subregion out
 

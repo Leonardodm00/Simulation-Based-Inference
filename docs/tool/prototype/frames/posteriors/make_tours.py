@@ -49,7 +49,7 @@ TOURS = [
          st('stage-foot-node', 'The node', 'A node is a group of windows taken as recordings of one parameter set. One can be asked for, or several of a level.', 'runNode', 'node', SET),
          st('panel-corr', 'Its structure', 'Which parameters move together in the posterior of the node.', open_=res('structure', 'guided')),
          st('card-node', 'Which node is shown', 'When several nodes are chosen, Show picks one of them or their average. It changes the pictures only.', open_=OVER),
-         st('row-node', 'Other nodes', 'This step opens on the nodes: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.', open_=dict(SET, param='node_exclude_flagged'))]},
+         st('many-card-node-nodes', 'Other nodes', 'The nodes of the level: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.', open_=dict(SET, param='node_exclude_flagged'))]},
     {'id': 'regions', 'title': 'Leave a subregion out', 'minutes': 2, 'about': 'choose what the posterior is drawn from',
      'steps': [
          st('stage-foot-win', 'The windows first', 'There is something to choose from once the windows are cut.', 'runWin', 'win', SET),

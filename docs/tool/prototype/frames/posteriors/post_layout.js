@@ -269,7 +269,7 @@ function kitLayout(kit) {
   var LAST = {};
   function swap(to) { var S = kit.state(), k = S.subject === undefined ? '_' : S.subject, ex = S.example, res = {}, ran = {}, now = Object.assign({}, S.results);
     NODE_STEPS.forEach(function (id) { if (S.ran[id]) LAST[id] = S.ran[id]; var r = LAST[id], Q = to.map(function (spec) { var q = KEPT[ex + '|' + spec + '|' + id]; return !q || !r ? { v: null, state: 'not_run' } : { v: q.v, state: q.key === keyOf(id, spec, r.params, now) ? 'done' : 'stale' }; }), some = r && r.ex === ex && Q.some(function (q) { return q.state === 'done'; });
-      res[id] = now[id] = !some ? null : to.length === 1 ? Q[0].v : setValue(id, to, Q, ex); var ok = to.filter(function (s, i) { return Q[i].state === 'done'; }); if (some) ran[id] = Object.assign({}, r, { shown: { level: { v: levelNow(), t: LEVELS[levelNow()] }, nodes: { v: ok, t: names(ok) } } }); });
+      res[id] = now[id] = !some ? null : to.length === 1 ? Q[0].v : setValue(id, to, Q, ex); var ok = to.filter(function (s, i) { return Q[i].state === 'done'; }); if (some) ran[id] = Object.assign({}, r, { shown: { level: { v: levelNow(), t: LEVELS[levelNow()] }, nodes: { v: ok, t: names(ok), n: FRAME_HOST.answers[2].length } } }); });
     var R = {}, W = {}; R[k] = res; W[k] = ran; kit.patch({ results: R, ran: W }); }
   // @end
   // ---------------------------------------------------------------- the parameters chosen for the pairs and the conditionals (a view choice)
