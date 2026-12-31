@@ -446,6 +446,33 @@ await check('H-d a second choice beside the recording', async function () {
   W.store.choice.t['b/r1'] = { node: 'x', level: 'gone' }; assert.deepEqual((await open(W, A)).h.data.host.choice, { node: 'n0' });
   return 'asked before subject(); only the node\u2019s steps read again; refused under a run';
 });
+await check('G4c an answer that is a set: what stands for it, its parts read on demand, its state, problems and words', async function () {
+  const W = world({ states: { a: 'done', b: 'done' } }), part = function (n) { return { name: n, record: { digest: 'd' + n, params: { 't.level': 0.9 }, route: 'hpc', timing: { finished_utc: '2026-12-31T10:00:0' + n.slice(1) + 'Z' } } }; };
+  W.answers['t.first'] = function (a) { return a.names.map(function (n) { return { spec: n }; }); };
+  W.answers['t.states'] = function (a) { return a.subject === 'b/r1' ? { a: { state: 'done', reasons: [] } } : { b: { state: 'not_run', reasons: [], done: 1, line: '1 of 2' } }; };
+  W.answers['t.read'] = function (a) { return a.step === 'a' ? rec('a', {}) : a.subject === 'set n1,n2' ? { nodes: [part('n1'), part('n2')], say: [{ name: 'Some', line: 'l', what: 'w', key: null, severity: 'report' }] } : rec('b', {}, { digest: 'd' + a.subject, summary: a.subject }); };
+  const A = { choice: { first: [['t', 'first', function (c) { return { names: c.kept ? c.kept.names : ['n1'] }; }]], keep: function (v, host) { return { names: v, was: host.level }; }, pick: function (c) { return c.answers[0].map(function (n) { return n.spec; }); }, tell: function (c) { return { level: 'l' + c.choice.length }; } },
+    subject: function (c) { const s = c.step === 'b' ? c.choice.length ? 'set ' + c.choice.join() : 'none of ' + c.tells.level : c.subj; return { subject: s, node: null }; },
+    result: function (s, r, a, R, c) { return s === 'a' ? r.summary : { get two() { const q = c.record('n2', 'b', 'dn2'); return q && q.summary; }, get more() { return c.call('piece', { of: 'x' }, 'd'); } }; },
+    about: function (s, r) { return r.nodes ? r.nodes[1].record : null; }, shown: function (s, r) { return r.nodes ? { nodes: { v: ['n1', 'n2'] } } : null; }, told: function (s, r) { return r.say || []; },
+    state: function (s, a) { return a.done ? Object.assign({}, a, { state: 'stale', reasons: [a.line] }) : a; }, note: function (p, plain) { return p.detail ? p.detail.node + ': ' + plain : null; } };
+  const kept = {}; globalThis.sessionStorage = { getItem: function (k) { return k in kept ? kept[k] : null; }, setItem: function (k, v) { kept[k] = v; } };
+  W.store = newStore(W.api, '/x/p'); let o = await open(W, A), D = o.h.data.host; assert.deepEqual([D.choice, D.level], [['n1'], 'l1']);
+  o.patches.length = 0; W.calls.length = 0; await D.choose(['n1', 'n2']); assert.deepEqual([D.choice, D.level, W.store.choice.t['b/r1']], [['n1', 'n2'], 'l2', { names: ['n1', 'n2'], was: 'l1' }]);
+  // not done, but one part is: read and shown, out of date with the engine's line; the newest part stands for its parameters, place and end
+  assert.deepEqual([o.h.state('b').state, o.h.state('b').reasons], ['stale', ['1 of 2']]); const p = o.patches.filter(function (q) { return q.results && q.results['b/r1'].b; })[0], R = p.results['b/r1'].b, w = p.ran['b/r1'].b;
+  assert.deepEqual([w.params, w.route, w.at, w.shown], [{ level: 0.9 }, 'hpc', Date.parse('2026-12-31T10:00:02Z'), { nodes: { v: ['n1', 'n2'] } }]);
+  assert.deepEqual(o.L.problems({}).map(function (q) { return [q.name, q.severity]; }), [['Some', 'advice']]);
+  // a part: asked for once, when it is wanted; the page is drawn again when it is there
+  const reads = function () { return named(W, 't.read').filter(function (a) { return a.subject === 'n2'; }).length; }; assert.equal(reads(), 0); o.patches.length = 0; assert.equal(R.two, null); assert.equal(R.two, null); await tick(); assert.deepEqual([R.two, reads(), o.patches.length], ['n2', 1, 1]);
+  W.answers['t.piece'] = function (a) { return a.of + '!'; }; assert.equal(R.more, null); assert.equal(R.more, null); await tick(); assert.deepEqual([R.more, named(W, 't.piece').length], ['x!', 1]);
+  // the run's words; one that fails leaves what was finished: read again
+  const c = o.run('b'); await tick(); W.jobs[W.last].on({ state: 'running', progress: { stage: 'cut', detail: { node: 'S2' } } }); assert.equal(c.prog[0][1], 'S2: cut'); W.calls.length = 0; W.jobs[W.last].ok({ state: 'failed', error: 'x', problem: { name: 'N', line: 'l', what: 'w', key: null } }); await c.p.catch(function () {}); await tick(); assert.equal(named(W, 't.read').filter(function (a) { return a.subject === 'set n1,n2'; }).length, 1);
+  // none chosen; the tab loaded again, and another project's
+  await D.choose([]); assert.ok(named(W, 't.states').some(function (a) { return a.subject === 'none of l0'; })); await D.choose(['n1', 'n2']); o.h.dispose();
+  W.store = newStore(W.api, '/x/p'); o = await open(W, A); assert.deepEqual(o.h.data.host.choice, ['n1', 'n2']); o.h.dispose(); W.store = newStore(W.api, '/x/q'); o = await open(W, A); assert.deepEqual(o.h.data.host.choice, ['n1']); o.h.dispose(); delete globalThis.sessionStorage;
+  return 'a list of two, none, one';
+});
 await check('H-e actions, and more arguments of a job', async function () {
   const W = world({ states: { a: 'not_run', b: 'not_run' }, S: { params: {} } }), asked = [];
   W.pick = async function (q) { asked.push(q.title); return W.folder; };

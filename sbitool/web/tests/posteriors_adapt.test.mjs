@@ -15,6 +15,10 @@
  *                    list; the frame's tools press, the server writes, the stage runs again. `leave`: the index of the subregion
  *   mode "first"     the first stage of a project in which nothing has run, from its button
  *   mode "notice"    a tool of Results whose write the server refuses (kit item 33): the value put back, the notice, Close
+ *   mode "set"       (block G4c) the nodes `specs` chosen: the averages as the layout reads them, the pictures of the average and
+ *                    of one node, `shown`; the page opened again in the same tab
+ *   mode "member"    one of the nodes of `specs` is out of date (the caller's doing): the average withdrawn, the stage run again
+ *   mode "none"      no node chosen: the Problem, where it stands, a node ticked again
  *   mode "span"      the tool "Use the time shown as the span"
  *   mode "later"     the same tool with a stretch that begins after the span's present end
  *   mode "empty"     every subregion left out: the Problem before the run, the stage it stands at, its fix taken
@@ -28,7 +32,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8')), K = createRequire(import.meta.url)(cfg.kitCheck);
-globalThis.sessionStorage = { getItem: function () { return cfg.token; }, setItem: function () {} };
+const tab = {}; globalThis.sessionStorage = { getItem: function (k) { return /^sbitool\.(choice|opened) /.test(k) ? (k in tab ? tab[k] : null) : cfg.token; }, setItem: function (k, v) { tab[k] = v; } };
 const real = globalThis.fetch;
 globalThis.fetch = function (p, o) { return real('http://127.0.0.1:' + cfg.port + p, o); };
 const api = await import('../api.js'), { createKitHost, newStore } = await import('../host/kit_host.js'), { readRecord } = await import('../host/records.js'), { adapterOf } = await import('../runtime.js');
@@ -41,7 +45,7 @@ async function check(name, f) {
 const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 async function until(f, what) { for (let i = 0; i < 2400; i++) { if (f()) return; await sleep(25); } throw new Error('timed out: ' + what); }
 
-const adapt = adapterOf(readFileSync(cfg.page, 'utf8')), store = newStore(api);
+const adapt = adapterOf(readFileSync(cfg.page, 'utf8')), store = newStore(api, 'the project');
 const host = await createKitHost({ api: api, layout: 'posteriors', adapt: adapt, store: store, names: { posteriors: 'Posteriors' }, pick: async function (o) { return o.start; } });
 const F = K.load(cfg.page, { host: host }), c = F.mk(cfg.mode === 'own' ? { phase: null } : {}), KEY = cfg.subject;
 F.render(c);
@@ -83,8 +87,8 @@ const pairs = function (f) { const o = {}; each(function (a) { each(function (b)
 // a step's value with its functions as tables
 function told(R) {
   const o = Object.assign({}, R);
-  if (o.structure) o.structure = Object.assign({}, o.structure, { vec: each(o.structure.vec), h2: pairs(o.structure.h2) });
-  if (o.cond) o.cond = Object.assign({}, o.cond, { grid: each(o.cond.grid), one: each(o.cond.one), two: pairs(o.cond.two), bad: each(function (a) { return o.cond.bad(a); }), badTwo: pairs(o.cond.bad) });
+  if (o.structure && !o.structure.members) o.structure = Object.assign({}, o.structure, { vec: each(o.structure.vec), h2: pairs(o.structure.h2) });
+  if (o.cond && !o.cond.members) o.cond = Object.assign({}, o.cond, { grid: each(o.cond.grid), one: each(o.cond.one), two: pairs(o.cond.two), bad: each(function (a) { return o.cond.bad(a); }), badTwo: pairs(o.cond.bad) });
   return o;
 }
 
@@ -127,7 +131,7 @@ if (cfg.mode === 'choice') {
   for (const v of cfg.picks) await check('choose ' + v, async function () {
     await choose(v); F.render(c);
     const rows = c._L().cards[0].rows(c._S()), row = function (id) { return rows.filter(function (q) { return q.id === id; })[0]; }, R = c._results();
-    out.push({ pick: v, choice: host.data.host.choice, refused: host.data.host.refused && host.data.host.refused.line, level: row('level').value, which: row('which').options.map(function (o) { return [o.v, o.label]; }), of: c._L().stepGroups[2].note(), used: rows.filter(function (q) { return q.name === 'Its windows'; })[0].text,
+    out.push({ pick: v, choice: host.data.host.choice, refused: host.data.host.refused && host.data.host.refused.line, level: row('level').value, which: row('nodes').options.map(function (o) { return [o.v, o.group ? o.group + ', ' + o.label : o.label]; }), ticked: row('nodes').value, of: c._L().stepGroups[2].note(), used: rows.filter(function (q) { return q.name === 'Windows'; })[0].text,
       digests: Object.keys(R).reduce(function (o, k) { o[k] = R[k].digest; return o; }, {}), info: c._L().panels.filter(function (p) { return p.id === 'marginals'; }).map(function (p) { return R.structure ? p.info.result(c._S('marginals')) : null; })[0], errors: host.errors.slice() });
     return host.data.host.choice;
   });
@@ -214,18 +218,61 @@ if (cfg.mode === 'later') await check('a later stretch as the span', async funct
   const b = c._rbar(); o.said = b && b.kind === 'no' ? b.text : null; o.page = [c._params().span_a, c._params().span_b]; o.file = [await stored('inference.span.start_s'), await stored('inference.span.end_s')]; writeFileSync(cfg.out, JSON.stringify(o)); return JSON.stringify(o);
 });
 
+// ---- block G4c: several nodes of a level
+const nodesRow = function () { return c._L().cards[0].rows(c._S()).filter(function (q) { return q.id === 'nodes'; })[0]; };
+const say = function () { const o = {}; c.setState({ layer: 'author' }); F.render(c); panels().forEach(function (p) { const q = shown(p), wait = c._pend(p.id); o[p.id] = { drawn: q.drawn, none: q.none, waits: !!(wait && wait.wait), status: q.status, says: q.says, info: q.info, legend: q.none || (wait && wait.wait) ? [] : c._legendOf(p.id).map(function (g) { return g.name; }), count: p.count ? p.count(c._S(p.id)) : null, hits: (c._hits[p.id] || []).map(function (h) { return [h.id, h.text]; }) }; }); return o; };
+const OFN = ['marginals', 'pairs', 'corr', 'cond', 'ccorr', 'sloppy'];
+const asleep = async function () { for (let i = 0; i < 40; i++) { const q = say(); if (!OFN.some(function (p) { return q[p].waits; })) return q; await sleep(50); } throw new Error('still reading'); };
+const fnTable = function (f, two) { return two ? pairs(f) : each(function (a) { return f(a); }); };
+function toldAvg(R) { const o = {}; Object.keys(R).forEach(function (s) { const A = R[s] && R[s].average; if (!A) return; const q = Object.assign({}, A); if (s === 'structure') q.h2 = pairs(A.h2); if (s === 'cond') ['grid', 'grid2', 'one', 'one_lo', 'one_hi', 'withheld', 'n_unresolved'].forEach(function (k) { q[k] = fnTable(function (a) { return A[k](a); }); if (k === 'withheld' || k === 'n_unresolved') q[k + '2'] = pairs(A[k]); }); if (s === 'cond') q.two = pairs(A.two); o[s] = q; }); return o; }
+
+if (cfg.mode === 'set') {
+  const o = {};
+  await check('the nodes chosen in the step', async function () { nodesRow().set(cfg.specs); await until(function () { return !host._turning; }, 'the choice'); await there(); o.host = { choice: host.data.host.choice, level: host.data.host.level, refused: host.data.host.refused }; o.row = [nodesRow().value, nodesRow().options.map(function (q) { return [q.v, q.label, q.note]; })]; o.shown = c._ranWith().structure.shown; o.stale = c._stale('structure'); o.line = c._step('sample').line(c._S()).text; o.states = {}; host.steps.forEach(function (q) { o.states[q.id] = host.state(q.id); }); return cfg.specs.length + ' nodes'; });
+  await check('the average', async function () { say(); o.avgView = await asleep(); c.setState({ more: Object.assign({}, c._st().more, { cond: { pick: 'all' }, pairs: { pick: 'all' } }) }); say(); o.avgAll = await asleep(); o.average = whole(toldAvg(c._results())); o.problems = c._problems().map(function (q) { return [q.name, q.line, q.severity, q.step || null, q.fixes.length]; }); return 'drawn'; });
+  await check('one node', async function () { c.kitSetView('marginals', 'show', cfg.specs[1]); F.render(c); const first = say(); o.waits = OFN.map(function (p) { return [first[p].drawn, first[p].waits]; }); o.oneView = await asleep(); const R = c._results(), V = {}; ['node', 'sample', 'structure', 'cond', 'ccorr'].forEach(function (s) { V[s] = R[s].members[1].value; }); o.one = whole(told(V)); o.stale1 = c._stale('structure'); o.reads = o.oneView.structure; return cfg.specs[1]; });
+  await check('the tab loaded again', async function () { const h2 = await createKitHost({ api: api, layout: 'posteriors', adapt: adapt, store: newStore(api, 'the project'), names: {} }), c2 = K.load(cfg.page, { host: h2 }); const e = c2.mk({}); c2.render(e); for (let i = 0; i < 400 && !(e._results() || {}).ccorr; i++) await sleep(25); o.again = { choice: h2.data.host.choice, level: h2.data.host.level, shown: e._ranWith().structure.shown, stale: e._stale('structure'), done: ['node', 'sample', 'structure', 'cond', 'ccorr'].map(function (s) { return e._done(s); }), avg: !!e._results().structure.average }; h2.dispose(); return JSON.stringify(o.again.choice); });
+  await check('the averaged pairs are asked for in parts, each once', function () {
+    const G = 700, p = 5, n = 10, none = function (k) { return Array(k).fill(false); }, zero = function (k) { return Array(k).fill(0); }, grid = new Float64Array(p * G), calls = [], there = {}; grid.shape = [p, G];      // two tables of 700 x 700 in 4 MB
+    const node = function (d) { return { name: 'r:' + d, spec: 'node:region:r:' + d, state: 'done', record: { digest: d, params: {}, summary: { spec: 's', point: 'draw', G: G } } }; }, l = Array(p).fill([0, 1]);
+    const rec1 = { spec: 'S', level: 'region', nodes: [node('0'), node('1')], average: { results: { one: { knots: l, mean: l, min: l, max: l, withheld: none(p), n_unresolved: zero(p) }, two: { grid: grid, shape: [n, G, G], withheld: none(n).fill(true, 9), n_unresolved: zero(n) } }, points: l.map(function () { return zero(p); }), problems: {} } };
+    const call = function (method, args) { const k = JSON.stringify(args.pairs); if (!calls.includes(k)) calls.push(k); assert.deepEqual([method, args.subject], ['average_pairs', 'S']); if (!there[k]) return null; const m = new Float32Array(args.pairs.length * G * G); m.shape = [args.pairs.length, G, G]; args.pairs.forEach(function (q, i) { m[i * G * G + 1] = 10 * q[0] + q[1]; }); return { mean: m, digests: there[k] === 'other' ? ['0', 'x'] : ['0', '1'] }; };
+    const two = adapt.result('cond', rec1, {}, {}, { call: call }).average.two; assert.equal(two(3, 1), null); assert.equal(two(3, 1), null); assert.equal(calls.length, 1); assert.deepEqual(JSON.parse(calls[0])[0], [1, 3]);
+    there[calls[0]] = 'other'; assert.equal(two(1, 3), null); there[calls[0]] = true; assert.deepEqual([two(1, 3)[0][1], two(3, 1)[1][0], calls.length], [13, 13, 1]);        // of other records: not shown
+    const seen = {}; for (let a = 0; a < p; a++) for (let b = a + 1; b < p; b++) { two(a, b); calls.forEach(function (k) { there[k] = true; }); const q = two(a, b); if (a === 3) assert.equal(q, null); else assert.equal(q[0][1], 10 * a + b); }
+    calls.forEach(function (k) { const L = JSON.parse(k); assert.ok(L.length <= 2); L.forEach(function (q) { assert.ok(!seen[q], String(q)); seen[q] = 1; }); }); assert.equal(Object.keys(seen).length, 9); return calls.length + ' calls for 9 pairs, none for the one withheld';
+  });
+  assert.deepEqual(host.errors, []); assert.equal((c._cbErr || []).length, 0, String((c._cbErr || [])[0])); writeFileSync(cfg.out, JSON.stringify(o));
+}
+
+if (cfg.mode === 'member') {
+  const o = {};
+  await check('one node out of date', async function () { await choose(cfg.specs); o.state = host.state('structure'); o.refused = c._results().structure.refused; o.view = say(); c.kitSetView('marginals', 'show', cfg.specs[0]); say(); o.one = await asleep(); c.kitSetView('marginals', 'show', 'average'); o.bar = c._rbar() && c._rbar().text; c.kitSetPhase('settings'); F.render(c); o.main = c.renderVals().setStages[2].mainName; return o.state.reasons[0]; });
+  await check('run again', async function () { c.kitSetPhase('settings'); F.render(c); const why = c._stageWhy(c._stage('node'), c._stagePlan(c._stage('node')), c._problems()); assert.ok(!why, why); c._runStage('node'); const said = {}; await until(function () { const q = c._running(); if (q && q.note) said[q.note] = 1; return !c._running() && !host._turning && !Object.keys(host.runs).length; }, 'the page at rest'); await settled(); await sleep(80); o.said = Object.keys(said); o.fail = c._st().runFail || {}; o.after = {}; host.steps.forEach(function (q) { o.after[q.id] = host.state(q.id); }); o.avg = !!c._results().structure.average; o.words = ['b/A1:1', 'b/A1:0:2', 'batch b', 'x/mine'].map(function (n) { return adapt.note({ detail: { node: n, index: 2, of: 3 } }, 'cut'); }); o.stale = c._stale('structure'); return o.said.join(' | '); });
+  writeFileSync(cfg.out, JSON.stringify(o));
+}
+
+if (cfg.mode === 'none') await check('no node chosen', async function () {
+  const o = { at: {} }; c.kitSetPhase('settings'); await choose(cfg.specs); nodesRow().set([]); await until(function () { return !host._turning; }, 'the choice'); await settled(); o.choice = host.data.host.choice; o.level = host.data.host.level; o.value = nodesRow().value; const p = c._problems().filter(function (q) { return q.name === 'No node is chosen'; }); o.problems = p.map(function (q) { return [q.line, q.severity, q.step || null, q.fixes.length]; });
+  c._L().views.stages.forEach(function (g) { o.at[g.id] = c._stageProbs(g, c._problems()).filter(function (q) { return q.severity === 'refuse'; }).map(function (q) { return q.name; }); }); o.errors = host.errors.slice(); say(); nodesRow().set([cfg.specs[0]]); await until(function () { return !host._turning; }, 'the choice'); await settled(); await there(); o.back = [host.data.host.choice, c._problems().some(function (q) { return q.name === 'No node is chosen'; }), !!c._results().structure]; writeFileSync(cfg.out, JSON.stringify(o)); return JSON.stringify(o.at);
+});
+
 if (cfg.mode === 'cluster') await check('a stage for the cluster', async function () {
+  if (cfg.specs) await choose(cfg.specs);
   const job = await host.writeJob(cfg.steps); writeFileSync(cfg.hold + '/job', job.folder); await until(function () { return existsSync(cfg.hold + '/job-done'); }, 'the job run');
   const got = await host.loadResults(cfg.steps); await sleep(20); const w = c._ranWith(), o = { job: job, line: got.line, states: st(), ran: {}, has: Object.keys(c._results()) }; host.steps.forEach(function (q) { o.ran[q.id] = w[q.id] ? [w[q.id].route, w[q.id].at] : null; });
-  c.kitSetPhase('settings'); o.stage = c._stageState(c._stage('eval')).t; writeFileSync(cfg.out, JSON.stringify(o)); return job.id;
+  c.kitSetPhase('settings'); o.stage = c._stageState(c._stage('eval')).t; o.lineOf = (host.state(cfg.steps[0]) || {}).line || null; writeFileSync(cfg.out, JSON.stringify(o)); return job.id;
 });
 
 if (cfg.mode === 'record') {
   const D = host.data, KEEP = ['kind', 'range', 'step', 'stepOnly', 'default', 'unit', 'none_at', 'fixed', 'options', 'key'], data = {}, nodes = {};
   const flat = function (v) { return JSON.parse(JSON.stringify(v, function (k, x) { return ArrayBuffer.isView(x) ? Array.from(x) : x; })); };
+  if (cfg.specs) await choose(cfg.specs);
+  const R = c._results(), results = told(R), avg = toldAvg(R);
+  for (const s of Object.keys(avg)) { const V = []; for (let k = 0; k < R[s].members.length; k++) { await until(function () { return R[s].members[k].value !== null; }, 'a node\u2019s record'); const one = {}; one[s] = R[s].members[k].value; V.push({ spec: R[s].members[k].spec, state: 'done', value: told(one)[s] }); } results[s] = { digest: R[s].digest, set: R[s].set, refused: null, members: V, average: avg[s] }; }
   for (const l of D.host.answers[1]) { try { nodes[l.name] = await api.call('nodes', 'nodes_of', { level: l.name }); } catch (e) { nodes[l.name] = []; } }
   Object.keys(D).forEach(function (k) { if (k !== 'host') data[k] = D[k]; });
-  writeFileSync(cfg.out, JSON.stringify(flat({ subject: KEY, data: data, node: { choice: D.host.choice, answers: D.host.answers, of: nodes }, project: host.project, results: told(c._results()),
+  writeFileSync(cfg.out, JSON.stringify(flat({ subject: KEY, data: data, node: { choice: D.host.choice, answers: D.host.answers, of: nodes }, project: host.project, results: results,
     params: c._L().params.map(function (q) { const r = { id: q.id }; KEEP.forEach(function (k) { if (q[k] !== undefined) r[k] = q[k]; }); return r; }) })));
   console.log('PASS posteriors/record: written');
 }
