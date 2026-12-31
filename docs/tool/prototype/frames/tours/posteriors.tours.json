@@ -127,7 +127,8 @@
      "open": {
       "phase": "settings"
      },
-     "action": "openNode"
+     "action": "openNode",
+     "expect": "nodeOpen"
     }
    ]
   },

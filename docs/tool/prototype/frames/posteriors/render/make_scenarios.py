@@ -134,7 +134,7 @@ def stages_scenario(layer, pal=None):
            S('board-left-out', **view('settings', "param:'left_out_here'")), dict(stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), ev("c._setParam('left_out_here',[]);c.kitSelect([],'set');c.kitSetPhase('settings');c._bdSet({open:{}})"), dict(stage('win')),
            S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2000), dict(view('settings')), S('board-node', **stage('node')), S('structure', click='tour:open-results-node', wait=2000),
            dict(view('settings')), S('board-done-open-cond', click='tour:row-cond', wait=700), S('board-done-open-node', click='tour:row-node', wait=700),
-           E('board-region', "c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set(['node:region:culture_01:3'])", wait=700), S('board-unmixed', **stage('node')), S('unmixed-structure', click='tour:open-results-node', wait=2000)]
+           E('board-region', "c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set(['node:region:culture_01:3'])", wait=700), S('board-unmixed'), S('unmixed-structure', click='tour:open-results-node', wait=2000)]
     if layer != 'guided':
         st += [S('unmixed', click='tour:preset-conditional', wait=1500), S('unmixed-info', click='tour:info-cond'), esc()]
     return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': layer}, 'steps': st}

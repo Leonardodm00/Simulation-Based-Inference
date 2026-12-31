@@ -208,10 +208,7 @@
   {
    "name": "board-unmixed",
    "screenshot": true,
-   "audit": true,
-   "click": "tour:run-node",
-   "waitMax": 60000,
-   "wait": 14000
+   "audit": true
   },
   {
    "name": "unmixed-structure",

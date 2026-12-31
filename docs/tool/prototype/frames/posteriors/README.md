@@ -104,6 +104,15 @@ The ids of the problems the engine has too are `"<name>:<configuration key>"`, s
 - **The data**: with one node chosen a node step's value is that node's, as before. With several it is `{digest, set, members: [{spec, state, value}],
   average, refused}`; the forms are in the head of `post_layout.js`. The application's engine gives `average`; here the marked block computes it with
   `post_core.js`, and the check compares it with numpy's (`nodes_ref()` in `post_data.py`).
+- **Problems**: the engine's two, "Some pairs have no average" and "Not resolved in every node", and "No node is chosen" (at the step `node`). A host makes
+  them; the layout has their fixes.
+- **What the host gives** (`kit.data.host`): `choice` (a list of specs, `[]` when none; a single spec is allowed), `level` (needed beside the choice: with
+  none chosen nothing else says it), `answers` ([default node, levels, nodes of the level shown]), `choose(list | spec | 'node:<level>:')`, `actions`,
+  `start(id)`, `refused`. `choose` does not touch the view: the layout sets "Show" after it. A member or an average that is computed and still has no value
+  (`state: 'done'`, `value: null`; `average` and `refused` both null) is waited for.
+- **No contraction in the average of the conditionals**: the sentence on how much of the marginal spread they keep is left out; the spread of the mean curve
+  also holds the scatter of the nodes. The averaged pair pictures draw the mean table alone. No best vector is drawn in the average: the points on the
+  conditionals are the nodes' own.
 - **Illustrative data**: the frame opens on S1, S2 and S4; the draws of S4 do not mix. S2 has a covariance of its own, so that the matrices differ.
 
 ## The frame follows its engine (commit B of block 101): the visible changes
