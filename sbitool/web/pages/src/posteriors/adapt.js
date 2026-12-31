@@ -6,6 +6,16 @@
  * choice (nodes.resolve): what it refuses is not chosen, and what an earlier page chose and is gone gives the default node. In a
  * picture off the page the subject may be the node itself.
  *
+ * SEVERAL NODES OF ONE LEVEL (SPEC blocks E8, G4c; D-350). The choice kept is {level, names}: names, those of the nodes in the
+ * hierarchy; null, the level's first node that holds the recording. The engine resolves it (nodes.resolve_set) and is asked about
+ * the text that it gives for the set. With ONE node everything is that node's, as before, and the page's choice is its description.
+ * With K >= 2 the choice is the list of the K descriptions, in the hierarchy's order, and a step's value is
+ *   {set: them, members: [{spec, state, value}], average or null, refused {name, line} or null}.
+ * Every number of `average` is the engine's (sbitool/node_sets.py `average`: s_bar = (1/K) sum_k s_k, each node with the weight
+ * 1/K, its least and greatest value over the nodes and, of a matrix, its standard deviation): nothing is averaged here. A member's
+ * value is read, by its own description, when a picture asks for it. With none chosen the engine is asked about the empty set,
+ * which it refuses ('No node is chosen').
+ *
  * Computed here, because no record holds it: the order of the recording's own panels (by the mixture's spread `mix_sd`, which is
  * the order of its contraction 1 - 12 sd^2), the densities of the histograms from their counts, and the navigator's activity (the
  * mean of the subregions' IFR, in at most BINS bins). Every other number is a record's. A window is named by its subregion and
@@ -32,6 +42,11 @@ var kitAdapt = (function () {
   function rows(a) { if (!a) return null; if (!a.shape) return a; var n = a.shape[0], m = a.shape[1], out = []; for (var i = 0; i < n; i++) out.push(a.subarray(i * m, (i + 1) * m)); return out; }
   function isNode(s) { return typeof s === 'string' && s.indexOf('node:') === 0; }
   function levelOf(spec) { return spec.split(':')[1]; }
+  function nameOf(spec) { return spec.slice(6 + levelOf(spec).length); }      // after "node:<level>:"
+  // answers: [default_node, levels, nodes_of the level, resolve_set, resolve of a picture's own node] (choice.first)
+  function levelNow(c) { var q = c.answers[3]; return q ? q.level : c.kept ? c.kept.level : null; }
+  // the node, or the set, that a node's step is asked about, in the engine's own text; with none chosen the empty set
+  function asked(c) { var q = (c.answers || [])[3], one = (c.answers || [])[4]; return one ? one.spec : q ? (q.nodes.length === 1 ? q.nodes[0].spec : q.spec) : null; }
 
   // ---- the page's own data
   function model(man) { var p = man && man.parameters; if (!p) return null;
@@ -59,6 +74,8 @@ var kitAdapt = (function () {
   function density(counts) { var C = rows(counts); return C ? C.map(function (r) { var n = 0, i; for (i = 0; i < r.length; i++) n += r[i]; return Array.prototype.map.call(r, function (c) { return c * r.length / n; }); }) : null; }
   function q3(a, pre) { return a[pre + 'q05'] && a[pre + 'q50'] && a[pre + 'q95'] ? { q05: plain(a[pre + 'q05']), q50: plain(a[pre + 'q50']), q95: plain(a[pre + 'q95']) } : null; }
   function q3rows(a, pre) { var l = rows(a[pre + 'q05']), m = rows(a[pre + 'q50']), h = rows(a[pre + 'q95']); return l && m && h ? l.map(function (r, i) { return { q05: r, q50: m[i], q95: h[i] }; }) : null; }
+  // an array that came inside an answer: typed, with its shape; the nested lists of a small one hold null for NaN
+  function typed(a) { if (!a || a.shape) return a || null; var shape = [], x = a, out; for (; Array.isArray(x); x = x[0]) shape.push(x.length); out = Float64Array.from([].concat(a).flat(Infinity), function (v) { return v === null ? NaN : Number(v); }); out.shape = shape; return out; }
   // a table (pairs, G, G) whose pair a < b has a's index first, as a function of either order: the first argument's index first
   function byPair(a, p) { if (!a || !a.shape || !p) return null; var G = a.shape[1], H = a.shape[2], made = {};
     return function (i, j) { var x = Math.min(i, j), y = Math.max(i, j), key = i + ',' + j, at = (x * (2 * p - x - 1) / 2 + (y - x - 1)) * G * H, out = made[key], m, n; if (out) return out; out = [];
@@ -84,38 +101,82 @@ var kitAdapt = (function () {
         usable: given(s.draws_usable), mixed: given(s.mixed), reasons: s.reasons }; },   // draws_usable false: the node's draws do not mix; null at the best candidate. A record made before block E3 has `mixed` alone
     ccorr: function (s, a) { return { spec: s.spec, R: rows(a.Rc), N: s.N, unresolved: s.unresolved_share, usable: given(s.draws_usable), mixed: given(s.mixed), reasons: s.reasons }; } };
 
+  // ---- a set of nodes: the engine's average in the forms above, each result a mean over the K nodes with lo and hi beside it
+  function mean3(o, name, q, form) { if (!q) return; o[name] = form(typed(q.mean)); o[name + '_lo'] = form(typed(q.min)); o[name + '_hi'] = form(typed(q.max)); if (q.sd) o[name + '_sd'] = form(typed(q.sd)); }
+  function pairAt(i, j, p) { var x = Math.min(i, j), y = Math.max(i, j); return x * (2 * p - x - 1) / 2 + (y - x - 1); }
+  var AVERAGE = {
+    node: function () { return {}; }, sample: function () { return {}; },
+    structure: function (A) { var q = A.results, o = {}, m = {}, S = { S: {}, S_lo: {}, S_hi: {} }, r = typed(q.r && q.r.mean);
+      ['q05', 'q50', 'q95', 'sd', 'contraction'].forEach(function (k) { var v = q[k]; S.S[k] = v ? plain(typed(v.mean)) : null; S.S_lo[k] = v ? plain(typed(v.min)) : null; S.S_hi[k] = v ? plain(typed(v.max)) : null; });
+      mean3(o, 'hist', q.marginals, function (a) { return rows(a).map(plain); }); mean3(m, 'hist', q.mix_marginals, function (a) { return rows(a).map(plain); }); mean3(o, 'r', q.r, rows);
+      ['q05', 'q50', 'q95'].forEach(function (k) { m[k] = q['mix_' + k] ? plain(typed(q['mix_' + k].mean)) : null; });
+      return Object.assign(o, S, { mix: m, lim: q.pairs ? rows(typed(q.pairs.lim)).map(plain) : null, h2: q.pairs ? byPair(typed(q.pairs.mean), r ? r.shape[0] : 0) : null, order: plain(A.order_contraction), aoe: plain(A.order_angular) }); },
+    // grid(a): the union of the nodes' grids, where one(a) is exact; grid2(a): the common grid of the pairs
+    cond: function (A, s) { var one = A.results.one, two = A.results.two, p = one.knots.length, w1 = typed(one.withheld), w2 = typed(two.withheld), n1 = typed(one.n_unresolved), n2 = typed(two.n_unresolved), g2 = rows(typed(two.grid)), at = function (list) { var L = list.map(typed); return function (a) { return L[a]; }; }, us = A.points ? rows(typed(A.points)).map(plain) : null, off = 0, bad = 0;
+      w2.forEach(function (w, i) { if (w) { bad++; if (!n2[i]) off++; } });
+      return { point: s.point, G: s.G, us: us, grid: at(one.knots), one: at(one.mean), one_lo: at(one.min), one_hi: at(one.max), grid2: function (a) { return g2[a]; }, two: byPair(typed(two.mean), p),
+        withheld: function (i, j) { return !!(j === undefined ? w1[i] : w2[pairAt(i, j, p)]); }, n_unresolved: function (i, j) { return j === undefined ? n1[i] : n2[pairAt(i, j, p)]; }, nBad: bad, nOff: off, nPairs: w2.length }; },
+    ccorr: function (A, s) { var q = A.results, o = {}; mean3(o, 'R', q.Rc, rows); return Object.assign(o, { lacks: rows(typed(q.Rc.n_missing)), N: s.N, unresolved: q.unresolved_share ? given(q.unresolved_share.mean) : null }); } };
+  var LIGHT = ['node', 'sample'];       // their value needs a member's summary alone, which comes with the set
+  function several(step, rec, c) {
+    var N = rec.nodes, A = rec.average, any = N.filter(function (n) { return n.record; })[0], names = A && A.not_mixed ? A.not_mixed.names : [];
+    var members = N.map(function (n) { var m = { spec: n.spec, state: n.state }, light = n.record && LIGHT.indexOf(step) >= 0 ? MAKE[step](n.record.summary, {}) : null, made = null, from = null;
+      Object.defineProperty(m, 'value', { enumerable: false, get: function () { if (!n.record || light) return light; var q = c.record(n.spec, step, n.record.digest); if (q && q !== from) { from = q; made = Object.assign(MAKE[step](q.summary, q.arrays, q, {}), { digest: q.digest }); } return q ? made : null; } }); return m; });
+    return { set: N.map(function (n) { return n.spec; }), members: members, refused: rec.refused ? { name: rec.refused.name, line: rec.refused.line } : null,
+      average: A ? Object.assign(AVERAGE[step](A, any.record.summary), { avg: true, digest: about(step, rec).digest, nodes: N.map(function (n) { return n.spec; }), unmixed: N.filter(function (n) { return names.indexOf(n.name) >= 0; }).map(function (n) { return n.spec; }) }) : null };
+  }
+  // what stands for a set's answer: the newest record among its nodes', and the digests of all
+  function about(step, rec) { if (!rec.nodes) return null; var R = rec.nodes.filter(function (n) { return n.record; }), last = R.reduce(function (a, n) { return !a || String((n.record.timing || {}).finished_utc) > String((a.record.timing || {}).finished_utc) ? n : a; }, null).record;
+    return { digest: rec.nodes.map(function (n) { return n.record ? n.state + ' ' + n.record.digest : ''; }).join(','), params: last.params, route: last.route, timing: last.timing }; }
+  // the card's rows as the result was made with them: the nodes that are computed and up to date
+  function shown(step, rec) { if (RECORDING.indexOf(step) >= 0) return null; var N = rec.nodes ? rec.nodes.filter(function (n) { return n.state === 'done'; }).map(function (n) { return n.spec; }) : [rec.summary.spec]; return { level: { v: rec.nodes ? rec.level : levelOf(rec.summary.spec) }, nodes: { v: N } }; }
+  // a node in the page's words, from its name in the hierarchy: S2; S1, window 3; else the last part of it
+  function words(name) { var m = /:(\d+)(?::(\d+))?$/.exec(name); return m ? 'S' + (+m[1] + 1) + (m[2] === undefined ? '' : ', window ' + (+m[2] + 1)) : name.slice(name.lastIndexOf('/') + 1); }
+
   // a line of the steps, which a picture off the page (its subject the node itself) does not show: not asked there, where it
   // would be refused for a node whose recordings' draws are stale and the picture with it
   function parts(step, need) { return { engine: 'posteriors', method: 'parts', on: function (c) { return [c.digests.node, c.digests[need], c.digests[step]]; },
-    args: function (c) { return !isNode(c.subj) && c.choice && c.S && c.digests[need] ? { subject: c.choice, step: step, params: c.params() } : null; }, form: function (v) { return { done: v.done, n: v.n_units }; } }; }
+    args: function (c) { return !isNode(c.subj) && c.node && c.S && c.digests[need] ? { subject: c.node, step: step, params: c.params() } : null; }, form: function (v) { return { done: v.done, n: v.n_units }; } }; }
   var actions = {};
-  COSTED.forEach(function (step) { actions['cost_' + step] = { engine: 'posteriors', method: 'expected_cost', on: function (c) { return [c.choice, c.S && c.params(), c.digests.node, c.digests.sample]; }, args: function (c) { return { subject: c.choice, step: step, params: c.params() }; } }; });
+  COSTED.forEach(function (step) { actions['cost_' + step] = { engine: 'posteriors', method: 'expected_cost', on: function (c) { return [c.choice, c.S && c.params(), c.digests.node, c.digests.sample]; }, args: function (c) { return { subject: c.node, step: step, params: c.params() }; } }; });
 
   return {
     engine: 'posteriors', layout: 'posteriors', section: 'inference',
     perRecording: { left_out_here: 'inference.left_out_subregions_by_recording' },
-    subject: function (c) { var node = c.choice || null, mine = isNode(c.subj);
+    // with no node chosen `node` is null for the settings, which then know no draws, and the steps are asked of the empty set
+    subject: function (c) { var none = !!c.choice && !c.choice.length, node = asked(c), spec = none ? 'nodes:' + c.tells.level + ':[]' : node, mine = isNode(c.subj);
       if (!c.step) return { subject: mine ? node : c.subj, node: node };
-      return RECORDING.indexOf(c.step) >= 0 ? (mine ? null : { subject: c.subj, node: null }) : node ? { subject: node, node: node } : null; },
+      return RECORDING.indexOf(c.step) >= 0 ? (mine ? null : { subject: c.subj, node: null }) : spec ? { subject: spec, node: node } : null; },
     choice: { first: [
       ['nodes', 'default_node', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }],
       ['nodes', 'levels', function (c) { return isNode(c.subj) ? null : {}; }],
-      ['nodes', 'nodes_of', function (c) { return isNode(c.subj) ? null : { level: levelOf(c.kept || c.answers[0]) }; }],
-      ['nodes', 'resolve', function (c) { if (isNode(c.subj)) return { spec: c.subj }; var spec = c.kept || c.answers[0]; if (!/^node:[^:]*:$/.test(spec)) return { spec: spec };
-        var first = c.answers[2].filter(function (n) { return n.subjects.indexOf(c.subj) >= 0; })[0]; return { spec: first ? first.spec : spec }; }]],
-      pick: function (c) { return c.answers[3].spec; } },
+      ['nodes', 'nodes_of', function (c) { return isNode(c.subj) ? null : { level: c.kept ? c.kept.level : levelOf(c.answers[0]) }; }],
+      ['nodes', 'resolve_set', function (c) { if (isNode(c.subj)) return null;
+        var k = c.kept || { level: levelOf(c.answers[0]), names: [nameOf(c.answers[0])] }; if (k.names) return k.names.length ? k : null;
+        var first = c.answers[2].filter(function (n) { return n.subjects.indexOf(c.subj) >= 0; })[0]; return { level: k.level, names: [first ? first.name : ''] }; }],
+      ['nodes', 'resolve', function (c) { return isNode(c.subj) ? { spec: c.subj } : null; }]],
+      // choose(a list of descriptions of one level, one description, or "node:<level>:" for the level's first node with the recording)
+      keep: function (v, host) { var L = [].concat(v); return { level: L.length ? levelOf(L[0]) : host.level, names: L.length === 1 && nameOf(L[0]) === '' ? null : L.map(nameOf) }; },
+      pick: function (c) { var q = c.answers[3]; return c.answers[4] ? c.answers[4].spec : !q ? [] : q.nodes.length === 1 ? q.nodes[0].spec : q.nodes.map(function (n) { return n.spec; }); },
+      tell: function (c) { return { level: levelNow(c) }; } },
     extra: [['processing', 'metadata', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }], ['posteriors', 'problems', function (c) { return isNode(c.subj) ? null : { subject: c.subj }; }],
       { record: ['processing', 'det'], arrays: [], subject: function (c) { return isNode(c.subj) ? null : c.subj; } }],
     data: function (project, extra, c) { var man = c.model && c.model.manifest, x = man && man.extraction, rec = extra[0] && extra[0].recording, own = rec && rec.grid, probe = extra[2] ? listed(extra[2].summary.grid) : null, told = (c.data && c.data.probes || {})[c.subj], no = (extra[1] || []).filter(function (q) { return q.name === NO_LOCAL; })[0];
       return { model: model(man), M: man ? given(man.M) : null, W: man ? given(man.W) : null, window_s: x && man.W ? man.W * x.w_size_s : null, n_sub: x ? given(x.n_subsets) : null, batch_rows: man && man.sample ? given(man.sample.batch_rows) : null, gate: gateOf(man),
-        subject: c.recordings.length ? c.recordings[0].subject : null, subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }).concat(isNode(c.subj) ? [{ id: c.subj, name: c.answers[3].name, batch: '' }] : []),   // the kit shows no subject that is not listed
+        subject: c.recordings.length ? c.recordings[0].subject : null, subjects: c.recordings.map(function (r) { return { id: r.subject, name: r.name, batch: r.label }; }).concat(isNode(c.subj) ? [{ id: c.subj, name: c.answers[4].name, batch: '' }] : []),   // the kit shows no subject that is not listed
         lattice: !probe && own ? { width: own[0], base: own[1] } : null, probe: told ? told.probe : probe, probeWhy: told ? told.why : null,   // told: by the record of the windows, for each recording
         T: rec ? given(rec.duration_s) : null, localWhy: no ? no.line + '. ' + no.what : null }; },
     arrays: { windows: ['subregion', 'window_idx', 't_start_s', 'x', 'trace'], draws: ['subregion', 'window_idx', 't_start_s', 'mix_sd'], gate: ['gate_T', 'gate_p', 'gate_flag', 'T_null'],
       summaries: ['q05', 'q50', 'q95', 'mix_counts', 'mix_q05', 'mix_q50', 'mix_q95', 'member_q05', 'member_q50', 'member_q95', 'member_spread'], local: ['alpha_grid', 'curves', 'lo', 'hi', 'p_value', 'inside'], node: ['best_u'], sample: [],
       structure: ['q05', 'q50', 'q95', 'sd', 'contraction', 'counts', 'mix_counts', 'mix_q05', 'mix_q50', 'mix_q95', 'lim', 'pair_hist', 'r', 'order_contraction', 'order_angular', 'lambda', 'V', 'prior_var'], cond: ['grid', 'one', 'two', 'u_star', 'narrow_one', 'narrow_two'], ccorr: ['Rc'] },
     result: function (step, record, arrays, results, c) { var D = c && c.data; if (step === 'windows' && D) told(D, c.subj, record.summary);
+      if (record.nodes) return Object.assign(several(step, record, c), { digest: about(step, record).digest });
       return Object.assign(MAKE[step](record.summary, arrays, record, results || {}), { digest: record.digest }); },
+    about: about, shown: shown,
+    told: function (step, rec) { var P = (rec.average || {}).problems || {}; return Object.keys(P).map(function (k) { return P[k]; }); },
+    // a set of which some nodes only are computed has a result to show, and is run again for the others
+    state: function (step, a) { return a.nodes && a.state === 'not_run' && a.done ? Object.assign({}, a, { state: 'stale', reasons: [a.line] }) : a; },
+    note: function (p, plain) { var d = p.detail; return d && d.node ? words(d.node) + ', ' + d.index + ' of ' + d.of + (plain ? ': ' + plain : '') : null; },
     live: { parts_sample: parts('sample', 'node'), parts_ccorr: parts('ccorr', 'sample') },
     actions: actions };
 })();

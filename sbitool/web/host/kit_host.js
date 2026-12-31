@@ -48,6 +48,17 @@
  *                                        row is that key's, whatever key the frame names; it shows the page's recording's
  *                                        list and writes that list alone. A key that the frame's id belonged to before is listed
  *                                        on the Configuration page as <id>_project
+ *              for a step whose subject may be several things at once (a set of nodes: `read` then answers {nodes, average, ...}
+ *              and not one record; SPEC block G4c):
+ *              choice.keep(v, host) -> what is kept of choose(v); choice.tell(c) -> {field: value}, laid on data.host beside
+ *                                        `choice` (c.choice: the choice picked), and given to subject() as c.tells. What is kept outlives a reload of the tab
+ *              about(step, rec) -> {digest, params, route, timing} that stand for an answer that is no record; null: it is one
+ *              shown(step, rec) -> {<a row of the card that the step shows>: {v}} the result was made with (the kit's README (29))
+ *              told(step, rec) -> [a problem of the engine's] that an answer brings with it
+ *              state(step, answer) -> the answer of `states` for a step as the kit is to take it
+ *              note(progress, plain) -> the words of a run's progress (plain: the host's own), or null
+ *              and in result's c: record(subject, step, digest) -> that record as readRecord gives it when the page has it;
+ *                                        else null: it is read, and the page drawn again when it is there
  *            c = {subj, subject, node, choice, answers, model (diagnostics.model, or null without one), project, data, S (kit.state(), or null before the page stands),
  *                 values ({configuration key: value in force}), digests ({step: digest of the record on the page}),
  *                 kept (what the page keeps, below), size(panel) -> {w, h} it was last drawn at or null, params()
@@ -126,13 +137,14 @@ const SETTING = { layer: 'layer', explain: 'explanations', motion: 'motion', pal
 const NOBODY = '_';                     // the kit's subject of a layout without a chooser
 
 const SEEN = 'sbitool.opened ';         // + the project's folder: {layout: the kit's `opened`}
-function readSeen(folder) { try { return (folder && JSON.parse(sessionStorage.getItem(SEEN + folder))) || {}; } catch (e) { return {}; } }
-function writeSeen(folder, all) { try { if (folder) sessionStorage.setItem(SEEN + folder, JSON.stringify(all)); } catch (e) { /* storage refused */ } }
+const CHOSEN = 'sbitool.choice ';       // + the project's folder: {layout: {kit subject: what is kept of the second choice}}
+function readTab(what, folder) { try { return (folder && JSON.parse(sessionStorage.getItem(what + folder))) || {}; } catch (e) { return {}; } }
+function writeTab(what, folder, all) { try { if (folder) sessionStorage.setItem(what + folder, JSON.stringify(all)); } catch (e) { /* storage refused */ } }
 
 export function newStore(api, folder) {
-  const seen = readSeen(folder), view = {};
+  const seen = readTab(SEEN, folder), view = {};
   Object.keys(seen).forEach(function (layout) { view[layout] = { opened: seen[layout] }; });
-  return { folder: folder || null, seen: seen, subj: null, time: {}, view: view, choice: {}, kept: {}, told: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
+  return { folder: folder || null, seen: seen, subj: null, time: {}, view: view, choice: readTab(CHOSEN, folder), kept: {}, told: {}, cache: new ArrayCache(api), lastJob: null, saving: Promise.resolve() };
 }
 
 /** A progress record (block 71) as the kit takes it: the position in the run, below 1, and the note. */
@@ -214,6 +226,7 @@ class Host {
     this.states = {};             // {kit subject: {step: {state, reasons} or null}}
     this.found = {};              // {kit subject: [the engine's problems]}
     this.results = {}; this.records = {}; this.advice = [];
+    this.parts = new Map();       // the records that an answer names (`_part`), by subject, step and digest
     this.runs = {};               // {kit subject + step: the token of its latest run}; a run keeps its subject when the page shows another
     this.other = null;            // {job, title, of: {step, subj} or null, run}: a run this page did not start
     this._known = null; this._starting = 0; this._watching = 0;
@@ -272,7 +285,7 @@ class Host {
   // {subject, node} of a step (null: of the page as a whole); null for a step that this subject does not have
   _ask(step, subj) {
     const s = subj === undefined ? this.subj : subj, C = this.choices[this._key(s)] || { choice: null, answers: [] };
-    const a = this.adapt.subject({ subj: s, step: step || null, project: this.described, choice: C.choice, answers: C.answers });
+    const a = this.adapt.subject({ subj: s, step: step || null, project: this.described, choice: C.choice, answers: C.answers, tells: C.tells || {} });
     return a || (step ? null : { subject: null, node: null });
   }
   _chosen(key) { const C = this.choices[key]; return C ? JSON.stringify(C.choice) : ''; }
@@ -288,11 +301,13 @@ class Host {
       }
     } catch (err) {
       if (c.kept === undefined || !err.problem || strict) throw err;
-      delete of[key];                            // what was chosen on an earlier page is gone: the page opens without it
+      delete of[key]; writeTab(CHOSEN, this.store.folder, this.store.choice);      // what was chosen on an earlier page is gone: the page opens without it
       return this._readChoice();
     }
     this.choices[key] = { choice: Q.pick(c), answers: c.answers };
-    if (this.subj === subj) Object.assign(this.data.host, { choice: this.choices[key].choice, answers: c.answers });
+    c.choice = this.choices[key].choice;
+    const tells = this.choices[key].tells = Q.tell ? Q.tell(c) : {};
+    if (this.subj === subj) Object.assign(this.data.host, { choice: c.choice, answers: c.answers }, tells);
   }
   _subjects(subj) {                              // the engine's subjects of the page's subject: [{subject, steps}]
     const out = [];
@@ -463,6 +478,7 @@ class Host {
   _again(which) { let any = false; Object.keys(this._live).forEach((id) => { const q = this._live[id]; if (which(q)) { q.want = undefined; any = true; } }); if (any) this._soon(); }
   // another recording or choice: nothing of the last one stays
   _forget() {
+    this.parts = new Map();
     Object.keys(this._live).forEach((id) => { const q = this._live[id]; clearTimeout(q.timer); q.token++; this._letGo(q); q.want = undefined; this.data[id] = null; this.data.host.live[id] = this._idle(); });
     Object.keys(this._acts).forEach((id) => { const a = this.data.host.actions[id]; if (!a.running) Object.assign(a, { value: null, problem: null, line: '', args: null }); });
   }
@@ -497,10 +513,11 @@ class Host {
     if (same(v, H.choice)) { H.refused = null; return; }
     const before = this.steps.map((s) => this._ask(s.id)), of = this.store.choice[this.layoutId] = this.store.choice[this.layoutId] || {}, had = of[key];
     H.refused = null;
-    of[key] = v;
+    of[key] = this.adapt.choice.keep ? this.adapt.choice.keep(v, H) : v;
     this._forget();
     try {
       try { await this._readChoice(true); } catch (err) { if (had === undefined) delete of[key]; else of[key] = had; throw err; }
+      writeTab(CHOSEN, this.store.folder, this.store.choice);
       const moved = this.steps.filter((s, i) => !same(before[i], this._ask(s.id))).map(function (s) { return s.id; });
       const none = {}, st = this.states[key] = Object.assign({}, this.states[key]);
       moved.forEach((s) => { none[s] = null; st[s] = null; if (this.results[key]) delete this.results[key][s]; if (this.records[key]) delete this.records[key][s]; });
@@ -765,7 +782,7 @@ class Host {
       const got = await Promise.all([
         this.api.call(this.adapt.engine, 'states', { subject: g.subject }).catch((err) => { if (err.status === 0 || !err.problem) throw err; found.push(Object.assign({ severity: 'refuse' }, err.problem)); return {}; }),
         this.api.call(this.adapt.engine, 'problems', { subject: g.subject }).catch((err) => { if (!err.busy) throw err; short = true; return []; })]);
-      g.steps.forEach(function (s) { now[s] = got[0][s] || null; });
+      g.steps.forEach((s) => { const a = got[0][s] || null; now[s] = a && this.adapt.state ? this.adapt.state(s, a) : a; });
       got[1].forEach(function (p) { found.push(p); });
     })).catch((err) => { if (mine === this._asked[key] && err.status !== 0) this._notice(this.api.problemOf(err).line); throw err; });
     if (this.gone || mine !== this._asked[key]) return;  // a later question is on its way
@@ -782,7 +799,7 @@ class Host {
     if (this.still) return out;
     if (this.other && !this.other.of) out.push({ id: 'run', severity: 'refuse', name: RUNNING, line: this.other.title, what: 'Wait until it ends, or cancel it where it was started.', why: '', fixes: [] });
     if (this.api.serverState() === 'down') out.push(kitProblem(Object.assign({ severity: 'refuse' }, this.api.problemOf({ status: 0, error: 'The page asks again every two seconds.' })), {}));
-    (this.found[key] || []).concat(this.advice).forEach((p) => { const q = kitProblem(p, this.rowIds()); if (!seen[q.id]) { seen[q.id] = q; out.push(q); } });
+    (this.found[key] || []).concat(this._told(key), this.advice).forEach((p) => { const q = kitProblem(p, this.rowIds()); if (!seen[q.id]) { seen[q.id] = q; out.push(q); } });
     if (own) {                                           // the layout's own may add ways to fix, never a problem
       let mine = [];
       try { mine = own(S, out.slice()) || []; } catch (err) { if (!this._ownFailed) { this._ownFailed = true; this._error('its own problems: ' + (err && err.message)); } }
@@ -790,6 +807,8 @@ class Host {
     }
     return out;
   }
+  // what the results on the page say of themselves (an average that holds some of its pairs only)
+  _told(key) { const W = this.records[key] || {}; return this.steps.reduce(function (a, s) { return a.concat((W[s.id] && W[s.id].told) || []); }, []); }
   rowIds() { const o = {}; if (this.L) this.L.params.forEach((q) => { o[q.key] = q.id; }); return o; }
 
   // ---------------------------------------------------------------- results
@@ -804,13 +823,28 @@ class Host {
     const rec = await readRecord({ api: this.api, cache: this.store.cache, engine: this.adapt.engine, layout: this.layoutId, subject: a.subject, step: step, names: this._names(step) });
     if (rec === null || chosen !== this._chosen(key)) return null;      // no record, or another choice meanwhile
     const R = this.results[key] = this.results[key] || {}, W = this.records[key] = this.records[key] || {};
-    const value = this.adapt.result(step, rec, rec.arrays, R, { subj: subj === undefined ? this.subj : subj, data: this.data, project: this.described, choice: this.choices[key] ? this.choices[key].choice : null });
-    R[step] = value; W[step] = { digest: rec.digest, params: rec.params, route: rec.route, at: endOf(rec), waiting: rec.waiting };
+    const value = this.adapt.result(step, rec, rec.arrays, R, { subj: subj === undefined ? this.subj : subj, data: this.data, project: this.described, choice: this.choices[key] ? this.choices[key].choice : null,
+      record: (subject, s, digest) => this._part(key, subject, s, digest) });
+    const A = (this.adapt.about && this.adapt.about(step, rec)) || rec;
+    R[step] = value; W[step] = { digest: A.digest, params: A.params, route: A.route, at: endOf(A), waiting: rec.waiting };
+    if (this.adapt.shown) W[step].shown = this.adapt.shown(step, rec);
+    if (this.adapt.told) W[step].told = this.adapt.told(step, rec);
     return value;
+  }
+  /** A record that an answer names and does not hold: there, or null while it is read (once: `digest` says which one is meant). */
+  _part(key, subject, step, digest) {
+    const id = JSON.stringify([key, subject, step, digest]), had = this.parts.get(id);
+    if (had !== undefined) return had;
+    const parts = this.parts, there = () => !this.gone && this.parts === parts;
+    parts.set(id, null);
+    readRecord({ api: this.api, cache: this.store.cache, engine: this.adapt.engine, layout: this.layoutId, subject: subject, step: step, names: this._names(step) })
+      .then((rec) => { if (there()) { parts.set(id, rec); this._draw(); } }, (err) => { if (there()) this._notice(this.api.problemOf(err).line); });
+    return null;
   }
   _ran(step, subj) {
     const w = this.records[this._key(subj)][step], out = { params: this._kitParams(w.params), route: w.route };
     if (w.at !== undefined) out.at = w.at;
+    if (w.shown) out.shown = w.shown;
     return out;
   }
   _ranAll() { const o = {}; Object.keys(this.records[this._key()] || {}).forEach((s) => { o[s] = this._ran(s); }); return o; }
@@ -845,6 +879,7 @@ class Host {
     const layout = about.layout || engine, known = (steps || this.steps).filter(function (s) { return s.id === about.step; })[0];
     return (this.names[layout] || layout) + ', ' + (known ? known.name : about.step || method);
   }
+  _noteOf(progress, plain) { return (progress && this.adapt.note && this.adapt.note(progress, plain)) || plain; }
   async _run(step, ctx) {
     const subj = ctx.subject, key = this._key(subj), mark = key + ' ' + step, me = this.runs[mark] = {}, api = this.api;
     let id = null, asked = false;
@@ -864,9 +899,9 @@ class Host {
       if (asked) { free(); await this._refresh(subj); return null; }
       id = await this._begin(this.adapt.engine, 'run', { subject: this._ask(step, subj).subject, step: step, params: this._params(ctx.params) });
       if (asked) stop();
-      j = await api.follow(id, function (q) {
+      j = await api.follow(id, (q) => {
         const p = progressOf(q.progress);
-        ctx.progress(p.frac, q.state === 'queued' ? QUEUED : p.note);
+        ctx.progress(p.frac, q.state === 'queued' ? QUEUED : this._noteOf(q.progress, p.note));
       }, { stopped: () => this.gone });
     } catch (err) {
       free();
@@ -879,7 +914,7 @@ class Host {
     if (asked) {                                         // the kit has let the step go: the files say what came of it
       this.cancelLine = '';
       await this._ended(subj);
-      if (j && j.state === 'done') await this._loadAll([step], subj);
+      if ((j && j.state === 'done') || this.adapt.state) await this._loadAll([step], subj);      // a set keeps what was finished before
       this._patch({ jobEnded: true });
       return null;
     }
@@ -891,6 +926,7 @@ class Host {
       return value;
     }
     await this._ended(subj);
+    if (this.adapt.state) await this._loadAll([step], subj);
     throw j ? api.problemOf(j) : LOST;
   }
   // after a run: what depends on the records (a span's end, the page's data where it was refused during the run)
@@ -955,7 +991,7 @@ class Host {
     const tell = (j) => {
       const p = progressOf(j.progress);
       if (!of) { this._notice(RUNNING + ': ' + title + (p.note ? ' \u00b7 ' + p.note : '')); return; }
-      o.run = this._toKit(of.step, of.subj, p.frac, j.state === 'queued' ? QUEUED : p.note, j.started_utc, () => this._stopOther(o));
+      o.run = this._toKit(of.step, of.subj, p.frac, j.state === 'queued' ? QUEUED : this._noteOf(j.progress, p.note), j.started_utc, () => this._stopOther(o));
       if (!o.stopped) this._patch({ running: o.run });
     };
     if (of) { const key = this._key(of.subj); this.data.host.running = { step: of.step, action: of.action, subject: of.subj, own: false }; this.runs[mark] = o; (this.states[key] = this.states[key] || {})[of.step] = null; }
@@ -1036,7 +1072,7 @@ class Host {
   changed(key, value) {
     if (key === 'view') {
       this.store.view[this.layoutId] = value; this._more(); this._soon();
-      if (value.opened) { this.store.seen[this.layoutId] = value.opened; writeSeen(this.store.folder, this.store.seen); }
+      if (value.opened) { this.store.seen[this.layoutId] = value.opened; writeTab(SEEN, this.store.folder, this.store.seen); }
       if (value.phase && value.phase !== this.view) { this.view = value.phase; if (this.onView && !this.gone) this.onView(value.phase); }
       return;
     }
