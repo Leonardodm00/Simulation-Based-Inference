@@ -883,7 +883,7 @@ highlight is the target's rectangle and 3 px around it, within 1 px, with and wi
 ## Added 2026-12-30 (23): a card that a step holds is read only in Results (block 107c, item 27)
 
 Every choice is made in Settings; Results is for looking. A card named by a step's `card` or `shows` stands in the right column of Results with its values as text, without its buttons, choices and lists, and with one
-line, "Change in Settings" (`change-card-<id>`), that opens Settings on that step. A row that is a panel's view choice (`more`) stays a choice there. In Settings, in a layout with one view, and for a card no step
+line, "Change in Settings" (`change-card-<id>`), that opens Settings on that step. A row that is a panel's view choice (`more`), chips or a list, stays a choice there and puts nothing out of date. In Settings, in a layout with one view, and for a card no step
 holds, nothing changes. A card's button that needs something selected in a picture still works: the selection is kept when the view changes. `kit_check.views` asserts it; the demo: `KitDemoStagesCard.dc.html`.
 
 ## Added 2026-12-30 (24): a link that opens a view (block 107c, item 28)
