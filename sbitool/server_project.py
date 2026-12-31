@@ -60,7 +60,8 @@ ACCESS = {
     "processing": dict(_LAYOUT, problems=SHORT, view=SHOW, compliance=SHORT, metadata=SHORT),
     "diagnostics": dict(_LAYOUT, load_evaluation=RUN, compute_heldout=RUN, training=READ,
                         model=READ),
-    "posteriors": dict(_LAYOUT, expected_cost=RUN, parts=READ, needs_on_disk=READ, job_plan=READ),
+    "posteriors": dict(_LAYOUT, average_pairs=READ, expected_cost=RUN, parts=READ,
+                       needs_on_disk=READ, job_plan=READ),
     "nodes": {"levels": READ, "nodes_of": READ, "default_node": READ, "resolve": READ,
               "resolve_set": READ,
               "read_hierarchy": READ, "save_hierarchy": HOLD, "propose_level": SHOW},
@@ -231,10 +232,25 @@ def _without_path(record):
 
 
 def _records_light(of_set):
-    """node_sets.read's answer as it travels: its nodes' records without arrays and paths."""
-    return of_set and dict(of_set, nodes=[dict(n, record=n["record"] and {
+    """node_sets.read's answer as it travels: its nodes' records without arrays and paths; of the
+    averages over pairs of parameters, `two` (step cond) without its tables, their "shape" in
+    their place (`average_pairs` gives those asked for), and `pairs` (step structure) with its mean
+    alone, float32 (block E8b: with 23 parameters `two` is 15 MB at 50 points per axis)."""
+    if not of_set:
+        return of_set
+    out = dict(of_set, nodes=[dict(n, record=n["record"] and {
         k: v for k, v in n["record"].items() if k not in ("arrays", "path")})
         for n in of_set["nodes"]])
+    if out["average"]:
+        res = dict(out["average"]["results"])
+        for name in ("two", "pairs"):
+            if name in res:
+                v = {k: a for k, a in res[name].items() if k not in ("mean", "min", "max")}
+                mean = res[name]["mean"]
+                res[name] = dict(v, shape=list(mean.shape)) if name == "two" else \
+                    dict(v, mean=mean.astype("f4"))
+        out["average"] = dict(out["average"], results=res)
+    return out
 
 
 def _is_by_recording(key):
@@ -583,6 +599,11 @@ class PosteriorsEngine(_LayoutEngine):
         got = self._module().read(self._project, subject, step,
                                   _whole(self._project, params, subject))
         return _records_light(got)
+
+    def average_pairs(self, subject, pairs, params=None):
+        """posteriors.average_pairs: the tables that `read` leaves out."""
+        return self._module().average_pairs(self._project, subject, pairs,
+                                            _whole(self._project, params, subject))
 
     def run(self, subject, step, params=None, progress=None, cancel=None):
         got = super().run(subject, step, params=params, progress=progress, cancel=cancel)

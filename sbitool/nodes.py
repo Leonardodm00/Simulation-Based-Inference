@@ -78,6 +78,14 @@ class NodeRefused(Refusal):
     """A description that names no node of this project."""
 
 
+class NoNodeChosen(NodeRefused):
+    """An empty set of nodes. Its problem names the step it concerns, `node`, wherever it is
+    shown: the steps of a recording can run without one (block E8b)."""
+
+    def as_problem(self):
+        return dict(super().as_problem(), step="node")
+
+
 def _refuse(line, what, name=NAME):
     raise NodeRefused(name, line, what)
 
@@ -505,7 +513,8 @@ def resolve_set(project, spec):
         _refuse("Nodes: the names are not a list of names", "Give the nodes of the level by their "
                 "names.", NAME_SET)
     if not names:
-        _refuse("level %s" % level, "Choose at least one node of this level.", NAME_NONE)
+        raise NoNodeChosen(NAME_NONE, "level %s" % level,
+                           "Choose at least one node of this level.")
     found = [_resolve(project, "%s%s:%s" % (PREFIX, level, n), hierarchy, known) for n in names]
     seen = {}
     for n in found:
