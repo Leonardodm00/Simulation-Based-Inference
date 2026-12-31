@@ -110,6 +110,8 @@ The ids of the problems the engine has too are `"<name>:<configuration key>"`, s
   none chosen nothing else says it), `answers` ([default node, levels, nodes of the level shown]), `choose(list | spec | 'node:<level>:')`, `actions`,
   `start(id)`, `refused`. `choose` does not touch the view: the layout sets "Show" after it. A member or an average that is computed and still has no value
   (`state: 'done'`, `value: null`; `average` and `refused` both null) is waited for.
+- **The sampler's diagnostics** are never averaged: the info of the step "Draws of the node" says the largest R-hat and the smallest effective sample size, in the
+  average the worst over the nodes with the node that has each (`sample.average.worst`).
 - **No contraction in the average of the conditionals**: the sentence on how much of the marginal spread they keep is left out; the spread of the mean curve
   also holds the scatter of the nodes. The averaged pair pictures draw the mean table alone. No best vector is drawn in the average: the points on the
   conditionals are the nodes' own.

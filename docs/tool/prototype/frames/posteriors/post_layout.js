@@ -28,6 +28,8 @@
 //                the form below, or null}], average: as below or null, refused: {name, line} when there is no average, else null}
 //                and `average` is the form below, each result being the mean over the K nodes (weight 1 / K), with these besides:
 //                avg true; nodes [K specs]; unmixed [the specs whose draws are not usable]; no spec
+//     sample     worst {rhat, ess}, each {value (p), node (p) an index into nodes}: per parameter the largest R-hat, the smallest effective
+//                sample size and whose; rhat null when no node has one
 //     structure  S {q05, q50, q95, sd, contraction} the means, S_lo, S_hi the least and greatest of each; hist (p lists), hist_lo, hist_hi;
 //                mix {hist, hist_lo, hist_hi, q05, q50, q95}; lim the nodes' ranges together, h2(a, b) the mean DENSITY over it, every node's
 //                draws binned anew; r, r_lo, r_hi, r_sd; order by the mean contraction, aoe of the mean matrix; no lam, vec, priorVar, nDraws
@@ -97,9 +99,11 @@ function kitLayout(kit) {
   function one(S, step) { var R = S.results && S.results[step], sh; if (!R || !R.members) return R; sh = showing(S); return sh === AVG ? R.average || null : (R.members.filter(function (m) { return m.spec === sh; })[0] || NOT_KEPT).value || null; }
   function isAvg(S) { return showing(S) === AVG; }
   // why the nodes' pictures cannot show what is asked, or null
-  function notice(S, step) { var R = S.results && S.results[step]; if (!R || !R.members || one(S, step)) return null; if (waits(S, step)) return 'Being read'; var n = R.members.length; return isAvg(S) ? (R.refused || {}).line || R.members.filter(function (m) { return m.state === 'done'; }).length + ' of ' + n + ' nodes computed' : nodeWords(showing(S)).name + ': not computed yet'; }
+  function notice(S, step) { var R = S.results && S.results[step]; if (!R || !R.members) return null; if (!showing(S)) return 'Not computed yet: run Node in Settings'; if (waits(S, step)) return 'Being read'; if (one(S, step)) return null; var n = R.members.length; return isAvg(S) ? (R.refused || {}).line || R.members.filter(function (m) { return m.state === 'done'; }).length + ' of ' + n + ' nodes computed' : nodeWords(showing(S)).name + ': not computed yet'; }
   // what is shown is computed, and its value is not there yet: the host reads a node's record, or the average, when it is asked for
-  function waits(S, step) { var R = S.results && S.results[step]; if (!R || !R.members || one(S, step)) return false; if (isAvg(S)) return !R.refused && R.members.every(function (m) { return m.state === 'done'; }); return R.members.some(function (m) { return m.spec === showing(S) && m.state === 'done'; }); }
+  function waits(S, step) { var R = S.results && S.results[step], V; if (!R || !R.members || !showing(S)) return false; V = one(S, step); if (V) return step === 'cond' && pairsLate(S, V); if (isAvg(S)) return !R.refused && R.members.every(function (m) { return m.state === 'done'; }); return R.members.some(function (m) { return m.spec === showing(S) && m.state === 'done'; }); }
+  // the average's table of a pair that is drawn and not withheld: null while the host reads it
+  function pairsLate(S, Cd) { if (!Cd.avg || typeof Cd.two !== 'function' || typeof Cd.withheld !== 'function') return false; var js = shownCond(S); return js.some(function (a, i) { return js.slice(0, i).some(function (b) { return Cd.withheld(b, a) === false && Cd.two(b, a) === null; }); }); }
   var PLURAL = { window: 'windows', region: 'regions', well: 'wells', batch: 'batches' };
   function levelNow() { var q = nodeWords(chosenSpecs()[0]); return q ? q.level : host().level || null; }
   function many(n, level) { level = level || levelNow(); return n + ' ' + (n === 1 ? (LEVELS[level] || level || 'node').toLowerCase() : PLURAL[level] || 'nodes of ' + level); }
@@ -180,7 +184,7 @@ function kitLayout(kit) {
     // the draws; one node's do not mix: its `reasons` are what the engine's own diagnostic says of these draws at the default settings
     sample: function (Pv, data, R, ex) { var S = Pv.node_chains * Pv.node_draws, N = R.node.sim.N, slow = R.node.spec === 'node:region:' + HOME + ':' + SD.slow.index ? SD.slow : null, U = K.nodeDraws(N, S, Pv.seed), few = S < 400, top = -Infinity;
       if (slow) U = K.slowed(U, Pv.node_draws, slow.chain, slow[ex].shift, slow.tau); U.forEach(function (u) { top = Math.max(top, K.logJoint(N, u)); });
-      return { digest: mark(), spec: R.node.spec, S: S, mixed: !few && !slow, reasons: (few ? ['the least effective number of draws is ' + S + ', below 400'] : []).concat(slow ? slow[ex].reasons : []), rhatMax: slow ? slow[ex].rhat_max : null, essMin: slow ? slow[ex].ess_min : S, sim: { U: U, above: top - R.node.sim.J } }; },
+      return { digest: mark(), spec: R.node.spec, S: S, mixed: !few && !slow, reasons: (few ? ['the least effective number of draws is ' + S + ', below 400'] : []).concat(slow ? slow[ex].reasons : []), rhatMax: slow ? slow[ex].rhat_max : null, essMin: slow ? slow[ex].ess_min : S, rhat: slow ? slow[ex].rhat : null, ess: slow ? slow[ex].ess : upTo(P).map(function () { return S; }), sim: { U: U, above: top - R.node.sim.J } }; },
     structure: function (Pv, data, R) { var U = R.sample.sim.U, q = K.structure(U), mix = R.node.sim.mix, m = K.summary(mix), lim = K.limitsOf(U), h2 = {}, a, b, cols = MOD.map(function (mo, j) { return K.col(U, j); });
       var to = cols.map(function (c, j) { return c.map(function (v) { return (v - lim[j][0]) / (lim[j][1] - lim[j][0]); }); });
       for (a = 0; a < P; a++) for (b = a + 1; b < P; b++) h2[a + ',' + b] = K.hist2(to[a], to[b], 20);
@@ -243,8 +247,10 @@ function kitLayout(kit) {
   function over(V, get) { return K.average(V.map(get)); }
   function lists(V, get, n) { var out = { mean: [], lo: [], hi: [], sd: [], n: [] }; for (var j = 0; j < n; j++) { var q = over(V, function (v) { return get(v)[j]; }); Object.keys(out).forEach(function (k) { out[k].push(q[k]); }); } return out; }
   function averageOf(specs, V) { return { digest: mark(), avg: true, nodes: specs, unmixed: specs.filter(function (s, i) { return unmixed(V[i]); }) }; }
+  // the sampler's diagnostics are not averaged: per parameter the worst over the nodes and whose it is, null when no node has one (node_sets._worst)
+  function worstOf(V, k, sign) { if (!V.some(function (v) { return v[k]; })) return null; var out = { value: [], node: [] }; upTo(P).forEach(function (j) { var at = -1; V.forEach(function (v, i) { if (v[k] && (at < 0 || sign * (v[k][j] - V[at][k][j]) > 0)) at = i; }); out.value.push(V[at][k][j]); out.node.push(at); }); return out; }
   var AVERAGE = {
-    node: function (specs, V) { return averageOf(specs, V); }, sample: function (specs, V) { return averageOf(specs, V); },
+    node: function (specs, V) { return averageOf(specs, V); }, sample: function (specs, V) { return Object.assign(averageOf(specs, V), { worst: { rhat: worstOf(V, 'rhat', 1), ess: worstOf(V, 'ess', -1) } }); },
     structure: function (specs, V, ex) { var out = averageOf(specs, V), H = lists(V, function (v) { return v.hist; }, P), M = lists(V, function (v) { return v.mix.hist; }, P), r = lists(V, function (v) { return v.r; }, P), S = {}, lo = {}, hi = {}, made = {};
       ['q05', 'q50', 'q95', 'sd', 'contraction'].forEach(function (k) { var q = over(V, function (v) { return v.S[k]; }); S[k] = q.mean; lo[k] = q.lo; hi[k] = q.hi; });
       var lim = upTo(P).map(function (j) { return [Math.min.apply(null, V.map(function (v) { return v.lim[j][0]; })), Math.max.apply(null, V.map(function (v) { return v.lim[j][1]; }))]; }), U = specs.map(function (s) { return KEPT[ex + '|' + s + '|sample'].v.sim.U; });
@@ -328,8 +334,14 @@ function kitLayout(kit) {
     paint.draw(ctx, p, A); return []; }
   // ---------------------------------------------------------------- the time a node's step would take, asked for by a button (posteriors.expected_cost)
   function secondsText(s) { return s < 90 ? 'about ' + Math.max(1, Math.round(s)) + ' s' : s < 5400 ? 'about ' + Math.round(s / 60) + ' minutes' : 'about ' + FMT.num(s / 3600, 1) + ' hours'; }
+  // the sampler's reading: the node's own, or in the average the worst over the nodes, each with the node that has it
+  function samplerText(S) { var V = one(S, 'sample'), W, r, e; if (!V) return null;
+    function worst(q, sign) { if (!q || !full(q.value) || !full(q.node)) return null; var k = 0; q.value.forEach(function (v, j) { if (sign * (v - q.value[k]) > 0) k = j; }); return { v: q.value[k], who: ' (' + nodeWords(V.nodes[q.node[k]]).name + ')' }; }
+    if (V.avg) { W = V.worst || {}; r = worst(W.rhat, 1); e = worst(W.ess, -1); } else { r = num(V.rhatMax) ? { v: V.rhatMax, who: '' } : null; e = num(V.essMin) ? { v: V.essMin, who: '' } : null; }
+    var o = [r ? 'largest R-hat ' + FMT.num(r.v, 3) + r.who : null, e ? 'smallest effective sample size ' + FMT.num(Math.floor(e.v), 0) + e.who : null].filter(Boolean).join(', '); return o ? o.charAt(0).toUpperCase() + o.slice(1) + '.' : null; }
   function costLine(step) { return function (S0) { var id = 'cost_' + step, a = (host().actions || {})[id] || {}, v = a.value, pt = kit.data['parts_' + step], out = [], Mb = chosenSpecs().length > 1 ? membersOfSet(S0, step) : [];
     if (Mb.length) out.push(Mb.filter(function (m) { return m.state === 'done'; }).length + ' of ' + many(Mb.length) + ' computed.');
+    if (step === 'sample') { var dg = samplerText(S0); if (dg) out.push(dg); }
     if (pt && num(pt.done) && pt.done > 0 && pt.done < pt.n) out.push(pt.done + ' of ' + pt.n + ' parts are kept: a run goes on from them.');
     if (a.running) out.push('Timing the node\u2019s density.'); else if (a.problem) out.push(a.problem.line + '.');
     else if (v) out.push(v.seconds === 0 ? 'Nothing is left to compute.' : num(v.seconds) ? 'Expected on this computer: ' + secondsText(v.seconds) + (v.parts > 1 ? ', in ' + v.parts + ' parts' : '') + (v.note ? ' (' + v.note + ')' : '') + '.' : 'Not estimated' + (v.note ? ': ' + v.note : '') + '.');

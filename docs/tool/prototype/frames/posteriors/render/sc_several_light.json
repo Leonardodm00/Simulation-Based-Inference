@@ -49,6 +49,15 @@
    "audit": true
   },
   {
+   "name": "draws-info",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:i-step-sample"
+  },
+  {
+   "key": "Escape"
+  },
+  {
    "name": "avg-structure",
    "screenshot": true,
    "audit": true,

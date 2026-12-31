@@ -271,7 +271,7 @@ SLOW_TAU, SLOW_FAR = 130.0, 5.0
 def slow_node(data, ex):
     """The node whose draws do not mix (the region of index SLOW, at the default settings): its last chain started far away, SLOW_FAR
     standard deviations along the direction of largest variance, and still approaches the others over its kept draws, with the time constant
-    SLOW_TAU. {shift (P) in u, reasons, rhat_max, ess_min}: what the engine's own diagnostic (poststruct.mixing) says of these draws."""
+    SLOW_TAU. {shift (P) in u, reasons, rhat_max, ess_min, rhat (P), ess (P)}: what the engine's own diagnostic (poststruct.mixing) says of these draws."""
     from sbitool import poststruct as PS
     flag = pvals(np.array(ex['gate_c']), np.array(data['gate']['null_c'])) < ALPHA
     den = Density(ex, [w for w in range(SLOW * K, (SLOW + 1) * K) if not flag[w]])
@@ -281,7 +281,7 @@ def slow_node(data, ex):
     U = slowed(node_draws(prec, mean, NODE['chains'] * NODE['keep'], CONFIGS[0]['seed']), NODE['keep'], NODE['chains'] - 1, shift)
     m = PS.mixing(U.reshape(NODE['chains'], NODE['keep'], P), den.log_joint(U).reshape(NODE['chains'], NODE['keep']), names=[q[0] for q in MODEL])
     assert not m['mixed']
-    return {'shift': shift, 'reasons': m['reasons'], 'rhat_max': r6(m['rhat_max']), 'ess_min': r6(m['ess_min'])}
+    return {'shift': shift, 'reasons': m['reasons'], 'rhat_max': r6(m['rhat_max']), 'ess_min': r6(m['ess_min']), 'rhat': [r6(x) for x in m['rhat']], 'ess': [r6(x) for x in m['ess']]}
 
 
 def slowed(U, keep, chain, shift):
