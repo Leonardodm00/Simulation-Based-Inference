@@ -46,9 +46,10 @@ TOURS = [
          st('stage-foot-eval', 'Evaluate', 'It checks the windows, then draws the posterior of each.', 'runEval', 'eval', SET),
          st('panel-misspec', 'The check comes first', 'The bars are the statistic of simulated windows, the dots under them this recording\'s windows. Read it before any posterior.', open_=EVAL),
          st('panel-windows', 'The windows along the recording', 'Each window\'s median and interval for one parameter. Click a window to see it alone.', 'selectWin', 'selWin', EVAL),
-         st('stage-foot-node', 'The node', 'A node is a group of windows taken as recordings of one parameter set. It starts as the whole well, unless the project names another level.', 'runNode', 'node', SET),
+         st('stage-foot-node', 'The node', 'A node is a group of windows taken as recordings of one parameter set. One can be asked for, or several of a level.', 'runNode', 'node', SET),
          st('panel-corr', 'Its structure', 'Which parameters move together in the posterior of the node.', open_=res('structure', 'guided')),
-         st('row-node', 'Another node', 'This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.', open_=dict(SET, param='node_exclude_flagged'))]},
+         st('card-node', 'Which node is shown', 'When several nodes are chosen, Show picks one of them or their average. It changes the pictures only.', open_=OVER),
+         st('row-node', 'Other nodes', 'This step opens on the nodes: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.', 'openNode', 'nodeOpen', SET)]},
     {'id': 'regions', 'title': 'Leave a subregion out', 'minutes': 2, 'about': 'choose what the posterior is drawn from',
      'steps': [
          st('stage-foot-win', 'The windows first', 'There is something to choose from once the windows are cut.', 'runWin', 'win', SET),

@@ -112,7 +112,7 @@ def node_scenario():
     run = "c.setState({phase:'results'});c._runGo()"
     st = ALL + [dict(view('results', "preset:'verdict'")), E('marginals-mixture', "c.setState({more:{marginals:{of:'mix'}}})"), ev("c.setState({more:{}})"), S('node-said'), S('node-from-results', click='tour:change-card-node', wait=700), S('level-list', click='tour:pick-card-node-level'), esc(),
            E('node-region', card + "[0].set('region')"), E('node-region-ran', run, wait=14000), ev("c.kitSelect(['w1-7'],'set')"), E('node-window', card + "[2].buttons[0].do()"), E('node-window-ran', run, wait=14000),
-           E('node-batch', card + "[0].set('batch')"), S('node-batch-board'), ev(card + "[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');c.kitSelect([],'set')"), dict(view('results', "preset:'conditional'")),
+           E('node-batch', card + "[0].set('batch')"), S('node-batch-board'), ev(card + "[0].set('region');c._L().cards[0].rows(c._S())[1].set(['node:region:culture_01:3']);c.kitSelect([],'set')"), dict(view('results', "preset:'conditional'")),
            E('unmixed', run, wait=14000), S('unmixed-info', click='tour:info-cond'), esc(), S('unmixed-status', click='tour:status-ccorr'), esc(), dict(view('settings')), S('unmixed-board'), S('unmixed-problems', click='tour:badge-node'), esc(),
            ev("c._setParam('cond_point','best')"), S('best-board', **view('settings', "param:'cond_point'")), dict(view('results')), E('best-ran', run, wait=6000), ev(card + "[0].set('well');c._setParam('cond_point','draw');c._setParam('cond_draw',123);c._setParam('cond_grid',200)"),
            E('cond-draw-200', run, wait=12000), E('cond-draw-200-enlarged', "c.setState({hov:c._hits.cond[4*6+2].id})"), ev("c.setState({hov:null})"), {'click': 'tour:preset-ensemble', 'wait': 800}, E('local-window', "c.kitSelect(['w1-7'],'set')"), {'click': 'tour:preset-verdict', 'wait': 800},
@@ -134,10 +134,25 @@ def stages_scenario(layer, pal=None):
            S('board-left-out', **view('settings', "param:'left_out_here'")), dict(stage('win')), S('regions-again', click='tour:open-results-win', wait=2000), ev("c._setParam('left_out_here',[]);c.kitSelect([],'set');c.kitSetPhase('settings');c._bdSet({open:{}})"), dict(stage('win')),
            S('board-eval', **stage('eval')), S('evaluation', click='tour:open-results-eval', wait=2000), dict(view('settings')), S('board-node', **stage('node')), S('structure', click='tour:open-results-node', wait=2000),
            dict(view('settings')), S('board-done-open-cond', click='tour:row-cond', wait=700), S('board-done-open-node', click='tour:row-node', wait=700),
-           E('board-region', "c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3')", wait=700), S('board-unmixed', **stage('node')), S('unmixed-structure', click='tour:open-results-node', wait=2000)]
+           E('board-region', "c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set(['node:region:culture_01:3'])", wait=700), S('board-unmixed'), S('unmixed-structure', click='tour:open-results-node', wait=2000)]
     if layer != 'guided':
         st += [S('unmixed', click='tour:preset-conditional', wait=1500), S('unmixed-info', click='tour:info-cond'), esc()]
     return {'frame': FRAME, 'sizes': SIZES, 'props': {'layer': layer}, 'steps': st}
+
+
+def several_scenario(pal=None):
+    """Several nodes (D-350): the checklist, the average and one node, the directions, each mark, none chosen."""
+    N = lambda *k: '[' + ','.join("'node:region:culture_01:%d'" % i for i in k) + ']'     # noqa: E731
+    choose = lambda *k: "c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[1].set(%s)" % N(*k)     # noqa: E731
+    run = "c.setState({phase:'results'});c._runGo()"
+    res = lambda p: dict(view('results', "preset:'%s'" % p))     # noqa: E731
+    st = [ev("c.setState({pal:'%s'})" % pal, wait=1000)] if pal else []
+    st += [dict(stage('win')), dict(stage('eval')), S('nodes-open', click='tour:row-node', wait=700), S('nodes-info', click='tour:i-step-node'), esc(), dict(stage('node')), S('nodes-ran'), S('draws-worst', click='tour:stage-steps-node'), esc(), S('avg-structure', click='tour:open-results-node', wait=2000), E('avg-pairs-inset', "var o=c._results().structure.average.order;c.setState({hov:'cell:'+o[3]+','+o[1]})"), ev("c.setState({hov:null})"),
+           S('avg-sloppy', click='tour:expand-sloppy', wait=800), {'click': 'tour:expand-sloppy', 'wait': 500}, res('conditional'), S('avg-conditional'), S('avg-conditional-info', click='tour:info-cond'), esc(), res('verdict'), S('avg-overview'), E('avg-each', "c._kitApi().setView('marginals','each','on')"), S('avg-marginals', click='tour:expand-marginals', wait=800), {'click': 'tour:expand-marginals', 'wait': 500},
+           ev("c._kitApi().setView('marginals','each','off')"), S('card-explained', eval="%s.setState({exOpen:'card:node'})" % I, wait=400), ev("c.setState({exOpen:null})"), S('show-list', click='tour:pick-card-node-show', wait=400), esc(), E('one-overview', "c._kitApi().setView('marginals','show','node:region:culture_01:1')", wait=700), res('structure'), S('one-structure'), res('conditional'), S('one-conditional'),
+           ev("c._kitApi().setView('marginals','show','average');c._setParam('cond_grid',16)"), E('mark-grid', run, wait=14000), S('mark-grid-all', **ev("c.setState({more:{cond:{pick:'all'}}})", wait=700)), ev("c._setParam('cond_grid',50);c.setState({more:{}})"), ev(run, wait=14000),
+           ev(choose(0, 2)), S('mark-count-board'), res('structure'), S('mark-count'), res('verdict'), S('mark-count-overview'), E('none-board', choose(), wait=700), E('windows-list', "c._L().cards[0].rows(c._S())[0].set('window')", wait=700)]
+    return {'frame': FRAME, 'sizes': ['1440x900', '1100x760'], 'props': {'layer': 'standard'}, 'steps': st}
 
 
 def tours_scenario():
@@ -148,11 +163,13 @@ def tours_scenario():
             if t['steps'][k - 1].get('expect') and not (t['id'] == 'regions' and k == 1):   # the windows are cut already there: nothing to do
                 st.append({'click': 'tour:tour-do', 'waitMax': 60000, 'wait': {'runWin': 2500, 'runEval': 8000, 'runNode': 13000}.get(t['steps'][k - 1]['action'], 600)})
             st.append(S('tour-%s-%d' % (t['id'], k + 1), click='tour:tour-next', wait=900))
+        if t['steps'][-1].get('action') == 'openNode':
+            st.append(S('tour-%s-done' % t['id'], click='tour:tour-do', wait=700))
         st += [{'click': 'tour:tour-end'}, {'eval': "%s.setState({route:'local'})" % I, 'wait': 300}]
     return {'frame': FRAME, 'sizes': ['1440x900', '1100x760'], 'props': {'layer': 'guided'}, 'steps': st}
 
 
-OUT = [(L, scenario(li)) for li, L in enumerate(LAYERS)] + [('light', light_scenario()), ('node', node_scenario()), ('tours', tours_scenario())] + [('stages_' + L, stages_scenario(L)) for L in LAYERS] + [('stages_light', stages_scenario('standard', 'forest'))]
+OUT = [(L, scenario(li)) for li, L in enumerate(LAYERS)] + [('light', light_scenario()), ('node', node_scenario()), ('tours', tours_scenario())] + [('stages_' + L, stages_scenario(L)) for L in LAYERS] + [('stages_light', stages_scenario('standard', 'forest')), ('several', several_scenario()), ('several_light', several_scenario('forest'))]
 for name, sc in OUT:
     with open(HERE + 'sc_%s.json' % name, 'w') as fh:
         json.dump(sc, fh, indent=1)

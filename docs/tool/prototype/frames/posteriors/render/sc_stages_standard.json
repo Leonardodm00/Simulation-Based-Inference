@@ -202,16 +202,13 @@
    "name": "board-region",
    "screenshot": true,
    "audit": true,
-   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set(['node:region:culture_01:3']);return 1})()",
    "wait": 700
   },
   {
    "name": "board-unmixed",
    "screenshot": true,
-   "audit": true,
-   "click": "tour:run-node",
-   "waitMax": 60000,
-   "wait": 14000
+   "audit": true
   },
   {
    "name": "unmixed-structure",
