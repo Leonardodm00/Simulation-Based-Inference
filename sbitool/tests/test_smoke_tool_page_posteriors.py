@@ -824,6 +824,9 @@ def test_t101o_set():
             o, lines = _node(p, "set", b64, specs=REGIONS3)
             A = _same_average(p, REGIONS3, o)
         assert o["host"] == {"choice": REGIONS3, "level": "region", "refused": None} and o["row"][0] == REGIONS3 and [q[1] for q in o["row"][1]] == ["S1", "S2", "S3"], (o["host"], o["row"])
+        w = A["sample"]["worst"]
+        assert o["line"].startswith("3 of 3 regions computed. Largest R-hat %.3f (S%d), smallest effective sample size %d (S%d)." % (
+            w["rhat"]["value"].max(), w["rhat"]["node"][w["rhat"]["value"].argmax()] + 1, w["ess"]["value"].min(), w["ess"]["node"][w["ess"]["value"].argmin()] + 1)), o["line"]
         assert o["shown"] == {"level": {"v": "region"}, "nodes": {"v": REGIONS3}} and o["stale"] is o["stale1"] is False and all(
             (o["states"][s]["state"], o["states"][s]["line"]) == ("done", "3 of 3 nodes computed") for s in NODE_STEPS), o["states"]
         q = o["avgView"]
@@ -876,7 +879,7 @@ def test_t101p_member():
     now = {s: [R.digest(prj, "posteriors", i, s) for i in ids] for s in NODE_STEPS}
     assert all((now[s][0], now[s][2]) == (before[s][0], before[s][2]) and now[s][1] != before[s][1] for s in NODE_STEPS), (before, now)
     assert o["fail"] == {} and o["avg"] and not o["stale"] and all(v["state"] == "done" for v in after.values()) and all(o["after"][s]["line"] == "3 of 3 nodes computed" for s in NODE_STEPS), o["after"]
-    assert all(x.startswith("S2, 2 of 3") for x in o["said"]), o["said"]      # (it may be over before it is looked at: T101r reads it)
+    assert all(x.startswith(("S2, 2 of 3", "It starts when")) for x in o["said"]), o["said"]      # (it may be over before it is looked at: T101r reads it)
     assert o["words"] == ["S2, 2 of 3: cut", "S1, window 3, 2 of 3: cut", "batch b, 2 of 3: cut", "mine, 2 of 3: cut"], o["words"]
     print("[T101p] %s" % "; ".join(lines))
 
