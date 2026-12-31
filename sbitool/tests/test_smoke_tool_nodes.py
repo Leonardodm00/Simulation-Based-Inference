@@ -17,6 +17,8 @@ Checks
                           recording is the same windows
     test_t89p_rename_label  a user level over three labels, one renamed: the same ids before and
                           after; False and nothing written without the file or the label
+    test_te8_sets         (block E8) a set of nodes: its text, order, id, what is refused; kept, found
+                          by its id, after a source is renamed; a set of a user's level; "all"
     test_t89d_propose     propose_level on stand-in metadata (nested, dotted and missing keys, a
                           number, a list); on a ptrain folder read by Processing (SKIP without the
                           Sbi-extractor)
@@ -305,6 +307,61 @@ def test_t89c_refusals():
 
 
 # ------------------------------------------------------------------ T89d
+def test_te8_sets():
+    prj, top = _project("te8", {"two": {"a1": b"1", "b": b"2"}, "one": {"c": b"3", "d": b"2"}})
+    _windows(prj, "two/b", [(0, 0), (0, 1), (2, 0)])
+    names = ["one/c:1", "two/b:2", "two/a1:0", "two/b:0"]
+    s = N.set_of(prj, "region", names)
+    order = ["two/a1:0", "two/b:0", "two/b:2", "one/c:1"]      # sources, recordings, subregions
+    assert s["names"] == order and s["level"] == "region"
+    assert s["spec"] == "nodes:region:" + json.dumps(order, separators=(",", ":"))
+    ids = [N.resolve(prj, "node:region:" + n)["id"] for n in order]
+    assert [n["id"] for n in s["nodes"]] == ids
+    assert s["id"] == _sha(json.dumps(ids, separators=(",", ":")).encode())[:16]
+    for other in (s["spec"], {"level": "region", "names": names[::-1]}):
+        assert N.resolve_set(prj, other) == s and N.is_set(other)
+    assert not N.is_set("node:well:two/b") and not N.is_set("two/b") and not N.is_set(None)
+    # the order does not wait for the windows; the numbers are compared as numbers
+    w = N.set_of(prj, "window", ["two/b:0:10", "two/b:0:9", "two/a1:0:3"])
+    assert w["names"] == ["two/a1:0:3", "two/b:0:9", "two/b:0:10"]
+    assert N.set_of(prj, "region")["names"] == ["two/b:0", "two/b:2"]           # all it lists now
+    assert N.set_of(prj, "batch", ["one", "two"])["names"] == ["two", "one"]
+    # refusals
+    for spec, line, name in (
+            ({"level": "region", "names": []}, "level region", N.NAME_NONE),
+            ({"level": "region", "names": ["two/b:0", "two/b:0"]}, "Nodes: two/b:0 is there twice",
+             N.NAME_SET),
+            ({"level": "well", "names": ["two/b", "one/d"]}, "Nodes: one/d is there twice",
+             N.NAME_SET),                                       # a copy of the same recording
+            ({"level": "region", "names": ["two/x:0"]},
+             "Node: two/x is not a recording of this project", N.NAME),
+            ({"level": "nope", "names": ["a"]}, "Level: \"nope\" is not defined in this project",
+             N.NAME),
+            ({"level": "region", "names": "two/b:0"}, "Nodes: the names are not a list of names",
+             N.NAME_SET),
+            ("nodes:region:x", "Nodes: \"nodes:region:x\" is not a set of nodes", N.NAME_SET),
+            ("nodes:" + s["id"], "Nodes: \"nodes:%s\" is not a set of nodes" % s["id"],
+             N.NAME_SET)):
+        _refused(lambda: N.resolve_set(prj, spec), line, name)
+    # kept: found by its id; one of one node is that node and is not kept
+    assert N.save_set(prj, s) == "nodes:" + s["id"] and N.resolve_set(prj, "nodes:" + s["id"]) == s
+    N.save_set(prj, N.set_of(prj, "region", ["two/b:0"]))
+    assert N.saved_sets(prj) == [s]
+    # a user's level: the user's order; a source renamed: the same sets under the new names
+    N.save_hierarchy(prj, {"schema": N.HIERARCHY_SCHEMA, "default_level": "well", "levels": [
+        {"name": "mix", "nodes": {"z": ["two/b:0"], "y": ["one/c"], "x": ["two/a1"]}}]})
+    m = N.set_of(prj, "mix", ["x", "z"])
+    assert m["names"] == ["z", "x"]
+    b = N.set_of(prj, "batch", ["one", "two"])
+    for q in (m, b):
+        N.save_set(prj, q)
+    prj.rename_source("recordings", "two", "new")
+    for q, want in ((s, ["new/a1:0", "new/b:0", "new/b:2", "one/c:1"]), (m, ["z", "x"]),
+                    (b, ["new", "one"])):
+        now = N.resolve_set(prj, "nodes:" + q["id"])
+        assert (now["id"], now["names"]) == (q["id"], want)
+
+
 def test_t89d_propose():
     prj, _top = _project("t89d", SOURCES)
     meta = {"b1/A1": {"annotations": {"cond": "DUP", "a.b": 3}, "probe": [{"n": 1}]},
@@ -336,7 +393,7 @@ def test_t89d_propose():
         T80._cleanup()
 
 
-CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_t89")]
+CHECKS = [(n, f) for n, f in sorted(globals().items()) if n.startswith(("test_t89", "test_te8"))]
 
 
 def main():

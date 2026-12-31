@@ -20,6 +20,19 @@ c a subregion or None (all of them), J a sorted list of window indices or None (
 the same on any machine, after a source is renamed or moved, and whatever the node is called.
 Members are kept in that sorted order, so that one id is one order of windows.
 
+A SET of nodes (block E8, D-350) is one or more nodes of ONE level, {"level", "names"}: the names
+of nodes_of(level), none twice. As text, the subject of the engine's calls:
+    "nodes:<level>:<JSON list of the names>"        e.g. nodes:region:["b/A1:0","b/A1:2"]
+    "nodes:<id>"                                    a set that was run or put in a job (`save_set`)
+n_1, ..., n_K are its nodes in the hierarchy's order (the project's order of the sources and
+recordings, then subregion, then window; the user's own order for a level they defined), whatever
+the order of `names`, and
+    id = the first 16 hex digits of sha256(canonical JSON of [id(n_1), ..., id(n_K)]).
+A set has no records: they are its nodes', so a node is computed once for all the sets it is in. A
+set of one node is that node. An id says nothing of the names, so the description of a set that was
+run or put in a job is kept in config/node_sets.json, which a job takes along beside hierarchy.json;
+the job's own tasks name the nodes.
+
 Where a source's folder is not on this disk (the cluster), its recordings are those that have a
 record `windows` or `draws` in the project, and d is the one those records hold.
 
@@ -45,11 +58,17 @@ HIERARCHY_SCHEMA = "sbitool_hierarchy/1"
 HIERARCHY_FILE = "hierarchy.json"
 HIERARCHY_KEYS = ("schema", "default_level", "levels")
 LEVEL_KEYS = ("name", "nodes")
+SET_PREFIX = "nodes:"
+SETS_SCHEMA = "sbitool_node_sets/1"
+SETS_FILE = "node_sets.json"
+ALL = "all"                                         # `set_of`: every node the level lists now
 SOURCE_RECORDS = ("draws", "windows")               # the records that name a recording's digest
 HERE, AWAY, GONE = "here", "away", "gone"           # `place`
 
 NAME = "The node"
 NAME_FILE = "The hierarchy"
+NAME_SET = "The nodes"
+NAME_NONE = "No node is chosen"
 _ID_RE = re.compile(r"[0-9a-f]{%d}" % ID_DIGITS)
 _LEVEL_RE = re.compile(r"[A-Za-z0-9_-]+")
 _TAIL_RE = re.compile(r"(.+):([0-9]+)")
@@ -189,6 +208,7 @@ def rename_label(project, old, new):
     changes; the nodes' ids do not depend on it. NodeRefused for a file that cannot be read."""
     if old == new:
         return False
+    moved = _rename_in_sets(project, old, new)
     data, changed = read_hierarchy(project), False
     for lev in data["levels"]:
         for name, texts in lev["nodes"].items():
@@ -198,7 +218,7 @@ def rename_label(project, old, new):
             lev["nodes"][name] = renamed
     if changed:
         _write(project, data)
-    return changed
+    return changed or moved
 
 
 # ------------------------------------------------------------------ a description -> its members
@@ -394,6 +414,139 @@ def default_node(project, subject):
         if subject in n["subjects"]:
             return n["spec"]
     return "%s%s:%s" % (PREFIX, WELL, subject)
+
+
+# ------------------------------------------------------------------ a set of nodes (block E8)
+def is_set(subject):
+    """Whether `subject` describes a set: its text, or {"level", "names"}."""
+    return isinstance(subject, dict) or isinstance(subject, str) and subject.startswith(SET_PREFIX)
+
+
+def _set_text(level, names):
+    return "%s%s:%s" % (SET_PREFIX, level, json.dumps(names, separators=(",", ":")))
+
+
+def _read_sets(project):
+    """{id: {"level", "names"}} of config/node_sets.json; {} without the file."""
+    try:
+        with open(project.path_for("config", SETS_FILE), encoding="utf-8") as fh:
+            data = json.load(fh)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        _refuse("Nodes: %s cannot be read" % SETS_FILE, str(exc) or type(exc).__name__, NAME_SET)
+    if not isinstance(data, dict) or data.get("schema") != SETS_SCHEMA \
+            or not isinstance(data.get("sets"), dict):
+        _refuse("Nodes: %s is not of the schema %s" % (SETS_FILE, SETS_SCHEMA),
+                "The file was written by another version.", NAME_SET)
+    return data["sets"]
+
+
+def _write_sets(project, sets):
+    text = json.dumps({"schema": SETS_SCHEMA, "sets": sets}, indent=1, sort_keys=True) + "\n"
+    results._write_atomic(project.path_for("config", SETS_FILE, parents=True), text.encode("ascii"))
+
+
+def _rename_in_sets(project, old, new):
+    """`rename_label` for the sets: the names of the built-in levels begin with the source's label,
+    or are it. A set of a user's level names the user's nodes, which keep their names."""
+    sets, changed = _read_sets(project), False
+    for s in sets.values():
+        if s["level"] in BUILTIN:
+            names = [new + n[len(old):] if n == old or n.startswith(old + "/") else n
+                     for n in s["names"]]
+            changed, s["names"] = changed or names != s["names"], names
+    if changed:
+        _write_sets(project, sets)
+    return changed
+
+
+def _set_parts(project, spec):
+    """(level, names) of a set's text or object, unchecked."""
+    if isinstance(spec, dict) and set(spec) == {"level", "names"}:
+        return spec["level"], spec["names"]
+    if isinstance(spec, str) and spec.startswith(SET_PREFIX):
+        rest = spec[len(SET_PREFIX):]
+        if _ID_RE.fullmatch(rest):
+            kept = _read_sets(project).get(rest)
+            if kept is not None:
+                return kept["level"], kept["names"]
+        level, _sep, text = rest.partition(":")
+        try:
+            return level, json.loads(text)
+        except ValueError:
+            pass
+    _refuse("Nodes: \"%s\" is not a set of nodes" % (spec,), "A set is {level, names}, "
+            "\"nodes:<level>:[names]\", or \"nodes:<id>\" once it was run.", NAME_SET)
+
+
+def _rank(project, node, listed, known):
+    """The place of a node in the hierarchy's order. Of a region or a window from what it names, so
+    that the order does not depend on which recordings have had their windows cut."""
+    if node["level"] in (WELL, REGION, WINDOW):
+        s, c, j = _member_of(node["name"], known)
+        labels = [x["label"] for x in project.describe(list_sources=False)["sources"]["recordings"]]
+        return (labels.index(s.split("/")[0]), list(known).index(s), c or 0, j or 0)
+    return (listed.index(node["name"]),)
+
+
+def resolve_set(project, spec):
+    """{"spec" (canonical text), "level", "names", "id", "nodes": [`resolve`'s dicts]}, in the
+    hierarchy's order (module docstring). `names` may be ALL: every node the level lists now.
+    NodeRefused: "No node is chosen" for an empty list, else named "The nodes" or, for a name that
+    is no node of the level, as `resolve` names it."""
+    level, names = _set_parts(project, spec)
+    known, hierarchy = recordings(project), read_hierarchy(project)
+    if not isinstance(level, str) or not level:
+        _refuse("Nodes: no level", "A set of nodes is of one level.", NAME_SET)
+    if names == ALL:
+        names = [n["name"] for n in _nodes_of(project, level, hierarchy, known)]
+    if not isinstance(names, (list, tuple)) or not all(isinstance(n, str) for n in names):
+        _refuse("Nodes: the names are not a list of names", "Give the nodes of the level by their "
+                "names.", NAME_SET)
+    if not names:
+        _refuse("level %s" % level, "Choose at least one node of this level.", NAME_NONE)
+    found = [_resolve(project, "%s%s:%s" % (PREFIX, level, n), hierarchy, known) for n in names]
+    seen = {}
+    for n in found:
+        if n["id"] in seen:
+            _refuse("Nodes: %s is there twice" % n["name"], "It holds the same windows as %s: each "
+                    "node counts once in an average." % seen[n["id"]], NAME_SET)
+        seen[n["id"]] = n["name"]
+    listed = [] if level in (WELL, REGION, WINDOW) else \
+        [n["name"] for n in _nodes_of(project, level, hierarchy, known)]
+    found.sort(key=lambda n: _rank(project, n, listed, known))
+    names = [n["name"] for n in found]
+    text = cache.canonical_json([n["id"] for n in found], "nodes")
+    return {"spec": _set_text(level, names), "level": level, "names": names, "nodes": found,
+            "id": hashlib.sha256(text.encode("utf-8")).hexdigest()[:ID_DIGITS]}
+
+
+def set_of(project, level, names=ALL):
+    """`resolve_set` of a level and names."""
+    return resolve_set(project, {"level": level, "names": names})
+
+
+def save_set(project, resolved):
+    """Keeps the description of a set of two nodes or more, so that "nodes:<id>" names it here and
+    in a job; a set already there is not written again. Returns "nodes:<id>"."""
+    sets = _read_sets(project)
+    mine = {"level": resolved["level"], "names": list(resolved["names"])}
+    if len(mine["names"]) > 1 and sets.get(resolved["id"]) != mine:
+        _write_sets(project, dict(sets, **{resolved["id"]: mine}))
+    return SET_PREFIX + resolved["id"]
+
+
+def saved_sets(project):
+    """[`resolve_set`'s dict] of the sets kept in config/node_sets.json, in the order of their ids;
+    one that no longer names nodes of this project is left out."""
+    out = []
+    for _nid, s in sorted(_read_sets(project).items()):
+        try:
+            out.append(resolve_set(project, s))
+        except NodeRefused:
+            continue
+    return out
 
 
 # ------------------------------------------------------------------ a proposal from the metadata

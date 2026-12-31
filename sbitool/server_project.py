@@ -62,6 +62,7 @@ ACCESS = {
                         model=READ),
     "posteriors": dict(_LAYOUT, expected_cost=RUN, parts=READ, needs_on_disk=READ, job_plan=READ),
     "nodes": {"levels": READ, "nodes_of": READ, "default_node": READ, "resolve": READ,
+              "resolve_set": READ,
               "read_hierarchy": READ, "save_hierarchy": HOLD, "propose_level": SHOW},
     "embeddings": dict(_LAYOUT, overlay=READ, neighbour_parameters=READ, verdict=READ),
     "results": {"entries": READ, "load_folder": RUN},
@@ -229,12 +230,21 @@ def _without_path(record):
     return record and {k: v for k, v in record.items() if k != "path"}
 
 
+def _records_light(of_set):
+    """node_sets.read's answer as it travels: its nodes' records without arrays and paths."""
+    return of_set and dict(of_set, nodes=[dict(n, record=n["record"] and {
+        k: v for k, v in n["record"].items() if k not in ("arrays", "path")})
+        for n in of_set["nodes"]])
+
+
 def _is_by_recording(key):
     return key in toolconfig.keys() and toolconfig.row(key)["kind"] == toolconfig.BY_RECORDING
 
 
 def _is_node(subject):
-    return isinstance(subject, str) and subject.startswith(nodes.PREFIX)
+    """Whether `subject` is a node or a set of nodes (block E8), not a recording."""
+    return nodes.is_set(subject) or \
+        isinstance(subject, str) and subject.startswith(nodes.PREFIX)
 
 
 def _whole(project, params, subject):
@@ -248,7 +258,7 @@ def _whole(project, params, subject):
     reads: the list is that of the recording the page shows, which a node's description
     need not name ("node:batch:<label>", "node:<id>"), and `set_value` has already written
     it there under that recording."""
-    if not isinstance(params, dict) or not isinstance(subject, str):
+    if not isinstance(params, dict) or not (isinstance(subject, str) or _is_node(subject)):
         return params
     if _is_node(subject):
         return {k: v for k, v in params.items()
@@ -367,11 +377,13 @@ class ConfigEngine(_Adapter):
         if name == "draws":
             if node is None:
                 return None
-            try:
-                nid = nodes.PREFIX + nodes.resolve(self._project, node)["id"]
+            try:                # of a set of nodes: a draw that every one of them has
+                of = nodes.resolve_set(self._project, node)["nodes"] if nodes.is_set(node) else \
+                    [nodes.resolve(self._project, node)]
             except Refusal:
                 return None
-            return self._summary("posteriors", nid, "sample", "S")
+            S = [self._summary("posteriors", nodes.PREFIX + n["id"], "sample", "S") for n in of]
+            return None if None in S else min(S)
         if name == "heldout_arrays":
             n = self._summary("diagnostics", None, "heldout", "n_post")
             return None if n is None else {"n_post": n}
@@ -544,13 +556,37 @@ class DiagnosticsEngine(_LayoutEngine):
 
 
 class PosteriorsEngine(_LayoutEngine):
-    """Block 89: a recording, or a node by its description or its id."""
+    """Block 89: a recording, or a node by its description or its id; block E8: a set of nodes."""
     MODULE = "posteriors"
 
     def record_subject(self, subject):
+        if nodes.is_set(subject):
+            chosen = nodes.resolve_set(self._project, subject)
+            if len(chosen["nodes"]) > 1:
+                raise Refusal("The nodes", "a set of nodes has no record", "Its records are its "
+                              "nodes': ask for the array of one of them.")
+            return nodes.PREFIX + chosen["nodes"][0]["id"]
         if _is_node(subject):
             return nodes.PREFIX + nodes.resolve(self._project, subject)["id"]
         return subject
+
+    def _several(self, subject):
+        return nodes.is_set(subject) and \
+            len(nodes.resolve_set(self._project, subject)["nodes"]) > 1
+
+    def read(self, subject, step, params=None):
+        """Of a set of two nodes or more: node_sets.read under `params`, the average with its
+        arrays, the nodes' records WITHOUT theirs (a page reads those of the node it shows by that
+        node's own subject). Else the record, whatever `params`."""
+        if not self._several(subject):
+            return super().read(subject, step)
+        got = self._module().read(self._project, subject, step,
+                                  _whole(self._project, params, subject))
+        return _records_light(got)
+
+    def run(self, subject, step, params=None, progress=None, cancel=None):
+        got = super().run(subject, step, params=params, progress=progress, cancel=cancel)
+        return _records_light(got) if self._several(subject) else got
 
     def steps(self):
         return self._module().steps()
@@ -606,6 +642,10 @@ class NodesEngine(_Adapter):
 
     def resolve(self, spec):
         return nodes.resolve(self._project, spec)
+
+    def resolve_set(self, level, names=nodes.ALL):
+        """nodes.set_of: the text that names the set in every other call is its "spec"."""
+        return nodes.set_of(self._project, level, names)
 
     def read_hierarchy(self):
         return nodes.read_hierarchy(self._project)

@@ -41,6 +41,10 @@ part-<unit>.npz, <key> the first 16 hex digits of the sha256 of what fixes their
 is every unit still missing, then the merge; `run_part` some of the units; `merge` the record from
 the files. A cancelled or longer run goes on from them; this module deletes none.
 
+Several nodes (block E8, D-350). Wherever a public function takes a node it also takes a SET of
+nodes of one level (nodes.py: "nodes:<level>:<names>", "nodes:<id>", {level, names}). A set of one
+is that node; of two or more it is node_sets.py's, which calls these same functions node by node.
+
 A node's records name in `inputs` the model and, for every member recording, "draws:<first 12 hex
 digits of its source digest>" = the npz sha256 of its record `draws`.
 
@@ -48,6 +52,7 @@ Pure ASCII, LF only.
 """
 
 import datetime
+import functools
 import hashlib
 import io
 import math
@@ -57,7 +62,7 @@ import time
 
 import numpy as np
 
-from sbitool import cache, nodes, stepping, toolconfig
+from sbitool import cache, node_sets, nodes, stepping, toolconfig
 from sbitool import conditionals as CO
 from sbitool import poststruct as PS
 from sbitool import progress as PG
@@ -1130,6 +1135,21 @@ def _run(project, subject, step, params, progress, cancel, route, compute=None):
 
 
 # ------------------------------------------------------------------ public: running
+def _or_of_a_set(fn):
+    """fn(project, subject, ...), which for a set of nodes is node_sets' function of that name, or
+    fn itself for the node of a set of one."""
+    @functools.wraps(fn)
+    def of(project, subject, *args, **kwargs):
+        if nodes.is_set(subject):
+            chosen = nodes.resolve_set(project, subject)
+            if len(chosen["nodes"]) > 1:
+                return getattr(node_sets, fn.__name__)(project, chosen, *args, **kwargs)
+            subject = chosen["nodes"][0]["spec"]
+        return fn(project, subject, *args, **kwargs)
+    return of
+
+
+@_or_of_a_set
 def run(project, subject, step, params=None, progress=None, cancel=None, route="local"):
     """Runs one step and writes its record; returns results.read_record (no arrays).
 
@@ -1167,6 +1187,7 @@ def _parts_of(units):
     return {"n_units": units.n, "done": units.n - len(units.missing()), "max_parts": units.n}
 
 
+@_or_of_a_set
 def run_part(project, subject, step, part, n_parts, params=None, progress=None, cancel=None,
              route="local"):
     """Computes the units conditionals.part_of(n_units, part, n_parts) of "sample" or "ccorr",
@@ -1182,6 +1203,7 @@ def run_part(project, subject, step, part, n_parts, params=None, progress=None, 
     return _under_checks(project, subject, step, params, compute, progress, cancel, route)
 
 
+@_or_of_a_set
 def merge(project, subject, step, params=None, route="local"):
     """The record of "sample" or "ccorr" from the units' files; refused while one is missing.
     Equal to `run`'s apart from timing, route and software."""
@@ -1189,6 +1211,7 @@ def merge(project, subject, step, params=None, route="local"):
     return _run(project, subject, step, params, None, None, route, _merge_only)
 
 
+@_or_of_a_set
 def parts(project, subject, step, params=None):
     """{"n_units", "done", "max_parts"} of "sample" or "ccorr": what is already there."""
     _parts_only(step)
@@ -1208,6 +1231,7 @@ def _other_grid(project, subject, step, cfg):
                                                                        _RANGE_OF[now])
 
 
+@_or_of_a_set
 def states(project, subject, params=None):
     """{step id: {"state", "reasons"}} of the steps of a recording or of a node. For a node also
     the members' draws count: one not done makes every step with a record stale, reason
@@ -1235,6 +1259,7 @@ def states(project, subject, params=None):
     return out
 
 
+@_or_of_a_set
 def state(project, subject, step, params=None):
     """{"state", "reasons"} of one step (`states`)."""
     out = states(project, subject, params)
@@ -1245,10 +1270,13 @@ def state(project, subject, step, params=None):
     return out[step]
 
 
-def read(project, subject, step):
-    """The step's record with its arrays, or None (results.read); a node by its description or its
-    id. A record of `cond` or `ccorr` written before block E3 names no grid: its limits are read as
-    0 and 1 on every axis, `limits_from` "prior" (`states` says that it is out of date)."""
+@_or_of_a_set
+def read(project, subject, step, params=None):
+    """Of a set of nodes: node_sets.read (its state is judged under `params`, which no other
+    subject uses). Else the step's record with its arrays, or None (results.read); a node by its
+    description or its id. A record of `cond` or `ccorr` written before block E3 names no grid: its
+    limits are read as 0 and 1 on every axis, `limits_from` "prior" (`states` says that it is out
+    of date)."""
     if _is_node(subject):
         subject = _subject(project, subject)[0]
     rec = R.read(project, LAYOUT_ID, subject, step)
@@ -1355,6 +1383,16 @@ def _none_left(project, subject, cfg, manifest):
 
 
 def problems(project, subject, params=None):
+    """`_problems` of a recording, a node or a set of nodes; a set that names nothing ("No node is
+    chosen") is a refusal of the step `node`."""
+    try:
+        return _problems(project, subject, params)
+    except nodes.NodeRefused as exc:
+        return [dict(exc.as_problem(), step="node")]
+
+
+@_or_of_a_set
+def _problems(project, subject, params=None):
     """[problems.problem] of the values in force, without running a step: what a run would refuse
     ("refuse"), what the existing records advise ("advise"), and the Processing settings that
     differ from the model's extraction ("report": never applied). Of a recording also "No subregion
@@ -1486,6 +1524,7 @@ def _seconds_per_call(bundle, digest, z, cand_u, points):
     return _TIMED[key] + (threads,)
 
 
+@_or_of_a_set
 def expected_cost(project, subject, step, params=None):
     """{"seconds", "parts", "seconds_per_part", "basis": {"n_used", "p", "calls",
     "points_per_call", "seconds_per_call", "threads", "timed_utc"}, "note"}: what is LEFT to
@@ -1591,6 +1630,7 @@ def needs_on_disk(step):
     return ["project.json", "config/*", MODEL_FILE] + list(_ON_DISK[step])
 
 
+@_or_of_a_set
 def job_plan(project, subject, step, params=None, n_parts=None):
     """What block 91 writes into the job texts: {"array": K tasks, "call": [function of this module,
     subject, step, then for a step with parts "{part}" (0..K-1, the task's index) and K], "merge":

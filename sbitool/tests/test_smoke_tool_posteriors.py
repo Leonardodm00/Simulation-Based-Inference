@@ -72,6 +72,17 @@ Checks
     test_te7_probe        (block E7) the record's `probe` = panels.grid of the recording, excluded
                           electrodes too; positions alone; no lattice: None and the reason; a record
                           written before the block
+    test_te8_one          (block E8) a set of one node is that node: every call, every record's bytes
+    test_te8_average      (block E8) three regions: every average against numpy on the records; the
+                          pairs against pair_hists on the common limits; the conditionals against
+                          numpy.interp and bilinear interpolation by hand; a pair withheld; a cell
+                          missing in one node; draws that do not mix; the worst diagnostics; through
+                          the server
+    test_te8_steps        (block E8) run, skip, progress, cancel after the second of four, a refusal
+                          named; the state's rule; a stale node withdraws the average; cost, parts,
+                          problems, plan
+    test_te8_real         (block E8) three regions on the real flows. SKIP unless
+                          SBITOOL_REAL_NODES=1
     test_t89n_coarse      (ruling P15) sci/coarse's node code gives the same best vector and J_n on
                           the same windows and draws. SKIP unless SCI_COARSE=<a checkout of it>
 
@@ -87,6 +98,7 @@ Pure ASCII, LF only.
 """
 
 import dataclasses
+import json
 import math
 import os
 import shutil
@@ -1649,6 +1661,325 @@ def test_te7_probe():
           % (len(ids), g["rows"], g["cols"], pitch, q2["probe_why_none"]))
 
 
+# ------------------------------------------------------------------ TE8
+NODE_STEPS = ("node", "sample", "structure", "cond", "ccorr")
+AT_A_DRAW = {k: v for k, v in SHORT.items() if k != PO.K_POINT}
+REGIONS = [A1 + ":0", A1 + ":1", A2 + ":0", A2 + ":1"]
+
+
+def _set(names, level="region"):
+    return {"level": level, "names": list(names)}
+
+
+def _means_differ():
+    """The stand-in density with a node's centre moved by its first embedding, so that the nodes'
+    posteriors lie apart by a good part of their width."""
+    class Apart(Cheap):
+        SD = 0.08
+
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self.mu = 0.5 + 6.0 * (self.mu.mean(axis=0) - 0.5) + 0.02 * (self.mu - 0.5)
+            self.mu = np.clip(self.mu, 0.25, 0.75)
+    return mock.patch.object(PS, "NodeDensity", Apart)
+
+
+def test_te8_one():
+    one, two = clone("te8a"), clone("te8b")
+    spec, of = "node:region:" + REGIONS[1], _set(REGIONS[1:2])
+    with cheap():
+        for step in NODE_STEPS:
+            assert PO.states(one, spec, AT_A_DRAW) == PO.states(two, of, AT_A_DRAW), step
+            c1, c2 = (PO.expected_cost(q, s, step, AT_A_DRAW) for q, s in ((one, spec), (two, of)))
+            assert c1 == c2, step                   # timed once, the same key
+            a = PO.run(one, spec, step, AT_A_DRAW)
+            b = PO.run(two, "nodes:region:" + json.dumps(REGIONS[1:2]), step, AT_A_DRAW)
+            assert (a["subject"], set(a)) == (b["subject"], set(b)), step
+            r1, r2 = PO.read(one, spec, step), PO.read(two, of, step)
+            same(dict(r1, needs=0), dict(r2, needs=0), but=("draws_sha256",))
+            assert a["outputs"]["npz_sha256"] == b["outputs"]["npz_sha256"] or step == "node"
+        assert PO.problems(one, spec, AT_A_DRAW) == PO.problems(two, of, AT_A_DRAW)
+        for step in PO.STEPS_WITH_PARTS:
+            assert PO.parts(one, spec, step, AT_A_DRAW) == PO.parts(two, of, step, AT_A_DRAW)
+            assert PO.job_plan(one, spec, step, AT_A_DRAW) == PO.job_plan(two, of, step, AT_A_DRAW)
+    assert N.saved_sets(two) == [] and not os.path.exists(two.path_for("config", N.SETS_FILE))
+
+
+def _by_hand(knots, grids, curves):
+    return np.mean([np.interp(knots, g, f, left=0, right=0) for g, f in zip(grids, curves)], axis=0)
+
+
+def _check_average(prj, names, p):
+    """Every average of the set against its definition, from the nodes' own records."""
+    K, of, got = len(names), _set(names), {}
+    recs = {s: [PO.read(prj, "node:region:" + n, s) for n in names] for s in NODE_STEPS}
+    for step in NODE_STEPS:
+        q = got[step] = PO.read(prj, of, step, p)
+        assert (q["state"], q["done"], q["of"], q["refused"]) == ("done", K, K, None), step
+        assert [n["name"] for n in q["nodes"]] == list(names) == q["average"]["names"]
+        for n, r in zip(q["nodes"], recs[step]):
+            assert n["record"]["digest"] == r["digest"] and all(
+                bits(n["record"]["arrays"][k], r["arrays"][k]) for k in r["arrays"])
+    A = {s: got[s]["average"]["results"] for s in NODE_STEPS}
+
+    def number(res, values, holes=False):
+        v = np.stack([np.asarray(x, dtype=np.float64) for x in values])
+        assert res["kind"] == "number" and bits(res["mean"], v.mean(axis=0))
+        assert bits(res["min"], v.min(axis=0)) and bits(res["max"], v.max(axis=0))
+        sd = np.sqrt(((v - v.mean(axis=0)) ** 2).sum(axis=0) / (K - 1))
+        assert np.array_equal(np.isnan(res["sd"]), np.isnan(sd)) and np.nanmax(
+            np.abs(res["sd"] - sd)) < 1e-14
+    st = [r["arrays"] for r in recs["structure"]]
+    for k in ("q05", "q50", "q95", "contraction", "r"):
+        number(A["structure"][k], [a[k] for a in st])
+    R_bar = A["structure"]["r"]["mean"]
+    assert np.abs(np.diag(R_bar) - 1).max() < 1e-12 and np.linalg.eigvalsh(R_bar).min() > -1e-12
+    U = [r["arrays"]["u"].astype(np.float64) for r in recs["sample"]]
+    f = np.stack([PS.marginals(u, p[PO.K_BINS])["density"] for u in U])
+    m = A["structure"]["marginals"]
+    assert bits(m["mean"], f.mean(axis=0)) and bits(m["min"], f.min(axis=0)) and \
+        bits(m["max"], f.max(axis=0)) and "sd" not in m
+    # the pairs: counted again on the common limits
+    lim = np.stack([np.min([a["lim"][:, 0] for a in st], axis=0),
+                    np.max([a["lim"][:, 1] for a in st], axis=0)], axis=1)
+    side, (a, b) = (lim[:, 1] - lim[:, 0]) / PS.PAIR_BINS, np.triu_indices(10, 1)
+    g = np.stack([PS.pair_hists(u, lim) / (len(u) * (side[a] * side[b])[:, None, None])
+                  for u in U])
+    pairs = A["structure"]["pairs"]
+    assert bits(pairs["lim"], lim) and bits(pairs["mean"], g.mean(axis=0)) and \
+        bits(pairs["max"], g.max(axis=0))
+    assert not np.array_equal(st[0]["lim"], st[1]["lim"]), "else nothing is tested"
+    assert np.abs(pairs["mean"].sum(axis=(1, 2)) * side[a] * side[b] - 1).max() < 1e-12
+    assert not {"lambda", "V", "prior_var"} & set(A["structure"])
+    assert set(got["structure"]["per_node"]) == {"lambda", "V", "prior_var"}
+    # conditionals, one dimension
+    c = [r["arrays"] for r in recs["cond"]]
+    one = A["cond"]["one"]
+    for k in range(10):
+        grids, curves = [q["grid"][k] for q in c], [q["one"][k] for q in c]
+        knots, lack = one["knots"][k], sum(not CO.resolved(q["narrow_one"][k]) for q in c)
+        assert one["n_unresolved"][k] == lack and bool(one["withheld"][k]) is (lack > 0)
+        if lack:
+            assert np.isnan(one["mean"][k]).all()
+            continue
+        assert np.all(np.diff(knots) > 0) and np.isin(np.concatenate(grids), knots).all()
+        assert bits(one["mean"][k], _by_hand(knots, grids, curves))
+        own = [np.trapezoid(f.astype(np.float64), g) for g, f in zip(grids, curves)]
+        assert abs(np.trapezoid(one["mean"][k], knots) - np.mean(own)) < 1e-9
+        for g, f, area in zip(grids, curves, own):      # the engine's rule: the sum, not trapezoids
+            h = (g[-1] - g[0]) / (g.size - 1)
+            assert abs(f.astype(np.float64).sum() * h - 1) < 1e-5
+            assert abs(area - (1 - h * (float(f[0]) + float(f[-1])) / 2)) < 1e-5
+    # two dimensions
+    two, n_ok = A["cond"]["two"], 0
+    for i, (a, b) in enumerate(CO.pairs(10)):
+        ga, gb = two["grid"][a], two["grid"][b]
+        ha, hb = ga[1] - ga[0], gb[1] - gb[0]
+        few = min((q["grid"][x][-1] - q["grid"][x][0]) / h for q in c for x, h in ((a, ha), (b, hb)))
+        lack = sum(not CO.resolved(q["narrow_two"][i]) for q in c)
+        assert two["n_unresolved"][i] == lack
+        assert bool(two["withheld"][i]) is bool(few < CO.MIN_COMMON_CELLS or lack), (i, few, lack)
+        if two["withheld"][i]:
+            assert np.isnan(two["mean"][i]).all()
+            continue
+        n_ok += 1
+        v = []
+        for q in c:         # bilinear: linear along b, then along a
+            t = np.stack([np.interp(gb, q["grid"][b], row, left=0, right=0) for row in q["two"][i]])
+            t = np.stack([np.interp(ga, q["grid"][a], t[:, j], left=0, right=0)
+                          for j in range(gb.size)], axis=1)
+            v.append(t / (t.sum() * ha * hb))
+        assert np.abs(two["mean"][i] - np.mean(v, axis=0)).max() < 1e-9 * np.max(v)
+        assert abs(two["mean"][i].sum() * ha * hb - 1) < 1e-9
+    number(A["node"]["best_u"], [r["arrays"]["best_u"] for r in recs["node"]])
+    return got, recs, n_ok
+
+
+def test_te8_average():
+    from sbitool import node_sets as NS
+    prj, names = clone("te8c"), REGIONS[:3]
+    p, of = dict(AT_A_DRAW, **{PO.K_KEEP: 100}), _set(names)
+    assert PO.read(prj, of, "node", p) is None
+    with cheap(), _means_differ():
+        for step in NODE_STEPS:
+            PO.run(prj, of, step, p)
+        got, recs, n_ok = _check_average(prj, names, p)
+        assert n_ok > 0 and not got["cond"]["average"]["results"]["one"]["withheld"].all()
+    # the user's choice: not the correlation of the pooled draws, whose means differ
+    U = [r["arrays"]["u"].astype(np.float64) for r in recs["sample"]]
+    far = np.abs(got["structure"]["average"]["results"]["r"]["mean"]
+                 - np.corrcoef(np.concatenate(U), rowvar=False)).max()
+    assert far > 0.2, far
+    # draws that do not mix are in the average, and named
+    bad = [n for n, r in zip(names, recs["sample"]) if not r["summary"]["mixed"]]
+    q = got["structure"]["average"]["not_mixed"]
+    assert q["names"] == bad and q["count"] == len(bad) and q["line"] == \
+        "the draws of %d of 3 nodes do not mix: %s" % (len(bad), ", ".join(bad))
+    some = [dict(r, summary=dict(r["summary"], mixed=k == 1)) for k, r in enumerate(recs["ccorr"])]
+    q = NS.average("ccorr", names, some)
+    assert q["not_mixed"]["line"] == "the draws of 2 of 3 nodes do not mix: %s, %s" % (
+        names[0], names[2]) and "Rc" in q["results"]
+    some = [dict(r, summary=dict(r["summary"], mixed=True)) for r in some]
+    assert NS.average("ccorr", names, some)["not_mixed"] is None
+    w = got["sample"]["average"]["worst"]
+    rh, es = (np.stack([r["arrays"][k] for r in recs["sample"]]) for k in ("rhat", "ess"))
+    assert bits(w["rhat"]["value"], rh.max(axis=0)) and bits(w["ess"]["value"], es.min(axis=0))
+    assert got["sample"]["average"]["results"] == {}
+    # a cell of one C_k that its grid does not resolve; a pair of a node with a very narrow range
+    cc = [dict(r, arrays=dict(r["arrays"])) for r in recs["ccorr"]]
+    R0 = [r["arrays"]["Rc"].copy() for r in cc]
+    R0[1][2, 5] = R0[1][5, 2] = np.nan
+    for r, m in zip(cc, R0):
+        r["arrays"]["Rc"] = m
+    q = NS.average("ccorr", names, cc)
+    C, full = q["results"]["Rc"], got["ccorr"]["average"]["results"]["Rc"]
+    assert np.isnan(C["mean"][2, 5]) and C["n_missing"][2, 5] == C["n_missing"][5, 2] == 1
+    ok = np.isfinite(C["mean"]) & np.isfinite(full["mean"])
+    assert np.array_equal(C["mean"][ok], full["mean"][ok]) and ok.sum() >= 50
+    assert q["problems"]["Rc"]["key"] == PO.K_GRID and " of 45 pairs" in q["problems"]["Rc"]["line"]
+    co = [dict(r, arrays=dict(r["arrays"])) for r in recs["cond"]]
+    g = co[2]["arrays"]["grid"].copy()
+    g[4] = g[4].mean() + (g[4] - g[4].mean()) * 0.05
+    co[2]["arrays"]["grid"] = g
+    q = NS.average("cond", names, co)
+    held = q["results"]["two"]["withheld"]
+    assert {i for i, ab in enumerate(CO.pairs(10)) if 4 in ab} <= set(np.flatnonzero(held).tolist())
+    v = q["problems"]["two"]
+    assert (v["key"], v["severity"], v["values"]["withheld"]) == (PO.K_GRID, "report", held.sum())
+    assert "not resolved on the common grid" in v["line"] and "fewer nodes" in v["what"]
+    # a conditional that ONE node's own grid does not resolve: empty, counted, never a mean of two
+    co = [dict(r, arrays=dict(r["arrays"])) for r in recs["cond"]]
+    for k, at in (("narrow_one", 3), ("narrow_two", 7)):
+        co[0]["arrays"][k] = co[0]["arrays"][k].copy()
+        co[0]["arrays"][k][at] = 0.5 * CO.NARROW_MIN
+    q, was = NS.average("cond", names, co), got["cond"]["average"]["results"]
+    one, two = q["results"]["one"], q["results"]["two"]
+    assert one["withheld"][3] and np.isnan(one["mean"][3]).all() and \
+        one["n_unresolved"][3] == was["one"]["n_unresolved"][3] + 1
+    assert two["withheld"][7] and np.isnan(two["mean"][7]).all() and \
+        two["n_unresolved"][7] == was["two"]["n_unresolved"][7] + 1
+    assert np.array_equal(np.delete(two["mean"], 7, 0), np.delete(was["two"]["mean"], 7, 0),
+                          equal_nan=True)
+    assert "not resolved in every node" in q["problems"]["one"]["line"] and \
+        "not resolved in every node" in q["problems"]["two"]["line"]
+    # through the server: the average's arrays, the nodes' records without theirs
+    from sbitool import server as SV, server_project as SP
+    eng = SP.engines(prj)["posteriors"]
+    with cheap(), _means_differ():
+        spec = SP.engines(prj)["nodes"].resolve_set("region", names)["spec"]
+        for s in (of, spec):
+            t = eng.read(s, "structure", p)
+            assert all("arrays" not in n["record"] and "path" not in n["record"] for n in t["nodes"])
+            assert bits(t["average"]["results"]["r"]["mean"],
+                        got["structure"]["average"]["results"]["r"]["mean"])
+            json.dumps(SV.encode(t), allow_nan=False)
+        assert eng.states(of, p)["ccorr"]["line"] == "3 of 3 nodes computed"
+    print("[TE8] 3 regions: R_bar and the pooled draws' correlation differ by up to %.2f; %d of 45 "
+          "pairs on the common grid; not mixed: %d" % (far, n_ok, len(bad)))
+
+
+def test_te8_steps():
+    from sbitool import node_sets as NS
+    # the state's rule
+    for states, want in (("done done", ("done", 2)), ("done failed stale", ("failed", 1)),
+                         ("done stale not_run", ("stale", 1)), ("not_run done", ("not_run", 1)),
+                         ("not_run not_run", ("not_run", 0))):
+        assert NS.state_of(states.split()) == want, states
+    prj, p, four = clone("te8d"), AT_A_DRAW, _set(REGIONS)
+
+    def digest(name, step="node"):
+        r = R.read_record(prj, "posteriors", "node:" + N.resolve(prj, "node:region:" + name)["id"],
+                          step)
+        return r and r["digest"]
+    with cheap():
+        assert PO.problems(prj, _set([])) == [dict(PO.problem(
+            "No node is chosen", "level region", "Choose at least one node of this level."),
+            step="node")]
+        # one node is computed alone; in a set it is not computed again
+        PO.run(prj, "node:region:" + REGIONS[1], "node", p)
+        d1, seen, n = digest(REGIONS[1]), [], [0]
+        assert NS.state_of([v["state"] for v in PO.state(prj, four, "node", p)["nodes"]]) == \
+            ("not_run", 1)
+        cost = PO.expected_cost(prj, four, "node", p)
+        assert [q["name"] for q in cost["nodes"]] == [REGIONS[i] for i in (0, 2, 3)]
+        assert cost["seconds"] == sum(q["seconds"] for q in cost["nodes"])
+        # cancelled at the third of the four: the two before it are kept
+        real = PO._compute_node
+
+        def compute(c, node):
+            n[0] += 1
+            return real(c, node)
+        stop = lambda: n[0] >= 2                                # noqa: E731
+        with mock.patch.object(PO, "_compute_node", compute):
+            exc = refused(lambda: PO.run(prj, four, "node", p, progress=seen.append, cancel=stop),
+                          "Cancelled")
+        assert "Stopped at %s, 3 of 4" % REGIONS[2] in exc.what
+        assert [digest(q) is not None for q in REGIONS] == [True, True, False, False]
+        assert digest(REGIONS[1]) == d1, "computed again"
+        assert {(q["detail"]["node"], q["detail"]["line"]) for q in seen} == {
+            (REGIONS[0], REGIONS[0] + ", 1 of 4"), (REGIONS[2], REGIONS[2] + ", 3 of 4")}
+        q = PO.read(prj, four, "node", p)
+        assert q["average"] is None and q["refused"]["line"] == "2 of 4 nodes computed"
+        assert (q["state"], q["line"]) == ("not_run", "2 of 4 nodes computed")
+        assert [v["record"] is None for v in q["nodes"]] == [False, False, True, True]
+        PO.run(prj, four, "node", p)
+        assert digest(REGIONS[1]) == d1 and PO.state(prj, four, "node", p)["state"] == "done"
+        # the set by its id, kept when it was run; another order of the names is the same set
+        sid = N.SET_PREFIX + N.resolve_set(prj, four)["id"]
+        assert PO.read(prj, sid, "node", p)["subject"] == sid == \
+            PO.read(prj, _set(REGIONS[::-1]), "node", p)["subject"]
+        # parts, plan
+        each = [PO.parts(prj, "node:region:" + r, "sample", p) for r in REGIONS]
+        assert PO.parts(prj, four, "sample", p) == {k: sum(e[k] for e in each) for k in each[0]}
+        plan = PO.job_plan(prj, four, "sample", p)
+        assert plan["array"] == sum(e["array"] for e in plan["nodes"]) == 12
+        refused(lambda: PO.run_part(prj, four, "sample", 0, 1, p), "Parts")
+        # a node refused stops the set, named; what is after it is not computed
+        two = _set(REGIONS[:2] + REGIONS[3:])
+
+        def broken(ctx):
+            if ctx.subject.endswith(N.resolve(prj, "node:region:" + REGIONS[1])["id"]):
+                raise PO.PosteriorsRefused("Made to fail", "a line", "What to do.", key=PO.K_SEED)
+            return PO._units(ctx).compute(ctx, None) or PO._units(ctx).merge(ctx)
+        with mock.patch.dict(PO.LAYOUT.compute, sample=broken):
+            exc = refused(lambda: PO.run(prj, two, "sample", p), "Made to fail",
+                          "%s: a line" % REGIONS[1])
+        assert exc.key == PO.K_SEED
+        assert [digest(q, "sample") is not None for q in REGIONS] == [True, False, False, False]
+        PO.run(prj, four, "sample", p)
+        PO.run(prj, four, "structure", p)
+        assert PO.read(prj, four, "structure", p)["average"]["K"] == 4
+        # one node out of date: the average is withdrawn; the others are not computed again
+        kept = [digest(q, "structure") for q in REGIONS]
+        PO.run(prj, "node:region:" + REGIONS[2], "sample", dict(p, **{PO.K_KEEP: 75}))
+        q = PO.read(prj, four, "structure", p)
+        assert (q["state"], q["average"], q["line"]) == ("stale", None, "3 of 4 nodes computed")
+        assert all(t.startswith(REGIONS[2] + ": ") for t in q["reasons"]) and q["reasons"]
+        assert q["refused"]["name"] == NS.NAME_INCOMPLETE
+        PO.run(prj, four, "sample", p)
+        PO.run(prj, four, "structure", p)
+        now = [digest(q, "structure") for q in REGIONS]
+        assert [a == b for a, b in zip(kept, now)] == [True, True, False, True]
+        # the problems: one node's own with its name, the common ones once
+        ps = PO.problems(prj, four, p)
+        mine = [q for q in ps if q["name"] == PO.NAME_UNUSABLE]
+        assert mine and all(q["line"].split(": ")[0] in REGIONS for q in mine), ps
+        assert PO.expected_cost(prj, four, "sample", p)["seconds"] == 0.0
+    refused(lambda: PO.run(prj, four, "draws", p), "Posterior draws")
+
+
+def test_te8_real():
+    if os.environ.get("SBITOOL_REAL_NODES", "").strip() != "1":
+        raise unittest.SkipTest("set SBITOOL_REAL_NODES=1")
+    prj = clone("te8r")
+    for step in NODE_STEPS:
+        PO.run(prj, _set(REGIONS[:3]), step, AT_A_DRAW)
+    got, _recs, n_ok = _check_average(prj, REGIONS[:3], AT_A_DRAW)
+    print("[TE8r] the real flows, 3 regions: %d of 45 pairs on the common grid; %s; C_bar: %d cells "
+          "missing" % (n_ok, got["structure"]["average"]["not_mixed"],
+                       (got["ccorr"]["average"]["results"]["Rc"]["n_missing"] > 0).sum()))
+
+
 def test_te2_nodes():
     """A node on a removed subregion, and one on a subregion that is kept."""
     prj, p = clone("te2n"), {PO.K_FLAGGED: False, PO.K_CANDIDATES: 5}
@@ -1688,7 +2019,7 @@ def test_te2_nodes():
 
 
 CHECKS = [(n, f) for n, f in sorted(globals().items())
-          if n.startswith(("test_t89", "test_te2", "test_te7"))]
+          if n.startswith(("test_t89", "test_te2", "test_te7", "test_te8"))]
 
 
 def main():

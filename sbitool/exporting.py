@@ -16,6 +16,7 @@ export replaces another; an existing <root> is refused.
     <label>/<layout>/<recording>/<panel>.png              always
     pooled/<layout>/<table>.csv                           show "pooled", "both"
     nodes/nodes.csv, nodes/<level>-<id>/...               with the posteriors
+    nodes/average-<level>-<id>/<table>.csv                the average over a set of nodes (below)
     diagnostics/<table>.csv, <panel>.png                  the model's, once
     config/<file>, project.json                           when the set asks
     export.json                                           written last: without it, unfinished
@@ -23,6 +24,12 @@ export replaces another; an existing <root> is refused.
 "pooled" is ONE table with the rows of every batch, its first column `label`: no statistic is
 computed over batches (an average of windows' posteriors is not the posterior of a batch,
 infer.MIXTURE_NOTE; the posterior given several recordings is a node's).
+
+The AVERAGE over a set of K >= 2 nodes of one level (block E8, D-350; node_sets.average) is the mean
+of the K nodes' results with the weight 1/K, with their sample SD, least and greatest value: of the
+sets kept in config/node_sets.json whose nodes are all in the export. A table is there only when the
+records it reads are done for every node of the set; else the manifest's notes say so. Every row
+names K and the nodes.
 
 Tables (`TABLES`). UTF-8, "\\n", one header row, the unit in the column's name. A cell is str() of
 the NumPy value (it reads back to the same value in its dtype); NaN and missing: empty; a bool:
@@ -60,7 +67,7 @@ from collections import Counter, namedtuple
 
 import numpy as np
 
-from sbitool import cache, diagnostics, embeddings, infer, nodes, panels as PN
+from sbitool import cache, diagnostics, embeddings, infer, node_sets, nodes, panels as PN
 from sbitool import conditionals as CO
 from sbitool import posteriors, processing, results, toolconfig
 from sbitool import poststruct as PS
@@ -429,6 +436,58 @@ def _correlations(get, info):
             for a, b in (CO.pairs(p).tolist() if p > 1 else ())]
 
 
+# of an average: get(step) is node_sets.average's dict of the step, None when not every node is done
+def _of_nodes(get, *steps):
+    """(K, the nodes' names in one cell)."""
+    v = next(get(s) for s in steps if get(s) is not None)
+    return [v["K"], RECORDINGS_SEP.join(v["names"])]
+
+
+def _result(get, step, name):
+    return None if get(step) is None else get(step)["results"].get(name)
+
+
+_SPREAD = ("mean", "sd", "min", "max")
+
+
+def _average_parameters(get, info):
+    of = _of_nodes(get, "node", "structure", "sample")
+    best, worst = _result(get, "node", "best_u"), get("sample") and get("sample")["worst"]
+    p = next(len(v) for v in (best and best["mean"], (_result(get, "structure", "q50") or {}).get(
+        "mean"), worst and worst["ess"]["value"]) if v is not None)
+    names, units, bounds, known = _axes(p, info)
+    none, cols = [None] * p, [names, units] + [[v] * p for v in of]
+    cols.append(_physical(best["mean"], bounds) if known and best else none)
+    for q in ("q05", "q50", "q95"):
+        v = _result(get, "structure", q)
+        cols.append(_physical(v["mean"], bounds) if known and v else none)
+        cols += [v[k] if v else none for k in _SPREAD]
+    v = _result(get, "structure", "contraction")
+    cols += [v[k] if v else none for k in _SPREAD]
+    cols += [worst[k]["value"] if worst and worst[k] else none for k in ("rhat", "ess")]
+    bad = get("sample") and get("sample")["not_mixed"]
+    cols.append([None if not get("sample") else bad["count"] if bad else 0] * p)
+    return [list(row) for row in zip(*cols)]
+
+
+def _average_correlations(get, info):
+    of, mats = _of_nodes(get, "structure", "ccorr"), []
+    for v in (_result(get, "structure", "r"), _result(get, "ccorr", "Rc")):
+        mats += [v and v[k] for k in _SPREAD + ("n_missing",)]
+    p = next(m for m in mats if m is not None).shape[0]
+    names = _axes(p, info)[0]
+    return [[names[a], names[b]] + of + [None if m is None else m[a, b] for m in mats]
+            for a, b in (CO.pairs(p).tolist() if p > 1 else ())]
+
+
+def _average_marginals(get, info):
+    of, v = _of_nodes(get, "structure"), _result(get, "structure", "marginals")
+    p, bins = v["mean"].shape
+    names = _axes(p, info)[0]
+    return [[names[k], b / bins, (b + 1) / bins] + of + [v[q][k, b] for q in ("mean", "min", "max")]
+            for k in range(p) for b in range(bins)]
+
+
 def _embedding_windows(get, info):
     load, test = get("load"), get("test")
     a = load["arrays"]
@@ -549,6 +608,29 @@ NODE_LIST = Table("nodes", ("node",), ("node", "sample"),
                   "level name id n_used recordings J_best_nats sampled mixed".split(), _node,
                   "one row per node")
 RECORDINGS_SEP = "; "           # between the recordings of a node ("<label>/<name>")
+# nodes/average-<level>-<id>/: the averages over a set of nodes
+AVERAGES = "averages"           # their group; its subject is the set's id
+AVERAGE_TABLES = (
+    Table("parameters", ("node", "structure", "sample"), ("node", "structure", "sample"),
+          ("parameter unit K nodes mean_best " + " ".join(
+              ("mean_%s " % q) + " ".join("%s_%s_u" % (s, q) for s in _SPREAD)
+              for q in ("q05", "q50", "q95"))
+           + " mean_contraction sd_contraction min_contraction max_contraction worst_rhat "
+             "worst_ess nodes_not_mixed").split(), _average_parameters,
+          "the average over the nodes: one row per parameter"),
+    Table("correlations", ("structure", "ccorr"), ("structure", "ccorr"),
+          ("parameter_a parameter_b K nodes " + " ".join(
+              "mean_%s sd_%s min_%s max_%s nodes_without_%s" % ((m,) * 5)
+              for m in ("r", "r_conditional"))).split(), _average_correlations,
+          "the average over the nodes: one row per pair of parameters"),
+    Table("marginals", ("structure",), ("structure",),
+          ("parameter bin_from_u bin_to_u K nodes mean_density_u min_density_u "
+           "max_density_u").split(),
+          _average_marginals, "the average over the nodes: one row per parameter and bin"),
+)
+AVERAGE_NOTE = ("An average over nodes is the mean of the nodes' own results, each node with the "
+                "weight 1/K: it is not the posterior given all their windows, nor a statistic of "
+                "their pooled draws; an averaged quantile is the mean of the K quantiles.")
 
 
 def _cell(v):
@@ -570,7 +652,7 @@ def _csv(columns, rows):
 
 # ------------------------------------------------------------------ the records of a set
 def _layout_of(group):
-    return "posteriors" if group == NODES else group
+    return "posteriors" if group in (NODES, AVERAGES) else group
 
 
 def _key(layout, subject, step):
@@ -613,13 +695,14 @@ class _Found(object):
     records   {record's name: {"layout", "subject", "step", "record" (no arrays), "state",
               "reasons"}}; missing, stale, left_out: the plan's lists; problems: the refusals of
     the engines' `states`; recordings: {label: [name]}; nodes: [{"id", "subject", "level",
-    "recordings": [subject]}]
+    "recordings": [subject]}]; averages: {id: the set, nodes.resolve_set's dict}, those whose nodes
+    are all in `nodes`
     """
 
     def __init__(self, project, s, panels):
         self.project, self.panels = project, panels
         self.records, self.missing, self.stale, self.left_out = {}, [], [], []
-        self.problems, self.nodes = [], []
+        self.problems, self.nodes, self.averages = [], [], {}
         self.recordings = {b: [] for b in s["batches"]}
         listed = []
         for e in project.recordings():
@@ -632,6 +715,10 @@ class _Found(object):
                     self._look(group, P.subject(b, name))
         if "posteriors" in s["contents"]:
             self._look_nodes(s["batches"], listed)
+            there = {n["id"] for n in self.nodes}
+            for q in nodes.saved_sets(project) if there else ():
+                if there.issuperset(n["id"] for n in q["nodes"]):
+                    self.averages[q["id"]] = q
         if DIAGNOSTICS in s["contents"]:
             self._look(DIAGNOSTICS, None)
 
@@ -694,7 +781,16 @@ class _Found(object):
                                    "level": rec["summary"]["level"], "recordings": of})
 
     def has(self, group, subject, steps):
-        """The names of the records there are among the steps."""
+        """The names of the records there are among the steps; of an average, those of the steps
+        that are done for every node of the set."""
+        if group == AVERAGES:
+            out = []
+            for x in steps:
+                keys = [_key("posteriors", nodes.PREFIX + n["id"], x)
+                        for n in self.averages[subject]["nodes"]]
+                if all(k in self.records and self.records[k]["state"] == "done" for k in keys):
+                    out += keys
+            return out
         keys = [_key(_layout_of(group), subject, x) for x in steps]
         return [k for k in keys if k in self.records]
 
@@ -729,6 +825,10 @@ class _Tree(object):
             for t in TABLES[NODES]:
                 self._table(path, t, [(NODES, n["subject"], [])], [], n["subject"])
             self._one(path, NODES, n["subject"], "%s/%s/" % (NODES, n["id"]), "the node")
+        for i, q in f.averages.items():
+            for t in AVERAGE_TABLES:
+                self._table([NODES, "average-%s-%s" % (q["level"], i)], t, [(AVERAGES, i, [])], [],
+                            nodes.SET_PREFIX + i)
         if DIAGNOSTICS in s["contents"]:
             for t in TABLES[DIAGNOSTICS]:
                 self._table([DIAGNOSTICS], t, [(DIAGNOSTICS, None, [])], [])
@@ -828,7 +928,7 @@ def _what_folder(path):
     if path in _WHAT_FOLDER:
         return _WHAT_FOLDER[path]
     if parts[0] == NODES:
-        return "one node"
+        return "the average over several nodes" if parts[1].startswith("average-") else "one node"
     if len(parts) == 2 and parts[1] in ENGINES:
         return ENGINES[parts[1]].LAYOUT.name
     return {1: "one batch", 3: "one recording"}.get(len(parts), "a folder")
@@ -1078,6 +1178,9 @@ class _Content(object):
         """{table name: rows} of every table that the group has for the subject."""
         if (group, subject) in self._made:
             return self._made[(group, subject)]
+        if group == AVERAGES:
+            self._made[(group, subject)] = out = self._average_rows(subject)
+            return out
         read, params = {}, []
 
         def get(step):
@@ -1102,6 +1205,31 @@ class _Content(object):
                if self.found.has(group, subject, t.basis)}
         self._made[(group, subject)] = out
         return out
+
+    def _average_rows(self, sid):
+        """`_rows` of a set of nodes: node_sets.average of its nodes' records."""
+        q, made = self.found.averages[sid], {}
+
+        def get(step):
+            if step not in made:
+                keys, of = self.found.has(AVERAGES, sid, (step,)), None
+                if keys:
+                    of = None if step != "structure" else [self._read(k) for k in self.found.has(
+                        AVERAGES, sid, ("sample",))]
+                    keys = [self._read(k) for k in keys]
+                made[step] = node_sets.average(step, q["names"], keys, of) if keys else None
+            return made[step]
+        first = nodes.PREFIX + q["nodes"][0]["id"]
+        of = next(n["recordings"] for n in self.found.nodes if n["subject"] == first)
+        info = _Info(nodes.SET_PREFIX + sid, self.note, lambda: self._parameters(first, of))
+        self.note(AVERAGE_NOTE)
+        for t in AVERAGE_TABLES:
+            for x in t.steps:
+                if not self.found.has(AVERAGES, sid, (x,)):
+                    self.note("%s: %s has no average: it is not done for every node of the set"
+                              % (nodes.SET_PREFIX + sid, x))
+        return {t.name: t.rows(get, info) for t in AVERAGE_TABLES
+                if self.found.has(AVERAGES, sid, t.basis)}
 
     def table(self, item):
         t, columns, rows = item["table"], item["table"].columns, []
