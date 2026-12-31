@@ -35,6 +35,7 @@ Checks
     test_t94k_real         Processing records of real runs
     test_t94l_diagnostics  Network diagnostics records of real runs
     test_t94m_posteriors   Posteriors records of real runs, a node among them
+    test_te8_averages      (block E8) the averaged tables of a set of three nodes
     test_t94n_embeddings   Embeddings records run by the engine on that suite's toy model
     test_t94o_rename       rename_label_in inside a real rename_source: the plans follow; a failed
                            save leaves everything as it was
@@ -1193,6 +1194,56 @@ def test_t94m_posteriors():
         "posteriors|%s|sample" % subj]["digest"] == r["sample"]["digest"]
     print("[T94m] real Posteriors records: %d windows x %d parameters, a node of %d windows with "
           "%d pairs" % (2 * c.n, p, r["node"]["summary"]["n_used"], len(i)))
+
+
+def test_te8_averages():
+    """Block E8: the averaged tables of a set of nodes that was run, beside the nodes' own."""
+    from sbitool.tests import test_smoke_tool_posteriors as T89
+    _SUITES.append(T89)
+    c, prj = T89.ctx(), T89.clone("te8x")
+    for k, v in T89.SHORT.items():
+        T.set_value(prj, k, v)
+    names, sel = T89.REGIONS[:3], the_set(batches=["b"], contents=["posteriors"])
+    of = {"level": "region", "names": names}
+    with T89.cheap():
+        for step in ("node", "sample", "structure", "ccorr"):
+            PO.run(prj, of, step)
+        root, man = export(prj, sel)
+        A = {s: PO.read(prj, of, s)["average"] for s in ("node", "sample", "structure", "ccorr")}
+    q = N.resolve_set(prj, of)
+    top = "nodes/average-region-%s/" % q["id"]
+    assert {f for f in files_of(root) if "average" in f} == {
+        top + t + ".csv" for t in ("parameters", "correlations", "marginals")}
+    assert len([f for f in files_of(root) if f.endswith("parameters.csv")]) == 4
+    par, res = c.b.manifest["parameters"], A["structure"]["results"]
+    p = len(par["names"])
+    t = table(root, top + "parameters.csv")
+    assert col(t, "K") == ["3"] * p and col(t, "nodes") == ["; ".join(names)] * p
+    for k in ("q05", "q50", "q95"):
+        for s in ("mean", "sd", "min", "max"):
+            same(col(t, "%s_%s_u" % (s, k)), res[k][s])
+        same(col(t, "mean_" + k), res[k]["mean"] if par["bounds"] is None else
+             PS.to_physical(res[k]["mean"][None], par["bounds"])[0])
+    same(col(t, "sd_contraction"), res["contraction"]["sd"])
+    same(col(t, "worst_rhat"), A["sample"]["worst"]["rhat"]["value"])
+    same(col(t, "nodes_not_mixed"), [A["sample"]["not_mixed"]["count"]] * p)
+    i, j = np.triu_indices(p, 1)
+    t = table(root, top + "correlations.csv")
+    same(col(t, "mean_r"), res["r"]["mean"][i, j])
+    same(col(t, "sd_r_conditional"), A["ccorr"]["results"]["Rc"]["sd"][i, j])
+    same(col(t, "nodes_without_r_conditional"), A["ccorr"]["results"]["Rc"]["n_missing"][i, j])
+    t = table(root, top + "marginals.csv")
+    same(col(t, "mean_density_u"), res["marginals"]["mean"].ravel())
+    assert X.AVERAGE_NOTE in man["notes"] and set(col(t, "state")) == {"done"}
+    # one node's matrix out of date: that average alone goes, and the manifest says so
+    r = R.read(prj, "posteriors", "node:" + q["nodes"][1]["id"], "ccorr")
+    R.write(prj, "posteriors", r["subject"], "ccorr", r["arrays"], r["summary"],
+            dict(r["params"], **{PO.K_GRID: 99}), r["inputs"], r["needs"], "local", r["timing"])
+    with T89.cheap(), at("20271231T000000Z"):
+        root, man = export(prj, sel, stale="keep")
+    t = table(root, top + "correlations.csv")
+    assert set(col(t, "mean_r_conditional")) == {""} and "" not in col(t, "mean_r")
+    assert [x for x in man["notes"] if "ccorr has no average" in x], man["notes"]
 
 
 def test_t94n_embeddings():
