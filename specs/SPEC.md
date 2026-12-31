@@ -16453,6 +16453,32 @@ Sizes measured by the implementer at p = 23 (253 pairs), 9 nodes: `two` whole 15
 
 *Carried.* Kit (next block): a narrow panel head cuts the count ('average of 3 ...'); a tour's `open` cannot open a step without scrolling to a parameter (the tour uses the layout's action `openNode`). Frame (E6): the row 'Windows: not counted yet' in the open step Node wraps onto two lines; the frame offers 4 regions, not 9; the run button's time does not grow with the number of nodes; tours not rendered at 1100 x 760 after the last correction; the Expert and Author layers not rendered for this block.
 
+### Block G4c: as built, the gate; D-350 closed on the stand-in density (2026-12-31)
+
+**Block G4c as built** (wip/block-g4 617e9af, merged into wave-v a224c7f; the three other pages rebuilt at the gate, 6f3b136).
+
+| what | as built |
+|---|---|
+| the choice | the card's list becomes `{level, names}` and goes to `nodes.resolve_set`; one node is sent as its own spec, as before; the empty list is sent too and the engine refuses it under 'No node is chosen' (`step: "node"`); the choice is kept in the tab per project folder and survives a reload |
+| the average | every averaged value is the engine's `average`, put into the frame's form with its envelope, sd, withheld pairs and counts; the page computes none; the pairs' tables come from `posteriors.average_pairs` in parts of at most 4 MB, checked against the members' digests; `best_u` is not drawn |
+| the members | a node's record is read only when a picture needs it |
+| marks | the engine's Problems and its sentence on draws that do not mix reach the pictures; the sampler's line shows the worst value over the nodes |
+| states | with only some nodes done the step shows out of date with the engine's line ('2 of 3 nodes computed') and what is computed can be shown |
+| `shown`, progress | `shown` comes back after a reload; progress reads 'S2, 2 of 3: ...' |
+| the host (`sbitool/web/host/kit_host.js`, documented at its top) | OPTIONAL members of an adapter: `choice.keep`, `choice.tell`, `about`, `shown`, `told`, `state`, `note`; the result's context gains `record()` and `call()`; after a failed or cancelled run an adapter that has `state` gets the step's partial result read again. The other three adapters are unchanged. |
+
+*T101's sentences.* Three regions run in the browser on the stand-in density (T101r); 'k of K' while it runs (T101r, T101p); the averaged marginals equal numpy's mean of the three records (T101o, T101r); one node shown (T101o, T101r); a node put out of date: the average withdrawn, 'Run again' recomputes it alone, the other members' digests unchanged (T101p, T101r); pairs withheld on the common grid (T101o: 9 on its second project, 0 on the first); the cluster's job for a set (T101q: the job's own command run here, step `node`, two nodes, one task); a reload with a set chosen (T101o, T101r); no node chosen (T101o, T101r). T101r was unstable in the implementer's runs (a node run again can end between two polls of 400 ms, so the driver read no progress word) and was mended on the test's side: the stand-in density waits up to 10 s until the driver has read one; the assertion is unchanged. The implementer planted 8 faults, all caught, before its last commit (tests only).
+
+*Gate (orchestrator, scratch merge, frames folder `/home/claude/work/gateV3d`).* The four pages rebuilt; `build_pages.py --check` four 'as built' (the Posteriors page as the implementer built it; Processing, Diagnostics and Embeddings rebuilt on kit 46da9c0 and the new host and committed by the orchestrator); web 3/3; toolconfig 13/13; kithost 6/6; server_project 16/16; page_processing 10/10; page_diagnostics 6/6; page_posteriors 18/18 (533 s); page_embeddings 10/10; `host.test.mjs` 39 pass, 0 fail. Screens looked at (the implementer's pictures of the page on the engine): the overview with 'Average of 3', and a member out of date ('2 of 3 nodes computed', the average withdrawn).
+
+*Not tested.* The real-network node tests (`SBITOOL_REAL_NODES`; the engine's `test_te8_real` passed once for the implementer, 108 s); a real cluster; a real recording; a level with many nodes (windows: hundreds) for speed.
+
+*Carried.*
+- Engine (E6): a lighter read of the marginals alone for 'each node's curve' (that view reads every member's structure record, about 1 MB each); `read` of a set's `cond` over the server still computes every pair's table before leaving them out; the averaged conditionals are not in the export; timing of `read` with many nodes.
+- Frame (E6): when a node goes out of date by itself the bar says '2 settings changed' though the user changed nothing, and 'Put the settings back' would then tick only the nodes that are done (not pressed in a test); the frame stops waiting at the first missing pair (the adapter asks for the further pairs itself); 'No subregion is left' caused by Processing's discards still offers a fix that changes nothing (read in the code, as carried from wave G); the row 'Windows: not counted yet' wraps.
+- Page: with no node ticked Chrome logs the engine's refusal (HTTP 400) of `posteriors/states`; expected and listed by T101r.
+- Directive 9: the independent check of the assembled tool (block R3) has not run; these blocks will be in it.
+
 ## 6. Pipeline entry points
 
 | Command | Purpose | Minimal configuration for testing | Expected runtime |
