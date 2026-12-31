@@ -58,7 +58,8 @@
  *              state(step, answer) -> the answer of `states` for a step as the kit is to take it
  *              note(progress, plain) -> the words of a run's progress (plain: the host's own), or null
  *              and in result's c: record(subject, step, digest) -> that record as readRecord gives it when the page has it;
- *                                        else null: it is read, and the page drawn again when it is there
+ *                                        else null: it is read, and the page drawn again when it is there.
+ *                                        call(method, args, digest) -> the same for an answer of the engine's (a part of a large one)
  *            c = {subj, subject, node, choice, answers, model (diagnostics.model, or null without one), project, data, S (kit.state(), or null before the page stands),
  *                 values ({configuration key: value in force}), digests ({step: digest of the record on the page}),
  *                 kept (what the page keeps, below), size(panel) -> {w, h} it was last drawn at or null, params()
@@ -824,21 +825,23 @@ class Host {
     if (rec === null || chosen !== this._chosen(key)) return null;      // no record, or another choice meanwhile
     const R = this.results[key] = this.results[key] || {}, W = this.records[key] = this.records[key] || {};
     const value = this.adapt.result(step, rec, rec.arrays, R, { subj: subj === undefined ? this.subj : subj, data: this.data, project: this.described, choice: this.choices[key] ? this.choices[key].choice : null,
-      record: (subject, s, digest) => this._part(key, subject, s, digest) });
+      
+      record: (subject, s, digest) => this._part([key, subject, s, digest], () => readRecord({ api: this.api, cache: this.store.cache, engine: this.adapt.engine, layout: this.layoutId, subject: subject, step: s, names: this._names(s) })),
+      call: (method, args, digest) => this._part([key, method, args, digest], () => this.api.call(this.adapt.engine, method, args)) });
     const A = (this.adapt.about && this.adapt.about(step, rec)) || rec;
     R[step] = value; W[step] = { digest: A.digest, params: A.params, route: A.route, at: endOf(A), waiting: rec.waiting };
     if (this.adapt.shown) W[step].shown = this.adapt.shown(step, rec);
     if (this.adapt.told) W[step].told = this.adapt.told(step, rec);
     return value;
   }
-  /** A record that an answer names and does not hold: there, or null while it is read (once: `digest` says which one is meant). */
-  _part(key, subject, step, digest) {
-    const id = JSON.stringify([key, subject, step, digest]), had = this.parts.get(id);
+  /** What an answer names and does not hold (a record, or another answer of the engine's): there, or null while it is read. Asked
+   *  once: `of` names it, the digest of what it belongs to in it. One that is refused is told, and stays null. */
+  _part(of, ask) {
+    const id = JSON.stringify(of), had = this.parts.get(id);
     if (had !== undefined) return had;
     const parts = this.parts, there = () => !this.gone && this.parts === parts;
     parts.set(id, null);
-    readRecord({ api: this.api, cache: this.store.cache, engine: this.adapt.engine, layout: this.layoutId, subject: subject, step: step, names: this._names(step) })
-      .then((rec) => { if (there()) { parts.set(id, rec); this._draw(); } }, (err) => { if (there()) this._notice(this.api.problemOf(err).line); });
+    ask().then((v) => { if (there()) { parts.set(id, v); this._draw(); } }, (err) => { if (there()) this._notice(this.api.problemOf(err).line); });
     return null;
   }
   _ran(step, subj) {

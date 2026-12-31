@@ -453,7 +453,7 @@ await check('G4c an answer that is a set: what stands for it, its parts read on 
   W.answers['t.read'] = function (a) { return a.step === 'a' ? rec('a', {}) : a.subject === 'set n1,n2' ? { nodes: [part('n1'), part('n2')], say: [{ name: 'Some', line: 'l', what: 'w', key: null, severity: 'report' }] } : rec('b', {}, { digest: 'd' + a.subject, summary: a.subject }); };
   const A = { choice: { first: [['t', 'first', function (c) { return { names: c.kept ? c.kept.names : ['n1'] }; }]], keep: function (v, host) { return { names: v, was: host.level }; }, pick: function (c) { return c.answers[0].map(function (n) { return n.spec; }); }, tell: function (c) { return { level: 'l' + c.choice.length }; } },
     subject: function (c) { const s = c.step === 'b' ? c.choice.length ? 'set ' + c.choice.join() : 'none of ' + c.tells.level : c.subj; return { subject: s, node: null }; },
-    result: function (s, r, a, R, c) { return s === 'a' ? r.summary : { get two() { const q = c.record('n2', 'b', 'dn2'); return q && q.summary; } }; },
+    result: function (s, r, a, R, c) { return s === 'a' ? r.summary : { get two() { const q = c.record('n2', 'b', 'dn2'); return q && q.summary; }, get more() { return c.call('piece', { of: 'x' }, 'd'); } }; },
     about: function (s, r) { return r.nodes ? r.nodes[1].record : null; }, shown: function (s, r) { return r.nodes ? { nodes: { v: ['n1', 'n2'] } } : null; }, told: function (s, r) { return r.say || []; },
     state: function (s, a) { return a.done ? Object.assign({}, a, { state: 'stale', reasons: [a.line] }) : a; }, note: function (p, plain) { return p.detail ? p.detail.node + ': ' + plain : null; } };
   const kept = {}; globalThis.sessionStorage = { getItem: function (k) { return k in kept ? kept[k] : null; }, setItem: function (k, v) { kept[k] = v; } };
@@ -465,6 +465,7 @@ await check('G4c an answer that is a set: what stands for it, its parts read on 
   assert.deepEqual(o.L.problems({}).map(function (q) { return [q.name, q.severity]; }), [['Some', 'advice']]);
   // a part: asked for once, when it is wanted; the page is drawn again when it is there
   const reads = function () { return named(W, 't.read').filter(function (a) { return a.subject === 'n2'; }).length; }; assert.equal(reads(), 0); o.patches.length = 0; assert.equal(R.two, null); assert.equal(R.two, null); await tick(); assert.deepEqual([R.two, reads(), o.patches.length], ['n2', 1, 1]);
+  W.answers['t.piece'] = function (a) { return a.of + '!'; }; assert.equal(R.more, null); assert.equal(R.more, null); await tick(); assert.deepEqual([R.more, named(W, 't.piece').length], ['x!', 1]);
   // the run's words; one that fails leaves what was finished: read again
   const c = o.run('b'); await tick(); W.jobs[W.last].on({ state: 'running', progress: { stage: 'cut', detail: { node: 'S2' } } }); assert.equal(c.prog[0][1], 'S2: cut'); W.calls.length = 0; W.jobs[W.last].ok({ state: 'failed', error: 'x', problem: { name: 'N', line: 'l', what: 'w', key: null } }); await c.p.catch(function () {}); await tick(); assert.equal(named(W, 't.read').filter(function (a) { return a.subject === 'set n1,n2'; }).length, 1);
   // none chosen; the tab loaded again, and another project's
