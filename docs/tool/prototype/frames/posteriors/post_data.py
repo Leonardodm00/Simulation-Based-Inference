@@ -561,7 +561,7 @@ def node_ref(data, ex, rows, draws, seed):
 def nodes_ref(data, ex, key, rows, flag, draws, seed):
     """Several nodes (D-350): what each region of NODES gives by the engine's functions, and the average over them by numpy: the mean, the
     least, the greatest and the sample standard deviation of the K members' arrays, element by element. The pairs are binned anew over the
-    nodes' ranges together; the conditionals are taken on the grid over those ranges ('set') and on each node's own ('own')."""
+    nodes' ranges together; the conditionals as said there."""
     from sbitool import conditionals as CO, poststruct as PS
     S_ALL, iu = NODE['chains'] * NODE['keep'], list(zip(*np.triu_indices(P, 1)))
     M_ = []
@@ -594,8 +594,23 @@ def nodes_ref(data, ex, key, rows, flag, draws, seed):
         c = CO.correlations_at(m['den'], m['U'][cond_draw_indices(seed, CONDITIONS, S_ALL)], NODE['grids'][0], lo=m['lim'][:, 0], hi=m['lim'][:, 1])
         C_.append(CO.average(c['r'], c['narrow'], float(S_ALL))['R'])
     out['ccorr'] = dict(avg(C_), lacks=np.isnan(np.stack(C_)).sum(axis=0).tolist())
-    d = [CO.distributions(m['den'], m['U'][first], NODE['grids'][0], subset=NODE['subset'], lo=lim[:, 0], hi=lim[:, 1]) for m in M_]
-    out['cond'] = {'draw': first, 'subset': NODE['subset'], 'one': avg([q['one'] for q in d]), 'two01': np.mean([np.asarray(q['two'][0], dtype=float) for q in d], axis=0).tolist(), 'narrow_one': [q['narrow_one'].tolist() for q in d]}
+    # the conditionals (specs/SPEC.md, D-350, point 5 (iii), (iv)): one parameter on the union of the nodes' grids, each curve by numpy.interp, zero
+    # outside its own; two on G points per axis over their ranges together, bilinear (numpy.interp along each axis), scaled to integrate to 1
+    G, sub = NODE['grids'][0], NODE['subset']
+    d = [CO.distributions(m['den'], m['U'][first], G, subset=sub, lo=m['lim'][:, 0], hi=m['lim'][:, 1]) for m in M_]
+    one, two, at = [], [], list(zip(*np.triu_indices(len(sub), 1)))
+    for k in range(len(sub)):
+        x = np.unique(np.concatenate([q['grid'][k] for q in d]))
+        one.append(dict({n: v[0] for n, v in avg([[np.interp(x, q['grid'][k], q['one'][k].astype(float), left=0.0, right=0.0)] for q in d]).items()}, x=x.tolist()))
+    for n, (i, j) in enumerate(at):
+        ga, gb = [np.linspace(min(q['grid'][k][0] for q in d), max(q['grid'][k][-1] for q in d), G) for k in (i, j)]
+        T = []
+        for q in d:
+            t = np.array([np.interp(gb, q['grid'][j], row, left=0.0, right=0.0) for row in q['two'][n].astype(float)])
+            t = np.array([np.interp(ga, q['grid'][i], col, left=0.0, right=0.0) for col in t.T]).T
+            T.append(t / (t.sum() * (ga[1] - ga[0]) * (gb[1] - gb[0])))
+        two.append([sub[i], sub[j], np.mean(T, axis=0).tolist()])
+    out['cond'] = {'draw': first, 'subset': sub, 'one': one, 'two': two}
     return out
 
 

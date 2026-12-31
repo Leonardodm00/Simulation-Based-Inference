@@ -156,6 +156,12 @@ function postCore(D) {
   // greatest, sd the sample standard deviation (K - 1). An element that is not a number in one node has none; n counts the nodes that lack it
   function average(vs) { var out = { mean: [], lo: [], hi: [], sd: [], n: [] }, K = vs.length, i, k; for (i = 0; i < vs[0].length; i++) { var t = 0, lo = Infinity, hi = -Infinity, q = 0, gone = 0; for (k = 0; k < K; k++) { var v = vs[k][i]; if (!isFinite(v)) { gone++; continue; } t += v; if (v < lo) lo = v; if (v > hi) hi = v; }
       var m = gone ? NaN : t / K; for (k = 0; k < K; k++) q += (vs[k][i] - m) * (vs[k][i] - m); out.mean.push(m); out.lo.push(gone ? NaN : lo); out.hi.push(gone ? NaN : hi); out.sd.push(gone || K < 2 ? NaN : Math.sqrt(q / (K - 1))); out.n.push(gone); } return out; }
+  // a function known at the points g (rising), read as the lines through its values, zero outside them (numpy.interp, left = right = 0)
+  function interp(x, g, f) { var out = new Array(x.length), k = 0, n = g.length; for (var i = 0; i < x.length; i++) { var u = x[i]; if (u < g[0] || u > g[n - 1]) { out[i] = 0; continue; } while (k < n - 2 && g[k + 1] < u) k++; while (k > 0 && g[k] > u) k--; out[i] = u === g[k + 1] ? f[k + 1] : u === g[k] ? f[k] : f[k] + (f[k + 1] - f[k]) / (g[k + 1] - g[k]) * (u - g[k]); } return out; }
+  // the nodes' conditionals averaged (specs/SPEC.md, D-350, point 5 (iii) and (iv)). One parameter: on the union of the K grids, exact at every
+  // point. Two: each table bilinear on the common grid xa x xb, scaled to integrate to 1 there (sum times the cell, as each table is), then the mean
+  function unionGrid(gs) { var all = [].concat.apply([], gs).sort(function (a, b) { return a - b; }); return all.filter(function (v, i) { return !i || v !== all[i - 1]; }); }
+  function onGrid(T, ga, gb, xa, xb) { var rows = T.map(function (row) { return interp(xb, gb, row); }), cols = xb.map(function (x, j) { return interp(xa, ga, rows.map(function (row) { return row[j]; })); }), t = 0; cols.forEach(function (c) { c.forEach(function (v) { t += v; }); }); var sc = 1 / (t * (xa[1] - xa[0]) * (xb[1] - xb[0])); return xa.map(function (x, i) { return cols.map(function (c) { return c[i] * sc; }); }); }
   function logUniformVar(lo, hi) { var h = 0.5 * Math.log(hi / lo); return 1 - Math.pow(h / Math.sinh(h), 2); }   // Var[ln x], x uniform on [lo, hi]
   // ------------------------------------------------------------------ its conditionals on a grid (sbitool/conditionals.py)
   var EPS = 1e-6, NARROW_MIN = 0.6, MAX_G = 200;
@@ -193,7 +199,7 @@ function postCore(D) {
     return { w: Pd.w, c: Pd.c, k: Pd.k, n: n, rec: rec, band: bandOf(post), pband: bandOf(prior), recF: fr, postF: fp, priorF: fpr, p: [0, 1, 2, 3].map(function (i) { return tailP(fp.map(function (f) { return f[i]; }), fr[i]); }) }; }
   return { phys: phys, logpar: logpar, features: features, tailP: tailP, bandOf: bandOf, ppc: ppc, rng: rng, streamSeed: streamSeed, windowDraws: windowDraws, quantileS: quantileS, sorted: sorted, summary: summary, covariance: covariance, corrOf: corrOf, eigh: eigh, aoe: aoe,
     pValue: pValue, ibeta: ibeta, betaPpf: betaPpf, gateSize: gateSize, gateFlags: gateFlags, hist: hist, hist2: hist2, col: col, windowsIn: windowsIn, infer: infer, structure: structure,
-    times: times, chol: chol, windowGauss: windowGauss, nodeOf: nodeOf, logJoint: logJoint, average: average, candidates: candidates, bestOf: bestOf, slowed: slowed, limitsOf: limitsOf, nodeDraws: nodeDraws, logUniformVar: logUniformVar, gridAt: gridAt, condOne: condOne, condPairAt: condPairAt, resolved: resolved, gridNeeded: gridNeeded, condDrawIndices: condDrawIndices };
+    times: times, chol: chol, windowGauss: windowGauss, nodeOf: nodeOf, logJoint: logJoint, average: average, interp: interp, unionGrid: unionGrid, onGrid: onGrid, candidates: candidates, bestOf: bestOf, slowed: slowed, limitsOf: limitsOf, nodeDraws: nodeDraws, logUniformVar: logUniformVar, gridAt: gridAt, condOne: condOne, condPairAt: condPairAt, resolved: resolved, gridNeeded: gridNeeded, condDrawIndices: condDrawIndices };
 }
 // @end
 if (typeof module !== 'undefined') module.exports = { postCore: postCore };
