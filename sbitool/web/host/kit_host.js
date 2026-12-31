@@ -825,7 +825,6 @@ class Host {
     if (rec === null || chosen !== this._chosen(key)) return null;      // no record, or another choice meanwhile
     const R = this.results[key] = this.results[key] || {}, W = this.records[key] = this.records[key] || {};
     const value = this.adapt.result(step, rec, rec.arrays, R, { subj: subj === undefined ? this.subj : subj, data: this.data, project: this.described, choice: this.choices[key] ? this.choices[key].choice : null,
-      
       record: (subject, s, digest) => this._part([key, subject, s, digest], () => readRecord({ api: this.api, cache: this.store.cache, engine: this.adapt.engine, layout: this.layoutId, subject: subject, step: s, names: this._names(s) })),
       call: (method, args, digest) => this._part([key, method, args, digest], () => this.api.call(this.adapt.engine, method, args)) });
     const A = (this.adapt.about && this.adapt.about(step, rec)) || rec;
