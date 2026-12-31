@@ -734,6 +734,7 @@ def test_t101l_first():
 
 
 # ------------------------------------------------------------------ T101o, T101p, T101q: several nodes of a level (block G4c)
+HEARD_S = 10.0                                      # [s] the longest wait of T101r's stand-in for the driver
 REGIONS3 = ["node:region:%s:%d" % (SUBJ, j) for j in range(3)]
 
 
@@ -1098,6 +1099,10 @@ def test_t101r_set_browser():
 
     def paced(self, U):                             # so that what a run says of itself can be read
         time.sleep(0.0004)
+        # the one node run again is quicker than the page's poll (400 ms): it waits, at most HEARD_S, for the driver to read a word
+        end = time.time() + HEARD_S
+        while os.path.exists(os.path.join(hold, "member-done")) and not os.path.exists(os.path.join(hold, "heard")) and time.time() < end:
+            time.sleep(0.02)
         return slow(self, U)
     with TP.three(), TP.cheap(), TP._means_differ(), mock.patch.object(TP.Cheap, "logq_windows", paced), mock.patch.object(S, "B64_MAX", 1000):
         app = S.create_app({}, TOKEN, project=prj)
