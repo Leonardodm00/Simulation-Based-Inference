@@ -739,7 +739,8 @@ button.kt-bde:hover{text-decoration:underline;text-underline-offset:3px}
  *   {set: them, members: [{spec, state, value}], average or null, refused {name, line} or null}.
  * Every number of `average` is the engine's (sbitool/node_sets.py `average`: s_bar = (1/K) sum_k s_k, each node with the weight
  * 1/K, its least and greatest value over the nodes and, of a matrix, its standard deviation): nothing is averaged here. A member's
- * value is read, by its own description, when a picture asks for it. With none chosen the engine is asked about the empty set,
+ * value is read, by its own description, when a picture asks for it; so are the averaged tables of the pairs of the conditionals
+ * (posteriors.average_pairs), at most ASK_BYTES at a time. With none chosen the engine is asked about the empty set,
  * which it refuses ('No node is chosen').
  *
  * Computed here, because no record holds it: the order of the recording's own panels (by the mixture's spread `mix_sd`, which is
@@ -760,7 +761,7 @@ button.kt-bde:hover{text-decoration:underline;text-underline-offset:3px}
  *
  * Pure ASCII, LF only. */
 var kitAdapt = (function () {
-  var RECORDING = ['windows', 'draws', 'gate', 'summaries', 'local', 'ppc'], NO_LOCAL = 'The local calibration cannot run', BINS = 600, COSTED = ['node', 'sample', 'cond', 'ccorr'];
+  var RECORDING = ['windows', 'draws', 'gate', 'summaries', 'local', 'ppc'], NO_LOCAL = 'The local calibration cannot run', BINS = 600, COSTED = ['node', 'sample', 'cond', 'ccorr'], ASK_BYTES = 4e6;
   function plain(a) { return a ? Array.prototype.slice.call(a) : null; }
   function given(v) { return v === undefined ? null : v; }
   function flags(a) { return a ? plain(a).map(function (v) { return !!v; }) : null; }
@@ -831,25 +832,37 @@ var kitAdapt = (function () {
   function mean3(o, name, q, form) { if (!q) return; o[name] = form(typed(q.mean)); o[name + '_lo'] = form(typed(q.min)); o[name + '_hi'] = form(typed(q.max)); if (q.sd) o[name + '_sd'] = form(typed(q.sd)); }
   function pairAt(i, j, p) { var x = Math.min(i, j), y = Math.max(i, j); return x * (2 * p - x - 1) / 2 + (y - x - 1); }
   var AVERAGE = {
-    node: function () { return {}; }, sample: function () { return {}; },
+    node: function () { return {}; },
+    sample: function (A) { var w = function (q) { return q ? { value: plain(typed(q.value)), node: plain(typed(q.node)) } : null; }; return { worst: A.worst ? { rhat: w(A.worst.rhat), ess: w(A.worst.ess) } : null }; },     // the worst over the nodes, never a mean
     structure: function (A) { var q = A.results, o = {}, m = {}, S = { S: {}, S_lo: {}, S_hi: {} }, r = typed(q.r && q.r.mean);
       ['q05', 'q50', 'q95', 'sd', 'contraction'].forEach(function (k) { var v = q[k]; S.S[k] = v ? plain(typed(v.mean)) : null; S.S_lo[k] = v ? plain(typed(v.min)) : null; S.S_hi[k] = v ? plain(typed(v.max)) : null; });
       mean3(o, 'hist', q.marginals, function (a) { return rows(a).map(plain); }); mean3(m, 'hist', q.mix_marginals, function (a) { return rows(a).map(plain); }); mean3(o, 'r', q.r, rows);
       ['q05', 'q50', 'q95'].forEach(function (k) { m[k] = q['mix_' + k] ? plain(typed(q['mix_' + k].mean)) : null; });
       return Object.assign(o, S, { mix: m, lim: q.pairs ? rows(typed(q.pairs.lim)).map(plain) : null, h2: q.pairs ? byPair(typed(q.pairs.mean), r ? r.shape[0] : 0) : null, order: plain(A.order_contraction), aoe: plain(A.order_angular) }); },
     // grid(a): the union of the nodes' grids, where one(a) is exact; grid2(a): the common grid of the pairs
-    cond: function (A, s) { var one = A.results.one, two = A.results.two, p = one.knots.length, w1 = typed(one.withheld), w2 = typed(two.withheld), n1 = typed(one.n_unresolved), n2 = typed(two.n_unresolved), g2 = rows(typed(two.grid)), at = function (list) { var L = list.map(typed); return function (a) { return L[a]; }; }, us = A.points ? rows(typed(A.points)).map(plain) : null, off = 0, bad = 0;
+    cond: function (A, s, ask) { var one = A.results.one, two = A.results.two, p = one.knots.length, w1 = typed(one.withheld), w2 = typed(two.withheld), n1 = typed(one.n_unresolved), n2 = typed(two.n_unresolved), g2 = rows(typed(two.grid)), at = function (list) { var L = list.map(typed); return function (a) { return L[a]; }; }, us = A.points ? rows(typed(A.points)).map(plain) : null, off = 0, bad = 0;
       w2.forEach(function (w, i) { if (w) { bad++; if (!n2[i]) off++; } });
-      return { point: s.point, G: s.G, us: us, grid: at(one.knots), one: at(one.mean), one_lo: at(one.min), one_hi: at(one.max), grid2: function (a) { return g2[a]; }, two: byPair(typed(two.mean), p),
+      return { point: s.point, G: s.G, us: us, grid: at(one.knots), one: at(one.mean), one_lo: at(one.min), one_hi: at(one.max), grid2: function (a) { return g2[a]; }, two: tables(p, two.shape[2], w2, ask),
         withheld: function (i, j) { return !!(j === undefined ? w1[i] : w2[pairAt(i, j, p)]); }, n_unresolved: function (i, j) { return j === undefined ? n1[i] : n2[pairAt(i, j, p)]; }, nBad: bad, nOff: off, nPairs: w2.length }; },
     ccorr: function (A, s) { var q = A.results, o = {}; mean3(o, 'R', q.Rc, rows); return Object.assign(o, { lacks: rows(typed(q.Rc.n_missing)), N: s.N, unresolved: q.unresolved_share ? given(q.unresolved_share.mean) : null }); } };
+  // the averaged tables of the pairs, asked for when one is wanted: that pair, those among the parameters wanted so far, then
+  // others up to ASK_BYTES. ask(pairs) -> the engine's answer, or null while it is on its way
+  function tables(p, G, withheld, ask) {
+    var got = {}, wanted = {}, asked = null, left = {}, name = function (a, b) { return a + ',' + b; }, most = Math.max(1, Math.floor(ASK_BYTES / (4 * G * G)));
+    for (var a = 0; a < p; a++) for (var b = a + 1; b < p; b++) if (!withheld[pairAt(a, b, p)]) left[name(a, b)] = [a, b];
+    function take() { var q = asked && ask(asked), m; if (!q) return; m = typed(q.mean); asked.forEach(function (ab, k) { var one = m.subarray(k * G * G, (k + 1) * G * G); one.shape = [1, G, G]; got[name(ab[0], ab[1])] = byPair(one, 2); }); asked = null; }
+    return function (i, j) { var x = Math.min(i, j), y = Math.max(i, j), k = name(x, y), L; take();
+      if (!got[k] && !asked && left[k]) { wanted[x] = wanted[y] = true; L = Object.keys(left).filter(function (n) { return n !== k; }).map(function (n) { return left[n]; }); L = L.filter(function (q) { return wanted[q[0]] && wanted[q[1]]; }).concat(L.filter(function (q) { return !(wanted[q[0]] && wanted[q[1]]); }));
+        asked = [[x, y]].concat(L).slice(0, most); asked.forEach(function (q) { delete left[name(q[0], q[1])]; }); take(); }
+      return got[k] ? got[k](i < j ? 0 : 1, i < j ? 1 : 0) : null; }; }
   var LIGHT = ['node', 'sample'];       // their value needs a member's summary alone, which comes with the set
   function several(step, rec, c) {
     var N = rec.nodes, A = rec.average, any = N.filter(function (n) { return n.record; })[0], names = A && A.not_mixed ? A.not_mixed.names : [];
     var members = N.map(function (n) { var m = { spec: n.spec, state: n.state }, light = n.record && LIGHT.indexOf(step) >= 0 ? MAKE[step](n.record.summary, {}) : null, made = null, from = null;
       Object.defineProperty(m, 'value', { enumerable: false, get: function () { if (!n.record || light) return light; var q = c.record(n.spec, step, n.record.digest); if (q && q !== from) { from = q; made = Object.assign(MAKE[step](q.summary, q.arrays, q, {}), { digest: q.digest }); } return q ? made : null; } }); return m; });
     return { set: N.map(function (n) { return n.spec; }), members: members, refused: rec.refused ? { name: rec.refused.name, line: rec.refused.line } : null,
-      average: A ? Object.assign(AVERAGE[step](A, any.record.summary), { avg: true, digest: about(step, rec).digest, nodes: N.map(function (n) { return n.spec; }), unmixed: N.filter(function (n) { return names.indexOf(n.name) >= 0; }).map(function (n) { return n.spec; }) }) : null };
+      average: A ? Object.assign(AVERAGE[step](A, any.record.summary, function (pairs) {
+        var q = c.call('average_pairs', { subject: rec.spec, pairs: pairs }, about(step, rec).digest); return q && q.digests.every(function (d, k) { return N[k].record && N[k].record.digest === d; }) ? q : null; }), { avg: true, digest: about(step, rec).digest, nodes: N.map(function (n) { return n.spec; }), unmixed: N.filter(function (n) { return names.indexOf(n.name) >= 0; }).map(function (n) { return n.spec; }) }) : null };
   }
   // what stands for a set's answer: the newest record among its nodes', and the digests of all
   function about(step, rec) { if (!rec.nodes) return null; var R = rec.nodes.filter(function (n) { return n.record; }), last = R.reduce(function (a, n) { return !a || String((n.record.timing || {}).finished_utc) > String((a.record.timing || {}).finished_utc) ? n : a; }, null).record;
