@@ -28,9 +28,10 @@ Check the regions and the windows, evaluate them, then ask for the posterior of 
 7. **Evaluate.** It checks the windows, then draws the posterior of each.
 8. **The check comes first.** The bars are the statistic of simulated windows, the dots under them this recording's windows. Read it before any posterior.
 9. **The windows along the recording.** Each window's median and interval for one parameter. Click a window to see it alone.
-10. **The node.** A node is a group of windows taken as recordings of one parameter set. It starts as the whole well, unless the project names another level.
+10. **The node.** A node is a group of windows taken as recordings of one parameter set. One can be asked for, or several of a level.
 11. **Its structure.** Which parameters move together in the posterior of the node.
-12. **Another node.** This step opens on the choice of the node: a window, a region, a well, or a level of your own. Each keeps its own results.
+12. **Which node is shown.** When several nodes are chosen, Show picks one of them or their average. It changes the pictures only.
+13. **Other nodes.** This step opens on the nodes: tick one or several of a level, windows, regions, wells, or a level of your own. Each keeps its own results.
 
 ## Leave a subregion out
 

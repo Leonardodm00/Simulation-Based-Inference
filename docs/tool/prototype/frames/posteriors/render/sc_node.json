@@ -104,7 +104,7 @@
    "audit": true
   },
   {
-   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set('node:region:culture_01:3');c.kitSelect([],'set');return 1})()",
+   "eval": "(function(){var c=window.__dc.inst;c.kitSetPhase('settings',{stage:'node'});c._bdOpen('node');c._L().cards[0].rows(c._S())[0].set('region');c._L().cards[0].rows(c._S())[1].set(['node:region:culture_01:3']);c.kitSelect([],'set');return 1})()",
    "wait": 300
   },
   {

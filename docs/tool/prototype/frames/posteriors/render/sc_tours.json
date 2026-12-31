@@ -117,6 +117,20 @@
    "wait": 900
   },
   {
+   "name": "tour-first-13",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-next",
+   "wait": 900
+  },
+  {
+   "name": "tour-first-done",
+   "screenshot": true,
+   "audit": true,
+   "click": "tour:tour-do",
+   "wait": 700
+  },
+  {
    "click": "tour:tour-end"
   },
   {
