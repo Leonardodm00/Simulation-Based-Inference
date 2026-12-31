@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2026-12-31 | v0. The frame only: what the user decided (D-352, D-353, D-354), the notation, the rules agreed so far, the plan's five steps, the toy's numbers. No block is specified yet and nothing here is code. |
+| 2026-12-31 | v1. Blocks 1 to 4 written, status drafted: the toy problem with its exact posterior and its small estimator (step S1), the rule of need on arrays and the reference test (step S2). Rule 3 made exact in Block 3: one row per simulated network, the region's gap against a permutation null, the verdict. Sec. 2: five symbols added. Sec. 4: the rule on the toy, on simulated HPD values, and the grid's accuracy. Sec. 5 the blocks' conventions, sec. 6 the blocks, sec. 7 the plan, sec. 8 the questions for the user. No code yet. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -43,6 +44,11 @@ Tags: `[user D-n]` a decision of the user; `[proposal]` Claude's, accepted with 
 | R_S(q) | the score of S: the mean over the pairs of S of -log q(theta_i \| x_i), in nats |
 | HPD(theta; x) | under q(. \| x), the mass of { theta' : q(theta' \| x) >= q(theta \| x) }, in [0, 1] |
 | c_S(a), g_S | the coverage of S at level a: the share of the pairs of S with HPD(theta_i; x_i) <= a; the calibration gap of S: the mean of \|c_S(a) - a\| over a = 0.05, 0.10, ..., 0.95 |
+| a row r, its donor d(r) | one simulated window of a bank; the simulated network it was cut from (rows of one donor share theta) |
+| R, B, n_r, n_b | a node's region and the bulk: two sets of held-out rows, one row per donor, no donor in both (Block 3) |
+| g_j, p, e, s | the gaps of the null's sets, the node's p-value, its excess and its sensitivity (PT-NULL-01, PT-NEED-01) |
+| q, J | the p-value adjusted over the J nodes tested together (PT-VERDICT-01) |
+| KL_hat(x), H_hat(x) | in the toy: the estimates of KL(p(. \| x) \|\| q(. \| x)) and of the entropy of p(. \| x) from weighted draws (PT-TOY-ERR-01) |
 
 ## 3. The rules agreed so far
 
@@ -72,12 +78,13 @@ Tags: `[user D-n]` a decision of the user; `[proposal]` Claude's, accepted with 
    density rho(theta), a flow learns p(theta | x) rho(theta) / pi(theta), so each pair carries the weight
    pi(theta) / rho(theta). The pooled campaigns already in a bank stay as the user decided (D-078, D-268, D-283).
 
-Open, to be settled in the blocks' entries with the user: lambda and k (their defaults and how they are chosen);
-which held-out pairs are "near a node", per member and for the ensemble; the estimator of the noise (the pairs of
-one simulated network are not independent); the rule that calls for new simulations (calibration cannot: rule 3's
-difference can vanish while the error is still large `[toy]`; candidate: the score on the region's training pairs
-against its held-out ones, not tested yet); the region's rule in step S5; where the first real run happens
-(`linddupn` and `dup15div35` live on `sci/coarse`, which this branch does not contain).
+Where each open point stands (v1, 2026-12-31). Which held-out pairs are "near a node": Block 3,
+(PT-REGION-01) `[proposal]`. The estimator of the noise: Block 3, (PT-NULL-01) `[proposal]`; one row per simulated
+network makes the rows independent. Still open: lambda and k of the aim, their defaults and how they are chosen
+(step S3's block); the rule that calls for new simulations (calibration cannot: rule 3's difference can vanish
+while the error is still large `[toy]`; candidate: the score on the region's training pairs against its held-out
+ones, not tested yet; step S4's block); the region's rule in step S5; where the first real run happens (sec. 8,
+point 5).
 
 ## 4. The toy's numbers `[toy]`
 
@@ -106,7 +113,418 @@ at the single level 0.90 differed clearly in 2 seeds of 4. After rule 2's post-t
 recordings changed by -1.46 to -2.12 and the error by -1.49 to -2.10; the gap was 0.08 (region) and 0.06 (bulk)
 while the error was 0.99 against 0.32.
 
-## 5. Blocks
+**Rule 3 as a test** `[toy; run 2026-12-31: rare_windows_check.py --schemes none --need, 4 seeds, before any
+post-training]`. A node of 60 windows; its region: the 8 nearest of 40,000 held-out simulated windows to each of
+them in the embedding (one member); the bulk: 2,000 of the other held-out windows; the null: 2,000 sets of the
+region's size drawn from the bulk (Block 3 draws them from region and bulk together; Block 4 re-measures).
 
-None yet. The first to be specified: step S1 (the toy in the repository, as the tests' reference) and step S2
-(the check).
+| Node | Region rows | Gap g_R | Null's median; 0.95 quantile | p |
+|---|---|---|---|---|
+| 60 corner windows | 186 to 211 | 0.14 to 0.20 | 0.020 to 0.035; 0.043 to 0.068 | 0.0005 in 4 seeds of 4 (the smallest 2,000 draws allow) |
+| 60 prior windows | 471 to 477 | 0.008 to 0.037 | 0.016 to 0.041; 0.032 to 0.060 | 0.10, 0.76, 0.84, 1.00 |
+
+Of the corner node's region rows, 48 to 57 % have theta in the corner: the region is defined by the windows'
+embeddings, not by theta.
+
+**The rule on simulated HPD values** `[run 2026-12-31: need_rule_check.py; scipy.stats.permutation_test, the
+bulk 1,000 calibrated rows]`. Size, region calibrated: the share of p <= 0.05 was 0.0535, 0.0520 and 0.0465 at
+30, 60 and 200 region rows (2,000 trials each, one standard error 0.0049). Power, region overconfident with a
+population gap of 0.225: 0.997, 1.000, 1.000; with a population gap of 0.068: 0.21, 0.46, 0.89 (300 trials each).
+A calibrated region's gap by chance (the null's median; its 0.95 quantile; their difference, the sensitivity s):
+
+| Region rows | 20 | 30 | 45 | 60 | 120 | 200 | 400 |
+|---|---|---|---|---|---|---|---|
+| median | 0.066 | 0.053 | 0.043 | 0.039 | 0.027 | 0.021 | 0.015 |
+| 0.95 quantile | 0.137 | 0.111 | 0.089 | 0.085 | 0.059 | 0.044 | 0.033 |
+| s | 0.071 | 0.058 | 0.046 | 0.046 | 0.032 | 0.023 | 0.018 |
+
+s is the excess at which one node's p reaches 0.05: p <= 0.05 exactly when g_R is at or above the null's 0.95
+quantile (up to the null's Monte Carlo error).
+
+**The grid's accuracy** `[toy, the same run]`. | log Z_grid(x) on (96, 96, 32) - log Z_grid(x) on (192, 192, 64) |,
+12 windows per group and seed: at most 0.029 nats for corner windows and 0.007 for prior windows. The errors of
+this section carry a bias of that order.
+
+## 5. Conventions of the blocks
+
+- Where the code lives: `hpc/posttrain/` (new; pipeline code that imports nothing of `sbitool/`), its tests in
+  `hpc/posttrain/tests/`. Every file pure ASCII with LF line ends, as all code under `hpc/`.
+- Units: theta in unit coordinates (dimensionless; the box (0, 1)^p); embeddings dimensionless, on the unit
+  sphere of R^{d_z}; log densities, scores, entropies and KL divergences in nats; HPD values, coverages, gaps,
+  shares and p-values dimensionless, in [0, 1].
+- Precision: numpy float64 for every statistic; torch float32 for the toy's networks and windows; float64 for
+  the toy's log posterior.
+- Randomness: a `numpy.random.Generator` or a `torch.Generator` is passed in, or an integer seed where a library
+  reads torch's global generator (then inside `torch.random.fork_rng()`, which restores the global state). Seeds
+  are set in config objects and scripts only.
+- Rows and donors: a row is one simulated window of a bank; its donor is the simulated network it was cut from
+  (the bank index's `donor`). The rows of one donor share theta, so their HPD values are not independent; rows of
+  different donors are. Index base 0.
+- Two levels, kept apart: c_S(a), g_S, the null's gaps and p are numbers computed from finite sets of rows; "the
+  flow is as well calibrated near the node as in the bulk" is a statement about q_bar and the simulator, which
+  those numbers test and never prove.
+- Identification codes: `PT-<OBJECT>-<NN>`, written in the block's entry, at the equation in the source (a
+  comment `# PT-...`) and, once records exist, in the records. This repository has no `specs/REGISTER.md` yet
+  (sec. 8, question 4).
+- Binding decisions: D-352 (the post-training exists, the flow alone); D-353 (general: nodes of a chosen level;
+  no data set named in code or defaults; flagged windows left out; the order check, post-training, new
+  simulations); D-354 (need = calibration near the node against the bulk's, at all levels, with its noise; gain
+  = the score's change on the same held-out pairs against the bulk's change; T(x) only a screen).
+
+## 6. Blocks
+
+### Block 1: the toy problem and its exact posterior
+
+- Module: `hpc/posttrain/toy.py`
+- Step: S1. Purpose: a problem small enough that p(theta | x) is known, with a region of the prior where
+  simulated windows are sparse (the "corner"). Later blocks are tested on it; it is never run on real data.
+- Mathematics. p = 3; pi is the uniform density on (0, 1)^3; D = dim_x; sigma > 0 the noise's standard deviation.
+  - (PT-TOY-SIG-01) The signals f : (0, 1)^3 -> R^5. With g(u) = 6 (exp(3 u) - 1) / (exp(3) - 1),
+    a = g(theta_1), b = g(theta_2), c = 2 theta_3 - 1:
+    f(theta) = ( a, b, 1.5 sin(a - b), 2 c cos(pi (a + b) / 6), sin(2 a) cos(b) ).
+    g is steep near 1, so equal steps of theta_1 or theta_2 near 1 move the signals most: windows from the
+    corner are spread thinly.
+  - (PT-TOY-SIM-01) The simulator: x | theta = B f(theta) + sigma eps, eps ~ N(0, I_D). B in R^{D x 5} has
+    orthonormal columns: the first five columns of the Q factor of a D x D matrix of standard normal entries
+    drawn in float64 from the simulator's generator; stored float32.
+  - (PT-TOY-POST-01) The posterior. For each fixed x, with the log likelihood up to a term without theta
+    l(theta; x) = - | B^T x - f(theta) |_2^2 / (2 sigma^2)   (it holds because B^T B = I_5),
+    p(theta | x) = exp(l(theta; x)) / Z(x) on (0, 1)^3, Z(x) = the integral of exp(l(theta; x)) over (0, 1)^3.
+    On the midpoint grid of G = n_1 n_2 n_3 cells with centres theta_c: the cell probabilities
+    P_c(x) = exp(l(theta_c; x)) / sum_{c'} exp(l(theta_{c'}; x)) and log Z_grid(x) = log sum_c exp(l(theta_c; x))
+    - log G. A draw s = 1, ..., n_post: a cell c(s) ~ P(x), then theta_s uniform in that cell; its weight
+    w_s = exp(l(theta_s; x) - l(theta_{c(s)}; x)) / sum_{s'} exp(l(theta_{s'}; x) - l(theta_{c(s')}; x)); its
+    log density log p_hat(theta_s | x) = l(theta_s; x) - log Z_grid(x). The weighted draws target p(. | x)
+    itself (self-normalised importance sampling from the piecewise-constant density G P_c); the grid enters the
+    log density through Z_grid alone.
+  - (PT-TOY-ERR-01) The errors. For each fixed x and any density q(. | x) on a set containing (0, 1)^3:
+    KL_hat(x) = sum_s w_s ( log p_hat(theta_s | x) - log q(theta_s | x) ), an estimate of KL(p(. | x) || q(. | x));
+    H_hat(x) = - sum_s w_s log p_hat(theta_s | x), an estimate of the entropy of p(. | x). Each carries a bias of
+    size | log Z_grid(x) - log Z(x) | (oracle 7 bounds it) and the noise of n_post draws.
+  - The corner: C = { theta : theta_1 > kappa and theta_2 > kappa }; pi(C) = (1 - kappa)^2 (0.003249 at
+    kappa = 0.943).
+- Public API:
+  - `ToyConfig` (frozen dataclass): `dim_x`, `sigma`, `grid`, `kappa`
+  - `signals(theta) -> Tensor`
+  - `Simulator(cfg: ToyConfig, gen: torch.Generator)` with the attribute `B` and the methods
+    `sample(theta, gen) -> x`, `log_lik(theta, x) -> Tensor`, `log_evidence(x, grid=None) -> float`,
+    `posterior_draws(x, n_post, gen) -> (theta, log_p, w)`
+  - `prior_draws(n, gen) -> theta`, `corner_draws(n, cfg, gen) -> theta`, `in_corner(theta, cfg) -> BoolTensor`
+  - `kl_and_entropy(log_p, log_q, w) -> (kl, entropy)`
+- Inputs: `theta`: float32 tensor (n, 3) or (..., 3) for `signals`, every entry in (0, 1), dimensionless; `x`:
+  float32 tensor (dim_x,) for the posterior's methods, one window; `gen`: a torch.Generator; `grid`: three ints
+  >= 1 or None for `cfg.grid`; `n_post`: int >= 1; `log_p`, `log_q`, `w`: arrays (n, S) with the rows of `w`
+  summing to 1.
+- Outputs: `signals`: (..., 5) in the dtype of theta (the posterior's methods cast theta and x up to float64);
+  `Simulator.B`: float32 (dim_x, 5); `sample`: float32 (n, dim_x);
+  `log_lik`: float64 (g,) nats, for theta (g, 3); `log_evidence`: log Z_grid(x), a float, nats;
+  `posterior_draws`: theta_s float32 (n_post, 3) in (0, 1)^3, log p_hat(theta_s | x) float64 (n_post,) nats, w
+  float64 (n_post,) summing to 1; `prior_draws`: float32 (n, 3) uniform on (0, 1)^3; `corner_draws`: float32
+  (n, 3), theta_1 and theta_2 uniform on (kappa, 1), theta_3 uniform on (0, 1); `in_corner`: bool (n,);
+  `kl_and_entropy`: two numpy float64 arrays (n,), nats. A theta outside (0, 1), a non-finite input or a wrong
+  shape raises ValueError.
+- Parameters: `dim_x` = 16 [int >= 6]; `sigma` = 0.3 [> 0]; `grid` = (96, 96, 32) [ints >= 1]; `kappa` = 0.943
+  [in (0, 1)].
+- Library calls relied on: `torch.linalg.qr`, `torch.logsumexp`, `torch.softmax`, `torch.multinomial`,
+  `torch.meshgrid`; numpy.
+- Custom code: the grid posterior with its draws and weights. No library gives the posterior of this simulator;
+  checked: `scipy.integrate.nquad` (the evidence of one window, no draws; it is the kind of reference oracle 7
+  replaces by a finer grid).
+- Identification codes: PT-TOY-SIG-01, PT-TOY-SIM-01, PT-TOY-POST-01, PT-TOY-ERR-01: new.
+- Change scope: none (new files only). The mathematics is that of `rare_windows_check.py`, the script the
+  numbers of sec. 4 were made with, unchanged; the posterior is evaluated in float64 where the script summed
+  in float32.
+- Test oracles (`hpc/posttrain/tests/test_smoke_toy.py`; seconds on one core):
+  1. Analytic values: f(0, 0, 1/2) = (0, 0, 0, 0, 0) and f(1, 1, 1) = (6, 6, 0, 2, sin(12) cos(6)) evaluated at
+     points 1e-6 inside the box, within 1e-3 (the points are not the vertices: g's slope is at most 18.95).
+  2. B^T B = I_5 within 1e-6 (float32 storage).
+  3. The simulator's moments at one fixed theta, 20,000 draws: every coordinate of the mean of x within
+     5 sigma / sqrt(20000) of B f(theta); every coordinate's variance within 5 % of sigma^2 (five standard
+     errors, sigma^2 sqrt(2 / 20000) each).
+  4. The cell probabilities and the weights each sum to 1 within 1e-12; every draw lies in (0, 1)^3.
+  5. Analytic limit: with sigma = 10^4 the posterior is the prior within the test's reach: | H_hat(x) | <= 1e-4
+     and | KL_hat(x) | <= 1e-4 against the uniform density (log q = 0), for 8 windows and 256 draws (observed
+     2.7e-5, the noise of the draws, which falls as 1 / sigma; at sigma = 10^3 it was 2.7e-4).
+  6. Identities: KL_hat(x) = 0 exactly when log q = log p_hat; KL_hat(x) = - H_hat(x) when log q = 0, within
+     1e-12.
+  7. The grid's accuracy, the reference being a grid twice as fine in each direction: | log Z_grid(x) on
+     (96, 96, 32) - log Z_grid(x) on (192, 192, 64) | <= 0.06 nats for 12 corner windows and <= 0.02 for 12
+     prior windows (observed over 4 seeds: at most 0.029 and 0.007; the bounds leave a factor of 2 to 3).
+  8. Two estimators of one number: H_hat(x) from 4,096 draws against the grid's entropy
+     - sum_c P_c(x) log(G P_c(x)), for 12 prior windows: their mean difference within 0.03 nats and every
+     window's within 0.15 (observed over 4 seeds: -0.003 to 0.007, and at most 0.058; with 256 draws a single
+     window differs by up to 0.17, which is the noise the errors of sec. 4 average over 240 windows).
+  9. The corner: the share of 10^6 prior draws with `in_corner` within 5 standard errors (0.00029) of 0.003249;
+     every row of `corner_draws` is in the corner.
+  10. Contract and determinism: shapes and dtypes as above, every output finite; the same generator seed gives
+     identical tensors; inputs are not modified; the refusals raise ValueError.
+- Data flow: consumes nothing. Feeds Block 2's use in the reference test (sec. 7) and the reference tests of
+  the later steps.
+- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Status: drafted 2026-12-31
+
+### Block 2: the toy's estimator
+
+- Module: `hpc/posttrain/toy_net.py`
+- Step: S1. Purpose: a small copy of the project's estimator (an encoder onto the unit sphere, a conditional
+  flow, joint training with early stopping), trained in minutes on one core, so that the rules of steps S2 to S5
+  can be measured against Block 1's exact posterior. Its interface is the one step S3's post-training will train
+  through: `embed`, `log_q` on a stored embedding, `draw`, `flow_parameters`.
+- Mathematics.
+  - (PT-TOY-ENC-01) z = h(x) / | h(x) |_2 in R^{dim_z}; h is a multilayer perceptron dim_x -> hidden -> hidden
+    -> dim_z with ReLU.
+  - (PT-TOY-FLOW-01) For each fixed z, with t_j = (theta_j + pad) / (1 + 2 pad) and u_j = log t_j - log(1 - t_j)
+    for j = 1, 2, 3: log q(theta | z) = log q_u(u | z) - sum_j [ log t_j + log(1 - t_j) ] - 3 log(1 + 2 pad),
+    where q_u(. | z) is a neural spline flow on R^3 conditioned on z (`zuko.flows.NSF`). The support of q(. | z)
+    is the widened box (-pad, 1 + pad)^3: a logit of the box itself starves its edges. The mass q(. | z) puts
+    outside (0, 1)^3 is part of its error; draws are returned where they fall, never clipped.
+  - (PT-TOY-FIT-01) Training minimises the mean over a batch of - log q(theta_i | h(x_i)) with Adam and gradient
+    clipping. One epoch is floor(n / batch) batches; a batch is `batch` consecutive rows of a fresh permutation
+    of the n training rows or, when `draw_batch` is given, the rows it returns. Before the first epoch and
+    after each one the selection loss, the mean (weighted by `w_sel` when given) of - log q on the selection pairs, is computed; the state
+    with the smallest selection loss is kept, and training stops after `patience` epochs without a decrease of
+    more than 1e-6, or after `epochs`. With `train_encoder` False only the flow's parameters are optimised and
+    the embeddings of the training and selection rows are computed once.
+  - (PT-TOY-HPD-01) For each fixed pair (theta_i, x_i): hpd_i = the share of n_draws draws theta' ~ q(. | z_i)
+    with log q(theta' | z_i) >= log q(theta_i | z_i), by `npe_local.hpd_values`; an estimate, from n_draws
+    draws, of HPD(theta_i; x_i) of sec. 2.
+- Public API:
+  - `NetConfig`, `FitConfig` (frozen dataclasses)
+  - `ToyNet(cfg: NetConfig)` (a torch.nn.Module) with `embed(x) -> z`, `log_q(theta, z) -> Tensor`,
+    `draw(z, n, seed) -> theta`, `flow_parameters()`, `encoder_parameters()`
+  - `fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen, train_encoder, draw_batch=None, w_sel=None) -> dict`
+  - `hpd(net, x, theta, n_draws, seed) -> ndarray`
+- Inputs: `x`: float32 (n, dim_x); `theta`: float32 (n, 3) in the widened box for `log_q`, in (0, 1)^3 for
+  `fit` and `hpd`; `z`: float32 (n, dim_z) for `log_q`, (dim_z,) for `draw`; `n`, `n_draws`: ints >= 1; `seed`:
+  int; `gen`: torch.Generator (the permutations); `train_encoder`: bool; `draw_batch`: None or a callable
+  `(gen) -> int64 tensor (batch,)` of training-row indices; `w_sel`: None or float (n_sel,) >= 0 with a positive
+  sum.
+- Outputs: `embed`: float32 (n, dim_z), every row of norm 1; `log_q`: float32 (n,) nats; `draw`: float32 (n, 3)
+  in the widened box; `fit`: {"best_epoch": int, "epochs": int, "train_last": float or None, "sel_best": float}
+  and the net left in its best state; `hpd`: numpy float64 (n,) in [0, 1]. A theta outside the widened box, a
+  non-finite input or a wrong shape raises ValueError.
+- Parameters: NetConfig: `dim_x` = 16, `dim_z` = 8, `hidden` = 128, `flow_hidden` = 128, `transforms` = 4,
+  `bins` = 8, `pad` = 0.02 [> 0]. FitConfig: `batch` = 256, `lr` = 1e-3 [the joint training; 3e-4 for a
+  flow-only stage], `epochs` = 80, `patience` = 8, `clip` = 5.0.
+- Library calls relied on: `zuko.flows.NSF` (zuko 1.6.0, the pipeline's pin), `torch.optim.Adam`,
+  `torch.nn.utils.clip_grad_norm_`, `torch.random.fork_rng`; `npe_local.hpd_values` (this repository, `hpc/`).
+- Custom code: none beyond the change of variables (PT-TOY-FLOW-01) and the loop (PT-TOY-FIT-01); the pipeline's
+  own `train_joint` was considered and needs the pipeline's batcher, shards and config, which a toy has not.
+- Identification codes: PT-TOY-ENC-01, PT-TOY-FLOW-01, PT-TOY-FIT-01, PT-TOY-HPD-01: new.
+- Change scope: none (new files only). One difference from `rare_windows_check.py`, declared: that script
+  clipped the flow's draws to [0, 1]^3 before computing HPD values; here they are not clipped (PT-TOY-FLOW-01).
+  The errors KL_hat do not use those draws and are unaffected; the gaps of sec. 4 are re-measured by the
+  reference test.
+- Test oracles (`hpc/posttrain/tests/test_smoke_toy_net.py`; under a minute on one core; inputs are synthetic
+  tensors, Block 1 is not imported):
+  1. Every row of `embed(x)` has norm 1 within 1e-5.
+  2. Normalisation: for an untrained net and 4 values of z, the midpoint sum of exp(log_q(theta | z)) over a
+     64^3 grid of the widened box, times the cell volume, is within 0.01 of 1 (observed 1.0000 to 1.0004 for
+     two untrained nets).
+  3. The change of variables against an independent reference: log_q(theta | z) - log q_u(u | z) equals the log
+     absolute determinant of d u / d theta computed by `torch.autograd.functional.jacobian`, within 1e-4, for 16
+     points.
+  4. Draws and density agree: for 2,000 synthetic windows x_i, z_i = embed(x_i) and one theta_i ~ q(. | z_i)
+     each (`draw`), the values `hpd` returns are uniform: Kolmogorov-Smirnov p > 0.001 (`scipy.stats.kstest`; observed
+     0.12 and 0.24 for two untrained nets); every draw lies in the widened box, and of 500,000 draws of an
+     untrained net at least one lies outside (0, 1)^3 (observed 166 and 243: no clipping).
+  5. Training: on synthetic pairs whose x carries theta, 3 epochs lower the selection loss below its value at
+     epoch 0; the net returned has selection loss `sel_best` within 1e-6.
+  6. The frozen encoder: after `fit(..., train_encoder=False)` every encoder parameter is bit-identical and at
+     least one flow parameter has changed.
+  7. The hook: `draw_batch` is called floor(n / batch) times per epoch, and a hook that returns only rows of a
+     subset makes the training use no other training row (each row's index is encoded in its theta and a
+     wrapper of `log_q` records the theta it is given).
+  8. Contract and determinism: shapes, dtypes, finiteness; two runs with the same seeds on one thread are
+     identical; inputs are not modified; `draw` and `hpd` leave torch's global generator as they found it.
+- Data flow: consumes nothing at import. In the reference test (sec. 7) it is trained on pairs made by Block 1,
+  and its HPD values feed Block 3.
+- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Status: drafted 2026-12-31
+
+### Block 3: the rule of need
+
+- Module: `hpc/posttrain/need.py`
+- Step: S2. Purpose: rule 3 of sec. 3 made exact, on arrays. Given the HPD values of held-out simulated rows
+  near a node and of the other held-out rows, it says whether the flow is calibrated worse near the node than
+  in the bulk, by how much, and whether the region is large enough to tell. It reads no file and no model; the
+  block that computes its inputs on a bank is the next one (sec. 7).
+- Mathematics. One node; M members; the node's aimed windows w = 1, ..., n_w (its windows the gate does not
+  flag); held-out rows r = 0, ..., n_pool - 1 with donors d(r).
+  - (PT-REGION-01) The region. For each member m and aimed window w, N_k(m, w) = the k eligible rows r with
+    the smallest Euclidean distance | z_m(x_r) - z_m(x_w) |_2 in R^{d_z}. hits(r) = the number of pairs (m, w)
+    with r in N_k(m, w). The region holds, for each donor with a row of hits >= 1, that donor's row with the most
+    hits (ties: the smallest row index). One row per donor makes the region's HPD values independent of each
+    other. "Near" is meant in the embeddings, never in theta.
+  - (PT-GAP-01) The calibration gap. For a finite set S of n HPD values h_i in [0, 1] and levels a_1 < ... < a_L
+    in (0, 1): c_S(a) = (1 / n) #{ i : h_i <= a } and g_S = (1 / L) sum_l | c_S(a_l) - a_l |. For a calibrated
+    flow c_S(a) estimates a at every level, yet g_S is not near 0 for a small S: a calibrated set of n rows has
+    a gap of about 0.05 at n = 30 and 0.02 at n = 200 by chance (sec. 4). That is why g_R is never compared
+    with the bulk's gap directly.
+  - (PT-NULL-01) The null. R = the region's n_r values, B = the bulk's n_b values (one row per donor, no donor
+    of the region), U = the n_r + n_b values together. For j = 1, ..., n_null: U_j = n_r values drawn from U
+    uniformly without replacement, g_j = g_{U_j}. p = ( 1 + #{ j : g_j >= g_R } ) / ( 1 + n_null ). If the
+    n_r + n_b values are exchangeable (the flow is calibrated near the node exactly as in the bulk), then for
+    each fixed alpha in (0, 1): P(p <= alpha) <= alpha. One-sided: a region better calibrated than the bulk
+    gives a large p.
+  - (PT-NEED-01) Two sizes beside p: the excess e = g_R - median_j g_j, the region's gap beyond what a set of its
+    size shows by chance; the sensitivity s = quantile_{0.95}(g_j) - median_j g_j, the excess at which one
+    node's p reaches 0.05 (g_R at the null's 0.95 quantile). e + s is used as an upper bound of the excess the
+    node could truly have; this takes the spread of g_R around its own centre to be the null's, an
+    approximation `[proposal, own reasoning]`.
+  - (PT-VERDICT-01) Over the J nodes with n_r >= n_min, q = the Benjamini-Hochberg adjustment of their p-values
+    (plain; the nodes' regions may share rows, a positive dependence). For each node, the first that
+    applies: n_r < n_min -> "too few to tell"; q < alpha -> "worse than the bulk"; e + s <= delta -> "as the
+    bulk" (an excess of delta or more is excluded, within the approximation of (PT-NEED-01)); otherwise -> "too
+    few to tell" (not shown worse, and an excess of delta not excluded).
+    The smallest p the null can give is 1 / (1 + n_null): when it exceeds alpha / J a single bad node could
+    never be found, and the call is refused.
+- Public API:
+  - `LEVELS`: the tuple (0.05, 0.10, ..., 0.95)
+  - `NeedConfig` (frozen dataclass)
+  - `region_rows(z_node, z_pool, donor, k, eligible=None) -> dict`
+  - `calibration_gap(hpd, levels=LEVELS) -> float`
+  - `node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict`
+  - `verdicts(needs, cfg: NeedConfig) -> list`
+- Inputs: `z_node`: float array (M, n_w, d_z), n_w >= 1, the aimed windows in each member's embedding,
+  dimensionless; `z_pool`: float array (M, n_pool, d_z), the held-out rows in each member's embedding; `donor`:
+  int64 (n_pool,); `k`: int in [1, number of eligible rows]; `eligible`: bool (n_pool,) or None for all rows
+  (the caller passes: held out, theta inside the box); `hpd`, `hpd_region`, `hpd_bulk`: float64 (n,), (n_r,),
+  (n_b,) in [0, 1], one row per donor, no donor in both; `rng`: numpy.random.Generator; `needs`: a sequence of
+  `node_need` outputs, one per node.
+- Outputs: `region_rows`: {"rows": int64 (n_r,) ascending, of distinct donors; "hits": int64 (n_r,) >= 1;
+  "radius": float64 (M, n_w), the distance from each aimed window to its k-th nearest eligible row;
+  "n_candidates": int, the rows with hits >= 1 before the one-per-donor rule}. `calibration_gap`: g_S, a float
+  in [0, 1]. `node_need`: {"n_region", "n_bulk": ints; "gap_region", "gap_bulk": floats; "null_median",
+  "null_q95", "excess", "sensitivity", "p": floats, or None for all five when n_region < n_min}. `verdicts`: the
+  same dicts in the same order, each with "q" (float, or None where p is None) and "verdict" (one of the three
+  strings). An empty or non-finite array, an HPD value outside [0, 1], mismatched shapes, a k out of range,
+  levels not increasing in (0, 1), or an n_null too small for J and alpha raises ValueError naming the
+  argument.
+- Parameters (NeedConfig): `k` = 8 [1 to 100]; `levels` = LEVELS; `n_null` = 2000 [>= 199]; `alpha` = 0.05
+  [in (0, 0.5]]; `delta` = 0.05 [in (0, 0.5); the excess that has to be excluded before a node is called "as the bulk"]; `n_min` = 30 [>= 10]. All are proposals (sec. 8, question 2).
+- Library calls relied on: `sklearn.neighbors.NearestNeighbors(algorithm="brute", metric="euclidean")`
+  (scikit-learn >= 1.3, `hpc/requirements.txt`); `scipy.stats.permutation_test(permutation_type="independent",
+  alternative="greater", vectorized=True, random_state=rng)` (SciPy >= 1.10: it permutes the two samples
+  together and returns p of (PT-NULL-01) and the null's gaps; checked here on SciPy 1.18.1);
+  `npe_local.benjamini_hochberg` (this repository); numpy.
+- Custom code: the gap (PT-GAP-01), three lines of numpy. Checked: `ev_metrics.coverage_curve` of the
+  evaluation computes the same curve but importing it pulls in the pipeline's configuration; it is the
+  independent reference of oracle 3 instead.
+- Identification codes: PT-REGION-01, PT-GAP-01, PT-NULL-01, PT-NEED-01, PT-VERDICT-01: new.
+- Change scope: none (new files only).
+- Test oracles (`hpc/posttrain/tests/test_smoke_need.py`; under two minutes on one core; simulated HPD values):
+  1. Analytic: every HPD value 0.5 gives g = 5 / 19 within 1e-12 (the coverage is 0 below 0.5 and 1 from 0.5
+     on).
+  2. Analytic limit: HPD = u^(1 / 2.5), u uniform: the gap of 200,000 rows is within 0.005 of the population
+     value (1 / 19) sum_l ( a_l - a_l^2.5 ) = 0.225015 (twice the spread seen at that size).
+  3. Independent reference: `calibration_gap` equals the mean absolute deviation of
+     `ev_metrics.coverage_curve(hpd, LEVELS)` from the levels within 1e-12 (skipped, with the reason, where the
+     evaluation cannot be imported).
+  4. Size: region and bulk both uniform, n_b = 1000, n_null = 199, 2,000 trials each at n_r = 30, 60, 200: the
+     share of p <= 0.05 lies in [0.035, 0.065] (0.05 and three standard errors of 0.0049).
+  5. Power: region HPD = u^(1 / 2.5), bulk uniform, n_r = 30, 300 trials: the share of p <= 0.05 is at least
+     0.95 (sec. 4).
+  6. `region_rows` against brute force (numpy argsort) on a random case, M = 2, n_w = 5, n_pool = 200, k = 4,
+     donors of 3 rows each: the same rows, hits and n_candidates, the radii within 1e-6; no donor twice, each
+     donor's row being its row with the most hits; an ineligible row is never returned.
+  7. The verdicts on hand-made needs: n_r below n_min; a small p; a large p with e + s <= delta; a large p
+     with e + s > delta: the four expected strings; the adjusted values of (0.001, 0.02, 0.04, 0.5) are (0.004, 0.04,
+     0.0533..., 0.5) within 1e-12.
+  8. Invariance: permuting the rows of a set leaves its gap unchanged within 1e-15; with n_null = 1999 and the
+     same generator seed, p before and after permuting the rows of both sets differs by at most 0.05 (three
+     times the Monte Carlo spread of the difference, 0.016 at p = 0.5).
+  9. The refusals of the Outputs line, each raising ValueError.
+  10. Contract and determinism: types and ranges as above; the same generator seed gives the same p; inputs are
+     not modified.
+- Data flow: consumes HPD values (in the reference test from Block 2; on a bank from the next block) and
+  embeddings. Feeds the next block (the check on a bank and the tool's step) and step S4, which applies the
+  same rule after the post-training.
+- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Status: drafted 2026-12-31
+
+### Block 4: the reference test of steps S1 and S2 on the toy
+
+- Module: `hpc/posttrain/tests/test_reference_toy.py`
+- Step: S2 (it closes S1 as well). Purpose: Blocks 1 to 3 together at the toy's reference size, against the
+  numbers of sec. 4. A slow test (about two minutes per seed on one core), apart from the three smoke tests;
+  written by the orchestrator once the first wave is merged.
+- What it runs, per seed (seeds 0 and 1): Block 1's simulator; 20,000 training pairs and 4,000 selection pairs
+  from the prior; Block 2's joint training (`train_encoder` True, the defaults); 240 corner windows and 240
+  prior windows with 256 draws of their exact posteriors; the rule of need (Block 3, the defaults, one member)
+  for two nodes, 60 corner windows and 60 prior windows, with a pool of 40,000 held-out pairs from the prior
+  and a bulk of 2,000 pool rows outside the region.
+- Public API: none (a test script: `python3 hpc/posttrain/tests/test_reference_toy.py`, exit 0 and a PASS
+  table).
+- Inputs: none. Outputs: the table of the measured values beside their bounds, printed.
+- Parameters: `seeds` = (0, 1); the sizes above, in one config block at the top of the script.
+- Library calls relied on: Blocks 1 to 3.
+- Custom code: none.
+- Identification codes: none of its own; it reports the codes of the blocks it exercises.
+- Change scope: none (new file only).
+- Test oracles (each for every seed):
+  1. The estimator learned the bulk: the mean KL_hat over the prior windows is at most 0.60 nats (observed over
+     4 seeds 0.32 to 0.43).
+  2. The corner is where it fails: the mean KL_hat over the corner windows minus that over the prior windows is
+     at least 1.5 nats (observed 2.17 to 2.79).
+  3. The rule finds the corner node: p <= 0.005 and excess >= 0.08 (observed p = 0.0005, the smallest 2,000
+     draws allow, and excesses of 0.12 to 0.18); alone in its family (J = 1) its verdict is "worse than the
+     bulk".
+  4. The rule leaves a node of prior windows alone: e + s <= 0.05 (observed 0.011 and -0.013 for these two
+     seeds, -0.013 to 0.036 over four), p > 0.05 (observed 0.76 and 1.00), verdict "as the bulk".
+  5. The corner node's region is not the corner: between 0.3 and 0.8 of its rows have theta in the corner
+     (observed 0.48 to 0.57), since nearness is in the embedding.
+  The observed values were made with `rare_windows_check.py`, whose null drew from the bulk alone and whose
+  draws were clipped (Block 2's Change scope); the bounds leave room for both. A bound that fails is an issue
+  for the orchestrator, never a number to re-tune silently.
+- Data flow: consumes Blocks 1, 2 and 3. Feeds nothing; steps S3 and S4 extend it with their own oracles.
+- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Status: drafted 2026-12-31
+
+## 7. The plan
+
+**First wave**, after the user's approval (the `scientific-coding` skill, "Fan-out"). The contract commit holds
+the stubs of the three modules, their smoke-test skeletons and `hpc/posttrain/_ptpath.py` (it puts `hpc/` on
+sys.path, as `hpc/pipeline/evaluation/_evalpath.py` does, so that `npe_local` is importable).
+
+| Block | Its files | Written by |
+|---|---|---|
+| 1 | `hpc/posttrain/toy.py`, `hpc/posttrain/tests/test_smoke_toy.py` | an implementer agent |
+| 2 | `hpc/posttrain/toy_net.py`, `hpc/posttrain/tests/test_smoke_toy_net.py` | an implementer agent |
+| 3 | `hpc/posttrain/need.py`, `hpc/posttrain/tests/test_smoke_need.py` | an implementer agent |
+| 4 | `hpc/posttrain/tests/test_reference_toy.py` | the orchestrator, after the merge |
+
+Then the final check by an independent tester agent. No change audit: the wave changes no existing file.
+Nothing of it needs the bank, a GPU or real data; everything runs here.
+
+**Next block, not specified yet: the check on a bank, and the tool's step.** For a project, its model bundle,
+a bank and a set of nodes of one level: embed the bank's held-out rows with every member; `region_rows` per
+node; sample q_bar on the region rows and take their HPD values (the evaluation's own calls, as
+`sbitool/diagnostics.py` does for its `heldout` record); the bulk = that record's calibration rows (one per
+donor, inside the box) whose donors are in no region; `node_need` and `verdicts`; one record with, per node,
+the verdict, p, q, the excess, the sensitivity, the region's size and radii, and beside them the node's mean
+T(x) and its number of flagged windows (the screen). It changes existing files of `sbitool/` (a step of the
+layout Posteriors, its configuration keys, the sources list), so its entry carries a Change scope and it gets a
+change audit. Before it is written: this branch takes in `sci/tool` as it is now (cb3dfdf, which holds the steps
+of Posteriors on a set of nodes, D-350 and D-351), and the user says where the first real run happens
+(sec. 8, point 5).
+
+## 8. Questions for the user
+
+Proposals the first wave rests on; each stands unless the user says otherwise.
+
+1. **One row per simulated network, and a permutation null** (Block 3). The alternative read and set aside:
+   every row near the node, with whole networks resampled (the evaluation's donor bootstrap): more rows, but
+   dependent ones, and a null that is no longer exact.
+2. **The defaults**: k = 8 nearest rows per aimed window and member; the 19 levels 0.05 to 0.95; alpha = 0.05
+   over the nodes (Benjamini-Hochberg); delta = 0.05, the excess that has to be excluded before a node is called "as the
+   bulk"; n_min = 30; 2,000 null draws. With delta = 0.05 a calibrated region is called "as the bulk" only when
+   its excess is below 0.004 at 60 rows, 0.018 at 120 and 0.027 at 200 (delta minus sec. 4's s): small nodes
+   mostly end "too few to tell". k is the toy's value and is to be looked at again on the first bank.
+3. **A node "too few to tell"** is aimed at in step S3 like a node "worse than the bulk", and reported as not
+   verified. The other way: leave it out until a coarser level or a larger k gives a verdict.
+4. **The identification codes' register**: `specs/REGISTER.md` and its check script do not exist in this
+   repository. Proposal: start them on this branch for the PT codes only, with the contract commit; the rest of
+   the repository is not touched.
+5. For the next block, no answer needed for the wave: on which project and bank the check runs first, and
+   where (the projects on the cluster live on `sci/coarse`, which this branch does not contain).
