@@ -10,15 +10,16 @@ Oracles, each for every seed (the bounds and what was observed are in CFG)
     1  the estimator learned the bulk: mean KL_hat over prior windows
     2  the corner is where it fails: mean KL_hat, corner minus prior windows
     3  the rule finds the corner node: p, excess, verdict "worse than the bulk"
-    4  the rule leaves a node of prior windows alone: excess + sensitivity, p,
-       verdict "as the bulk"
+    4  the rule leaves a node of prior windows alone: its bound g_R + s - g_B,
+       p, verdict "as the bulk"
     5  the corner node's region is not the corner: share of its rows whose
        theta lies in the corner (nearness is in the embedding)
 
-It exercises (PT-TOY-SIG-01), (PT-TOY-SIM-01), (PT-TOY-POST-01),
-(PT-TOY-ERR-01), (PT-TOY-ENC-01), (PT-TOY-FLOW-01), (PT-TOY-FIT-01),
-(PT-TOY-HPD-01), (PT-REGION-01), (PT-GAP-01), (PT-NULL-01), (PT-NEED-01)
-and (PT-VERDICT-01).
+It exercises (PT-TOY-CFG-01), (PT-TOY-PRIOR-01), (PT-TOY-SIG-01),
+(PT-TOY-SIM-01), (PT-TOY-POST-01), (PT-TOY-ERR-01), (PT-TOY-NETCFG-01),
+(PT-TOY-ENC-01), (PT-TOY-FLOW-01), (PT-TOY-FIT-01), (PT-TOY-HPD-01),
+(PT-NEED-CFG-01), (PT-REGION-01), (PT-GAP-01), (PT-NULL-01), (PT-NEED-02)
+and (PT-VERDICT-02).
 
 Run (slow: about two minutes per seed on one core; not part of the smoke tests)
     OMP_NUM_THREADS=1 python3 hpc/posttrain/tests/test_reference_toy.py
@@ -60,7 +61,7 @@ CFG = dict(
     kl_gap_min=1.5,       # oracle 2: observed 1.90 to 2.37 nats
     corner_p_max=0.005,   # oracle 3: observed 0.0005, the smallest 2,000 draws allow
     corner_excess_min=0.05,   # oracle 3: delta, the excess the rule treats as mattering; observed 0.086 to 0.156
-    prior_bound_max=0.05,     # oracle 4: excess + sensitivity, observed 0.019 to 0.036
+    prior_bound_max=0.05,     # oracle 4: the bound g_R + s - g_B, observed 0.024 to 0.040
     prior_p_min=0.05,         # oracle 4: observed 0.10 to 0.42
     corner_share=(0.3, 0.8),  # oracle 5: observed 0.50 to 0.59
 )
@@ -124,7 +125,7 @@ def run_seed(seed, cfg):
     v_corner, rows_corner = node_check(net, node_corner, theta_pool, x_pool, z_pool, cfg, need_cfg, seed, rng)
     v_prior, _rows_prior = node_check(net, node_prior, theta_pool, x_pool, z_pool, cfg, need_cfg, seed + 10, rng)
     share = float(toy.in_corner(theta_pool[rows_corner], toy_cfg).double().mean())
-    bound_prior = v_prior["excess"] + v_prior["sensitivity"]
+    bound_prior = v_prior["bound"]
 
     checks = [
         ("1", kl_prior <= cfg["kl_prior_max"],
@@ -139,11 +140,10 @@ def run_seed(seed, cfg):
                            cfg["corner_p_max"], v_corner["excess"], cfg["corner_excess_min"], v_corner["verdict"])),
         ("4", bound_prior <= cfg["prior_bound_max"] and v_prior["p"] > cfg["prior_p_min"]
          and v_prior["verdict"] == need.AS_BULK,
-         "prior node: %d region rows, gap %.3f, null median %.3f, excess + sensitivity %.3f + %.3f = %.3f "
-         "<= %.2f, p %.3f > %.2f, verdict '%s'"
-         % (v_prior["n_region"], v_prior["gap_region"], v_prior["null_median"], v_prior["excess"],
-            v_prior["sensitivity"], bound_prior, cfg["prior_bound_max"], v_prior["p"], cfg["prior_p_min"],
-            v_prior["verdict"])),
+         "prior node: %d region rows, gap %.3f, sensitivity %.3f, bulk's gap %.3f, bound %.3f <= %.2f, "
+         "p %.3f > %.2f, verdict '%s'"
+         % (v_prior["n_region"], v_prior["gap_region"], v_prior["sensitivity"], v_prior["gap_bulk"],
+            bound_prior, cfg["prior_bound_max"], v_prior["p"], cfg["prior_p_min"], v_prior["verdict"])),
         ("5", cfg["corner_share"][0] <= share <= cfg["corner_share"][1],
          "share of the corner node's region rows with theta in the corner %.2f in [%.1f, %.1f]"
          % (share, cfg["corner_share"][0], cfg["corner_share"][1])),
