@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2027-01-01 | The user's answers (D-359): everything editable from the tool; the evaluation's settings kept and made editable; the sampler kept; the predictive check tested on synthetic data; the 3D library rebuilt; the old comparison Board removed from the canvas (version 1798807879-04b3); the Posteriors example on 180 s windows; code run on the user's computer. Section F added: the plan to finish without real data and cluster, DRAFT awaiting approval. |
 | 2026-12-31 | An addition by the user (D-350), built and gated `[gate: SPEC, 'Blocks E8 and 107f: as built', 'Blocks E8b and V3d: as built', 'Block G4c: as built']`: in Posteriors SEVERAL nodes of one level may be chosen (regions or windows, even all) and the results are shown per node or as the average of the nodes' results (weight 1/K; no average for the stiff and sloppy directions). Blocks E8 and E8b (engine: sets of nodes, the average on read), 107f (kit: a list in which several options are chosen, kit id 46da9c0), V3d (frame), G4c (page, with optional adapter members in the host) merged; sci/tool at the engine blocks, wave-v at 6f3b136; canvas 1798724682-48a9. Decisions D-350, D-351, D-355. The plan's remaining blocks are unchanged: G6, V6/G7, E4, E6 (its list longer), R1, R2, R3. |
 | 2026-12-30 | Status, no change of the plan `[gate: SPEC, 'Wave G: the gate']`. Wave G's four analysis pages (Processing, Network diagnostics, Posteriors, Embeddings) run on their two-view frames against the engines: merged into `wave-v` at 9a5b454, kit id f35f400, the gate's results in SPEC. With them: the host for two views (G0, G0b), the kit's items 31 to 37 and Processing's settings per recording (107e), a Problem that names its step, a subregion numbered by its index before removal in every layout (E7, V4b), the frames' follow-ups V3b, V3c. NOT started: G6 (the front page as an application page), V6 and G7 (the builder), E4 (the predictive check: needs the simulator at chosen parameters and the user's agreement on the test), E6, R1 to R3. `wave-v` is not yet merged back into sci/tool. |
 | 2026-12-30 | Status, no change of the plan `[gate: SPEC, 'Blocks 107d and X1: as built']`. Block 107d (the Board's stages under one straight track) and block X1 (Neuronal dynamics removed: frames, front page, engine, page, settings, tests) are merged: sci/tool b7d6e7e, `wave-v` 076b81e, kit id e76d70e; the canvas holds the four analyses and the front page on it. Wave G starts with block G0 (the host for two views, Processing's page as the pilot), specified; then the pages of Diagnostics, Posteriors and Embeddings (G3 to G5) and the front page (G6). Not started: V6 and G7 (the builder: its frame cannot be rendered here), E4 (the predictive check, to be built with the mark 'draws do not mix'), R1 to R3. |
@@ -106,3 +107,43 @@ Order: V0, then V1 to V6 in parallel with E1 to E6; the user's inspection of the
 - A local training can run for hours: the server must survive a closed browser (the run is a detached process; the page finds it again on reload, as it already does for a running step).
 - Real sizes are untested: R2 may send blocks back to their engines.
 - Two chats write to sci/tool: every block fetches before it starts and the orchestrator merges.
+
+## F. The plan to finish (DRAFT of 2027-01-01, awaiting the user's approval; D-359)
+
+Scope (the user, D-359): everything that is left EXCEPT what needs a real recording and model (block R2) or a real cluster (block R1). Everything else is checked here. New standing rules of D-359: every setting the tool shows can be changed from the tool; code that must be run is run on the user's computer through the Claude Science tools.
+
+### F.0 Where code runs `[probed 2027-01-01 by two cells on the user's computer]`
+
+Windows 11, 8 processors, 15.6 GB of memory (2.2 GB free at the probe, 85 % in use; the first cell's kernel was replaced once for memory pressure), no GPU, 21 GB of disk free; Python 3.12 with numpy, scipy, matplotlib, pandas; torch, scikit-learn, pyyaml, h5py missing (to be installed); git 2.55, node 24, npm 11; Chrome and Edge installed; github.com, the npm registry and PyPI reachable. No `flock`; `bash` only from another program's folder. The suites were written and run on Linux so far.
+
+Arrangement proposed: implementers write in the cloud workspace and push their `wip/` branch after every commit (D-324); every check (the Python suites, the frames' node checks, the browser renders and the pages' browser tests) runs on the user's computer on a clone of the repository kept in the Claude Science work folder, each run a job of its own. While the computer cannot be reached, writing goes on and checks wait.
+
+### F.1 Blocks
+
+| # | block | what | checked by |
+|---|---|---|---|
+| 1 | P0 | the user's computer made able to run every suite: the clone, the Python and node packages, a browser for the renders; what is Linux-only in the suites made portable (the machine lock, shell scripts, paths); the whole existing set run once as the baseline on Windows | the baseline's totals against the last gates' |
+| 2 | X2 | 'everything editable': an inventory of every value the tool shows that cannot be changed from it; each becomes a configuration write with its refusal rules; the evaluation's configuration file written by the tool (the group 'Evaluation') | engine suites; the front page's frame check |
+| 3 | E4 | the predictive check (section F.2): a simulator for the synthetic project behind the `Simulator` interface, the engine step `ppc`, the Posteriors frame's stage and picture, the page | F.2's validation on synthetic data; suites; frame and page tests |
+| 4 | V3e | the Posteriors frame's example: 180 s windows on a 600 s recording; the window length shown as fixed by the bundle | the frame's check and renders |
+| 5 | V6, G7 | the model builder: the 3D library rebuilt from npm (three 0.187.0); its frame in two views on the current kit; its page on the engine | frame check, renders, page tests |
+| 6 | G6 | the front page as an application page: create and open a project, its recordings and levels, one entry per analysis, the Model part (builder, search, training, evaluation with its settings), Summary, saving | page tests in the browser |
+| 7 | 107g, E6 | the carried lists: the kit's items (a tour restores route and layer; several values written at once; 'Copy' with per-recording lists; a narrow head cutting the count; a tour opening a step) and the engines' and frames' small debts recorded at the gates | kit demo, frames, suites |
+| 8 | G8 | the older pages of blocks 52 to 54 retired in one commit (needs the user's yes) | every suite still passes |
+| 9 | M | `wave-v` merged into `sci/tool`; the canvas refreshed (front page, builder); the Whiteboard of the plan updated | the gate of the merged tree |
+| 10 | R3 | the final independent check by Opus agents that wrote none of the code, over the assembled tool on the synthetic project; then the change report (directive 8) | their findings settled under directive 7 |
+
+Order: 1 first. Then 2, 3, 4 and 5 in parallel (different files), 6 after 2 and 5, 7 alongside, then 8, 9, 10. Left for later, by the user's scope: R1 (a real cluster) and R2 (a real recording and model; the sampler's mixing is judged there, D-359).
+
+### F.2 The predictive check, proposed `[orchestrator's proposal; the definition is the user's to approve]`
+
+Already fixed (D-305 (2)): the eight trace statistics, every window, a two-sided tail probability, Holm over the eight. Proposed for what was open (plan D4's defaults):
+
+- Node n with the set I_n of its recorded windows x_i, i in I_n, and its posterior pi_n(u), u in (0,1)^p. S = `inference.ppc_draws` = 400 draws u^(s) ~ pi_n, s = 1, ..., S (the node's recommended draws). For each draw ONE simulated window x~^(s) ~ p(x | u^(s)), from the project's simulator at its own seed. The same S simulated windows serve every window of the node.
+- T_m, m = 1, ..., 8: the pipeline's eight statistics of a window. For window i and statistic m, with the two counts a_{i,m} = #{s : T_m(x~^(s)) <= T_m(x_i)} and b_{i,m} = #{s : T_m(x~^(s)) >= T_m(x_i)}:
+
+  p_{i,m} = min(1, 2 min((1 + a_{i,m}) / (S + 1), (1 + b_{i,m}) / (S + 1))).
+
+- Window i is flagged at level alpha = 0.05 when its smallest Holm-adjusted value over m = 1, ..., 8 is at most alpha. The smallest value p_{i,m} can take is 2 / (S + 1), so a flag needs 16 / (S + 1) <= 0.05, S >= 319: the default 400 allows one; the setting's lower bound rises to 320.
+- Validation on synthetic data, criteria fixed before running: (a) windows simulated from the model at known parameters: the share flagged is at most alpha within its binomial interval (a predictive check that uses the data twice is expected below alpha, not at it `[textbook, from memory; to be grounded in the literature before the block's SPEC entry]`); (b) windows from a deliberately wrong simulator: the share flagged clearly above alpha (the threshold written in the SPEC entry before the run).
+- On a real project the simulator runs where the project's simulator runs (the cluster route, as planned); on the synthetic project it runs on this computer.
