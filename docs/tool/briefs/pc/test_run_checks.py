@@ -21,7 +21,10 @@ from pathlib import Path
 
 import psutil
 
-RUNNER = str(Path(__file__).resolve().parent / "run_checks.py")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import run_checks as RC  # noqa: E402
+
+RUNNER = RC.__file__
 SUITES = {
     "ok": "print('1 of 1 checks pass')",
     "bad": "import sys\nprint('0 of 1 checks pass')\nsys.exit(1)",
@@ -44,22 +47,26 @@ class Box:
             (p / "__init__.py").write_bytes(b"")
         for k, v in SUITES.items():
             (tests / ("test_smoke_tool_%s.py" % k)).write_bytes((v + "\n").encode())
-        self.git("init", "-q", "-b", "wave-v")
+        os.environ.update(GIT_CEILING_DIRECTORIES=str(self.dir.parent))
+        self.bundle = self.dir / "src.bundle"       # the "remote": a file, read by git without any shell
+        self.git("init", "-q", "-b", "wave-v", *RC.GIT_INIT)
         self.commit("first")
-        self.config = {"repo_url": self.src.as_posix(), "min_free_gb": {"light": 0, "suite": 0, "heavy": 0}, "memory_wait_s": 0,
+        self.config = {"repo_url": self.bundle.as_posix(), "min_free_gb": {"light": 0, "suite": 0, "heavy": 0}, "memory_wait_s": 0,
                        "missing": {"no_such_package": {"why": "cannot be installed", "suites": {"part": ["test_b"], "ok2": []}}}}
-        self.root.mkdir()
-        self.git("clone", "-q", "--no-checkout", self.src.as_posix(), (self.root / "repo").as_posix())
+        (self.root / "repo").mkdir(parents=True)
+        self.git("init", "-q", *RC.GIT_INIT, cwd=self.root / "repo")
+        self.git("remote", "add", "origin", self.bundle.as_posix(), cwd=self.root / "repo")
 
-    def git(self, *a):
-        r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "core.autocrlf=false"] + list(a),
-                           cwd=str(self.src), capture_output=True, text=True)
+    def git(self, *a, cwd=None):
+        r = subprocess.run(RC.GIT + ["-c", "user.name=t", "-c", "user.email=t@localhost"] + list(a), cwd=str(cwd or self.src),
+                           capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
         return r.stdout.strip()
 
     def commit(self, text):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", text)
+        self.git("bundle", "create", "-q", str(self.bundle), "--all")
         return self.git("rev-parse", "HEAD")
 
     def start(self, *argv, **over):

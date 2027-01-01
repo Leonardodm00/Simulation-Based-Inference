@@ -31,7 +31,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -75,7 +74,12 @@ if os.environ.get("SBI_PC_CONFIG"):     # a JSON file of other values for this b
     CONFIG.update(json.loads(Path(os.environ["SBI_PC_CONFIG"]).read_text(encoding="utf-8")))
 
 REFUSED, TIMED_OUT, NOT_RUN = 75, 124, "not run here"
-GIT = ["git", "-c", "core.autocrlf=false", "-c", "core.longpaths=true"]
+GIT = ["git", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", "-c", "credential.helper="]
+# The Claude Science cells of the Windows computer may not read the folders ABOVE their work folder. Three programs look at them:
+# git (its search for a repository: GIT_CEILING_DIRECTORIES ends it at the workspace; its files of references: the store
+# `reftable` does not look), and node (the real path of every module: --preserve-symlinks). Nothing above is read by these settings.
+GIT_INIT = ["--ref-format=reftable"] if os.name == "nt" else []
+NODE_OPTIONS = "--preserve-symlinks --preserve-symlinks-main" if os.name == "nt" else ""
 GB = 1024.0 ** 3
 
 
@@ -128,8 +132,12 @@ class Runner:
         self.ref = self.commit = None
         self.results = []
         self.free0 = free_gb()
-        (self.root / "tmp").mkdir(exist_ok=True)
-        self.tmp = tempfile.mkdtemp(prefix="r", dir=str(self.root / "tmp"))
+        # short names: Windows refuses a path above 260 characters, and the work folder alone has 151
+        (self.root / "t").mkdir(exist_ok=True)
+        self.tmp = str(self.root / "t" / ("%x" % (int(time.time()) % 0xFFFFF)))
+        os.makedirs(self.tmp, exist_ok=True)
+        os.environ.update({"GIT_CEILING_DIRECTORIES": str(self.root.parent), "GIT_TERMINAL_PROMPT": "0",
+                           "NODE_OPTIONS": (os.environ.get("NODE_OPTIONS", "") + " " + NODE_OPTIONS).strip()})
 
     # ---- one command
     def run(self, name, argv, cwd=None, env=None, weight="light", fatal=False):
@@ -252,7 +260,9 @@ class Runner:
     def clone(self, folder, url):
         d = self.root / folder
         if not (d / ".git").exists():
-            self.run("clone " + folder, GIT + ["clone", "--no-checkout", url, d], fatal=True)
+            d.mkdir(exist_ok=True)          # init and fetch, not clone: clone has no folder to look up from
+            self.run("init " + folder, GIT + ["init", "-q"] + GIT_INIT + ["."], cwd=d, fatal=True)
+            self.git("remote", "add", "origin", url, cwd=d)
         for k, v in (("core.autocrlf", "false"), ("core.longpaths", "true")):
             self.git("config", k, v, cwd=d)
         self.run("fetch " + folder, GIT + ["fetch", "--prune", "origin"], cwd=d, fatal=True)
