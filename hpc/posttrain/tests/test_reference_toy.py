@@ -140,10 +140,11 @@ def run_seed(seed, cfg):
                            cfg["corner_p_max"], v_corner["excess"], cfg["corner_excess_min"], v_corner["verdict"])),
         ("4", bound_prior <= cfg["prior_bound_max"] and v_prior["p"] > cfg["prior_p_min"]
          and v_prior["verdict"] == need.AS_BULK,
-         "prior node: %d region rows, gap %.3f, sensitivity %.3f, bulk's gap %.3f, bound %.3f <= %.2f, "
-         "p %.3f > %.2f, verdict '%s'"
-         % (v_prior["n_region"], v_prior["gap_region"], v_prior["sensitivity"], v_prior["gap_bulk"],
-            bound_prior, cfg["prior_bound_max"], v_prior["p"], cfg["prior_p_min"], v_prior["verdict"])),
+         "prior node: %d region rows, gap %.3f, null median %.3f, excess %.3f, sensitivity %.3f, "
+         "bulk's gap %.3f, bound %.3f <= %.2f, p %.3f > %.2f, verdict '%s'"
+         % (v_prior["n_region"], v_prior["gap_region"], v_prior["null_median"], v_prior["excess"],
+            v_prior["sensitivity"], v_prior["gap_bulk"], bound_prior, cfg["prior_bound_max"], v_prior["p"],
+            cfg["prior_p_min"], v_prior["verdict"])),
         ("5", cfg["corner_share"][0] <= share <= cfg["corner_share"][1],
          "share of the corner node's region rows with theta in the corner %.2f in [%.1f, %.1f]"
          % (share, cfg["corner_share"][0], cfg["corner_share"][1])),
