@@ -346,6 +346,10 @@ class FakeSession:
 
 
 def _leftovers(marker):
+    if os.name == "nt":                # no `ps` there
+        import psutil
+        found = [(p.pid, " ".join(p.info["cmdline"] or [])) for p in psutil.process_iter(["cmdline"])]
+        return ["%d %s" % q for q in found if marker in q[1]]
     r = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True)
     return [ln.strip() for ln in r.stdout.splitlines() if marker in ln and "ps -eo" not in ln]
 

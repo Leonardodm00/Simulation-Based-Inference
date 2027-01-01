@@ -124,6 +124,7 @@ def environment(cheap=None, slow=0.0, **more):
            if k not in ("NCPUS", "PBS_JOBID", "PBS_ARRAY_INDEX", "STEPS_CHEAP", "STEPS_SLOW")}
     env.update(PATH=stand_in() + os.pathsep + env["PATH"], PYTHONDONTWRITEBYTECODE="1",
                PYTHONWARNINGS="ignore::SyntaxWarning")
+    env["STEPS_SHIM"] = os.path.join(env["PATH"].split(os.pathsep)[0], "shim.py")
     if "torch" in sys.modules:
         env["OMP_NUM_THREADS"] = str(sys.modules["torch"].get_num_threads())
     if cheap:
@@ -132,10 +133,16 @@ def environment(cheap=None, slow=0.0, **more):
     return env
 
 
+def python(env):
+    """The stand-in of `environment`, as a command. Windows runs no file by its first line (`#!`): there it is named."""
+    return ["python3"] if os.name != "nt" else [sys.executable, env["STEPS_SHIM"]]
+
+
 def steps(*args, code=0, env=None, cwd=_REPO):
     """`python3 -m sbitool steps <args>`; asserts the exit code; (stdout, stderr)."""
-    q = subprocess.run(["python3", "-m", "sbitool", "steps"] + [str(a) for a in args], cwd=cwd,
-                       env=env or environment(), capture_output=True, text=True, timeout=TIMEOUT_S)
+    env = env or environment()
+    q = subprocess.run(python(env) + ["-m", "sbitool", "steps"] + [str(a) for a in args], cwd=cwd,
+                       env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
     assert q.returncode == code, (q.returncode, args, q.stdout[-2000:], q.stderr[-3000:])
     assert (code == 0) == bool(re.match(
         r"STEPS [A-Z ]*OK\b", last(q.stdout) if q.stdout.strip() else "")), q.stdout
@@ -274,6 +281,8 @@ def _drawn(tag):
 
 
 def test_t91b_stopped():
+    if os.name == "nt":
+        raise unittest.SkipTest("Windows: another process cannot be sent a SIGTERM that it can handle")
     prj, node = _drawn("t91b_stop")
     whole, p = copy_of(prj, "t91b_whole"), json_file(CC)
 

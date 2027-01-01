@@ -718,7 +718,10 @@ def _view(*args):
 
 
 def _end(p):
-    p.send_signal(signal.SIGINT)
+    if os.name == "nt":                     # no SIGINT to another process there; what it said is read all the same
+        p.kill()
+    else:
+        p.send_signal(signal.SIGINT)
     try:
         said = p.communicate(timeout=30)[1]         # without the lines of the requests answered
         return "".join(ln for ln in said.splitlines(True) if ln.startswith("sbitool"))

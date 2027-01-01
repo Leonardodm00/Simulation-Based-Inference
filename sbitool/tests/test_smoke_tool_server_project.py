@@ -1042,8 +1042,9 @@ def test_t93j_main():
         r = h.getresponse()
         assert r.status == 200 and json.loads(r.read())["project"]["folder"] == prj.folder
         h.close()
-        p.send_signal(signal.SIGINT)
-        assert p.wait(WAIT_S) == 0
+        if os.name != "nt":             # Windows: no SIGINT to another process; it is ended below
+            p.send_signal(signal.SIGINT)
+            assert p.wait(WAIT_S) == 0
     finally:
         if p.poll() is None:
             p.kill()
