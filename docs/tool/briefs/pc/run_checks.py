@@ -8,13 +8,14 @@ at a time, with a log and a summary for each call. No shell is used. Python's st
     python run_checks.py setup                                    clones, worktrees, node modules, the fixture (idempotent)
     python run_checks.py sync <ref> <name>                        the worktree wt/<name> at a branch or a commit
     python run_checks.py suite <name> <suite[:check,check]>...    python -m sbitool.tests.test_smoke_tool_<suite>
-    python run_checks.py node <name> [--test] <script> [args]     a frame's node check (or node's own test runner)
+    python run_checks.py node [--build b] <name> <script> [args]  a frame's node check; an argument BUILD/... is a file of the
+                                                                  frames' folder
     python run_checks.py frames <name> <out> [from]               the frames' build folder; `from`: an earlier build's data
     python run_checks.py render <scenario> --out <dir> [--name <name>] [--build <build>] [--exact]
     python run_checks.py pages <name> [suite ...]                 build, --check, the pages' suites
 
 The workspace (ROOT) is <W>/.cache/sbi, <W> being $CS_WORKDIR, or --root, or $SBI_PC_ROOT. Options before the sub-command:
---root, --build <build> (the frames' folder given to the suites, default <name>), --timeout <s>.
+--root, --timeout <s>; after it, for suite, node, render and pages: --build <build>, the frames' folder (default <name>).
 Every call takes one machine lock, prints the free memory before each command and does not START a command under its threshold:
 such a command ends with exit 75 and the state 'refused', never mistaken for a failure of the code. A check that stops because a
 package cannot be installed here gets a line of its own with the state 'not run here' and its reason, neither a pass nor a fail.
@@ -115,11 +116,10 @@ def stop(procs):
 
 
 def last_line(text):
-    """The line that says how a command ended: node's test runner prints its counts on several lines."""
-    counts = re.findall(r"^# (tests|pass|fail) (\d+)\s*$", text, re.M)
-    if counts:
-        return ", ".join("%s %s" % c for c in counts[-3:])
+    """The line that says how a command ended; a list of checks without a closing line (host.test.mjs) is counted."""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if lines and re.match(r"(PASS|FAIL) \S+/", lines[-1]):
+        return "%d PASS, %d FAIL" % tuple(sum(ln.startswith(k + " ") for ln in lines) for k in ("PASS", "FAIL"))
     return lines[-1][:300] if lines else ""
 
 
@@ -366,8 +366,12 @@ def do_setup(R, a):
         keep = {"TMP": str(path.parent), "TEMP": str(path.parent), "TMPDIR": str(path.parent)}   # the folder stays
         r = R.run("fixture", [sys.executable, tree / "docs/tool/briefs/build_fixture.py", tree, CONFIG["gp_seed"]], cwd=tree,
                   env=dict(R.env(tree, "setup"), **keep), weight="heavy")
-        if not r["exit"]:
-            path.write_text(r["last_line"] + "\n", encoding="utf-8", newline="\n")
+        if not r["exit"]:                   # the script prints the folder, then a line that it was kept
+            lines = (R.logs / r["log"]).read_text(encoding="utf-8", errors="replace").splitlines()
+            kept = [ln.strip() for ln in lines if os.path.isabs(ln.strip()) and os.path.isdir(ln.strip())]
+            if not kept:
+                return R.add("fixture's folder", 1, "the script named no folder", 0.0, "fail")
+            path.write_text(kept[-1] + "\n", encoding="utf-8", newline="\n")
 
 
 def do_sync(R, a):
@@ -428,12 +432,9 @@ def do_suite(R, a):
 def do_node(R, a):
     tree = R.tree(a.name)
     node, heap = shutil.which("node") or "node", "--max-old-space-size=%d" % CONFIG["node_heap_mb"]
-    if a.test:                              # TAP on every version of node, so that the counts can be read
-        argv = [node, "--test", "--test-reporter=tap"] + [tree / s for s in [a.script] + a.args]
-    else:
-        argv = [node, heap, tree / a.script] + [x.replace("BUILD", posix(R.root / "build" / (a.build or a.name)), 1) if x.startswith("BUILD/") else x
-                                                for x in a.args]
-    R.run("node " + Path(a.script).name, argv, cwd=tree, env=R.env(tree, a.build or a.name), weight="light" if a.test else "heavy")
+    build = posix(R.root / "build" / (a.build or a.name))
+    argv = [node, heap, tree / a.script] + [build + x[5:] if x.startswith("BUILD/") else x for x in a.args]
+    R.run("node " + Path(a.script).name, argv, cwd=tree, env=R.env(tree, a.build or a.name), weight="light" if a.script.endswith(".test.mjs") else "heavy")
 
 
 def do_frames(R, a):
@@ -508,7 +509,6 @@ def parse(argv):
     c.add_argument("name")
     c.add_argument("suites", nargs="+")
     c = s.add_parser("node", parents=[build])
-    c.add_argument("--test", action="store_true", help="node's own test runner")
     c.add_argument("name")
     c.add_argument("script", help="from the worktree's root")
     c.add_argument("args", nargs=argparse.REMAINDER, help="an argument BUILD/... is a file of the frames' folder")
