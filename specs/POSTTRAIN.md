@@ -15,6 +15,7 @@
 | 2027-01-01 | v10. Amendment 5 built: Block 2 amended by its agent, gated and merged (ce3de02); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes, the regions of 13 extended, 3 definitions listed as not registered). As-built notes of Blocks 2 and 5; statuses. |
 | 2027-01-01 | v11. The change audit of amendment 5 (`specs/change_audits/2027-01-01_1618_posttrain-amendment5.md`: UNDECLARED DIFFERENCES, 3 MINOR and 3 NOTE, all in the register's check, Blocks 2 and 4 only the declared change) settled (D-366): revision 02's code for markers and for the scan is restored as it was, and what revision 03 adds runs after it, so every problem of revision 02 is produced as before (A1, A2, A4, A5); a scanned source file that cannot be parsed is declared as a new problem (A3). Also declared here, since v10 said only "statuses": Block 4's oracle 4 and status give the bounds of seeds 0 to 3 after amendment 4, from the run of seeds 2 and 3 made on 2027-01-01 (A6). The third final check (`specs/test_reports/2027-01-01_1618_incremental.md`: PASS WITH ISSUES, 2 MINOR and 3 NOTE, no BLOCKER or MAJOR) settled (D-366): what "as the bulk" lets through is stated for one node and for the limit of a large family (sec. 4, a new table; the rule unchanged); the training loop's code is raised to PT-TOY-FIT-02; the limits of the register's coverage are stated (imports, statements that are not definitions); two questions added to sec. 8. |
 | 2027-01-01 | v12. The change audit of the settlement of amendment 5 (`specs/change_audits/2027-01-01_1711_posttrain-amendment5-settlement.md`): ONLY THE DECLARED CHANGE, five notes, all on wording. The change scope of the settlement is made exact (B1 to B3: a row of sec. 5 that begins with "Code", the reproducing setting, a retired code at the head of a comment). Named here because v11 did not: v11 added to Block 2's outputs the clause on how a hook's result is tested, which describes unchanged code (B5). The register records that REG-CHECK-03 was corrected before the wave closed (B4). No code changes. **Wave 1 is closed**: three rounds of the final check (the last two PASS WITH ISSUES without a BLOCKER or MAJOR finding) and three change audits, the last with only the declared change. |
+| 2027-01-01 | v13. Sec. 8: the user's answers of 2027-01-01 19:29 (D-368). Point 5 waits, with a standing requirement: the approach is tested on real simulated data, by a test defined and agreed before it is built. Point 7: the register's check keeps its stated limit. Point 6 stays open (the user asked what delta is). No code changes. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -979,14 +980,23 @@ the plan and objected to none (D-358); points 1 to 4 are in force. Point 5 is st
    the repository is not touched.
 5. For the next block, no answer needed for the wave: on which project and bank the check runs first, and
    where (the projects on the cluster live on `sci/coarse`, which this branch does not contain).
+   **Answered 2027-01-01 (D-368): it waits.** No block that needs it starts until the user says so. A
+   standing requirement comes with it: the approach must be tested on real simulated data, and how it is
+   tested must be defined first. Read here as the project's own bank of simulated networks, whose
+   parameters are known, not the toy (a reading, to be confirmed). So the entry of the check on a real
+   bank, and those of steps S3 to S5, each state how the step is tested on real simulated data and what
+   counts as passing, agreed with the user before any code; the toy's reference test (Block 4) stays the
+   unit-level oracle and is not the evidence for the approach.
 6. **What delta means** (Block 3; raised by the final checks, D-366). With delta = 0.05 the verdict "as the
    bulk" excludes, with an error of about 5 %, an excess of about 0.07 of the region's calibration gap over
    the bulk's, when the bulk has at least 2,000 rows; an excess of exactly 0.05 is let through in up to
    28 % of cases (44 % with a bulk of 500 rows). Proposal: keep the rule and the default, read delta as the
    threshold of the bound, and fix delta and the smallest bulk with point 5, on the first bank's numbers.
    The other way: an equivalence test at delta (another rule, to be specified before the check on a bank).
+   **Open (D-368):** the user asked what delta is before deciding.
 7. **How far the register's check reaches** (Block 5; raised by the final checks, D-366). It now demands
    that every definition be registered or listed. Imports, and statements that are not definitions, stay
    outside it and are left to the change audit, which reads every hunk. Proposal: keep that limit. The
    other way: a further revision of the check that holds the imports in a region and refuses any other
    statement (its own block, with its own change audit).
+   **Answered 2027-01-01 (D-368): keep.** The limit stands; no further revision of the check is planned.
