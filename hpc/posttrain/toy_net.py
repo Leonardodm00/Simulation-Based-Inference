@@ -18,6 +18,7 @@ Pure ASCII, LF only.
 
 from dataclasses import dataclass
 import math
+import numbers
 
 import numpy as np
 import torch
@@ -30,8 +31,46 @@ from npe_local import hpd_values
 _HPD_CHUNK = 32768
 
 
+def _check_int(name, value):
+    """ValueError unless `value` is an integer >= 1; a bool is not one."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 1:
+        raise ValueError("%s must be an int >= 1, got %r" % (name, value))
+
+
+def _check_positive(name, value):
+    """ValueError unless `value` is a finite number > 0; a bool is not one."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real) \
+            or not (math.isfinite(value) and value > 0):
+        raise ValueError("%s must be finite and > 0, got %r" % (name, value))
+
+
+def _check_net_config(cfg):
+    """The ranges of NetConfig."""
+    for name in ("dim_x", "dim_z", "hidden", "flow_hidden", "transforms", "bins"):
+        _check_int(name, getattr(cfg, name))
+    _check_positive("pad", cfg.pad)
+
+
+def _check_fit_config(cfg, n):
+    """The ranges of FitConfig, for n training rows."""
+    for name in ("batch", "epochs", "patience"):
+        _check_int(name, getattr(cfg, name))
+    for name in ("lr", "clip"):
+        _check_positive(name, getattr(cfg, name))
+    if cfg.batch > n:
+        raise ValueError("batch must be in 1 to n = %d, got %r" % (n, cfg.batch))
+
+
+def _check_float32(name, a):
+    """ValueError unless `a` is a float32 torch tensor."""
+    if not isinstance(a, torch.Tensor) or a.dtype != torch.float32:
+        raise ValueError("%s must be a float32 torch tensor, got %s"
+                         % (name, getattr(a, "dtype", type(a).__name__)))
+
+
 def _check_matrix(name, a, width):
-    """ValueError unless `a` is a finite (n, width) tensor."""
+    """ValueError unless `a` is a finite float32 (n, width) tensor."""
+    _check_float32(name, a)
     if a.ndim != 2 or a.shape[1] != width:
         raise ValueError("%s must be (n, %d), got %s" % (name, width, tuple(a.shape)))
     if not torch.isfinite(a).all():
@@ -45,7 +84,7 @@ def _check_pairs(name, theta, x, net):
     if theta.shape[0] != x.shape[0]:
         raise ValueError("theta%s has %d rows, x%s has %d"
                          % (name, theta.shape[0], name, x.shape[0]))
-    net._edge_distances(theta)
+    net._edge_distances(theta, "theta%s" % name)
 
 
 @dataclass(frozen=True)
@@ -88,8 +127,7 @@ class ToyNet(torch.nn.Module):
         field for a cfg outside its ranges (every size an int >= 1; pad finite, > 0).
         """
         super().__init__()
-        if not (cfg.pad > 0 and math.isfinite(cfg.pad)):
-            raise ValueError("pad must be finite and > 0, got %r" % (cfg.pad,))
+        _check_net_config(cfg)
         self.cfg = cfg
         self.encoder = torch.nn.Sequential(
             torch.nn.Linear(cfg.dim_x, cfg.hidden), torch.nn.ReLU(),
@@ -107,14 +145,14 @@ class ToyNet(torch.nn.Module):
         h = self.encoder(x)
         return h / torch.linalg.vector_norm(h, dim=1, keepdim=True)
 
-    def _edge_distances(self, theta):
+    def _edge_distances(self, theta, name="theta"):
         """theta_j + pad and 1 + pad - theta_j, both > 0 inside the widened box.
 
         Taken apart, neither loses digits near its own edge. ValueError outside.
         """
         low, high = theta + self.cfg.pad, (1.0 + self.cfg.pad) - theta
         if not ((low > 0).all() and (high > 0).all()):
-            raise ValueError("theta outside the widened box (-pad, 1 + pad)^3")
+            raise ValueError("%s outside the widened box (-pad, 1 + pad)^3" % name)
         return low, high
 
     def _sample(self, z, n):
@@ -156,11 +194,11 @@ class ToyNet(torch.nn.Module):
         global generator as it was. z: float32 (dim_z,); n: int >= 1.
         Returns float32 (n, 3) in the widened box; no gradient.
         """
+        _check_float32("z", z)
         if z.ndim != 1:
             raise ValueError("z must be (%d,), got %s" % (self.cfg.dim_z, tuple(z.shape)))
         _check_matrix("z", z[None], self.cfg.dim_z)
-        if n < 1:
-            raise ValueError("n must be >= 1, got %r" % (n,))
+        _check_int("n", n)
         with torch.no_grad(), torch.random.fork_rng():
             torch.manual_seed(seed)
             return self._sample(z[None], n)[:, 0]
@@ -240,8 +278,7 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     _check_pairs("", theta, x, net)
     _check_pairs("_sel", theta_sel, x_sel, net)
     n, n_sel = theta.shape[0], theta_sel.shape[0]
-    if cfg.batch < 1 or n < cfg.batch:
-        raise ValueError("batch must be in 1 .. n = %d, got %r" % (n, cfg.batch))
+    _check_fit_config(cfg, n)
     if n_sel < 1:
         raise ValueError("no selection pairs")
     w = _check_weights(w_sel, n_sel)
@@ -307,8 +344,7 @@ def hpd(net, x, theta, n_draws: int, seed: int):
     """
     # PT-TOY-HPD-01
     _check_pairs("", theta, x, net)
-    if n_draws < 1:
-        raise ValueError("n_draws must be >= 1, got %r" % (n_draws,))
+    _check_int("n_draws", n_draws)
     n, step = x.shape[0], max(1, _HPD_CHUNK // n_draws)
     out = np.empty(n, dtype=np.float64)
     with torch.no_grad(), torch.random.fork_rng():
