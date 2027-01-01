@@ -11,6 +11,7 @@
 | 2027-01-01 | v6. Blocks 1 to 3 merged after the gate (34eaa90) and smoke-tested; Blocks 4 and 5 written by the orchestrator. Block 4: its five oracles measured with the rule as built at seeds 0 to 3, every bound held; the corner node's excess bound 0.08 -> 0.05 = delta (D-363); a note in (PT-NEED-01) on the excess when the bulk is small. Block 5 as built: `normalised` public, the key `unreadable`, two revisions of one code in force as a further failure; `specs/REGISTER.md` written (15 codes). |
 | 2027-01-01 | v7. The final check (an independent tester, `specs/test_reports/2027-01-01_1443_incremental.md`: PASS WITH ISSUES, 8 findings) settled, contract amendment 4 (D-364, `[orchestrator]`). Block 3: "as the bulk" when g_R + s - g_B <= delta, no longer e + s <= delta (PT-NEED-02, PT-VERDICT-02; sec. 4 gives what each rule does). Block 5: the fingerprint keeps each line's nesting depth and cuts docstrings exactly (REG-FINGERPRINT-02); a row of an area not scanned is a problem (REG-CHECK-02); constants can be symbols. New codes for the configuration defaults, the prior and the corner. Block 2: the configs' ranges checked, float32 required. Block 1: a negative weight refused. |
 | 2027-01-01 | v8. Amendment 4 built: Blocks 1 to 3 amended by their agents, gated and merged (0a54d82); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes). Each block's Change scope for amendment 4 written, for the change audit. Block 2: `train_last` is always a float. |
+| 2027-01-01 | v9. Amendment 5 (D-365): the second final check (report 2027-01-01 15:25: PASS WITH ISSUES, 2 MINOR and 4 NOTE, no BLOCKER or MAJOR) and the change audit of amendment 4 (4 MINOR and 4 NOTE undeclared differences; outputs bit-identical) settled. What "as the bulk" excludes is stated with the bulk's size (sec. 4, a new table; the rule unchanged). Block 2: a diverging training raises with the best state restored; a hook result of another type is refused with ValueError. Block 5: every definition of a scanned source file is in a registered region or listed as not registered (REG-CHECK-03); markers of areas not scanned and citations across areas are reported. Block 4: two printed numbers restored. The auditor's other differences are declared in the change scopes of amendment 4. Sec. 2 names the revisions in force and has the bound b. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -53,8 +54,8 @@ Tags: `[user D-n]` a decision of the user; `[proposal]` Claude's, accepted with 
 | c_S(a), g_S | the coverage of S at level a: the share of the pairs of S with HPD(theta_i; x_i) <= a; the calibration gap of S: the mean of \|c_S(a) - a\| over a = 0.05, 0.10, ..., 0.95 |
 | a row r, its donor d(r) | one simulated window of a bank; the simulated network it was cut from (rows of one donor share theta) |
 | R, B, n_r, n_b | a node's region and the bulk: two sets of held-out rows, one row per donor, no donor in both (Block 3) |
-| g_j, p, e, s | the gaps of the null's sets, the node's p-value, its excess and its sensitivity (PT-NULL-01, PT-NEED-01) |
-| q, J | the p-value adjusted over the J nodes tested together (PT-VERDICT-01) |
+| g_j, p, e, s, b | the gaps of the null's sets, the node's p-value, its excess, its sensitivity and its bound b = g_R + s - g_B (PT-NULL-01, PT-NEED-02) |
+| q, J | the p-value adjusted over the J nodes tested together (PT-VERDICT-02) |
 | KL_hat(x), H_hat(x) | in the toy: the estimates of KL(p(. \| x) \|\| q(. \| x)) and of the entropy of p(. \| x) from weighted draws (PT-TOY-ERR-01) |
 
 ## 3. The rules agreed so far
@@ -168,8 +169,28 @@ Rule B (v7): g_R + s - g_B <= delta. Share of trials called "as the bulk", A the
 
 Rule A passed a region truly worse by delta in about 40 % of cases up to 200 rows: e subtracts the null's median,
 which a miscalibrated region's gap does not carry in full (the tester's finding F3). Rule B passes it in 0 to
-19 % (up to 31 % with a bulk of 500 rows) and a region worse by 0.068 in at most 5 %; it needs about 200 region
-rows before a region that is as the bulk is usually called so. Neither is an equivalence test at delta.
+19 % (up to 31 % with a bulk of 500 rows) and, with a bulk of 2,000 rows, a region worse by 0.068 in at most
+5 % [corrected 2027-01-01, D-365: v7 and v8 gave this 5 % without the bulk's size; the next table]; it needs
+about 200 region rows before a region that is as the bulk is usually called so. Neither is an equivalence test
+at delta.
+
+**The same verdict for a region truly worse by 0.07, by the bulk's size** `[run 2027-01-01 with need.py as built
+(Claude Science, 311 s): 1,000 trials per case, n_null 499, one node, delta 0.05; a calibrated bulk; the region's
+HPD = u^(1 / c), c chosen for a population gap of 0.07: c > 1, the values pushed towards 1 (posteriors too
+narrow), or c < 1 (too wide)]`. Share of trials called "as the bulk":
+
+| Bulk rows | Region's posteriors | 60 rows | 120 rows | 200 rows | 400 rows |
+|---|---|---|---|---|---|
+| 500 | too narrow | 0.021 | 0.076 | 0.055 | 0.027 |
+| 500 | too wide | 0.040 | 0.105 | 0.064 | 0.030 |
+| 2,000 | too narrow | 0.006 | 0.048 | 0.036 | 0.006 |
+| 2,000 | too wide | 0.005 | 0.049 | 0.050 | 0.007 |
+
+The standard error of each share is at most 0.010. With a bulk of 2,000 rows a region worse by 0.07 passes in at
+most 5 % of cases; with a bulk of 500 rows in up to about 10 % (the second tester's finding F2: 7.4 to 9.3 % at
+120 and 200 region rows in its own runs). The reason: b subtracts the bulk's own gap g_B, and a calibrated
+bulk's gap is its chance level, larger for a smaller bulk. The check on a real bank records the bulk's size
+with every verdict; its entry sets a smallest bulk, or gives the rate by size (D-365).
 
 **The grid's accuracy** `[toy, the same run]`. | log Z_grid(x) on (96, 96, 32) - log Z_grid(x) on (192, 192, 64) |,
 12 windows per group and seed: at most 0.029 nats for corner windows and 0.007 for prior windows. [corrected
@@ -290,7 +311,8 @@ carries none of it: log Z_grid(x) cancels.
   in float32.
   **Change scope of amendment 4 (D-364; old 5da3bfb).** Changes: `kl_and_entropy` raises ValueError for a
   negative weight; two marker comments are added (PT-TOY-CFG-01 in `ToyConfig`, PT-TOY-PRIOR-01 in
-  `prior_draws`); docstrings; in the smoke test, two refusal cases added to oracle 10. Must not change: every
+  `prior_draws`); docstrings; in the smoke test, two cases added to oracle 10: a negative weight is refused and
+  a zero weight is accepted (wording corrected after the change audit, A6; D-365). Must not change: every
   output of every function of `toy.py` for inputs that were accepted before and still are (all weights >= 0);
   the random numbers drawn and their order; every other refusal. Reproducing setting: any call with weights
   >= 0 gives identical outputs.
@@ -354,6 +376,13 @@ carries none of it: log Z_grid(x) cancels.
     with the smallest selection loss is kept, and training stops after `patience` epochs without a decrease of
     more than 1e-6 below the loss that last reset that count, or after `epochs`. With `train_encoder` False only the flow's parameters are optimised and
     the embeddings of the training and selection rows are computed once.
+    Divergence (amendment 5, D-365): when an embedding that `fit` computes (of a training batch or of the
+    selection rows, `train_encoder` True) has a non-finite entry, or a batch's training loss is not finite,
+    the training has diverged: `fit` loads the state of the smallest selection loss so far into the net, puts
+    it in eval mode and raises RuntimeError naming the epoch. A selection loss that is NaN while the
+    embeddings are finite still counts as no improvement. Before amendment 5 the flow-only stage went on and
+    returned that state with `train_last` NaN (at worst the untrained net, silently), and the joint stage
+    raised ValueError from `log_q` and left the net diverged.
   - (PT-TOY-HPD-01) For each fixed pair (theta_i, x_i): hpd_i = the share of n_draws draws theta' ~ q(. | z_i)
     with log q(theta' | z_i) >= log q(theta_i | z_i), by `npe_local.hpd_values`; an estimate, from n_draws
     draws, of HPD(theta_i; x_i) of sec. 2.
@@ -366,15 +395,17 @@ carries none of it: log Z_grid(x) cancels.
 - Inputs: `x`: float32 (n, dim_x); `theta`: float32 (n, 3) in the widened box for `log_q`, `fit` and `hpd`
   (the toy's own pairs lie in (0, 1)^3; oracle 4 passes `hpd` the flow's own draws); `z`: float32 (n, dim_z) for `log_q`, (dim_z,) for `draw`; `n`, `n_draws`: ints >= 1; `seed`:
   int; `gen`: torch.Generator (the permutations); `train_encoder`: bool; `draw_batch`: None or a callable
-  `(gen) -> int64 tensor (batch,)` of training-row indices; `w_sel`: None or float (n_sel,) >= 0 with a positive
+  `(gen) -> int64 torch tensor (batch,)` of training-row indices; `w_sel`: None or float (n_sel,) >= 0 with a positive
   sum.
 - Outputs: `embed`: float32 (n, dim_z), every row of norm 1; `log_q`: float32 (n,) nats; `draw`: float32 (n, 3)
   in the widened box; `fit`: {"best_epoch": int, "epochs": int, "train_last": float, "sel_best": float}
   and the net left in its best state; `hpd`: numpy float64 (n,) in [0, 1]. A theta outside the widened box, a
   non-finite input, a wrong shape, or an x, theta or z that is not a float32 tensor raises ValueError naming
   the argument (the dtype added 2027-01-01, finding F5); so do an empty selection set, a batch < 1 or > n, a
-  `w_sel` that is negative, non-finite or sums to 0, a `draw_batch` result that is not int64 (batch,) within
-  0 to n - 1, and n or n_draws < 1. As built: the net's submodules are `encoder` and `flow`, its config `cfg`;
+  `w_sel` that is negative, non-finite or sums to 0, a `draw_batch` result that is not a torch int64 tensor
+  (batch,) within 0 to n - 1 (a list, None and a numpy array included; before amendment 5 a list or None ended
+  in AttributeError, the second tester's F4), and n or n_draws < 1. A training that diverges raises
+  RuntimeError (PT-TOY-FIT-01). As built: the net's submodules are `encoder` and `flow`, its config `cfg`;
   `hpd` evaluates the flow in passes of 32,768 draws (memory only; the pass size decides which random draws a
   row gets, not their distribution); a selection loss that is NaN counts as no improvement.
 - Parameters: NetConfig: `dim_x` = 16, `dim_z` = 8, `hidden` = 128, `flow_hidden` = 128, `transforms` = 4,
@@ -382,7 +413,9 @@ carries none of it: log Z_grid(x) cancels.
   1e-3 [finite, > 0; the joint training; 3e-4 for a flow-only stage], `epochs` = 80 [int >= 1], `patience` = 8
   [int >= 1], `clip` = 5.0 [finite, > 0]. A field outside its range raises ValueError naming it: NetConfig in
   `ToyNet(cfg)`, FitConfig in `fit` (the ranges and the check added 2027-01-01 on the tester's finding F4: a
-  negative `clip` had trained uphill without an error).
+  negative `clip` had trained uphill without an error). A bool, or a tensor (0-dimensional included), given
+  for a field, for `n` or for `n_draws` is refused as well: these take Python ints and floats (declared after
+  the change audit, A1).
 - Library calls relied on: `zuko.flows.NSF` (zuko 1.6.0, the pipeline's pin), `torch.optim.Adam`,
   `torch.nn.utils.clip_grad_norm_`, `torch.random.fork_rng`; `npe_local.hpd_values` (this repository, `hpc/`).
 - Custom code: none beyond the change of variables (PT-TOY-FLOW-01) and the loop (PT-TOY-FIT-01); the pipeline's
@@ -405,6 +438,19 @@ carries none of it: log Z_grid(x) cancels.
   accepted, the outputs of `embed`, `log_q`, `draw`, `fit` (the trained parameters and the returned dict) and
   `hpd`, bit for bit on the same seeds; the random numbers drawn and their order; the refusals that existed.
   Reproducing setting: the default configs.
+  Declared after the change audit of amendment 4 (D-365): a bool or a tensor (0-dimensional included)
+  given for a config field, for `n` or for `n_draws` is no longer accepted either (A1); the wording of the
+  refusals of `n`, `n_draws` and `batch` changed, their type and condition did not (A4).
+  **Change scope of amendment 5 (D-365; old 430159c).** Changes: a `draw_batch` result that is not a torch
+  tensor raises ValueError naming `draw_batch` (before: AttributeError for a list or None); a training that
+  diverges raises RuntimeError with the best state loaded, as (PT-TOY-FIT-01) states (before: the flow-only
+  stage returned with `train_last` NaN; the joint stage raised ValueError from `log_q` and left the net
+  diverged); the docstring of `fit`; in the smoke test, oracles 9 and 10. Must not change: for every call in
+  which every embedding and every training loss is finite and the hook, if given, returns valid tensors: the
+  trained parameters and the returned dict, bit for bit on the same seeds, and the random numbers drawn and
+  their order; `embed`, `log_q`, `draw`, `hpd` and the checks of the configs, entirely; every refusal that
+  exists, its type, condition and wording (a hook result that is a tensor or an array of a wrong dtype, shape
+  or range included). Reproducing setting: the default configs on data that trains normally.
 - Test oracles (`hpc/posttrain/tests/test_smoke_toy_net.py`; under two minutes on one core; inputs are synthetic
   tensors, Block 1 is not imported; the gradient clipping has no oracle of its own and was checked by reading):
   1. Every row of `embed(x)` has norm 1 within 1e-5.
@@ -427,6 +473,12 @@ carries none of it: log Z_grid(x) cancels.
      wrapper of `log_q` records the theta it is given).
   8. Contract and determinism: shapes, dtypes, finiteness; two runs with the same seeds on one thread are
      identical; inputs are not modified; `draw` and `hpd` leave torch's global generator as they found it.
+  9. The hook's result (amendment 5): a `draw_batch` that returns a list, None, a numpy int64 array, a float
+     tensor, an int64 tensor of another length, or a row outside 0 to n - 1 raises ValueError each.
+  10. Divergence (amendment 5): with `lr` = 1e30, `fit` raises RuntimeError with `train_encoder` True and with
+     False; afterwards every parameter of the net is finite and bit-identical to the state of the smallest
+     selection loss reached before the divergence (the state before training, when it comes in the first
+     epoch), and the net is in eval mode.
 - Data flow: consumes nothing at import. In the reference test (sec. 7) it is trained on pairs made by Block 1,
   and its HPD values feed Block 3.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
@@ -473,9 +525,11 @@ carries none of it: log Z_grid(x) cancels.
     (plain; the nodes' regions may share rows, a positive dependence). For each node, the first that
     applies: n_r < n_min -> "too few to tell"; q < alpha -> "worse than the bulk"; b <= delta -> "as the bulk";
     otherwise -> "too few to tell" (not shown worse, and a gap larger than the bulk's by delta not excluded).
-    What "as the bulk" states, measured (sec. 4): a region whose true gap exceeds the bulk's by about 1.4 delta
-    (0.07) or more gets it in at most about 5 % of cases; one that exceeds it by exactly delta in up to a fifth
-    (a third with a bulk of 500 rows). It is not an equivalence test at delta. Revision 02 (D-364): revision
+    What "as the bulk" states, measured (sec. 4), depends on the bulk's size: with a bulk of 2,000 rows, a
+    region whose true gap exceeds the bulk's by 1.4 delta (0.07) gets it in at most about 5 % of cases, and one
+    that exceeds it by exactly delta in up to a fifth; with a bulk of 500 rows, in up to about 10 % and up to a
+    third [corrected 2027-01-01, D-365: v7 and v8 gave the 5 % without the bulk's size]. It is not an
+    equivalence test at delta. Revision 02 (D-364): revision
     01 used e + s <= delta, which passed a region worse by delta in about 40 % of cases.
     The smallest p the null can give is 1 / (1 + n_null). With one bad node at that p and the others large,
     q = J / (1 + n_null), and the node is found only when q < alpha: the call is refused when
@@ -531,6 +585,10 @@ carries none of it: log Z_grid(x) cancels.
   `node_need`, every other key's value and the random numbers drawn; in `verdicts`, q, the verdict WORSE, the
   verdict TOO_FEW of a node without p, and the refusal. Reproducing setting: for needs in which bound <= delta
   and excess + sensitivity <= delta agree, the verdicts are identical.
+  Declared after the change audit of amendment 4 (D-365): in the smoke test, oracle 2 is computed through
+  a helper, with the same value (A5); a record made before amendment 4, which has no "bound", is not accepted
+  by `verdicts` when its q >= alpha: KeyError (A8). `verdicts` takes the records `node_need` returns in this
+  revision.
 - Test oracles (`hpc/posttrain/tests/test_smoke_need.py`; under two minutes on one core; simulated HPD values):
   1. Analytic: every HPD value 0.5 gives g = 5 / 19 within 1e-12 (the coverage is 0 below 0.5 and 1 from 0.5
      on).
@@ -591,6 +649,11 @@ carries none of it: log Z_grid(x) cancels.
   codes in force; comments of the bounds. Must not change: everything that is computed (sizes, seeds, the
   order of the random draws) and oracles 1, 2, 3 and 5: their measured values at seeds 0 and 1 are identical
   to those before.
+  Found by the change audit of amendment 4 (A3): the printed line of oracle 4 had lost the null's median and
+  the excess of the prior node, which the change scope did not declare.
+  **Change scope of amendment 5 (D-365; old 430159c).** Changes: the printed line of oracle 4 shows again
+  the null's median and the excess, next to the sensitivity, the bulk's gap and the bound. Must not change:
+  everything that is computed, and every oracle's condition and measured value.
 - Test oracles (each for every seed; observed = this test at seeds 0 to 3, with Blocks 1 to 3 as built, D-363):
   1. The estimator learned the bulk: the mean KL_hat over the prior windows is at most 0.60 nats (observed 0.28
      to 0.37).
@@ -599,8 +662,8 @@ carries none of it: log Z_grid(x) cancels.
   3. The rule finds the corner node: p <= 0.005 and excess >= delta = 0.05 (observed p = 0.0005, the smallest
      2,000 draws allow; excess 0.086 to 0.156; region rows 187 to 227, gap 0.124 to 0.182, null median 0.027 to
      0.048); alone in its family (J = 1) its verdict is "worse than the bulk".
-  4. The rule leaves a node of prior windows alone: its bound b = g_R + s - g_B <= 0.05 (observed 0.024 to
-     0.040), p > 0.05 (observed 0.10 to 0.42), verdict "as the bulk" (region rows 471 to 480).
+  4. The rule leaves a node of prior windows alone: its bound b = g_R + s - g_B <= 0.05 (observed 0.024,
+     0.030, 0.025 and 0.040 at seeds 0 to 3, this test after amendment 4), p > 0.05 (observed 0.10 to 0.42), verdict "as the bulk" (region rows 471 to 480).
   5. The corner node's region is not the corner: between 0.3 and 0.8 of its rows have theta in the corner
      (observed 0.50 to 0.59), since nearness is in the embedding.
   The bound 0.08 of v1 on the corner node's excess was read off `rare_windows_check.py` (0.12 to 0.18), whose
@@ -622,7 +685,11 @@ carries none of it: log Z_grid(x) cancels.
 - Definitions.
   - A code: `<AREA>-<OBJECT>-<NN>`, capitals, digits and hyphens, NN the two-digit revision from 01.
   - A region: one or more symbols of one file, named in the register's column "Where" as `file`, `symbol`[,
-    `symbol` ...]. A symbol is a module-level function, class or assigned name (a constant), or `Class.method`.
+    `symbol` ...]. A symbol is a module-level function, class or assigned name (a constant), or `Class.method`,
+    or `Class.NAME` for a name assigned in a class body (the last declared after the change audit, A2).
+  - A definition: a function, a class or an assigned name that is a statement of a module (also inside an
+    `if`, `try`, `with`, `for` or `while` at module level) or of a class body. What is inside a function is
+    part of that function.
   - A marker: a comment whose first token is a code (`# PT-GAP-01` or `# PT-GAP-01: ...`). Any other occurrence
     of a code in a source file is a citation.
   - (REG-FINGERPRINT-02) The fingerprint of a region: for each symbol in the order listed, its source lines
@@ -636,13 +703,33 @@ carries none of it: log Z_grid(x) cancels.
     Revision 02 (2027-01-01, D-364): revision 01 stripped every line, so a statement moved out of its loop
     kept the fingerprint, and it dropped the whole line of a docstring, code on that line included (the
     tester's findings F1 and F7).
-  - (REG-CHECK-02) The check fails, naming the code and the file, when: a region's fingerprint differs from the
+    A stated limit (D-365; the second tester's F6): whitespace is collapsed inside string literals too, so
+    a string constant that changes only in its inner spacing keeps the fingerprint. Left as it is: it is not
+    a change of an equation.
+  - (REG-CHECK-03) The check fails, naming the code and the file, when: a region's fingerprint differs from the
     register's; a code in force has no marker, or more than one, or its marker is not inside its region; a
-    marker's code is not in force; a citation names a code that is not in the register (in force or retired) or
-    a revision other than the one in force; the history of a code does not run 01, 02, ... without a gap, in
-    order, ending at the revision in force (or at the retired one); a retired code is still in force; two
-    revisions of one code are in force; a row of the register cannot be read; a code of the register belongs to
-    an area that the check does not scan (revision 02, D-364: revision 01 skipped such a row in silence).
+    marker's code is not in force, or belongs to an area that the check does not scan; a citation names a code
+    that is not in the register (in force or retired) or a revision other than the one in force; the history
+    of a code does not run 01, 02, ... without a gap, in order, ending at the revision in force (or at the
+    retired one); a retired code is still in force; two revisions of one code are in force; a row of the
+    register cannot be read; a code of the register belongs to an area that the check does not scan; a
+    definition of a scanned source file is neither in a region nor listed as not registered.
+    Markers and citations: every scanned file is searched for the codes of every scanned area, whichever
+    area the file belongs to. A comment whose first token has the form of a code is a marker, so a comment
+    must not begin with such a word for another reason (`# ISO-8859-15 ...`); elsewhere in a line, a word of
+    that form whose area is not scanned is not taken for a code.
+    Coverage: a definition is in a region when its lines lie within the lines of a symbol of a code in force
+    in the same file; a class is also in a region when every definition of its body is (its header, that is
+    its name, bases and decorators, is then in none: a stated limit). The rule holds for every scanned file
+    except those in a folder named `tests` and those named `test_*.py`, which hold citations and no equation.
+    Sec. 5 of the register ("Not registered") lists the definitions that deliberately have no code, each with
+    its file, its name and the reason; a row there is a problem when its file is not a scanned source file,
+    its definition does not exist, its definition is in a region, or its reason is empty.
+    Revision 02 (D-364): revision 01 skipped a row of an area that is not scanned in silence. Revision 03
+    (D-365; the second tester's F1 and F3): under revision 02 a helper or a constant that a registered
+    function computes with could be in no region (`_checked_hpd`, `_checked_levels`, `_EDGE`: changing them
+    gave no problem), a marker of an area that is not scanned was skipped, and each area's files were
+    searched for that area's codes alone.
     What the register does not cover is stated in `specs/REGISTER.md`: code outside `hpc/posttrain/` that the
     blocks call (`npe_local.hpd_values`, `npe_local.benjamini_hochberg`) is guarded by the blocks' tests only.
 - Public API:
@@ -657,7 +744,7 @@ carries none of it: log Z_grid(x) cancels.
   citations}.
 - Outputs: `fingerprint`: 16 lower-case hexadecimal characters; `read_register`: {"in_force": {code: {"names",
   "where": (file, symbols), "fingerprint", "since", "block"}}, "history": {stem: [revisions in file order]},
-  "retired": [codes], "unreadable": [rows]}; `normalised` and `fingerprint` raise FileNotFoundError or KeyError
+  "retired": [codes], "unregistered": [(file, definition, reason)], "unreadable": [rows]}; `normalised` and `fingerprint` raise FileNotFoundError or KeyError
   (the missing symbol); a pipe inside a cell of the register is written with a backslash before it; `check`: a list of strings, one per problem, each naming the code and the file. A
   missing file or symbol is a problem in the list, not an exception.
 - Parameters: `AREAS` = {"PT": ("hpc/posttrain",), "REG": ("specs/register_check.py",)} (the folders or files
@@ -666,8 +753,8 @@ carries none of it: log Z_grid(x) cancels.
   `tokenize` for the comments, `hashlib`, `re`, `argparse`).
 - Custom code: the whole script. Checked: no library keeps a register of equations; `ast.unparse` was
   considered for the normalisation and set aside because its output changes between Python versions.
-- Identification codes: REG-FINGERPRINT-02, REG-CHECK-02 (the register registers its own check; both raised
-  from 01 on the tester's findings, D-364).
+- Identification codes: REG-FINGERPRINT-02, REG-CHECK-03 (the register registers its own check; both raised
+  from 01 on the tester's findings, D-364; the check raised to 03 on the second tester's, D-365).
 - Change scope: none (new files only: `specs/register_check.py`, `specs/test_register_check.py`,
   `specs/REGISTER.md`).
   **Change scope of amendment 4 (D-364; old 5da3bfb).** Changes: `normalised` prefixes each kept line with
@@ -681,6 +768,21 @@ carries none of it: log Z_grid(x) cancels.
   count, whitespace inside a line is collapsed, the first 16 digits of the SHA-256). Reproducing setting: on
   a tree whose register holds each version's own fingerprints, the old and the new `check` return the same
   problems.
+  Declared after the change audit of amendment 4 (D-365): `_find_symbol` also resolves `Class.NAME`, a
+  name assigned in a class body (A2).
+  **Change scope of amendment 5 (D-365; old 430159c).** Changes: `check` reports a definition of a
+  scanned source file that is in no region and not listed as not registered, a wrong row of sec. 5, a marker
+  of an area that is not scanned, and a citation, in any scanned file, of any scanned area's code that is
+  not in force (REG-CHECK-03); `read_register` also reads sec. 5 and returns "unregistered"; `_occurrences`
+  takes the areas and returns the markers of areas that are not scanned as well; a helper lists a file's
+  definitions; `specs/REGISTER.md`: REG-CHECK-03, sec. 5, the regions of twelve PT codes and of
+  REG-FINGERPRINT-02 extended to the helpers and constants they are changed with (their fingerprints
+  renewed; no source line of `toy.py` or `need.py` changes), PT-TOY-FIT-01's fingerprint renewed after Block
+  2's amendment 5; the smoke test extended. Must not change: `normalised` and `fingerprint` (the fingerprint
+  of a given file and list of symbols is the same); every problem revision 02 reports, its condition and its
+  wording, and the order of those problems in the list; the keys `read_register` returned; the command line.
+  Reproducing setting: on a tree in which every definition is in a region or listed, with no marker of an
+  area that is not scanned and no citation across areas, the old and the new `check` return the same list.
 - Test oracles (`specs/test_register_check.py`; seconds; a small source tree and register built in a temporary
   folder):
   1. Known answer: the normalised text of a six-line function written in the test equals a string written by
@@ -691,15 +793,26 @@ carries none of it: log Z_grid(x) cancels.
      one level deeper (into a class).
   4. What must change it, and be reported with the code's name: a constant, an operator, a renamed variable, a
      statement added, a statement moved out of its loop or branch by indentation alone, code on the same line
-     as a docstring changed, in a registered symbol; a module-level constant's value.
-  5. Each failure of (REG-CHECK-01) is raised by its own minimal case and by no other: marker missing; marker
-     twice; marker outside its region; marker of an unregistered code; citation of an unregistered code;
-     citation of an old revision; history 01 then 03; history out of order; a retired code in force; an
-     unreadable row; a row of an area that is not scanned.
+     as a docstring changed, in a registered symbol; a module-level constant's value; the value of a name
+     assigned in a class body and registered as `Class.NAME`.
+  5. Each failure of (REG-CHECK-03) is raised by its own minimal case and by no other: marker missing; marker
+     twice; marker outside its region; marker of an unregistered code; marker of an area that is not scanned;
+     citation of an unregistered code; citation of an old revision; citation, in one area's file, of an old
+     revision of another scanned area's code; history 01 then 03; history out of order; a retired code in
+     force; an unreadable row; a row of an area that is not scanned.
   6. Determinism and contract: two calls give the same list; the files are not modified; a missing file or
      symbol is reported, not raised.
   7. The repository itself: `python3 specs/register_check.py` exits 0 on this branch once the register is
-     written.
+     written; and on a copy of it, each of three changes is reported with the code whose region holds it:
+     `_checked_hpd` squaring its values, `_checked_levels` halving its levels, `_EDGE` set to 2^-3 (the second
+     tester's reproducer for F1).
+  8. Coverage: a helper function, a module-level constant, a method or a class-level constant added to a
+     scanned source file outside every region is reported, each by its name; it is no longer reported once
+     it is listed in sec. 5, or once it is added to a code's region; a class whose every member is in a
+     region is not reported; a file in a folder named `tests` or named `test_*.py` is not subject to the
+     rule; a definition inside an `if` at module level is reported; a row of sec. 5 whose definition does not
+     exist, or is in a region, or whose reason is empty, or whose file is not a scanned source file, is
+     reported.
 - Data flow: consumes the source files of Blocks 1 to 3 and `specs/REGISTER.md`. Feeds check 2 of every later
   block, the tester's regression suite and, from step S3 on, the start of every entry point that produces
   results.
