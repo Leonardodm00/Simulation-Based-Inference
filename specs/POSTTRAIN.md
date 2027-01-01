@@ -16,6 +16,7 @@
 | 2027-01-01 | v11. The change audit of amendment 5 (`specs/change_audits/2027-01-01_1618_posttrain-amendment5.md`: UNDECLARED DIFFERENCES, 3 MINOR and 3 NOTE, all in the register's check, Blocks 2 and 4 only the declared change) settled (D-366): revision 02's code for markers and for the scan is restored as it was, and what revision 03 adds runs after it, so every problem of revision 02 is produced as before (A1, A2, A4, A5); a scanned source file that cannot be parsed is declared as a new problem (A3). Also declared here, since v10 said only "statuses": Block 4's oracle 4 and status give the bounds of seeds 0 to 3 after amendment 4, from the run of seeds 2 and 3 made on 2027-01-01 (A6). The third final check (`specs/test_reports/2027-01-01_1618_incremental.md`: PASS WITH ISSUES, 2 MINOR and 3 NOTE, no BLOCKER or MAJOR) settled (D-366): what "as the bulk" lets through is stated for one node and for the limit of a large family (sec. 4, a new table; the rule unchanged); the training loop's code is raised to PT-TOY-FIT-02; the limits of the register's coverage are stated (imports, statements that are not definitions); two questions added to sec. 8. |
 | 2027-01-01 | v12. The change audit of the settlement of amendment 5 (`specs/change_audits/2027-01-01_1711_posttrain-amendment5-settlement.md`): ONLY THE DECLARED CHANGE, five notes, all on wording. The change scope of the settlement is made exact (B1 to B3: a row of sec. 5 that begins with "Code", the reproducing setting, a retired code at the head of a comment). Named here because v11 did not: v11 added to Block 2's outputs the clause on how a hook's result is tested, which describes unchanged code (B5). The register records that REG-CHECK-03 was corrected before the wave closed (B4). No code changes. **Wave 1 is closed**: three rounds of the final check (the last two PASS WITH ISSUES without a BLOCKER or MAJOR finding) and three change audits, the last with only the declared change. |
 | 2027-01-01 | v13. Sec. 8: the user's answers of 2027-01-01 19:29 (D-368). Point 5 waits, with a standing requirement: the approach is tested on real simulated data, by a test defined and agreed before it is built. Point 7: the register's check keeps its stated limit. Point 6 stays open (the user asked what delta is). No code changes. |
+| 2027-01-01 | v14. Sec. 8: the user's message of 2027-01-01 19:38 (D-370). Point 6: delta and the smallest bulk stay unchanged for now. Point 4: by the user's new directives every equation and block of the scripts gets an identification code; the register, so far for the post-training's files only, is to be extended, in blocks of their own. Point 2: the sentence on what delta excludes marked as corrected. (PT-GAP-01): why 19 levels, with a check of what a finer grid changes (`levels_check.py`). No code changes. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -552,6 +553,15 @@ carries none of it: log Z_grid(x) cancels.
     flow c_S(a) estimates a at every level, yet g_S is not near 0 for a small S: a calibrated set of n rows has
     a gap of about 0.05 at n = 30 and 0.02 at n = 200 by chance (sec. 4). That is why g_R is never compared
     with the bulk's gap directly.
+    The grid. The 19 default levels are a convention: steps of 0.05 without 0 and 1, where every set has
+    the right coverage trivially. As the grid gets finer g_S tends to the area between the coverage curve
+    and the diagonal, the integral over a in (0, 1) of | c_S(a) - a |. `[run 2027-01-01, levels_check.py,
+    Claude Science: 2,000 sets per case, 30 to 2,000 rows, calibrated or with an area of 0.05; then 300
+    trials per case with 200 region rows and a bulk of 2,000]` the mean of the 19-level gap exceeds the mean
+    of the exact area by at most 0.0029 (0.0525 against 0.0501 at 2,000 rows and an area of 0.05), and the
+    verdicts with 19 and with 99 levels, on the same data and null draws, agree in 95.7 to 98.3 % of
+    trials. The existing tools use other grids for their curves (51 levels in `sbitool/diagnostics.py`, 101
+    in `ev_metrics.py`); `levels` is a parameter.
   - (PT-NULL-01) The null. R = the region's n_r values, B = the bulk's n_b values (one row per donor, no donor
     of the region), U = the n_r + n_b values together. For j = 1, ..., n_null: U_j = n_r values drawn from U
     uniformly without replacement, g_j = g_{U_j}. p = ( 1 + #{ j : g_j >= g_R } ) / ( 1 + n_null ). If the
@@ -968,7 +978,8 @@ the plan and objected to none (D-358); points 1 to 4 are in force. Point 5 is st
    dependent ones, and a null that is no longer exact.
 2. **The defaults**: k = 8 nearest rows per aimed window and member; the 19 levels 0.05 to 0.95; alpha = 0.05
    over the nodes (Benjamini-Hochberg); delta = 0.05, the excess that has to be excluded before a node is called "as the
-   bulk"; n_min = 30; 2,000 null draws. With delta = 0.05 a calibrated region is called "as the bulk" only when
+   bulk" [corrected 2027-01-01, D-366: delta is the threshold of the bound b = g_R + s - g_B; the excess the
+   verdict excludes at an error of about 5 % is about 1.4 delta, with a bulk of at least 2,000 rows: point 6]; n_min = 30; 2,000 null draws. With delta = 0.05 a calibrated region is called "as the bulk" only when
    its excess is below 0.004 at 60 rows, 0.018 at 120 and 0.027 at 200 (delta minus sec. 4's s): small nodes
    mostly end "too few to tell". k is the toy's value and is to be looked at again on the first bank.
    [corrected 2027-01-01, D-364: the criterion is now b = g_R + s - g_B <= delta; a region that is as the bulk
@@ -978,6 +989,11 @@ the plan and objected to none (D-358); points 1 to 4 are in force. Point 5 is st
 4. **The identification codes' register**: `specs/REGISTER.md` and its check script do not exist in this
    repository. Proposal: start them on this branch for the PT codes only, with the contract commit; the rest of
    the repository is not touched.
+   **2027-01-01 (D-370):** by the user's new directives every equation and block of the scripts is to
+   carry an identification code, and the assignment is to start. The register stays one document; its
+   extension to the existing code (about 140,000 lines on several branches) is made in blocks of their
+   own, each of which changes no result and is audited as such. Order, branch and grain: to be settled
+   with the user before any file is touched.
 5. For the next block, no answer needed for the wave: on which project and bank the check runs first, and
    where (the projects on the cluster live on `sci/coarse`, which this branch does not contain).
    **Answered 2027-01-01 (D-368): it waits.** No block that needs it starts until the user says so. A
@@ -994,6 +1010,8 @@ the plan and objected to none (D-358); points 1 to 4 are in force. Point 5 is st
    threshold of the bound, and fix delta and the smallest bulk with point 5, on the first bank's numbers.
    The other way: an equivalence test at delta (another rule, to be specified before the check on a bank).
    **Open (D-368):** the user asked what delta is before deciding.
+   **Answered 2027-01-01 (D-370): keep unchanged for now.** The rule and delta = 0.05 stay, no smallest
+   bulk is set; both are taken up again on the first bank's numbers.
 7. **How far the register's check reaches** (Block 5; raised by the final checks, D-366). It now demands
    that every definition be registered or listed. Imports, and statements that are not definitions, stay
    outside it and are left to the change audit, which reads every hunk. Proposal: keep that limit. The
