@@ -6,6 +6,7 @@
 | 2026-12-31 | v1. Blocks 1 to 4 written, status drafted: the toy problem with its exact posterior and its small estimator (step S1), the rule of need on arrays and the reference test (step S2). Rule 3 made exact in Block 3: one row per simulated network, the region's gap against a permutation null, the verdict. Sec. 2: five symbols added. Sec. 4: the rule on the toy, on simulated HPD values, and the grid's accuracy. Sec. 5 the blocks' conventions, sec. 6 the blocks, sec. 7 the plan, sec. 8 the questions for the user. No code yet. |
 | 2027-01-01 | v2. The plan of sec. 7 approved by the user (D-358); the proposals of sec. 8 stand, none objected to. Block 5 written, status drafted: the register of the PT identification codes and its check. The register is written once Blocks 1 to 3 are merged (its fingerprints are those of the merged code), not with the contract commit as v1 said. |
 | 2027-01-01 | v3. Contract amendment 1 (D-360, `[orchestrator]`), Block 3: the null is refused when region and bulk admit no more than n_null distinct partitions or either holds fewer than two values; the family is refused when J >= alpha (1 + n_null), equality included; refusals added, a NeedConfig outside its ranges among them; ties stated. Evidence: the implementer's, reproduced. |
+| 2027-01-01 | v4. Contract amendment 2 (D-361, `[orchestrator]`), Block 1: the grid's error in log Z is second order with a heavy tail and near 0 on average; oracle 7 tests the order, the median and the mean, no longer a maximum; oracle 5's bound 3e-4; sec. 4's statement on the bias corrected (about 0.001 nats, not 0.03). Blocks 1 and 2: the implementers' stated choices entered (refusals, attributes, the patience rule, theta in the widened box for `fit` and `hpd`). Evidence: the implementers', reproduced. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -144,8 +145,15 @@ s is the excess at which one node's p reaches 0.05: p <= 0.05 exactly when g_R i
 quantile (up to the null's Monte Carlo error).
 
 **The grid's accuracy** `[toy, the same run]`. | log Z_grid(x) on (96, 96, 32) - log Z_grid(x) on (192, 192, 64) |,
-12 windows per group and seed: at most 0.029 nats for corner windows and 0.007 for prior windows. The errors of
-this section carry a bias of that order.
+12 windows per group and seed: at most 0.029 nats for corner windows and 0.007 for prior windows. [corrected
+2027-01-01, D-361: those were the largest of 48 windows per group, not bounds, and the bias of this section's
+errors is not of that order.] With d1 that difference, over 224 windows per group (7 seeds, 32 each) `[run
+2027-01-01 on Block 1's code]`: corner windows: median of |d1| 0.0042, 0.99 quantile 0.083, largest 0.110, signed
+mean -0.0005; prior windows: median 0.0001, 0.99 quantile 0.0073, largest 0.075, signed mean -0.00001. The large
+values belong to windows whose theta lies near an edge of the box `[the implementer's inference]`. Halving the
+cells again divides the difference by 3.97 to 4.43 (the worst window of each group and seed, 14 cases): the error
+is second order, and the true error of log Z_grid is about 4/3 of d1. So the errors of this section, averages
+over 240 windows, carry a bias of about 0.001 nats; a single window's error can be off by up to about 0.15.
 
 ## 5. Conventions of the blocks
 
@@ -203,7 +211,9 @@ this section carry a bias of that order.
   - (PT-TOY-ERR-01) The errors. For each fixed x and any density q(. | x) on a set containing (0, 1)^3:
     KL_hat(x) = sum_s w_s ( log p_hat(theta_s | x) - log q(theta_s | x) ), an estimate of KL(p(. | x) || q(. | x));
     H_hat(x) = - sum_s w_s log p_hat(theta_s | x), an estimate of the entropy of p(. | x). Each carries a bias of
-    size | log Z_grid(x) - log Z(x) | (oracle 7 bounds it) and the noise of n_post draws.
+    size | log Z_grid(x) - log Z(x) | and the noise of n_post draws. That bias is second order in the cell size
+    (oracle 7); for one window it is typically 0.004 nats in the corner and 0.0001 elsewhere, up to about 0.15
+    near an edge of the box, and about 0.001 or less once averaged over windows (sec. 4, D-361).
   - The corner: C = { theta : theta_1 > kappa and theta_2 > kappa }; pi(C) = (1 - kappa)^2 (0.003249 at
     kappa = 0.943).
 - Public API:
@@ -227,6 +237,10 @@ this section carry a bias of that order.
   `kl_and_entropy`: two numpy float64 arrays (n,), nats. A theta outside (0, 1), a non-finite input or a wrong
   shape raises ValueError. Every theta the block itself draws (prior, corner, posterior) is kept inside the
   open box: its float32 entries are clamped to [2^-24, 1 - 2^-24], since a cast can round a draw to 0 or 1.
+  As built: `in_corner` refuses a theta outside (0, 1) like every other function (it is for true parameters,
+  not for a flow's draws in the widened box) and compares in float64; `prior_draws` and `corner_draws` refuse
+  n < 1; a theta that is neither float32 nor float64 is refused; `Simulator` keeps its `cfg` as an attribute.
+  `posterior_draws` needs a `cfg.grid` of at most 2^24 cells (`torch.multinomial`).
 - Parameters: `dim_x` = 16 [int >= 6]; `sigma` = 0.3 [> 0]; `grid` = (96, 96, 32) [ints >= 1]; `kappa` = 0.943
   [in (0, 1)].
 - Library calls relied on: `torch.linalg.qr`, `torch.logsumexp`, `torch.softmax`, `torch.multinomial`,
@@ -238,7 +252,7 @@ this section carry a bias of that order.
 - Change scope: none (new files only). The mathematics is that of `rare_windows_check.py`, the script the
   numbers of sec. 4 were made with, unchanged; the posterior is evaluated in float64 where the script summed
   in float32.
-- Test oracles (`hpc/posttrain/tests/test_smoke_toy.py`; seconds on one core):
+- Test oracles (`hpc/posttrain/tests/test_smoke_toy.py`; about half a minute on one core):
   1. Analytic values: f(0, 0, 1/2) = (0, 0, 0, 0, 0) and f(1, 1, 1) = (6, 6, 0, 2, sin(12) cos(6)) evaluated at
      points 1e-6 inside the box, within 1e-3 (the points are not the vertices: g's slope is at most 18.95).
   2. B^T B = I_5 within 1e-6 (float32 storage).
@@ -246,14 +260,20 @@ this section carry a bias of that order.
      5 sigma / sqrt(20000) of B f(theta); every coordinate's variance within 5 % of sigma^2 (five standard
      errors, sigma^2 sqrt(2 / 20000) each).
   4. The cell probabilities and the weights each sum to 1 within 1e-12; every draw lies in (0, 1)^3.
-  5. Analytic limit: with sigma = 10^4 the posterior is the prior within the test's reach: | H_hat(x) | <= 1e-4
-     and | KL_hat(x) | <= 1e-4 against the uniform density (log q = 0), for 8 windows and 256 draws (observed
-     2.7e-5, the noise of the draws, which falls as 1 / sigma; at sigma = 10^3 it was 2.7e-4).
+  5. Analytic limit: with sigma = 10^4 the posterior is the prior within the test's reach: | H_hat(x) | <= 3e-4
+     and | KL_hat(x) | <= 3e-4 against the uniform density (log q = 0), for 8 windows and 256 draws (the noise of
+     the draws, which falls as 1 / sigma: over 300 seeds the largest value was 9.8e-5 and the median 3.1e-5;
+     the bound is three times the largest, D-361).
   6. Identities: KL_hat(x) = 0 exactly when log q = log p_hat; KL_hat(x) = - H_hat(x) when log q = 0, within
      1e-12.
-  7. The grid's accuracy, the reference being a grid twice as fine in each direction: | log Z_grid(x) on
-     (96, 96, 32) - log Z_grid(x) on (192, 192, 64) | <= 0.06 nats for 12 corner windows and <= 0.02 for 12
-     prior windows (observed over 4 seeds: at most 0.029 and 0.007; the bounds leave a factor of 2 to 3).
+  7. The grid's accuracy (D-361). For 32 corner windows and 32 prior windows, d1 = log Z_grid(x) on
+     (96, 96, 32) - log Z_grid(x) on (192, 192, 64). (a) The order: for the window with the largest |d1| of
+     each group, d2 = log Z_grid(x) on (192, 192, 64) - on (384, 384, 128); the ratio d1 / d2 lies in [3, 6]
+     (the midpoint rule is second order, ratio 4; observed 3.97 to 4.43 in 14 cases). (b) The size: the median
+     of |d1| is at most 0.015 in the corner and 0.001 for prior windows (observed per seed 0.0032 to 0.0064,
+     and 0.0001 to 0.0002). (c) No drift: | mean d1 | <= 0.02 in the corner and <= 0.01 for prior windows
+     (observed per seed -0.0081 to 0.0030, and -0.0024 to 0.0006). The largest |d1| is not bounded: it reached
+     0.110 and 0.075 in 224 windows per group, for windows near an edge of the box.
   8. Two estimators of one number: H_hat(x) from 4,096 draws against the grid's entropy
      - sum_c P_c(x) log(G P_c(x)), for 12 prior windows: their mean difference within 0.03 nats and every
      window's within 0.15 (observed over 4 seeds: -0.003 to 0.007, and at most 0.058; with 256 draws a single
@@ -287,7 +307,7 @@ this section carry a bias of that order.
     of the n training rows or, when `draw_batch` is given, the rows it returns. Before the first epoch and
     after each one the selection loss, the mean (weighted by `w_sel` when given) of - log q on the selection pairs, is computed; the state
     with the smallest selection loss is kept, and training stops after `patience` epochs without a decrease of
-    more than 1e-6, or after `epochs`. With `train_encoder` False only the flow's parameters are optimised and
+    more than 1e-6 below the loss that last reset that count, or after `epochs`. With `train_encoder` False only the flow's parameters are optimised and
     the embeddings of the training and selection rows are computed once.
   - (PT-TOY-HPD-01) For each fixed pair (theta_i, x_i): hpd_i = the share of n_draws draws theta' ~ q(. | z_i)
     with log q(theta' | z_i) >= log q(theta_i | z_i), by `npe_local.hpd_values`; an estimate, from n_draws
@@ -298,15 +318,19 @@ this section carry a bias of that order.
     `draw(z, n, seed) -> theta`, `flow_parameters()`, `encoder_parameters()`
   - `fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen, train_encoder, draw_batch=None, w_sel=None) -> dict`
   - `hpd(net, x, theta, n_draws, seed) -> ndarray`
-- Inputs: `x`: float32 (n, dim_x); `theta`: float32 (n, 3) in the widened box for `log_q`, in (0, 1)^3 for
-  `fit` and `hpd`; `z`: float32 (n, dim_z) for `log_q`, (dim_z,) for `draw`; `n`, `n_draws`: ints >= 1; `seed`:
+- Inputs: `x`: float32 (n, dim_x); `theta`: float32 (n, 3) in the widened box for `log_q`, `fit` and `hpd`
+  (the toy's own pairs lie in (0, 1)^3; oracle 4 passes `hpd` the flow's own draws); `z`: float32 (n, dim_z) for `log_q`, (dim_z,) for `draw`; `n`, `n_draws`: ints >= 1; `seed`:
   int; `gen`: torch.Generator (the permutations); `train_encoder`: bool; `draw_batch`: None or a callable
   `(gen) -> int64 tensor (batch,)` of training-row indices; `w_sel`: None or float (n_sel,) >= 0 with a positive
   sum.
 - Outputs: `embed`: float32 (n, dim_z), every row of norm 1; `log_q`: float32 (n,) nats; `draw`: float32 (n, 3)
   in the widened box; `fit`: {"best_epoch": int, "epochs": int, "train_last": float or None, "sel_best": float}
   and the net left in its best state; `hpd`: numpy float64 (n,) in [0, 1]. A theta outside the widened box, a
-  non-finite input or a wrong shape raises ValueError.
+  non-finite input or a wrong shape raises ValueError; so do an empty selection set, a batch < 1 or > n, a
+  `w_sel` that is negative, non-finite or sums to 0, a `draw_batch` result that is not int64 (batch,) within
+  0 to n - 1, and n or n_draws < 1. As built: the net's submodules are `encoder` and `flow`, its config `cfg`;
+  `hpd` evaluates the flow in passes of 32,768 draws (memory only; the pass size decides which random draws a
+  row gets, not their distribution); a selection loss that is NaN counts as no improvement.
 - Parameters: NetConfig: `dim_x` = 16, `dim_z` = 8, `hidden` = 128, `flow_hidden` = 128, `transforms` = 4,
   `bins` = 8, `pad` = 0.02 [> 0]. FitConfig: `batch` = 256, `lr` = 1e-3 [the joint training; 3e-4 for a
   flow-only stage], `epochs` = 80, `patience` = 8, `clip` = 5.0.
@@ -319,8 +343,8 @@ this section carry a bias of that order.
   clipped the flow's draws to [0, 1]^3 before computing HPD values; here they are not clipped (PT-TOY-FLOW-01).
   The errors KL_hat do not use those draws and are unaffected; the gaps of sec. 4 are re-measured by the
   reference test.
-- Test oracles (`hpc/posttrain/tests/test_smoke_toy_net.py`; under a minute on one core; inputs are synthetic
-  tensors, Block 1 is not imported):
+- Test oracles (`hpc/posttrain/tests/test_smoke_toy_net.py`; under two minutes on one core; inputs are synthetic
+  tensors, Block 1 is not imported; the gradient clipping has no oracle of its own and was checked by reading):
   1. Every row of `embed(x)` has norm 1 within 1e-5.
   2. Normalisation: for an untrained net and 4 values of z, the midpoint sum of exp(log_q(theta | z)) over a
      64^3 grid of the widened box, times the cell volume, is within 0.01 of 1 (observed 1.0000 to 1.0004 for
