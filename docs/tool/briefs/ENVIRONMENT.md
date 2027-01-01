@@ -108,7 +108,7 @@ The first time the clone is made by hand, because the runner is in it: `git init
 **What is different there, and what the runner does about it**
 - The cells may not read the folders above their work folder. git then fails at once ("failed to stat", "unable to create directory"): the
   clones keep their references in the `reftable` store, git's search stops at the workspace (`GIT_CEILING_DIRECTORIES`), worktrees are added by
-  relative path. node fails on every module ("EPERM, lstat 'C:\\Users'"): `--preserve-symlinks --preserve-symlinks-main`. Chrome starts only
+  relative path. node fails on every module ("EPERM, lstat 'C:\Users'"): `--preserve-symlinks --preserve-symlinks-main`. Chrome starts only
   with `--no-sandbox`, which the renderer and the page tests pass already.
 - The cells' proxy closes a connection that asks how to sign in: `http.proxyAuthMethod=basic`. Something on the computer signs its HTTPS
   traffic again: node needs `NODE_USE_SYSTEM_CA=1` for npm (the check of certificates stays on).
