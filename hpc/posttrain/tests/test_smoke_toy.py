@@ -1,8 +1,9 @@
 """Smoke test for the toy problem and its exact posterior -- Block 1 of specs/POSTTRAIN.md.
 
 Each check names the oracle of the entry it holds: test_oracle_01 to
-test_oracle_10. test_reference is an extra (a plain-Python re-computation on a
-tiny grid); test_convergence is skipped, with its reason.
+test_oracle_10; test_oracle_07a_convergence is the template's convergence
+check. test_reference is an extra (a plain-Python re-computation on a tiny
+grid). About half a minute on one core.
 
 Run
     OMP_NUM_THREADS=1 python hpc/posttrain/tests/test_smoke_toy.py
@@ -21,6 +22,7 @@ Pure ASCII, LF only.
 """
 from __future__ import annotations
 
+import functools
 import importlib.metadata
 import math
 import platform
@@ -158,10 +160,10 @@ def test_oracle_05_flat_likelihood_limit():
     draws = [sim.posterior_draws(x, 256, gen) for x in windows(sim, 8, False, gen)]
     log_p, w = (torch.stack([d[k] for d in draws]) for k in (1, 2))
     kl, entropy = toy.kl_and_entropy(log_p, torch.zeros_like(log_p), w)
-    # l varies by O(|x| / sigma) = O(1e-4) over the box; the entry observed 2.7e-5,
-    # the noise of 256 draws, and bounds it at 1e-4
-    at_most("max|H|", float(np.abs(entropy).max()), 1e-4)
-    at_most("max|KL|", float(np.abs(kl).max()), 1e-4)
+    # The noise of 256 draws of l, which varies over the box as 1 / sigma: at most
+    # 9.8e-5 over 300 seeds; the bound is three times that (D-361).
+    at_most("max|H|", float(np.abs(entropy).max()), 3e-4)
+    at_most("max|KL|", float(np.abs(kl).max()), 3e-4)
 
 
 def test_oracle_06_identities():
@@ -176,19 +178,48 @@ def test_oracle_06_identities():
     at_most("max|KL + H|", float(np.abs(kl_flat + entropy).max()), 1e-12)  # float64 roundoff
 
 
-def test_oracle_07_grid_accuracy():
-    gen = make_gen()
+@functools.lru_cache(maxsize=1)
+def grid_differences(seed):
+    """(sim, {label: (x, d1)}): 32 windows per group and, for each window,
+    d1 = log Z_grid on (96, 96, 32) - log Z_grid on (192, 192, 64).
+    Cached: the two checks of oracle 7 share it."""
+    gen = torch.Generator().manual_seed(seed)
     sim = toy.Simulator(toy.ToyConfig(), gen)
-    # The entry's bounds: 2 to 3 times the largest differences seen over 4 seeds
-    # (0.029 in the corner, 0.007 under the prior).
-    # OPEN, reported to the orchestrator: these bounds hold at this SEED, not at every
-    # seed. Of 600 windows each, 1.3 % (corner) and 0.7 % (prior) exceed them, up to
-    # 0.107 and 0.063: second-order midpoint error of windows whose posterior is cut
-    # by the box edge, not an error of the code.
-    for label, corner, bound in (("corner", True, 0.06), ("prior", False, 0.02)):
-        diff = [abs(sim.log_evidence(x) - sim.log_evidence(x, (192, 192, 64)))
-                for x in windows(sim, 12, corner, gen)]
-        at_most("max|dlogZ| " + label, max(diff), bound)
+    groups = {}
+    for label, corner in (("corner", True), ("prior", False)):
+        x = windows(sim, 32, corner, gen)
+        groups[label] = x, np.array([sim.log_evidence(v, (96, 96, 32))
+                                     - sim.log_evidence(v, (192, 192, 64)) for v in x])
+    return sim, groups
+
+
+def test_oracle_07a_convergence():
+    # The midpoint rule is second order: halving the cells divides the difference
+    # by 4. Observed 3.97 to 4.43 for the worst window of a group; [3, 6] leaves
+    # room for the terms of higher order (D-361).
+    # OPEN, reported to the orchestrator: [3, 6] holds at this SEED, not at every
+    # seed (prior windows: 6.56 at 2000, 6.15 at 4000; one halving more gives 4.43, 4.33).
+    sim, groups = grid_differences(SEED)
+    for label, (x, d1) in groups.items():
+        worst = int(np.abs(d1).argmax())
+        d2 = (sim.log_evidence(x[worst], (192, 192, 64))
+              - sim.log_evidence(x[worst], (384, 384, 128)))
+        ratio = float(d1[worst]) / d2
+        note("%s d1/d2 %.3g/%.3g = %.3f in [3, 6]" % (label, d1[worst], d2, ratio))
+        assert 3.0 <= ratio <= 6.0, "%s: d1 / d2 = %r" % (label, ratio)
+
+
+def test_oracle_07bc_grid_accuracy():
+    # Medians and means per seed observed at 7 seeds: medians up to 0.0064 (corner)
+    # and 0.0002 (prior), |means| up to 0.0081 and 0.0024; the bounds leave a factor
+    # of 2 to 5. The largest |d1| is not bounded: windows near an edge of the box
+    # give a heavy tail (D-361).
+    _, groups = grid_differences(SEED)
+    for label, median_bound, mean_bound in (("corner", 0.015, 0.02), ("prior", 0.001, 0.01)):
+        d1 = groups[label][1]
+        at_most("median|d1| " + label, float(np.median(np.abs(d1))), median_bound)
+        at_most("|mean d1| " + label, abs(float(d1.mean())), mean_bound)
+        note("(max|d1| %.3g, not bounded)" % np.abs(d1).max())
 
 
 def test_oracle_08_two_entropies():
@@ -353,10 +384,6 @@ def test_reference():
     ratio = np.exp(l_s - l_c)
     check_close("weights", w, ratio / ratio.sum(), rtol=1e-11, atol=0)
     note("logZ, l, log_p within 1e-12; w within 1e-11 relative")
-
-
-def test_convergence():
-    raise unittest.SkipTest("the entry states no order; oracle 7 bounds the grid's error directly")
 
 
 # ---------------------------------------------------------------- runner ---
