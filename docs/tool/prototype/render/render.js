@@ -9,10 +9,10 @@ const path = require('path');
 const puppeteer = require('puppeteer-core');
 
 const HERE = __dirname;
-const FRAME_DIRS = ['/home/claude/work/viewer_mock/project'];
+const FRAME_DIRS = [process.env.SBITOOL_FRAME_DIR || '/home/claude/work/viewer_mock/project'];
 const HOST = 'http://dc.local/';
 // uploaded assets of the canvas that have a local copy (the contract's Three.js bundle)
-const BLOBS = { '17c0a0dc284869b7baed0a48de8ee9ee': '/home/claude/work/builder/bundle/three-bundle.js' };
+const BLOBS = { '17c0a0dc284869b7baed0a48de8ee9ee': process.env.THREE_BUNDLE || '/home/claude/work/builder/bundle/three-bundle.js' };
 const FONT_WEIGHTS_SERVED = {}; // filled per request, for the report
 
 // ------------------------------------------------------------------ command line
@@ -252,7 +252,7 @@ async function main() {
   fs.mkdirSync(outDir, { recursive: true });
   const sizes = sc.sizes || (sc.viewport ? [sc.viewport.width + 'x' + sc.viewport.height] : ['1440x900']);
   const scales = sc.scales || (sc.viewport && sc.viewport.scale ? [].concat(sc.viewport.scale) : [1]);
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none', '--disable-dev-shm-usage'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.SBITOOL_CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none', '--disable-dev-shm-usage'] });
   const report = { frame: frameFile, props: sc.props || {}, runs: [] };
   let bad = false;
   try {

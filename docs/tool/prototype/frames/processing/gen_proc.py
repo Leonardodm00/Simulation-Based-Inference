@@ -27,6 +27,6 @@ props = {"preset": {"editor": "enum", "options": ["overview", "check", "activity
 # data folder and is inlined instead (the code is unchanged; the check compares the two copies' code).
 src = open(FR + 'prep/prep_core.js', encoding='utf8').read()
 PREP = os.path.join(OUT, 'data', 'prep_core_inlined.js')
-open(PREP, 'w', encoding='utf8').write(src.replace('No "{' + '{" and no closing', 'No double opening brace and no closing'))
+open(PREP, 'w', encoding='utf8', newline='\n').write(src.replace('No "{' + '{" and no closing', 'No double opening brace and no closing'))
 print('written', kit_build.build('Processing', [PREP, HERE + 'proc_core.js', HERE + 'proc_layout.js'], data,
                                  os.path.join(OUT, 'Processing.dc.html'), tours=tours, props=props))

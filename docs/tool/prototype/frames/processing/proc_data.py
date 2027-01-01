@@ -18,7 +18,7 @@ import os
 import sys
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/frames_d232/proc/data'
-META = '/home/claude/work/proto/bench/bench_meta.json'
+META = os.path.join(os.environ.get('SBITOOL_BENCH', '/home/claude/work/proto/bench'), 'bench_meta.json')
 SEED = 20261129
 LENGTHS = [30, 36, 24, 42, 30, 27]          # prep_core.js folder('illustrative')
 

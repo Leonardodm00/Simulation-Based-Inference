@@ -6,7 +6,8 @@
 // The frames are read from MAIN_DIR (default: the D-232 build folder); the shared sources from this repository.
 'use strict';
 const fs = require('fs'), cp = require('child_process'), path = require('path');
-const HERE = __dirname, PROTO = path.join(HERE, '..', 'frames'), TOOL = '/home/claude/tool';
+const HERE = __dirname, PROTO = path.join(HERE, '..', 'frames'), TOOL = process.env.SBITOOL_TOOL || '/home/claude/tool', PYTHON = process.env.SBITOOL_PYTHON || 'python3';
+const TMP = require('os').tmpdir().replace(/\\/g, '/');   // '/tmp' on Linux
 const DIR = process.env.MAIN_DIR || '/home/claude/work/frames_d232/main/build';
 const SPACE = require(path.join(HERE, '..', 'builder', 'space.js'))();
 let fails = 0, n = 0;
@@ -802,7 +803,7 @@ const ARCH_OK = new Set(['cr.pick', 'goUp', 'goEnc', 'goFlow', 'goStem', 'goHead
 // shape, the overrides through apply_overrides; the synthetic project's from synth.json
 const SYNJ = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/synth.json', 'utf8'));
 // the configuration keys of the pipeline that runs (sci/pipeline, D-237): SCHEMA and SCHEMA_SYNTHETIC of its config.py
-const PCFG = fs.readFileSync('/home/claude/wt-pipeline/hpc/pipeline/config.py', 'utf8');
+const PCFG = fs.readFileSync((process.env.PIPELINE || '/home/claude/wt-pipeline') + '/hpc/pipeline/config.py', 'utf8');
 const PKEYS = new Set([...PCFG.slice(PCFG.indexOf('SCHEMA = ('), PCFG.indexOf('_GAP_MODES =')).matchAll(/\("([a-z_.]+)", "/g)].map((m) => m[1]).concat(['synthetic.searches', 'searches', 'search.space_overrides']));
 const fmtC = (a, v) => fmtC0(a, v).replace(/^-/, '\u2212').replace(/^(\d+)(\d{3})$/, '$1\u2009$2');   // U7: the kit's true minus
 const fmtC0 = (a, v) => { if (a.kind === 'cat') { const l = (a.levels || []).filter((x) => x[0] === v)[0]; return l ? l[1] : String(v); }
@@ -937,7 +938,7 @@ import config as C, stages as S
 c = C.load_config('${TOOL}/hpc/pipeline/projects/synth/synth.json', synthetic_ok=True)
 s, b = c.data['search'], c.data['best_fit']
 print(json.dumps({'stages': [g.name for g in S.topological_order(S.default_graph(c))]}))
-`; let o = null; try { o = JSON.parse(cp.execFileSync('python3', ['-c', PY], { encoding: 'utf8' })); } catch (e) { need(false, 'V5.2: the graph read: ' + String(e).slice(0, 200)); }
+`; let o = null; try { o = JSON.parse(cp.execFileSync(PYTHON, ['-c', PY], { encoding: 'utf8' })); } catch (e) { need(false, 'V5.2: the graph read: ' + String(e).slice(0, 200)); }
   const x = new M.Component({}); x.setState({ entered: true, src: 'synth', wf: 'full', stage: 'run' }); x.renderVals(); const E = x._plEng, S_ = JSON.parse(fs.readFileSync(TOOL + '/hpc/pipeline/projects/synth/synth.json', 'utf8')), per = S_.search.n_initial_points + S_.search.gp_rounds * S_.search.trials_per_round, nS = S_.synthetic.searches.length, M9 = S_.best_fit.member_seeds.length;
   need(o && E.describe.stages.map((q) => q.name).slice().sort().join() === o.stages.concat(['evaluation']).sort().join() && E.describe.stages[E.describe.stages.length - 1].name === 'evaluation', 'V5.2: the stages are the pipeline\'s graph and the evaluation: ' + E.describe.stages.map((q) => q.name).join());
   need(o && E.describe.stages.map((q) => q.name).join() === o.stages.concat(['evaluation']).join(), 'V5.2: in the pipeline\'s own order');
@@ -978,7 +979,7 @@ import json, sys
 sys.path.insert(0, '${path.join(HERE, '..', '..', '..', '..')}/hpc/pipeline/evaluation')
 import ev_rec_config as E
 print(json.dumps([k for k in E.KEYS if k not in ('gate', 'jobs')] + ['gate.' + k for k in E.GATE_KEYS] + ['jobs.queue'] + ['jobs.' + k for k in E.JOB_KINDS]))
-`; let K = null; try { K = JSON.parse(cp.execFileSync('python3', ['-c', PY], { encoding: 'utf8' })); } catch (e) { need(false, 'V5.3: the reader\'s keys: ' + String(e).slice(0, 200)); }
+`; let K = null; try { K = JSON.parse(cp.execFileSync(PYTHON, ['-c', PY], { encoding: 'utf8' })); } catch (e) { need(false, 'V5.3: the reader\'s keys: ' + String(e).slice(0, 200)); }
   for (const src of ['synth', 'demo']) { const x = new M.Component({}); x.setState({ entered: true, src, wf: 'full', stage: 'run', layer: 'expert', evOpen: true }); const { v, info } = R(x, 'V5 eval'), rows = v.evGroups.reduce((a, g) => a.concat(g.rows), []);
     need(K && rows.map((q) => q.key).slice().sort().join() === K.slice().sort().join(), 'V5.3: the group holds the pipeline\'s required keys and no other: ' + rows.map((q) => q.key).join());
     need(info.texts.includes('proposed') && info.tours.has('ev-groups') && rows.every((q) => q.value.length && typeof q.mount === 'function' && infoText(x, null, q.mount).length > 20 && Object.keys(q).every((k) => k === 'mount' || typeof q[k] !== 'function')), 'V5.3: marked proposed; every key has a value and an explanation; none can be changed');
@@ -1019,7 +1020,7 @@ for (const src of ['synth', 'demo']) {
   c.setState({ cl: null }); v = c.renderVals(); v.clRows.forEach((row) => { const before = row.value; row.plus(); const after = c.renderVals().clRows.filter((q) => q.id === row.id)[0].value;
     need(after !== before, 'E: + changes ' + row.id); c.renderVals().clRows.filter((q) => q.id === row.id)[0].minus(); }); c.setState({ cl: null });
 }
-fs.writeFileSync('/tmp/main_check_cases.json', JSON.stringify(CASES));
+fs.writeFileSync(TMP + '/main_check_cases.json', JSON.stringify(CASES));
 const ORACLE = `
 import json, sys, copy
 sys.path.insert(0, '${TOOL}/hpc/pipeline')
@@ -1029,7 +1030,7 @@ def deep(a, b):
         if isinstance(v, dict) and isinstance(a.get(k), dict): deep(a[k], v)
         else: a[k] = v
 out = []
-for case in json.load(open('/tmp/main_check_cases.json')):
+for case in json.load(open('${TMP}/main_check_cases.json')):
     base = json.load(open('${TOOL}/hpc/pipeline/projects/' + ('synth/synth.json' if case['src'] == 'synth' else 'giulia/giulia.json')))
     base = C._strip_docs(base)
     if case['src'] != 'synth':
@@ -1041,7 +1042,7 @@ for case in json.load(open('/tmp/main_check_cases.json')):
     out.append({'cross': cross, 'other': other})
 print(json.dumps(out))
 `;
-{ let res = null; try { res = JSON.parse(cp.execFileSync('python3', ['-c', ORACLE], { encoding: 'utf8' })); } catch (e) { need(false, 'E: the oracle (config.validate) ran: ' + String(e).slice(0, 300)); }
+{ let res = null; try { res = JSON.parse(cp.execFileSync(PYTHON, ['-c', ORACLE], { encoding: 'utf8' })); } catch (e) { need(false, 'E: the oracle (config.validate) ran: ' + String(e).slice(0, 300)); }
   if (res) { let pass = 0, fail = 0; res.forEach((o, i) => { const cs = CASES[i];
       need(o.other.length === 0, 'E: the block merged into the project file is otherwise valid: ' + o.other.slice(0, 2).join(' / '));
       need((o.cross.length > 0) === (cs.frame.length > 0) && o.cross.length === cs.frame.length, 'E: the frame\'s rule agrees with config.validate on ' + cs.src + ' ' + JSON.stringify(cs.set || {}) + ': frame ' + JSON.stringify(cs.frame) + ' code ' + JSON.stringify(o.cross));
@@ -1049,7 +1050,7 @@ print(json.dumps(out))
     need(pass >= 3 && fail >= 8, 'E: passing (' + pass + ') and failing (' + fail + ') cases'); console.log('cross rule vs config.validate: ' + res.length + ' cases, ' + pass + ' passing, ' + fail + ' failing'); } }
 
 // ================================================================= F: every setting's explanation, through explainFor at the current layer
-{ const STUBDIR = '/tmp/main_check_stub_d232'; cp.execFileSync('python3', [HERE + '/gen3.py', PROTO + '/shared/explain_stub.json', STUBDIR], { cwd: HERE, encoding: 'utf8' });
+{ const STUBDIR = TMP + '/main_check_stub_d232'; cp.execFileSync(PYTHON, [HERE + '/gen3.py', PROTO + '/shared/explain_stub.json', STUBDIR], { cwd: HERE, encoding: 'utf8' });
   const MS = load(STUBDIR + '/Main.dc.html'); const XS = new Function('DCLogic', MS.code + '\nreturn XDB;')(DCLogic), XR = new Function('DCLogic', M.code + '\nreturn XDB;')(DCLogic);
   const TEXTS = JSON.parse(fs.readFileSync(PROTO + '/texts/explain.json', 'utf8'));
   EXIDS.forEach((id) => {

@@ -30,7 +30,7 @@ import warnings
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, "/home/claude/tool")
+sys.path.insert(0, os.environ.get("SBITOOL_TOOL", "/home/claude/tool"))
 os.environ.setdefault("SBIX_DIR", "/home/claude/sbix")
 import probeinterface  # noqa: E402
 import spikeinterface  # noqa: E402
