@@ -32,7 +32,11 @@ SUITES = {
             "open(os.path.join(os.environ['BUSY'], '%d' % os.getpid()), 'w').write('%r %r' % (t, time.time()))\nprint('done')",
     "slow": "import os, subprocess, sys, time\np = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
             "open(os.environ['BUSY'] + '/child', 'w').write(str(p.pid))\ntime.sleep(120)",
-    "part": "import sys\ndef test_a():\n    pass\ndef test_b():\n    pass\nprint('ran ' + ' '.join(sys.argv[1:]))",
+    "part": "import sys\nprint('| test_a | PASS | 0.0 |\\n| test_b | SKIP | 0.0 |\\n| test_c | ERROR | 0.0 |\\n| test_d | SKIP | 0.0 |')\n"
+            "print('\\n== test_b: SKIP\\nneeded (No module named \\'no_such_package\\')\\n\\n== test_c: ERROR\\nNo module named \\'no_such_package.x\\'')\n"
+            "print('\\n== test_d: SKIP\\nno switch\\n\\n1 of 4 checks pass')\nsys.exit(1)",
+    "other": "import sys\nprint('| test_a | ERROR | 0.0 |\\n\\n== test_a: ERROR\\nNo module named \\'another\\'')\nsys.exit(1)",
+    "whole": "import no_such_package",
 }
 
 
@@ -52,7 +56,7 @@ class Box:
         self.git("init", "-q", "-b", "wave-v", *RC.GIT_INIT)
         self.commit("first")
         self.config = {"repo_url": self.bundle.as_posix(), "min_free_gb": {"light": 0, "suite": 0, "heavy": 0}, "memory_wait_s": 0,
-                       "missing": {"no_such_package": {"why": "cannot be installed", "suites": {"part": ["test_b"], "ok2": []}}}}
+                       "missing": {"no_such_package": "cannot be installed"}}
         (self.root / "repo").mkdir(parents=True)
         self.git("init", "-q", *RC.GIT_INIT, cwd=self.root / "repo")
         self.git("remote", "add", "origin", self.bundle.as_posix(), cwd=self.root / "repo")
@@ -124,10 +128,14 @@ def test_memory_guard(b):
 
 
 def test_missing_package(b):
-    code, out, s = b.call("suite", "x", "part", "ok2")
+    code, out, s = b.call("suite", "x", "part", "whole")
     got = [(r["name"], r["exit"], r["state"], r["last_line"]) for r in s["results"]]
-    assert code == 0 and got == [("part:test_b", None, "not run here", "cannot be installed"), ("part", 0, "pass", "ran test_a"),
-                                 ("ok2", None, "not run here", "cannot be installed")], out
+    assert code == 0 and got == [("part", 1, "pass", "1 of 4 checks pass"), ("part:test_b", None, "not run here", "cannot be installed"),
+                                 ("part:test_c", None, "not run here", "cannot be installed"),
+                                 ("whole", 1, "not run here", "cannot be installed")], out
+    assert s["results"][0]["skipped"] == {"test_d": "no switch 1 of 4 checks pass"}, s["results"][0]
+    code, out, s = b.call("suite", "x", "other")        # a package that only was forgotten is a failure
+    assert code == 1 and s["results"][0]["state"] == "fail" and s["results"][0]["failed"] == ["test_a"], out
 
 
 def test_lock_serialises(b):

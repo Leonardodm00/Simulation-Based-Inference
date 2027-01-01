@@ -16,8 +16,8 @@ at a time, with a log and a summary for each call. No shell is used. Python's st
 The workspace (ROOT) is <W>/.cache/sbi, <W> being $CS_WORKDIR, or --root, or $SBI_PC_ROOT. Options before the sub-command:
 --root, --build <build> (the frames' folder given to the suites, default <name>), --timeout <s>.
 Every call takes one machine lock, prints the free memory before each command and does not START a command under its threshold:
-such a command ends with exit 75 and the state 'refused', never mistaken for a failure of the code. A suite that needs a package
-that cannot be installed here gets the state 'not run here' with its reason, neither a pass nor a fail.
+such a command ends with exit 75 and the state 'refused', never mistaken for a failure of the code. A check that stops because a
+package cannot be installed here gets a line of its own with the state 'not run here' and its reason, neither a pass nor a fail.
 Exit code: 0 when no command failed and none was refused, 1 otherwise, 2 for a wrong call.
 Logs: ROOT/logs/<time>_<what>.log, one per command; ROOT/logs/<time>_<sub-command>.summary.json and its copy logs/summary.json:
 {what, ref, commit, results: [{name, exit, last_line, seconds, state, ...}], memory_free_gb, platform}.
@@ -60,8 +60,8 @@ CONFIG = {
                "/usr/bin/google-chrome"],
     "page_suites": ["web", "toolconfig", "kithost", "server_project", "page_processing", "page_diagnostics", "page_posteriors",
                     "page_embeddings"],
-    # a package that cannot be installed here -> why, and the suites that need it: [] the whole suite, else these checks
-    "missing": {"sbi": {"why": "sbi cannot be installed (nflows has no wheel)", "suites": {}}},
+    # a package that cannot be installed here -> why: a check that stops because it is not there is 'not run here'
+    "missing": {"sbi": "sbi cannot be installed (nflows has no wheel)"},
     # frames: folder of the build, folder under docs/tool/prototype, data script with its output folder, generator
     "frames": [["proc", "frames/processing", "proc_data.py", "proc/data", "gen_proc.py"],
                ["post", "frames/posteriors", "post_data.py", "post/data", "gen_post.py"],
@@ -248,7 +248,7 @@ class Runner:
         for f in (self.logs / ("%s_%s.summary.json" % (self.stamp, self.what.split()[0])), self.logs / "summary.json"):
             f.write_text(text, encoding="utf-8", newline="\n")
         shutil.rmtree(self.tmp, ignore_errors=True)
-        bad = [r["name"] for r in self.results if r["exit"]]
+        bad = [r["name"] for r in self.results if r["state"] in ("fail", "refused")]
         print("%d commands, %d not run here, failed or refused: %s" % (
             len(self.results), sum(r["state"] == NOT_RUN for r in self.results), ", ".join(bad) or "none"), flush=True)
         return 1 if bad else 0
@@ -359,7 +359,7 @@ def do_setup(R, a):
     if path.exists() and os.path.isdir(path.read_text(encoding="utf-8").strip()):
         R.add("fixture", 0, "already built", 0.0, "pass")
     elif importlib.util.find_spec("sbi") is None and "sbi" in CONFIG["missing"]:
-        R.add("fixture", None, CONFIG["missing"]["sbi"]["why"], 0.0, NOT_RUN)
+        R.add("fixture", None, CONFIG["missing"]["sbi"], 0.0, NOT_RUN)
     else:
         path.parent.mkdir(exist_ok=True)
         keep = {"TMP": str(path.parent), "TEMP": str(path.parent), "TMPDIR": str(path.parent)}   # the folder stays
@@ -376,25 +376,42 @@ def do_sync(R, a):
     R.tree(a.name)
 
 
+def lacking(text):
+    """Why a check whose message is `text` could not run, when that is a package this computer cannot have; else None."""
+    for name in re.findall(r"No module named '([\w.]+)'", text):
+        if name.split(".")[0] in CONFIG["missing"]:
+            return CONFIG["missing"][name.split(".")[0]]
+    return None
+
+
 def one_suite(R, tree, env, spec):
-    """`<suite>` or `<suite>:<check>,<check>`; what needs a missing package is marked, the other checks run."""
+    """`<suite>` or `<suite>:<check>,<check>`. Reads the suite's own table: what stopped for a package that cannot be installed here
+    is listed apart as 'not run here', and the suite fails only if something else failed."""
     suite, _, names = spec.partition(":")
-    checks = [c for c in names.split(",") if c]
     weight = "heavy" if suite in CONFIG["heavy_suites"] else "suite"
-    for package, m in CONFIG["missing"].items():
-        if suite not in m["suites"] or importlib.util.find_spec(package) is not None:
-            continue
-        needs = m["suites"][suite]
-        if not needs:
-            return R.add(suite, None, m["why"], 0.0, NOT_RUN)
-        src = (tree / "sbitool" / "tests" / ("test_smoke_tool_%s.py" % suite)).read_text(encoding="utf-8")
-        every = checks or re.findall(r"^def (test_\w+)\(", src, re.M)
-        for c in [c for c in every if c in needs]:
-            R.add("%s:%s" % (suite, c), None, m["why"], 0.0, NOT_RUN)
-        checks = [c for c in every if c not in needs]
-        if not checks:
-            return None
-    return R.run(spec, [sys.executable, "-m", "sbitool.tests.test_smoke_tool_" + suite] + checks, cwd=tree, env=env, weight=weight)
+    r = R.run(spec, [sys.executable, "-m", "sbitool.tests.test_smoke_tool_" + suite] + [c for c in names.split(",") if c], cwd=tree,
+              env=env, weight=weight)
+    if "log" not in r:
+        return
+    text = (R.logs / r["log"]).read_text(encoding="utf-8", errors="replace")
+    rows = re.findall(r"^\| (test_\w+) \| ([A-Z]+) \|", text, re.M)
+    if not rows:
+        why = lacking(text[-4000:]) if r["exit"] else None
+        if why:
+            r.update(state=NOT_RUN, last_line=why)
+        return
+    r["checks"] = {k: sum(x[1] == k for x in rows) for k in sorted({x[1] for x in rows})}
+    said = dict(re.findall(r"^== (test_\w+): [A-Z]+\n(.*?)(?=^== test_|\Z)", text, re.M | re.S))
+    apart = [(c, k, lacking(said.get(c, ""))) for c, k in rows if k != "PASS"]
+    for c, k, why in apart:
+        if why:
+            R.add("%s:%s" % (suite, c), None, why, 0.0, NOT_RUN)
+        elif k == "SKIP":
+            r.setdefault("skipped", {})[c] = " ".join(said.get(c, "").split())[:300]
+        else:
+            r.setdefault("failed", []).append(c)
+    if r["state"] == "fail" and not r.get("failed") and r["exit"] not in (TIMED_OUT, REFUSED) and any(w for _, _, w in apart):
+        r["state"] = "pass"
 
 
 def do_suite(R, a):
