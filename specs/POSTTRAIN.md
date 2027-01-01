@@ -9,6 +9,7 @@
 | 2027-01-01 | v4. Contract amendment 2 (D-361, `[orchestrator]`), Block 1: the grid's error in log Z is second order with a heavy tail and near 0 on average; oracle 7 tests the order, the median and the mean, no longer a maximum; oracle 5's bound 3e-4; sec. 4's statement on the bias corrected (about 0.001 nats, not 0.03). Blocks 1 and 2: the implementers' stated choices entered (refusals, attributes, the patience rule, theta in the widened box for `fit` and `hpd`). Evidence: the implementers', reproduced. |
 | 2027-01-01 | v5. Contract amendment 3 (D-362, `[orchestrator]`, correcting v4 in two points), Block 1: oracle 7(a) tests the order on five fixed windows without noise, interval [3.5, 5]; the largest single-window difference seen is 0.35 and 0.18 (1,280 windows per group), and an average over 240 windows carries a bias of a few thousandths of a nat, not about 0.001. Evidence: the implementer's, the order and the failing seed reproduced. |
 | 2027-01-01 | v6. Blocks 1 to 3 merged after the gate (34eaa90) and smoke-tested; Blocks 4 and 5 written by the orchestrator. Block 4: its five oracles measured with the rule as built at seeds 0 to 3, every bound held; the corner node's excess bound 0.08 -> 0.05 = delta (D-363); a note in (PT-NEED-01) on the excess when the bulk is small. Block 5 as built: `normalised` public, the key `unreadable`, two revisions of one code in force as a further failure; `specs/REGISTER.md` written (15 codes). |
+| 2027-01-01 | v7. The final check (an independent tester, `specs/test_reports/2027-01-01_1443_incremental.md`: PASS WITH ISSUES, 8 findings) settled, contract amendment 4 (D-364, `[orchestrator]`). Block 3: "as the bulk" when g_R + s - g_B <= delta, no longer e + s <= delta (PT-NEED-02, PT-VERDICT-02; sec. 4 gives what each rule does). Block 5: the fingerprint keeps each line's nesting depth and cuts docstrings exactly (REG-FINGERPRINT-02); a row of an area not scanned is a problem (REG-CHECK-02); constants can be symbols. New codes for the configuration defaults, the prior and the corner. Block 2: the configs' ranges checked, float32 required. Block 1: a negative weight refused. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -146,6 +147,29 @@ A calibrated region's gap by chance (the null's median; its 0.95 quantile; their
 s is the excess at which one node's p reaches 0.05: p <= 0.05 exactly when g_R is at or above the null's 0.95
 quantile (up to the null's Monte Carlo error).
 
+**The verdict "as the bulk", two rules** `[run 2027-01-01: verdict_rule_check.py; 300 trials per case, n_null 499,
+one node, delta 0.05; HPD = u^(1 / b) with b chosen for the population gap]`. Rule A (v1 to v6): e + s <= delta.
+Rule B (v7): g_R + s - g_B <= delta. Share of trials called "as the bulk", A then B, by region rows:
+
+| Bulk | Region truly worse by | 60 rows | 120 rows | 200 rows | 400 rows |
+|---|---|---|---|---|---|
+| calibrated, 2,000 rows | 0 | 0.71; 0.02 | 0.89; 0.56 | 0.94; 0.87 | 0.96; 0.96 |
+| calibrated, 2,000 rows | 0.03 | 0.54; 0.03 | 0.69; 0.31 | 0.70; 0.56 | 0.50; 0.50 |
+| calibrated, 2,000 rows | 0.05 | 0.39; 0.00 | 0.46; 0.13 | 0.38; 0.19 | 0.07; 0.06 |
+| calibrated, 2,000 rows | 0.068 | 0.25; 0.01 | 0.21; 0.03 | 0.11; 0.05 | 0.00; 0.00 |
+| calibrated, 2,000 rows | 0.08 | 0.13; 0.00 | 0.11; 0.01 | 0.02; 0.01 | 0.00; 0.00 |
+| calibrated, 500 rows | 0 | 0.68; 0.14 | 0.91; 0.72 | 0.96; 0.95 | 0.94; 0.94 |
+| calibrated, 500 rows | 0.05 | 0.37; 0.09 | 0.43; 0.24 | 0.41; 0.31 | 0.17; 0.16 |
+| calibrated, 500 rows | 0.08 | 0.13; 0.01 | 0.10; 0.05 | 0.03; 0.02 | 0.01; 0.01 |
+| gap 0.03, 2,000 rows | 0 | 0.55; 0.27 | 0.70; 0.65 | 0.85; 0.80 | 0.95; 0.95 |
+| gap 0.03, 2,000 rows | 0.05 | 0.12; 0.03 | 0.12; 0.08 | 0.10; 0.07 | 0.08; 0.07 |
+| gap 0.03, 2,000 rows | 0.08 | 0.02; 0.00 | 0.00; 0.00 | 0.00; 0.00 | 0.00; 0.00 |
+
+Rule A passed a region truly worse by delta in about 40 % of cases up to 200 rows: e subtracts the null's median,
+which a miscalibrated region's gap does not carry in full (the tester's finding F3). Rule B passes it in 0 to
+19 % (up to 31 % with a bulk of 500 rows) and a region worse by 0.068 in at most 5 %; it needs about 200 region
+rows before a region that is as the bulk is usually called so. Neither is an equivalence test at delta.
+
 **The grid's accuracy** `[toy, the same run]`. | log Z_grid(x) on (96, 96, 32) - log Z_grid(x) on (192, 192, 64) |,
 12 windows per group and seed: at most 0.029 nats for corner windows and 0.007 for prior windows. [corrected
 2027-01-01, D-361: those were the largest of 48 windows per group, not bounds, and the bias of this section's
@@ -243,8 +267,8 @@ carries none of it: log Z_grid(x) cancels.
   `posterior_draws`: theta_s float32 (n_post, 3) in (0, 1)^3, log p_hat(theta_s | x) float64 (n_post,) nats, w
   float64 (n_post,) summing to 1; `prior_draws`: float32 (n, 3) uniform on (0, 1)^3; `corner_draws`: float32
   (n, 3), theta_1 and theta_2 uniform on (kappa, 1), theta_3 uniform on (0, 1); `in_corner`: bool (n,);
-  `kl_and_entropy`: two numpy float64 arrays (n,), nats. A theta outside (0, 1), a non-finite input or a wrong
-  shape raises ValueError. Every theta the block itself draws (prior, corner, posterior) is kept inside the
+  `kl_and_entropy`: two numpy float64 arrays (n,), nats. A theta outside (0, 1), a non-finite input, a wrong
+  shape or a negative weight raises ValueError (the last added 2027-01-01 on the tester's finding F8). Every theta the block itself draws (prior, corner, posterior) is kept inside the
   open box: its float32 entries are clamped to [2^-24, 1 - 2^-24], since a cast can round a draw to 0 or 1.
   As built: `in_corner` refuses a theta outside (0, 1) like every other function (it is for true parameters,
   not for a flow's draws in the widened box) and compares in float64; `prior_draws` and `corner_draws` refuse
@@ -257,7 +281,9 @@ carries none of it: log Z_grid(x) cancels.
 - Custom code: the grid posterior with its draws and weights. No library gives the posterior of this simulator;
   checked: `scipy.integrate.nquad` (the evidence of one window, no draws; it is the kind of reference oracle 7
   replaces by a finer grid).
-- Identification codes: PT-TOY-SIG-01, PT-TOY-SIM-01, PT-TOY-POST-01, PT-TOY-ERR-01: new.
+- Identification codes: PT-TOY-SIG-01, PT-TOY-SIM-01, PT-TOY-POST-01, PT-TOY-ERR-01; and, added 2027-01-01 on
+  the tester's finding F2 (D-364), PT-TOY-CFG-01 (the parameters and their defaults: `ToyConfig`) and
+  PT-TOY-PRIOR-01 (the prior's draws, the corner and its draws: `prior_draws`, `corner_draws`, `in_corner`).
 - Change scope: none (new files only). The mathematics is that of `rare_windows_check.py`, the script the
   numbers of sec. 4 were made with, unchanged; the posterior is evaluated in float64 where the script summed
   in float32.
@@ -338,19 +364,25 @@ carries none of it: log Z_grid(x) cancels.
 - Outputs: `embed`: float32 (n, dim_z), every row of norm 1; `log_q`: float32 (n,) nats; `draw`: float32 (n, 3)
   in the widened box; `fit`: {"best_epoch": int, "epochs": int, "train_last": float or None, "sel_best": float}
   and the net left in its best state; `hpd`: numpy float64 (n,) in [0, 1]. A theta outside the widened box, a
-  non-finite input or a wrong shape raises ValueError; so do an empty selection set, a batch < 1 or > n, a
+  non-finite input, a wrong shape, or an x, theta or z that is not a float32 tensor raises ValueError naming
+  the argument (the dtype added 2027-01-01, finding F5); so do an empty selection set, a batch < 1 or > n, a
   `w_sel` that is negative, non-finite or sums to 0, a `draw_batch` result that is not int64 (batch,) within
   0 to n - 1, and n or n_draws < 1. As built: the net's submodules are `encoder` and `flow`, its config `cfg`;
   `hpd` evaluates the flow in passes of 32,768 draws (memory only; the pass size decides which random draws a
   row gets, not their distribution); a selection loss that is NaN counts as no improvement.
 - Parameters: NetConfig: `dim_x` = 16, `dim_z` = 8, `hidden` = 128, `flow_hidden` = 128, `transforms` = 4,
-  `bins` = 8, `pad` = 0.02 [> 0]. FitConfig: `batch` = 256, `lr` = 1e-3 [the joint training; 3e-4 for a
-  flow-only stage], `epochs` = 80, `patience` = 8, `clip` = 5.0.
+  `bins` = 8 [each an int >= 1], `pad` = 0.02 [finite, > 0]. FitConfig: `batch` = 256 [int, 1 to n], `lr` =
+  1e-3 [finite, > 0; the joint training; 3e-4 for a flow-only stage], `epochs` = 80 [int >= 1], `patience` = 8
+  [int >= 1], `clip` = 5.0 [finite, > 0]. A field outside its range raises ValueError naming it: NetConfig in
+  `ToyNet(cfg)`, FitConfig in `fit` (the ranges and the check added 2027-01-01 on the tester's finding F4: a
+  negative `clip` had trained uphill without an error).
 - Library calls relied on: `zuko.flows.NSF` (zuko 1.6.0, the pipeline's pin), `torch.optim.Adam`,
   `torch.nn.utils.clip_grad_norm_`, `torch.random.fork_rng`; `npe_local.hpd_values` (this repository, `hpc/`).
 - Custom code: none beyond the change of variables (PT-TOY-FLOW-01) and the loop (PT-TOY-FIT-01); the pipeline's
   own `train_joint` was considered and needs the pipeline's batcher, shards and config, which a toy has not.
-- Identification codes: PT-TOY-ENC-01, PT-TOY-FLOW-01, PT-TOY-FIT-01, PT-TOY-HPD-01: new.
+- Identification codes: PT-TOY-ENC-01, PT-TOY-FLOW-01, PT-TOY-FIT-01, PT-TOY-HPD-01; and, added 2027-01-01 on
+  the tester's finding F2 (D-364), PT-TOY-NETCFG-01 (the sizes and the training's parameters with their
+  defaults: `NetConfig`, `FitConfig`).
 - Change scope: none (new files only). One difference from `rare_windows_check.py`, declared: that script
   clipped the flow's draws to [0, 1]^3 before computing HPD values; here they are not clipped (PT-TOY-FLOW-01).
   The errors KL_hat do not use those draws and are unaffected; the gaps of sec. 4 are re-measured by the
@@ -409,19 +441,24 @@ carries none of it: log Z_grid(x) cancels.
     gives a large p. Gaps equal up to roundoff count as g_j >= g_R. The sets are drawn, never enumerated: when
     region and bulk admit no more than n_null distinct partitions (or either holds fewer than two values) the
     call is refused, since the null would be shorter than n_null and p would lose its "+ 1" (D-360).
-  - (PT-NEED-01) Two sizes beside p: the excess e = g_R - median_j g_j, the region's gap beyond what a set of its
-    size shows by chance; the sensitivity s = quantile_{0.95}(g_j) - median_j g_j, the excess at which one
-    node's p reaches 0.05 (g_R at the null's 0.95 quantile). e + s is used as an upper bound of the excess the
-    node could truly have; this takes the spread of g_R around its own centre to be the null's, an
-    approximation `[proposal, own reasoning]`. The null's sets are drawn from region and bulk together: when the
-    bulk is not much larger than the region they hold many region rows, and e understates how far a worse
-    region is from the bulk (p is exact all the same); the caller keeps the bulk several times the region, and
-    the record carries the bulk's own gap beside e (D-363).
-  - (PT-VERDICT-01) Over the J nodes with n_r >= n_min, q = the Benjamini-Hochberg adjustment of their p-values
+  - (PT-NEED-02) Three sizes beside p: the excess e = g_R - median_j g_j, the region's gap beyond what a set of
+    its size shows by chance; the sensitivity s = quantile_{0.95}(g_j) - median_j g_j, the excess at which one
+    node's p reaches 0.05 (g_R at the null's 0.95 quantile), used as the noise margin of g_R; and the bound
+    b = g_R + s - g_B, with g_B the bulk's own gap: how much larger than the bulk's the region's gap can be,
+    its noise margin included. e is what to read for a node that is worse; b is what the verdict "as the bulk"
+    uses. e is not an estimate of the difference of the true gaps: a miscalibrated region's gap does not carry
+    the null's median in full, so e is too small for it (sec. 4, "two rules"; revision 02, D-364). The null's
+    sets are drawn from region and bulk together: when the bulk is not much larger than the region they hold
+    many region rows and e shrinks further (p is exact all the same); and a small bulk's own gap g_B has a
+    chance level that makes b lenient. The caller keeps the bulk several times the region (D-363).
+  - (PT-VERDICT-02) Over the J nodes with n_r >= n_min, q = the Benjamini-Hochberg adjustment of their p-values
     (plain; the nodes' regions may share rows, a positive dependence). For each node, the first that
-    applies: n_r < n_min -> "too few to tell"; q < alpha -> "worse than the bulk"; e + s <= delta -> "as the
-    bulk" (an excess of delta or more is excluded, within the approximation of (PT-NEED-01)); otherwise -> "too
-    few to tell" (not shown worse, and an excess of delta not excluded).
+    applies: n_r < n_min -> "too few to tell"; q < alpha -> "worse than the bulk"; b <= delta -> "as the bulk";
+    otherwise -> "too few to tell" (not shown worse, and a gap larger than the bulk's by delta not excluded).
+    What "as the bulk" states, measured (sec. 4): a region whose true gap exceeds the bulk's by about 1.4 delta
+    (0.07) or more gets it in at most about 5 % of cases; one that exceeds it by exactly delta in up to a fifth
+    (a third with a bulk of 500 rows). It is not an equivalence test at delta. Revision 02 (D-364): revision
+    01 used e + s <= delta, which passed a region worse by delta in about 40 % of cases.
     The smallest p the null can give is 1 / (1 + n_null). With one bad node at that p and the others large,
     q = J / (1 + n_null), and the node is found only when q < alpha: the call is refused when
     J >= alpha (1 + n_null), equality included (tested with a relative tolerance of 1e-12) (D-360).
@@ -444,7 +481,7 @@ carries none of it: log Z_grid(x) cancels.
   "n_candidates": int, the rows with hits >= 1 before the one-per-donor rule}. `calibration_gap`: g_S, a float
   in [0, 1]. `null_test`: p of (PT-NULL-01), a float in (0, 1], and the null's gaps g_j, float64 (n_null,).
   `node_need`: {"n_region", "n_bulk": ints; "gap_region", "gap_bulk": floats; "null_median",
-  "null_q95", "excess", "sensitivity", "p": floats, or None for all five when n_region < n_min}. `verdicts`: the
+  "null_q95", "excess", "sensitivity", "bound", "p": floats, or None for all six when n_region < n_min}. `verdicts`: the
   same dicts in the same order, each with "q" (float, or None where p is None) and "verdict" (one of the three
   strings). An empty or non-finite array, an HPD value outside [0, 1], mismatched shapes, a k out of range,
   levels not increasing in (0, 1), a `donor` that is not an integer array, an `eligible` that is not boolean,
@@ -453,7 +490,7 @@ carries none of it: log Z_grid(x) cancels.
   naming the argument. Rows at exactly equal distance at the k-th place are taken as scikit-learn returns
   them.
 - Parameters (NeedConfig): `k` = 8 [1 to 100]; `levels` = LEVELS; `n_null` = 2000 [>= 199]; `alpha` = 0.05
-  [in (0, 0.5]]; `delta` = 0.05 [in (0, 0.5); the excess that has to be excluded before a node is called "as the bulk"]; `n_min` = 30 [>= 10]. All are proposals (sec. 8, question 2).
+  [in (0, 0.5]]; `delta` = 0.05 [in (0, 0.5); a node is "as the bulk" when its bound b is at most delta]; `n_min` = 30 [>= 10]. All are proposals (sec. 8, question 2).
 - Library calls relied on: `sklearn.neighbors.NearestNeighbors(algorithm="brute", metric="euclidean")`
   (scikit-learn >= 1.3, `hpc/requirements.txt`); `scipy.stats.permutation_test(permutation_type="independent",
   alternative="greater", vectorized=True, random_state=rng)` (SciPy >= 1.10: it permutes the two samples
@@ -462,7 +499,10 @@ carries none of it: log Z_grid(x) cancels.
 - Custom code: the gap (PT-GAP-01), three lines of numpy. Checked: `ev_metrics.coverage_curve` of the
   evaluation computes the same curve but importing it pulls in the pipeline's configuration; it is the
   independent reference of oracle 3 instead.
-- Identification codes: PT-REGION-01, PT-GAP-01, PT-NULL-01, PT-NEED-01, PT-VERDICT-01: new.
+- Identification codes: PT-REGION-01, PT-GAP-01, PT-NULL-01, PT-NEED-02, PT-VERDICT-02 (the last two raised
+  from 01 by D-364); and, added 2027-01-01 on the tester's finding F2, PT-NEED-CFG-01 (the parameters with
+  their defaults, the levels and the three verdict strings: `NeedConfig`, `LEVELS`, `WORSE`, `AS_BULK`,
+  `TOO_FEW`).
 - Change scope: none (new files only).
 - Test oracles (`hpc/posttrain/tests/test_smoke_need.py`; under two minutes on one core; simulated HPD values):
   1. Analytic: every HPD value 0.5 gives g = 5 / 19 within 1e-12 (the coverage is 0 below 0.5 and 1 from 0.5
@@ -479,8 +519,9 @@ carries none of it: log Z_grid(x) cancels.
   6. `region_rows` against brute force (numpy argsort) on a random case, M = 2, n_w = 5, n_pool = 200, k = 4,
      donors of 3 rows each: the same rows, hits and n_candidates, the radii within 1e-6; no donor twice, each
      donor's row being its row with the most hits; an ineligible row is never returned.
-  7. The verdicts on hand-made needs: n_r below n_min; a small p; a large p with e + s <= delta; a large p
-     with e + s > delta: the four expected strings; the adjusted values of (0.001, 0.02, 0.04, 0.5) are (0.004, 0.04,
+  7. The verdicts on hand-made needs: n_r below n_min; a small p; a large p with b <= delta; a large p
+     with b > delta (and e + s <= delta, so that the old rule would have passed it): the four expected strings;
+     `node_need` returns b = g_R + s - g_B within 1e-15; the adjusted values of (0.001, 0.02, 0.04, 0.5) are (0.004, 0.04,
      0.0533..., 0.5) within 1e-12.
   8. Invariance: permuting the rows of a set leaves its gap unchanged within 1e-15; with n_null = 1999 and the
      same generator seed, p before and after permuting the rows of both sets differs by at most 0.05 (three
@@ -488,6 +529,10 @@ carries none of it: log Z_grid(x) cancels.
   9. The refusals of the Outputs line, each raising ValueError.
   10. Contract and determinism: types and ranges as above; the same generator seed gives the same p; inputs are
      not modified.
+  11. What "as the bulk" states (D-364), bulk uniform with 2,000 rows, n_null = 199, one node, 200 trials each:
+     a region of 200 rows with HPD = u^(1 / b), b chosen for a population gap of 0.08, is called "as the bulk"
+     in at most 5 % of trials (observed 1 % in 300); a uniform region of 400 rows in at least 85 % (observed
+     96 %).
 - Data flow: consumes HPD values (in the reference test from Block 2; on a bank from the next block) and
   embeddings. Feeds the next block (the check on a bank and the tool's step) and step S4, which applies the
   same rule after the post-training.
@@ -521,8 +566,8 @@ carries none of it: log Z_grid(x) cancels.
   3. The rule finds the corner node: p <= 0.005 and excess >= delta = 0.05 (observed p = 0.0005, the smallest
      2,000 draws allow; excess 0.086 to 0.156; region rows 187 to 227, gap 0.124 to 0.182, null median 0.027 to
      0.048); alone in its family (J = 1) its verdict is "worse than the bulk".
-  4. The rule leaves a node of prior windows alone: e + s <= 0.05 (observed 0.019 to 0.036), p > 0.05 (observed
-     0.10 to 0.42), verdict "as the bulk" (region rows 471 to 480).
+  4. The rule leaves a node of prior windows alone: its bound b = g_R + s - g_B <= 0.05 (observed 0.024 to
+     0.040), p > 0.05 (observed 0.10 to 0.42), verdict "as the bulk" (region rows 471 to 480).
   5. The corner node's region is not the corner: between 0.3 and 0.8 of its rows have theta in the corner
      (observed 0.50 to 0.59), since nearness is in the embedding.
   The bound 0.08 of v1 on the corner node's excess was read off `rare_windows_check.py` (0.12 to 0.18), whose
@@ -543,21 +588,30 @@ carries none of it: log Z_grid(x) cancels.
   of the repository is not registered (D-358).
 - Definitions.
   - A code: `<AREA>-<OBJECT>-<NN>`, capitals, digits and hyphens, NN the two-digit revision from 01.
-  - A region: one or more symbols (a function, a class, or `Class.method`) of one file, named in the register's
-    column "Where" as `file`, `symbol`[, `symbol` ...].
+  - A region: one or more symbols of one file, named in the register's column "Where" as `file`, `symbol`[,
+    `symbol` ...]. A symbol is a module-level function, class or assigned name (a constant), or `Class.method`.
   - A marker: a comment whose first token is a code (`# PT-GAP-01` or `# PT-GAP-01: ...`). Any other occurrence
     of a code in a source file is a citation.
-  - (REG-FINGERPRINT-01) The fingerprint of a region: for each symbol in the order listed, its source lines
-    (decorators included) with comments removed, the docstring removed, every run of whitespace collapsed to
-    one space, each line stripped and empty lines dropped, joined by newlines; the symbols' texts joined by a
+  - (REG-FINGERPRINT-02) The fingerprint of a region: for each symbol in the order listed, its source lines
+    (decorators included) with comments removed and docstrings cut out exactly (not as whole lines), every run
+    of whitespace inside a line collapsed to one space, each line stripped and empty lines dropped; each kept
+    line is then prefixed by four spaces per level of block nesting below the symbol's first line (the depth
+    the tokenizer gives it, so that re-indenting a body consistently changes nothing, and moving a statement
+    into or out of a loop or a branch does); the lines joined by newlines; the symbols' texts joined by a
     newline; the first 16 hexadecimal digits of the SHA-256 of the UTF-8 bytes. It is built from the source
-    text and line numbers alone, so that it does not depend on the Python version that computes it.
-  - (REG-CHECK-01) The check fails, naming the code and the file, when: a region's fingerprint differs from the
+    text, its tokens and line numbers alone, so that it does not depend on the Python version that computes it.
+    Revision 02 (2027-01-01, D-364): revision 01 stripped every line, so a statement moved out of its loop
+    kept the fingerprint, and it dropped the whole line of a docstring, code on that line included (the
+    tester's findings F1 and F7).
+  - (REG-CHECK-02) The check fails, naming the code and the file, when: a region's fingerprint differs from the
     register's; a code in force has no marker, or more than one, or its marker is not inside its region; a
     marker's code is not in force; a citation names a code that is not in the register (in force or retired) or
     a revision other than the one in force; the history of a code does not run 01, 02, ... without a gap, in
     order, ending at the revision in force (or at the retired one); a retired code is still in force; two
-    revisions of one code are in force; a row of the register cannot be read.
+    revisions of one code are in force; a row of the register cannot be read; a code of the register belongs to
+    an area that the check does not scan (revision 02, D-364: revision 01 skipped such a row in silence).
+    What the register does not cover is stated in `specs/REGISTER.md`: code outside `hpc/posttrain/` that the
+    blocks call (`npe_local.hpd_values`, `npe_local.benjamini_hochberg`) is guarded by the blocks' tests only.
 - Public API:
   - `normalised(path, symbols) -> str` (the text a fingerprint is taken of)
   - `fingerprint(path, symbols) -> str`
@@ -579,7 +633,8 @@ carries none of it: log Z_grid(x) cancels.
   `tokenize` for the comments, `hashlib`, `re`, `argparse`).
 - Custom code: the whole script. Checked: no library keeps a register of equations; `ast.unparse` was
   considered for the normalisation and set aside because its output changes between Python versions.
-- Identification codes: REG-FINGERPRINT-01, REG-CHECK-01: new (the register registers its own check).
+- Identification codes: REG-FINGERPRINT-02, REG-CHECK-02 (the register registers its own check; both raised
+  from 01 on the tester's findings, D-364).
 - Change scope: none (new files only: `specs/register_check.py`, `specs/test_register_check.py`,
   `specs/REGISTER.md`).
 - Test oracles (`specs/test_register_check.py`; seconds; a small source tree and register built in a temporary
@@ -587,14 +642,16 @@ carries none of it: log Z_grid(x) cancels.
   1. Known answer: the normalised text of a six-line function written in the test equals a string written by
      hand, and its fingerprint equals `hashlib.sha256` of that string, first 16 digits.
   2. A consistent tree and register give no problem.
-  3. What must not change the fingerprint: a comment added or removed, the docstring reworded, indentation and
-     blank lines changed, a trailing space.
+  3. What must not change the fingerprint: a comment added or removed, the docstring reworded, a body
+     re-indented consistently (8 spaces for 4), blank lines changed, a trailing space, the whole symbol moved
+     one level deeper (into a class).
   4. What must change it, and be reported with the code's name: a constant, an operator, a renamed variable, a
-     statement added, in a registered symbol.
+     statement added, a statement moved out of its loop or branch by indentation alone, code on the same line
+     as a docstring changed, in a registered symbol; a module-level constant's value.
   5. Each failure of (REG-CHECK-01) is raised by its own minimal case and by no other: marker missing; marker
      twice; marker outside its region; marker of an unregistered code; citation of an unregistered code;
      citation of an old revision; history 01 then 03; history out of order; a retired code in force; an
-     unreadable row.
+     unreadable row; a row of an area that is not scanned.
   6. Determinism and contract: two calls give the same list; the files are not modified; a missing file or
      symbol is reported, not raised.
   7. The repository itself: `python3 specs/register_check.py` exits 0 on this branch once the register is
@@ -647,6 +704,8 @@ the plan and objected to none (D-358); points 1 to 4 are in force. Point 5 is st
    bulk"; n_min = 30; 2,000 null draws. With delta = 0.05 a calibrated region is called "as the bulk" only when
    its excess is below 0.004 at 60 rows, 0.018 at 120 and 0.027 at 200 (delta minus sec. 4's s): small nodes
    mostly end "too few to tell". k is the toy's value and is to be looked at again on the first bank.
+   [corrected 2027-01-01, D-364: the criterion is now b = g_R + s - g_B <= delta; a region that is as the bulk
+   is usually called so from about 200 rows (sec. 4, "two rules").]
 3. **A node "too few to tell"** is aimed at in step S3 like a node "worse than the bulk", and reported as not
    verified. The other way: leave it out until a coarser level or a larger k gives a verdict.
 4. **The identification codes' register**: `specs/REGISTER.md` and its check script do not exist in this

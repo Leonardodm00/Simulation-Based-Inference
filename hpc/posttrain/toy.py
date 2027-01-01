@@ -13,7 +13,8 @@ Identification codes defined here (one marker comment each, in the symbol
 named): PT-TOY-SIG-01 in signals; PT-TOY-SIM-01 in Simulator.sample (with
 Simulator.__init__, which draws B); PT-TOY-POST-01 in
 Simulator.posterior_draws (with Simulator.log_lik and Simulator.log_evidence);
-PT-TOY-ERR-01 in kl_and_entropy.
+PT-TOY-ERR-01 in kl_and_entropy; PT-TOY-CFG-01 in ToyConfig; PT-TOY-PRIOR-01
+in prior_draws (with corner_draws and in_corner).
 
 Pure ASCII, LF only.
 """
@@ -35,6 +36,7 @@ _W_SUM_TOL = 1e-9        # kl_and_entropy: how far a row of weights may sum from
 class ToyConfig:
     """Parameters of the toy problem. Contract: fields and defaults are fixed by the SPEC."""
 
+    # PT-TOY-CFG-01
     dim_x: int = 16                            # D, the dimension of a window x; int >= 6
     sigma: float = 0.3                         # standard deviation of the noise; > 0
     grid: Tuple[int, int, int] = (96, 96, 32)  # cells of the midpoint grid along theta_1, theta_2, theta_3
@@ -224,6 +226,7 @@ class Simulator:
 def prior_draws(n: int, gen: torch.Generator) -> torch.Tensor:
     """n draws of the prior: float32 (n, 3), uniform on (0, 1)^3, entries clamped to
     [2^-24, 1 - 2^-24] so that none is exactly 0 or 1."""
+    # PT-TOY-PRIOR-01
     n = _check_count("n", n)
     return _to_open_box(torch.rand(n, 3, generator=gen, dtype=torch.float64))
 
@@ -259,9 +262,10 @@ def kl_and_entropy(log_p, log_q, w):
 
     KL_hat(x_i) = sum_s w_is (log_p_is - log_q_is);  H_hat(x_i) = - sum_s w_is log_p_is.
 
-    log_p, log_q, w: arrays or tensors (n, S); each row of w sums to 1 (within
-    1e-9; else ValueError). Returns (kl, entropy): two numpy float64 arrays
-    (n,), nats. Raises ValueError for mismatched shapes or a non-finite entry.
+    log_p, log_q, w: arrays or tensors (n, S); every weight >= 0 and each row
+    of w sums to 1 (within 1e-9; else ValueError). Returns (kl, entropy): two
+    numpy float64 arrays (n,), nats. Raises ValueError for mismatched shapes, a
+    non-finite entry or a negative weight.
     """
     # PT-TOY-ERR-01
     log_p, log_q, w = (

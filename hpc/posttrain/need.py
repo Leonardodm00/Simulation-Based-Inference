@@ -11,7 +11,8 @@ Units: everything dimensionless; HPD values, coverages, gaps and p in [0, 1].
 
 Identification codes defined here (one marker comment each, in the symbol
 named): PT-REGION-01 in region_rows; PT-GAP-01 in calibration_gap;
-PT-NULL-01 in null_test; PT-NEED-01 in node_need; PT-VERDICT-01 in verdicts.
+PT-NULL-01 in null_test; PT-NEED-02 in node_need; PT-VERDICT-02 in verdicts;
+PT-NEED-CFG-01 in NeedConfig (with LEVELS and the three verdict strings).
 
 Pure ASCII, LF only.
 """
@@ -40,11 +41,12 @@ _BATCH_VALUES = 5_000_000   # values permuted at a time in null_test: memory onl
 class NeedConfig:
     """Parameters of the rule of need. Contract: fields and defaults are fixed by the SPEC."""
 
+    # PT-NEED-CFG-01
     k: int = 8                           # nearest eligible rows per aimed window and member; 1 to 100
     levels: Tuple[float, ...] = LEVELS   # increasing, in (0, 1)
     n_null: int = 2000                   # sets drawn for the null; >= 199
     alpha: float = 0.05                  # level of the Benjamini-Hochberg rule over the nodes; in (0, 0.5]
-    delta: float = 0.05                  # excess to be excluded before a node is "as the bulk"; in (0, 0.5)
+    delta: float = 0.05                  # a node is "as the bulk" when its bound is at most delta; in (0, 0.5)
     n_min: int = 30                      # fewer region rows than this: no test; >= 10
 
 
@@ -214,16 +216,16 @@ def null_test(hpd_region, hpd_bulk, n_null, rng, levels=LEVELS):
 
 
 def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
-    """The need of one node: p, the excess and the sensitivity.
+    """The need of one node: p, the excess, the sensitivity and the bound.
 
     excess e = g_R - median_j g_j; sensitivity s = quantile_0.95(g_j) - median_j g_j
     (numpy.median and numpy.quantile of the null's gaps of null_test with
-    cfg.n_null and cfg.levels).
+    cfg.n_null and cfg.levels); bound b = g_R + s - g_B, g_B the bulk's gap.
 
     Returns {"n_region": int, "n_bulk": int, "gap_region": float, "gap_bulk":
     float, "null_median": float, "null_q95": float, "excess": float,
-    "sensitivity": float, "p": float}; when n_region < cfg.n_min the last five
-    are None and no null is drawn (rng is not used).
+    "sensitivity": float, "bound": float, "p": float}; when n_region <
+    cfg.n_min the last six are None and no null is drawn (rng is not used).
     Raises ValueError as calibration_gap and null_test do, and naming the
     field for a cfg outside its ranges (k 1 to 100; levels increasing in
     (0, 1); n_null >= 199; alpha in (0, 0.5]; delta in (0, 0.5); n_min >= 10).
@@ -237,7 +239,7 @@ def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
     if region.size < cfg.n_min:
         return need
     p, null = null_test(region, bulk, cfg.n_null, rng, cfg.levels)
-    # PT-NEED-01
+    # PT-NEED-02
     median, q95 = float(np.median(null)), float(np.quantile(null, 0.95))
     need.update(null_median=median, null_q95=q95, excess=need["gap_region"] - median,
                 sensitivity=q95 - median, p=p)
@@ -250,7 +252,7 @@ def verdicts(needs, cfg: NeedConfig) -> list:
     Over the J nodes whose p is not None: q = the Benjamini-Hochberg adjustment
     of their p-values (npe_local.benjamini_hochberg, plain; import _ptpath
     first). For each node, the first that applies: p is None -> TOO_FEW;
-    q < alpha -> WORSE; e + s <= delta -> AS_BULK; otherwise -> TOO_FEW.
+    q < alpha -> WORSE; bound <= delta -> AS_BULK; otherwise -> TOO_FEW.
 
     needs: a sequence of node_need outputs, one per node (not modified).
     Returns a list of dicts in the same order: each a copy of the node's dict
@@ -273,7 +275,7 @@ def verdicts(needs, cfg: NeedConfig) -> list:
         family = npe_local.benjamini_hochberg([needs[i]["p"] for i in tested], alpha=cfg.alpha)
         for i, adjusted in zip(tested, family.adjusted):
             q[i] = float(adjusted)
-    # PT-VERDICT-01
+    # PT-VERDICT-02
     out = []
     for need, q_node in zip(needs, q):
         if q_node is None:

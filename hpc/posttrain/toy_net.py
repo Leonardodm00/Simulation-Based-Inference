@@ -10,7 +10,8 @@ Units: theta, x and z dimensionless; log densities in nats; HPD values in [0, 1]
 
 Identification codes defined here (one marker comment each, in the symbol
 named): PT-TOY-ENC-01 in ToyNet.embed (with ToyNet.__init__); PT-TOY-FLOW-01
-in ToyNet.log_q (with ToyNet.draw); PT-TOY-FIT-01 in fit; PT-TOY-HPD-01 in hpd.
+in ToyNet.log_q (with ToyNet.draw); PT-TOY-FIT-01 in fit; PT-TOY-HPD-01 in hpd;
+PT-TOY-NETCFG-01 in NetConfig (with FitConfig).
 
 Pure ASCII, LF only.
 """
@@ -49,8 +50,11 @@ def _check_pairs(name, theta, x, net):
 
 @dataclass(frozen=True)
 class NetConfig:
-    """Sizes of the toy's estimator. Contract: fields and defaults are fixed by the SPEC."""
+    """Sizes of the toy's estimator. Contract: fields and defaults are fixed by the SPEC.
+    Ranges (checked by ToyNet, ValueError naming the field): every size an int >= 1;
+    pad finite and > 0."""
 
+    # PT-TOY-NETCFG-01
     dim_x: int = 16        # dimension of a window
     dim_z: int = 8         # dimension of the embedding (unit sphere of R^dim_z)
     hidden: int = 128      # width of the encoder's two hidden layers
@@ -62,7 +66,9 @@ class NetConfig:
 
 @dataclass(frozen=True)
 class FitConfig:
-    """Training of the toy's estimator. Contract: fields and defaults are fixed by the SPEC."""
+    """Training of the toy's estimator. Contract: fields and defaults are fixed by the SPEC.
+    Ranges (checked by fit, ValueError naming the field): batch an int in 1 to n; lr finite
+    and > 0; epochs and patience ints >= 1; clip finite and > 0."""
 
     batch: int = 256       # rows per batch
     lr: float = 1e-3       # Adam's learning rate (1e-3 for the joint training; pass 3e-4 for a flow-only stage)
@@ -78,7 +84,8 @@ class ToyNet(torch.nn.Module):
         """The encoder h: Linear(dim_x, hidden), ReLU, Linear(hidden, hidden), ReLU,
         Linear(hidden, dim_z). The flow q_u: zuko.flows.NSF(features=3,
         context=dim_z, transforms=transforms, bins=bins,
-        hidden_features=(flow_hidden, flow_hidden)). Raises ValueError for pad <= 0.
+        hidden_features=(flow_hidden, flow_hidden)). Raises ValueError naming the
+        field for a cfg outside its ranges (every size an int >= 1; pad finite, > 0).
         """
         super().__init__()
         if not (cfg.pad > 0 and math.isfinite(cfg.pad)):
@@ -93,7 +100,8 @@ class ToyNet(torch.nn.Module):
             bins=cfg.bins, hidden_features=(cfg.flow_hidden, cfg.flow_hidden))
 
     def embed(self, x: torch.Tensor) -> torch.Tensor:
-        """z = h(x) / | h(x) |_2.  x: float32 (n, dim_x). Returns float32 (n, dim_z), rows of norm 1."""
+        """z = h(x) / | h(x) |_2.  x: float32 (n, dim_x). Returns float32 (n, dim_z), rows of norm 1.
+        Raises ValueError for an x that is not a float32 tensor (n, dim_x) or is not finite."""
         # PT-TOY-ENC-01
         _check_matrix("x", x, self.cfg.dim_x)
         h = self.encoder(x)
@@ -122,7 +130,8 @@ class ToyNet(torch.nn.Module):
 
         theta: float32 (n, 3) in (-pad, 1 + pad)^3; z: float32 (n, dim_z).
         Returns float32 (n,), nats. Raises ValueError for a theta outside the
-        widened box, a non-finite input or mismatched shapes.
+        widened box, a non-finite input, mismatched shapes, or a theta or z that
+        is not a float32 tensor.
         """
         # PT-TOY-FLOW-01
         # Custom: the logit of the widened box with its log determinant, written
@@ -212,14 +221,18 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     after cfg.patience epochs without a decrease of more than 1e-6, or after
     cfg.epochs.
 
-    theta: float32 (n, 3) in (0, 1)^3; x: float32 (n, dim_x); theta_sel, x_sel:
-    the selection pairs, (n_sel, 3) and (n_sel, dim_x); w_sel: None or float
-    (n_sel,) >= 0 with a positive sum.
+    theta: float32 (n, 3) in the widened box (the toy's own pairs lie in
+    (0, 1)^3); x: float32 (n, dim_x); theta_sel, x_sel: the selection pairs,
+    (n_sel, 3) and (n_sel, dim_x); w_sel: None or float (n_sel,) >= 0 with a
+    positive sum.
     Returns {"best_epoch": int (0 = before any training), "epochs": int (epochs
     run), "train_last": float or None (mean training loss of the last epoch
     run), "sel_best": float}; the net is left in its best state, in eval mode.
-    Raises ValueError for mismatched shapes, n < batch, or a w_sel that is
-    negative somewhere or sums to 0.
+    Raises ValueError for mismatched shapes, a tensor that is not float32, a
+    theta outside the widened box, n < batch, an empty selection set, a cfg
+    field outside its range (naming it), a draw_batch result that is not int64
+    (batch,) within 0 to n - 1, or a w_sel that is negative or non-finite
+    somewhere or sums to 0.
     """
     # PT-TOY-FIT-01
     # Custom: a short training loop. Checked: the pipeline's train_joint, which
@@ -288,8 +301,9 @@ def hpd(net, x, theta, n_draws: int, seed: int):
     (hpc/npe_local.py; import _ptpath first). The draws are made as in
     ToyNet.draw, inside one torch.random.fork_rng() seeded with `seed`.
 
-    x: float32 (n, dim_x); theta: float32 (n, 3) in (0, 1)^3; n_draws: int >= 1.
-    Returns numpy float64 (n,) in [0, 1]. No gradient.
+    x: float32 (n, dim_x); theta: float32 (n, 3) in the widened box; n_draws:
+    int >= 1; seed: int. Returns numpy float64 (n,) in [0, 1]. No gradient.
+    Raises ValueError as log_q does, and for an n_draws that is not an int >= 1.
     """
     # PT-TOY-HPD-01
     _check_pairs("", theta, x, net)
