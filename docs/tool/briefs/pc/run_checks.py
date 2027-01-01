@@ -264,7 +264,8 @@ class Runner:
             d.mkdir(exist_ok=True)          # init and fetch, not clone: clone has no folder to look up from
             self.run("init " + folder, GIT + ["init", "-q"] + GIT_INIT + ["."], cwd=d, fatal=True)
             self.git("remote", "add", "origin", url, cwd=d)
-        for k, v in (("core.autocrlf", "false"), ("core.longpaths", "true")):
+        # core.abbrev: every built page carries the kit's commit as `git log --format=%h` writes it, whose length follows the clone's size
+        for k, v in (("core.autocrlf", "false"), ("core.longpaths", "true"), ("core.abbrev", "7")):
             self.git("config", k, v, cwd=d)
         self.run("fetch " + folder, GIT + ["fetch", "--prune", "origin"], cwd=d, fatal=True)
         return d
