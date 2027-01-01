@@ -235,7 +235,8 @@ def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
     bulk = _checked_hpd(hpd_bulk, "hpd_bulk")
     need = {"n_region": int(region.size), "n_bulk": int(bulk.size),
             "gap_region": calibration_gap(region, cfg.levels), "gap_bulk": calibration_gap(bulk, cfg.levels),
-            "null_median": None, "null_q95": None, "excess": None, "sensitivity": None, "p": None}
+            "null_median": None, "null_q95": None, "excess": None, "sensitivity": None,
+            "bound": None, "p": None}
     if region.size < cfg.n_min:
         return need
     p, null = null_test(region, bulk, cfg.n_null, rng, cfg.levels)
@@ -243,6 +244,7 @@ def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
     median, q95 = float(np.median(null)), float(np.quantile(null, 0.95))
     need.update(null_median=median, null_q95=q95, excess=need["gap_region"] - median,
                 sensitivity=q95 - median, p=p)
+    need["bound"] = need["gap_region"] + need["sensitivity"] - need["gap_bulk"]
     return need
 
 
@@ -282,7 +284,7 @@ def verdicts(needs, cfg: NeedConfig) -> list:
             verdict = TOO_FEW
         elif q_node < cfg.alpha:
             verdict = WORSE
-        elif need["excess"] + need["sensitivity"] <= cfg.delta:
+        elif need["bound"] <= cfg.delta:
             verdict = AS_BULK
         else:
             verdict = TOO_FEW

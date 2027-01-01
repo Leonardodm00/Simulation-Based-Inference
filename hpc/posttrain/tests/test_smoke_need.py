@@ -11,6 +11,7 @@ Every test oracle of the block's entry, under its number there:
     test_oracle_08_invariance             the order of the rows does not matter
     test_oracle_09_refusals               ValueError naming the argument
     test_oracle_10_contract_determinism   types, ranges, seeds, inputs untouched
+    test_oracle_11_as_the_bulk            how often "as the bulk" is said, rightly and wrongly
     test_convergence                      skipped: nothing is discretised
 
 Inputs are built here (simulated HPD values, random embeddings): no other
@@ -44,6 +45,7 @@ from pathlib import Path
 
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal  # noqa: F401
+from scipy.optimize import brentq
 
 POSTTRAIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(POSTTRAIN))
@@ -99,9 +101,15 @@ def must_raise(argument, func, *args, **kwargs):
     raise AssertionError(f"{func.__name__} accepted a bad {argument}")
 
 
-def overconfident(rng, n):
-    """HPD values u^(1 / 2.5): coverage c(a) = a^2.5 < a, the flow too narrow."""
-    return rng.random(n) ** (1.0 / 2.5)
+def overconfident(rng, n, b=2.5):
+    """HPD values u^(1 / b), b > 1: coverage c(a) = a^b < a, the flow too narrow."""
+    return rng.random(n) ** (1.0 / b)
+
+
+def population_gap(b):
+    """The gap of infinitely many values u^(1 / b): the mean over the levels of |a^b - a|."""
+    a = np.arange(1, 20) / 20.0
+    return float(np.mean(np.abs(a ** b - a)))
 
 
 def share_of_small_p(draw_region, n_region, n_trials, rng):
@@ -123,8 +131,7 @@ def test_oracle_01_gap_known_answer():
 
 
 def test_oracle_02_gap_population_limit():
-    a = np.arange(1, 20) / 20.0
-    population = float(np.mean(a - a ** 2.5))
+    population = population_gap(2.5)
     check_close("oracle_02_population", population, 0.225015, rtol=0.0, atol=5e-7)  # the entry's six decimals
     gap = need.calibration_gap(overconfident(make_rng(), 200_000))
     # 0.005: twice the spread seen at 200,000 rows (the entry)
@@ -213,22 +220,30 @@ def test_oracle_06_region_brute_force():
              "radius difference %.1e (<= 1e-6)", several, tied, worst)
 
 
-def _hand_made(p, excess=None, sensitivity=None):
-    return {"p": p, "excess": excess, "sensitivity": sensitivity}
+def _hand_made(p, bound=None, excess=None, sensitivity=None):
+    return {"p": p, "bound": bound, "excess": excess, "sensitivity": sensitivity}
 
 
 def test_oracle_07_verdicts():
     cfg = need.NeedConfig()
     too_small = need.node_need(np.full(cfg.n_min - 1, 0.5), np.full(50, 0.5), cfg, make_rng())
-    out = need.verdicts([too_small, _hand_made(0.001, 0.20, 0.02), _hand_made(0.6, 0.01, 0.03),
-                         _hand_made(0.6, 0.01, 0.06)], cfg)
+    # the last two: the bound alone decides, e + s being on the other side of delta = 0.05 each time
+    out = need.verdicts([too_small, _hand_made(0.001, 0.22, 0.20, 0.02), _hand_made(0.6, 0.04, 0.03, 0.03),
+                         _hand_made(0.6, 0.06, 0.01, 0.03)], cfg)
     assert [o["verdict"] for o in out] == ["too few to tell", "worse than the bulk", "as the bulk",
                                            "too few to tell"], out
     assert out[0]["q"] is None
-    q = [o["q"] for o in need.verdicts([_hand_made(p, 0.2, 0.1) for p in (0.001, 0.02, 0.04, 0.5)], cfg)]
+    at_delta = need.verdicts([_hand_made(0.6, cfg.delta, 0.0, 0.0)], cfg)
+    assert at_delta[0]["verdict"] == need.AS_BULK, at_delta  # b <= delta, equality included
+    rng = make_rng()
+    drawn = need.node_need(overconfident(rng, 60), rng.random(500), need.NeedConfig(n_null=199), rng)
+    bound = drawn["gap_region"] + drawn["sensitivity"] - drawn["gap_bulk"]
+    check_close("oracle_07_bound", drawn["bound"], bound, rtol=0.0, atol=1e-15)  # roundoff of values below 1
+    q = [o["q"] for o in need.verdicts([_hand_made(p, 0.3) for p in (0.001, 0.02, 0.04, 0.5)], cfg)]
     # by hand, p * 4 / rank: 0.004, 0.04, 0.16 / 3, 0.5; float64 roundoff
     check_close("oracle_07_q", q, [0.004, 0.04, 0.16 / 3.0, 0.5], rtol=0.0, atol=1e-12)
-    measured("four strings as expected; q = (%.3f, %.3f, %.6f, %.3f)", *q)
+    measured("four strings as expected; |b - (g_R + s - g_B)| = %.1e (<= 1e-15)", abs(drawn["bound"] - bound))
+    measured("q = (%.3f, %.3f, %.6f, %.3f)", *q)
 
 
 def test_oracle_08_invariance():
@@ -291,7 +306,7 @@ def test_oracle_09_refusals():
     small = need.NeedConfig(n_null=199)
 
     def one_bad_of(n_nodes):
-        return [_hand_made(1.0 / 200.0, 0.3, 0.01)] + [_hand_made(0.9, 0.0, 0.01)] * (n_nodes - 1)
+        return [_hand_made(1.0 / 200.0, 0.3)] + [_hand_made(0.9, 0.01)] * (n_nodes - 1)
 
     out = need.verdicts(one_bad_of(9) + [_hand_made(None)] * 5, small)
     assert len(out) == 14 and out[0]["verdict"] == need.WORSE, out[0]
@@ -334,17 +349,17 @@ def test_oracle_10_contract_determinism():
     assert p == (1 + int((null >= gap - 1e-13).sum())) / 200.0
 
     keys = ["n_region", "n_bulk", "gap_region", "gap_bulk", "null_median", "null_q95", "excess",
-            "sensitivity", "p"]
+            "sensitivity", "bound", "p"]
     full = need.node_need(region, bulk, cfg, make_rng())
     assert list(full) == keys
-    assert [type(full[key]) for key in keys] == [int] * 2 + [float] * 7
+    assert [type(full[key]) for key in keys] == [int] * 2 + [float] * 8
     assert (full["n_region"], full["n_bulk"], full["p"]) == (40, 300, p)
     # float64 roundoff
     check_close("oracle_10_sizes", [full["excess"], full["sensitivity"]],
                 [gap - np.median(null), np.quantile(null, 0.95) - np.median(null)], rtol=0.0, atol=1e-15)
     untouched = make_rng()
     few = need.node_need(region[:29], bulk, cfg, untouched)
-    assert [few[key] for key in keys[4:]] == [None] * 5 and type(few["gap_region"]) is float
+    assert [few[key] for key in keys[4:]] == [None] * 6 and type(few["gap_region"]) is float
     assert untouched.bit_generator.state == make_rng().bit_generator.state, "rng used without a null"
 
     needs = [full, few]
@@ -366,6 +381,23 @@ def test_oracle_10_contract_determinism():
     for x, x_0 in zip((region, bulk, z_node, z_pool, donor, eligible), [region_0, bulk_0] + before):
         assert_array_equal(x, x_0)
     measured("types, shapes and ranges hold; same seed, same p (%.3f) and null; inputs unmodified", p)
+
+
+def test_oracle_11_as_the_bulk():
+    cfg, rng = need.NeedConfig(n_null=199), make_rng()
+    b = brentq(lambda x: population_gap(x) - 0.08, 1.0, 5.0)  # the root above 1: too narrow near the node
+
+    def share_as_bulk(draw_region, n_region):
+        needs = [need.node_need(draw_region(rng, n_region), rng.random(2000), cfg, rng) for _ in range(200)]
+        return float(np.mean([need.verdicts([one], cfg)[0]["verdict"] == need.AS_BULK for one in needs]))
+
+    worse = share_as_bulk(lambda g, n: overconfident(g, n, b), 200)
+    same = share_as_bulk(lambda g, n: g.random(n), 400)
+    measured("called 'as the bulk': gap 0.08 (b = %.4f), 200 rows: %.3f (<= 0.05)", b, worse)
+    measured("uniform, 400 rows: %.3f (>= 0.85)", same)
+    # observed 0.01 and 0.96 over 300 trials (sec. 4); one standard error over 200: 0.007 and 0.014
+    assert worse <= 0.05, worse
+    assert same >= 0.85, same
 
 
 def test_convergence():
