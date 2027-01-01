@@ -13,6 +13,7 @@
 | 2027-01-01 | v8. Amendment 4 built: Blocks 1 to 3 amended by their agents, gated and merged (0a54d82); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes). Each block's Change scope for amendment 4 written, for the change audit. Block 2: `train_last` is always a float. |
 | 2027-01-01 | v9. Amendment 5 (D-365): the second final check (report 2027-01-01 15:25: PASS WITH ISSUES, 2 MINOR and 4 NOTE, no BLOCKER or MAJOR) and the change audit of amendment 4 (4 MINOR and 4 NOTE undeclared differences; outputs bit-identical) settled. What "as the bulk" excludes is stated with the bulk's size (sec. 4, a new table; the rule unchanged). Block 2: a diverging training raises with the best state restored; a hook result of another type is refused with ValueError. Block 5: every definition of a scanned source file is in a registered region or listed as not registered (REG-CHECK-03); markers of areas not scanned and citations across areas are reported. Block 4: two printed numbers restored. The auditor's other differences are declared in the change scopes of amendment 4. Sec. 2 names the revisions in force and has the bound b. |
 | 2027-01-01 | v10. Amendment 5 built: Block 2 amended by its agent, gated and merged (ce3de02); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes, the regions of 13 extended, 3 definitions listed as not registered). As-built notes of Blocks 2 and 5; statuses. |
+| 2027-01-01 | v11. The change audit of amendment 5 (`specs/change_audits/2027-01-01_1618_posttrain-amendment5.md`: UNDECLARED DIFFERENCES, 3 MINOR and 3 NOTE, all in the register's check, Blocks 2 and 4 only the declared change) settled (D-366): revision 02's code for markers and for the scan is restored as it was, and what revision 03 adds runs after it, so every problem of revision 02 is produced as before (A1, A2, A4, A5); a scanned source file that cannot be parsed is declared as a new problem (A3). Also declared here, since v10 said only "statuses": Block 4's oracle 4 and status give the bounds of seeds 0 to 3 after amendment 4, from the run of seeds 2 and 3 made on 2027-01-01 (A6). The third final check (`specs/test_reports/2027-01-01_1618_incremental.md`: PASS WITH ISSUES, 2 MINOR and 3 NOTE, no BLOCKER or MAJOR) settled (D-366): what "as the bulk" lets through is stated for one node and for the limit of a large family (sec. 4, a new table; the rule unchanged); the training loop's code is raised to PT-TOY-FIT-02; the limits of the register's coverage are stated (imports, statements that are not definitions); two questions added to sec. 8. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -170,7 +171,9 @@ Rule B (v7): g_R + s - g_B <= delta. Share of trials called "as the bulk", A the
 
 Rule A passed a region truly worse by delta in about 40 % of cases up to 200 rows: e subtracts the null's median,
 which a miscalibrated region's gap does not carry in full (the tester's finding F3). Rule B passes it in 0 to
-19 % (up to 31 % with a bulk of 500 rows) and, with a bulk of 2,000 rows, a region worse by 0.068 in at most
+19 % (up to 31 % with a bulk of 500 rows) [corrected 2027-01-01, D-366: these are 300 trials, one node and
+regions too narrow only; the table "What the verdict lets through" below gives up to 24 % for one node and
+28 % in a large family (31 % and 44 % with a bulk of 500 rows)] and, with a bulk of 2,000 rows, a region worse by 0.068 in at most
 5 % [corrected 2027-01-01, D-365: v7 and v8 gave this 5 % without the bulk's size; the next table]; it needs
 about 200 region rows before a region that is as the bulk is usually called so. Neither is an equivalence test
 at delta.
@@ -191,7 +194,37 @@ The standard error of each share is at most 0.010. With a bulk of 2,000 rows a r
 most 5 % of cases; with a bulk of 500 rows in up to about 10 % (the second tester's finding F2: 7.4 to 9.3 % at
 120 and 200 region rows in its own runs). The reason: b subtracts the bulk's own gap g_B, and a calibrated
 bulk's gap is its chance level, larger for a smaller bulk. The check on a real bank records the bulk's size
-with every verdict; its entry sets a smallest bulk, or gives the rate by size (D-365).
+with every verdict; its entry sets a smallest bulk, or gives the rate by size (D-365). These shares are those
+of one node tested alone [corrected 2027-01-01, D-366: not said in v9 and v10; the next table].
+
+**What the verdict lets through, for one node and in a large family** `[run 2027-01-01 with need.py as built
+(Claude Science; as_bulk_rate_check.py, seed 20270102): 1,000 trials per case, n_null 499, delta 0.05,
+alpha 0.05; a calibrated bulk; the region's HPD = u^(1 / c) with c chosen for its population gap]`. In a
+family of J nodes q >= p, so fewer nodes are called "worse" and a node that is no longer called worse gets
+"as the bulk" when b <= delta (the third tester's finding F1). The share of a node with a given true excess
+that gets "as the bulk" therefore lies between the share for one node (p >= alpha and b <= delta) and the
+share in the limit of a large family (b <= delta alone). Each cell: one node; large family.
+
+| Region truly worse by | Region's posteriors | Bulk rows | 60 rows | 120 rows | 200 rows | 400 rows |
+|---|---|---|---|---|---|---|
+| 0.00 | calibrated | 500 | 0.162; 0.162 | 0.791; 0.791 | 0.908; 0.931 | 0.965; 0.997 |
+| 0.00 | calibrated | 2,000 | 0.029; 0.029 | 0.554; 0.554 | 0.891; 0.891 | 0.964; 0.993 |
+| 0.05 | too narrow | 500 | 0.072; 0.072 | 0.254; 0.254 | 0.312; 0.381 | 0.217; 0.435 |
+| 0.05 | too narrow | 2,000 | 0.011; 0.011 | 0.136; 0.136 | 0.186; 0.186 | 0.105; 0.281 |
+| 0.05 | too wide | 500 | 0.079; 0.079 | 0.281; 0.281 | 0.292; 0.345 | 0.221; 0.428 |
+| 0.05 | too wide | 2,000 | 0.011; 0.011 | 0.162; 0.162 | 0.242; 0.242 | 0.115; 0.282 |
+| 0.07 | too narrow | 500 | 0.029; 0.029 | 0.077; 0.077 | 0.070; 0.103 | 0.023; 0.068 |
+| 0.07 | too narrow | 2,000 | 0.005; 0.005 | 0.043; 0.043 | 0.034; 0.034 | 0.007; 0.031 |
+| 0.07 | too wide | 500 | 0.037; 0.037 | 0.111; 0.111 | 0.080; 0.120 | 0.028; 0.083 |
+| 0.07 | too wide | 2,000 | 0.007; 0.007 | 0.037; 0.037 | 0.051; 0.051 | 0.010; 0.042 |
+
+The standard error of each share is at most 0.016. A region truly worse by 0.07 (1.4 delta) gets "as the
+bulk" in at most 5.1 % (one node) to 5.1 % (large family) of cases with a bulk of 2,000 rows, and in at most
+11 % to 12 % with a bulk of 500 rows. One worse by exactly delta gets it in up to 24 % to 28 %
+(bulk of 2,000 rows) and 31 % to 44 % (bulk of 500 rows). So delta is the threshold of the bound, not the
+excess the verdict excludes: what it excludes with an error of about 5 % is an excess of about 1.4 delta,
+with a bulk of at least 2,000 rows. Which delta would exclude an excess of 0.05 at that error was not
+measured; it is smaller than 0.05, since b does not depend on delta (sec. 8, point 6).
 
 **The grid's accuracy** `[toy, the same run]`. | log Z_grid(x) on (96, 96, 32) - log Z_grid(x) on (192, 192, 64) |,
 12 windows per group and seed: at most 0.029 nats for corner windows and 0.007 for prior windows. [corrected
@@ -370,7 +403,7 @@ carries none of it: log Z_grid(x) cancels.
     where q_u(. | z) is a neural spline flow on R^3 conditioned on z (`zuko.flows.NSF`). The support of q(. | z)
     is the widened box (-pad, 1 + pad)^3: a logit of the box itself starves its edges. The mass q(. | z) puts
     outside (0, 1)^3 is part of its error; draws are returned where they fall, never clipped.
-  - (PT-TOY-FIT-01) Training minimises the mean over a batch of - log q(theta_i | h(x_i)) with Adam and gradient
+  - (PT-TOY-FIT-02) Training minimises the mean over a batch of - log q(theta_i | h(x_i)) with Adam and gradient
     clipping. One epoch is floor(n / batch) batches; a batch is `batch` consecutive rows of a fresh permutation
     of the n training rows or, when `draw_batch` is given, the rows it returns. Before the first epoch and
     after each one the selection loss, the mean (weighted by `w_sel` when given) of - log q on the selection pairs, is computed; the state
@@ -383,7 +416,9 @@ carries none of it: log Z_grid(x) cancels.
     it in eval mode and raises RuntimeError naming the epoch. A selection loss that is NaN while the
     embeddings are finite still counts as no improvement. Before amendment 5 the flow-only stage went on and
     returned that state with `train_last` NaN (at worst the untrained net, silently), and the joint stage
-    raised ValueError from `log_q` and left the net diverged.
+    raised ValueError from `log_q` and left the net diverged. Revision 02 (D-366; the third tester's S2): v9
+    and v10 kept revision 01 and recorded this as a rewrite; a training that diverges now ends differently,
+    so it is a revision of the code.
   - (PT-TOY-HPD-01) For each fixed pair (theta_i, x_i): hpd_i = the share of n_draws draws theta' ~ q(. | z_i)
     with log q(theta' | z_i) >= log q(theta_i | z_i), by `npe_local.hpd_values`; an estimate, from n_draws
     draws, of HPD(theta_i; x_i) of sec. 2.
@@ -405,8 +440,9 @@ carries none of it: log Z_grid(x) cancels.
   the argument (the dtype added 2027-01-01, finding F5); so do an empty selection set, a batch < 1 or > n, a
   `w_sel` that is negative, non-finite or sums to 0, a `draw_batch` result that is not a torch int64 tensor
   (batch,) within 0 to n - 1 (a list, None and a numpy array included; before amendment 5 a list or None ended
-  in AttributeError, the second tester's F4), and n or n_draws < 1. A training that diverges raises
-  RuntimeError (PT-TOY-FIT-01). As built (amendment 5): an embedding of the selection rows that is not
+  in AttributeError, the second tester's F4; as built, the test is that the result has no `shape` or no
+  `dtype`, and an array keeps the refusal it had), and n or n_draws < 1. A training that diverges raises
+  RuntimeError (PT-TOY-FIT-02). As built (amendment 5): an embedding of the selection rows that is not
   finite before any training (joint stage; it takes an overflowing x or a net given with non-finite weights)
   raises that RuntimeError naming epoch 0, where `log_q` raised ValueError before. In the flow-only stage the
   embeddings are computed once, and a non-finite one is still refused by `log_q` with ValueError, for a
@@ -426,9 +462,9 @@ carries none of it: log Z_grid(x) cancels.
   the change audit, A1).
 - Library calls relied on: `zuko.flows.NSF` (zuko 1.6.0, the pipeline's pin), `torch.optim.Adam`,
   `torch.nn.utils.clip_grad_norm_`, `torch.random.fork_rng`; `npe_local.hpd_values` (this repository, `hpc/`).
-- Custom code: none beyond the change of variables (PT-TOY-FLOW-01) and the loop (PT-TOY-FIT-01); the pipeline's
+- Custom code: none beyond the change of variables (PT-TOY-FLOW-01) and the loop (PT-TOY-FIT-02); the pipeline's
   own `train_joint` was considered and needs the pipeline's batcher, shards and config, which a toy has not.
-- Identification codes: PT-TOY-ENC-01, PT-TOY-FLOW-01, PT-TOY-FIT-01, PT-TOY-HPD-01; and, added 2027-01-01 on
+- Identification codes: PT-TOY-ENC-01, PT-TOY-FLOW-01, PT-TOY-FIT-02 (raised from 01 by amendment 5, D-366), PT-TOY-HPD-01; and, added 2027-01-01 on
   the tester's finding F2 (D-364), PT-TOY-NETCFG-01 (the sizes and the training's parameters with their
   defaults: `NetConfig`, `FitConfig`).
 - Change scope: none (new files only). One difference from `rare_windows_check.py`, declared: that script
@@ -451,11 +487,12 @@ carries none of it: log Z_grid(x) cancels.
   refusals of `n`, `n_draws` and `batch` changed, their type and condition did not (A4).
   **Change scope of amendment 5 (D-365; old 430159c).** Changes: a `draw_batch` result that is not a torch
   tensor raises ValueError naming `draw_batch` (before: AttributeError for a list or None); a training that
-  diverges raises RuntimeError with the best state loaded, as (PT-TOY-FIT-01) states (before: the flow-only
+  diverges raises RuntimeError with the best state loaded, as (PT-TOY-FIT-02) states (before: the flow-only
   stage returned with `train_last` NaN; the joint stage raised ValueError from `log_q` and left the net
   diverged); a non-finite embedding of the selection rows before training, joint stage, raises that
   RuntimeError naming epoch 0 (before: ValueError from `log_q`); the docstring of `fit`; in the smoke test,
-  oracles 9 and 10 (three checks). Must not change: for every call in
+  oracles 9 and 10 (three checks); the code is raised to PT-TOY-FIT-02, in its marker and where it is cited
+  (added after the third final check, D-366). Must not change: for every call in
   which every embedding and every training loss is finite and the hook, if given, returns valid tensors: the
   trained parameters and the returned dict, bit for bit on the same seeds, and the random numbers drawn and
   their order; `embed`, `log_q`, `draw`, `hpd` and the checks of the configs, entirely; every refusal that
@@ -492,7 +529,7 @@ carries none of it: log Z_grid(x) cancels.
 - Data flow: consumes nothing at import. In the reference test (sec. 7) it is trained on pairs made by Block 1,
   and its HPD values feed Block 3.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: smoke-tested 2027-01-01 (17 of 17 checks, 1 skipped as not a discretisation, `test_smoke_toy_net.py`, rerun by the orchestrator at the gate after amendment 5; an implementer agent, `ad5800f`, `c09d6dc`, then `998a760`; not run: Python 3.9, older torch and zuko)
+- Status: smoke-tested 2027-01-01 (17 of 17 checks, 1 skipped as not a discretisation, `test_smoke_toy_net.py`, rerun by the orchestrator after the code was raised to PT-TOY-FIT-02; an implementer agent, `ad5800f`, `c09d6dc`, then `998a760`; not run: Python 3.9, older torch and zuko)
 
 ### Block 3: the rule of need
 
@@ -535,10 +572,15 @@ carries none of it: log Z_grid(x) cancels.
     (plain; the nodes' regions may share rows, a positive dependence). For each node, the first that
     applies: n_r < n_min -> "too few to tell"; q < alpha -> "worse than the bulk"; b <= delta -> "as the bulk";
     otherwise -> "too few to tell" (not shown worse, and a gap larger than the bulk's by delta not excluded).
-    What "as the bulk" states, measured (sec. 4), depends on the bulk's size: with a bulk of 2,000 rows, a
-    region whose true gap exceeds the bulk's by 1.4 delta (0.07) gets it in at most about 5 % of cases, and one
-    that exceeds it by exactly delta in up to a fifth; with a bulk of 500 rows, in up to about 10 % and up to a
-    third [corrected 2027-01-01, D-365: v7 and v8 gave the 5 % without the bulk's size]. It is not an
+    What "as the bulk" states, measured (sec. 4, "What the verdict lets through"), depends on the bulk's
+    size and on the number of nodes tested together: in a family q >= p, so fewer nodes are called worse,
+    and the share of truly worse regions that get "as the bulk" rises from its value for one node towards
+    that of b <= delta alone. A region whose true gap exceeds the bulk's by 1.4 delta (0.07) gets it in at
+    most 5.1 % (one node) to 5.1 % (large family) of cases with a bulk of 2,000 rows, 11 % to 12 % with
+    a bulk of 500 rows; one that exceeds it by exactly delta in up to 24 % to 28 %, and 31 % to 44 %
+    [corrected 2027-01-01, D-365: v7 and v8 gave the 5 % without the bulk's size; corrected again, D-366:
+    v9 and v10 gave one node's shares without saying so, and "up to a fifth" and "up to a third" at delta
+    were too low]. delta is the threshold of the bound; it is not an
     equivalence test at delta. Revision 02 (D-364): revision
     01 used e + s <= delta, which passed a region worse by delta in about 40 % of cases.
     The smallest p the null can give is 1 / (1 + n_null). With one bad node at that p and the others large,
@@ -724,10 +766,13 @@ carries none of it: log Z_grid(x) cancels.
     retired one); a retired code is still in force; two revisions of one code are in force; a row of the
     register cannot be read; a code of the register belongs to an area that the check does not scan; a
     definition of a scanned source file is neither in a region nor listed as not registered.
-    Markers and citations: every scanned file is searched for the codes of every scanned area, whichever
-    area the file belongs to. A comment whose first token has the form of a code is a marker, so a comment
-    must not begin with such a word for another reason (`# ISO-8859-15 ...`); elsewhere in a line, a word of
-    that form whose area is not scanned is not taken for a code.
+    Markers and citations: markers are looked for, as in revision 02, in the files scanned for the code's own
+    area. Any other occurrence of a code of a scanned area is a citation, in whichever scanned file it
+    stands; in a file that is not scanned for the code's area that holds at the head of a comment too. A
+    comment that begins with a word of the form of a code whose area is not scanned at all is reported, so
+    a comment must not begin with such a word for another reason (`# ISO-8859-15 ...`); elsewhere in a line
+    such a word is not taken for a code. A scanned source file that cannot be parsed is a problem of its own:
+    its definitions cannot be listed.
     Coverage: a definition is in a region when its lines lie within the lines of a symbol of a code in force
     in the same file; a class is also in a region when every definition of its body is (its header, that is
     its name, bases and decorators, is then in none: a stated limit). The rule holds for every scanned file
@@ -735,6 +780,15 @@ carries none of it: log Z_grid(x) cancels.
     Sec. 5 of the register ("Not registered") lists the definitions that deliberately have no code, each with
     its file, its name and the reason; a row there is a problem when its file is not a scanned source file,
     its definition does not exist, its definition is in a region, or its reason is empty.
+    Stated limits of the coverage (D-366; the third tester's F2 to F5). An import is in no region, so a
+    registered function that is handed another function under the same name by an import is not seen; nor
+    is a statement of a module or of a class body that is neither a definition nor an import (an assignment
+    to an attribute or an item, a call, a name bound by `for`, `with` or `:=`). The change audit reads these
+    hunk by hunk; this check does not. A class listed in sec. 5 covers every definition of its body. A name
+    assigned by unpacking, and a definition inside an `if` or `try` at module level, cannot be named as a
+    symbol: they can be listed, or rewritten. A scanned file that is not UTF-8 ends `check` with
+    UnicodeDecodeError, not with a problem in the list (the command still fails); the sources are pure
+    ASCII by the cluster's rules.
     Revision 02 (D-364): revision 01 skipped a row of an area that is not scanned in silence. Revision 03
     (D-365; the second tester's F1 and F3): under revision 02 a helper or a constant that a registered
     function computes with could be in no region (`_checked_hpd`, `_checked_levels`, `_EDGE`: changing them
@@ -787,16 +841,49 @@ carries none of it: log Z_grid(x) cancels.
   takes the areas and returns the markers of areas that are not scanned as well; two helpers, `_definitions`
   (a file's definitions) and `_is_test_file`; `specs/REGISTER.md`: REG-CHECK-03, sec. 5, the regions of twelve PT codes and of
   REG-FINGERPRINT-02 extended to the helpers and constants they are changed with (their fingerprints
-  renewed; no source line of `toy.py` or `need.py` changes), PT-TOY-FIT-01's fingerprint renewed after Block
-  2's amendment 5; the smoke test extended. Must not change: `normalised` and `fingerprint` (the fingerprint
+  renewed; no source line of `toy.py` or `need.py` changes), PT-TOY-FIT raised to revision 02 for Block 2's amendment 5
+  (D-366; its region's fingerprint renewed); the smoke test extended. Must not change: `normalised` and `fingerprint` (the fingerprint
   of a given file and list of symbols is the same); every problem revision 02 reports, its condition and its
   wording, and the order of those problems in the list; the keys `read_register` returned; the command line.
   Reproducing setting: on a tree in which every definition is in a region or listed, with no marker of an
   area that is not scanned and no citation across areas, the old and the new `check` return the same list.
   Consequences, declared: a tree in which a code's file or symbol is missing, or a code was retired while
-  its function stays, now also gets the problem of the definition left without a region; the new problems
-  come after those of revision 02 in the list, except a marker of an area that is not scanned, which is
-  reported where its file is scanned.
+  its function stays, now also gets the problem of the definition left without a region.
+  After the change audit of amendment 5 (D-366): the code of revision 02 for the markers and for the scan of
+  the files (`_occurrences` and the loop over areas and files) is as it was at 430159c, and everything
+  revision 03 adds runs after it, so that every problem of revision 02 is produced as before, in the same
+  order and number, also with areas that hold the same files (the audit's A2, A4, A5: the first build
+  matched markers across areas, which removed the problem "0 markers" of a code marked in another area's
+  file). The new problems follow in this order: per file, the markers of areas that are not scanned and the
+  citations of other scanned areas' codes (a new helper, `_foreign`); the rows of sec. 5; the definitions
+  without a region. A row of sec. 1, 2 or 4 that does not begin with a code is unreadable whatever its first
+  word (A1: the first build skipped one that began with "File"). A scanned source file that cannot be
+  parsed is a new problem (A3). The region of REG-CHECK-03 holds `check`, `_occurrences` and
+  `read_register` as before, the new `_definitions`, `_is_test_file` and `_foreign`, and eight names that
+  existed in no region: `_source_files`, `_cells`, `_split`, `_area`, `AREAS`, `_CODE`, `_CODE_RE`, `_TICK_RE`.
+  **Change scope of the settlement of amendment 5 (D-366; old 437b44d).** Changes, in `specs/register_check.py`:
+  `_occurrences` is revision 02's again (one area; markers and citations of that area's codes); the loop of
+  `check` over areas and files is revision 02's again, and also keeps the files of each area and those
+  that could not be scanned; a new helper `_foreign` gives, per file, the occurrences of the codes of
+  scanned areas the file is not scanned for (citations, also at the head of a comment) and the comments
+  that begin with a code of an area that is not scanned; `check` reports both after the problems of
+  revision 02 and before those of sec. 5 and of the coverage; `read_register` skips the header "Code" in
+  sec. 1, 2 and 4 and the header "File" in sec. 5 only. Against 437b44d this means: a comment that begins
+  with another scanned area's code, in a file not scanned for that area, is a citation and no longer a
+  marker (so a second such marker is no longer "2 markers", and a code marked only there has "0 markers");
+  a row of sec. 1, 2 or 4 that begins with "File" is unreadable; the problems about other areas' codes and
+  about markers of areas not scanned come later in the list; with areas that hold the same files, the
+  problems of revision 02 come per area, as under revision 02. In `specs/REGISTER.md`: REG-CHECK-03's
+  region gains `_foreign` and its fingerprint is renewed; PT-TOY-FIT-02 in force with its history row, the
+  sec. 3 row of the same change marked as corrected; the text on what is registered and the limits. In
+  `hpc/posttrain/toy_net.py`, `tests/test_smoke_toy_net.py` and `tests/test_reference_toy.py`: the marker
+  and the citations of PT-TOY-FIT-02, in one comment and three docstring lines. The register's smoke test
+  is adapted and extended. Must not change: `normalised`, `fingerprint`, `_find_symbol`, `_definitions`,
+  `_is_test_file`, the coverage rule with its problems and their wording, the reading of sec. 5, the
+  command line; the wording of every problem; everything `toy_net.py` computes and every fingerprint of a
+  PT code (PT-TOY-FIT's region has the same fingerprint under its new revision). Reproducing setting: on a
+  tree with one area, or whose files hold no code of an area they are not scanned for, and no row that
+  begins with "File", 437b44d and the new commit return the same list.
 - Test oracles (`specs/test_register_check.py`; seconds; a small source tree and register built in a temporary
   folder):
   1. Known answer: the normalised text of a six-line function written in the test equals a string written by
@@ -812,8 +899,10 @@ carries none of it: log Z_grid(x) cancels.
   5. Each failure of (REG-CHECK-03) is raised by its own minimal case and by no other: marker missing; marker
      twice; marker outside its region; marker of an unregistered code; marker of an area that is not scanned;
      citation of an unregistered code; citation of an old revision; citation, in one area's file, of an old
-     revision of another scanned area's code; history 01 then 03; history out of order; a retired code in
-     force; an unreadable row; a row of an area that is not scanned.
+     revision of another scanned area's code, inside a line and at the head of a comment; a code marked only
+     in another area's file (no marker, as under revision 02); history 01 then 03; history out of order; a
+     retired code in force; an unreadable row, also one whose first word is "File"; a row of an area that is
+     not scanned. Two areas that hold the same files give no problem twice and none new.
   6. Determinism and contract: two calls give the same list; the files are not modified; a missing file or
      symbol is reported, not raised.
   7. The repository itself: `python3 specs/register_check.py` exits 0 on this branch once the register is
@@ -827,12 +916,12 @@ carries none of it: log Z_grid(x) cancels.
      rule; a definition inside an `if` at module level is reported; a second definition of a registered
      name outside its region is reported, and listing the name does not hide it; a row of sec. 5 whose definition does not
      exist, or is in a region, or whose reason is empty, or whose file is not a scanned source file, is
-     reported.
+     reported; a scanned source file that cannot be parsed is reported.
 - Data flow: consumes the source files of Blocks 1 to 3 and `specs/REGISTER.md`. Feeds check 2 of every later
   block, the tester's regression suite and, from step S3 on, the start of every entry point that produces
   results.
 - Confirmed: the user let the proposal stand with the plan's approval (D-358).
-- Status: smoke-tested 2027-01-01 (9 of 9 checks, 1 skipped as not a discretisation, `test_register_check.py`, on Python 3.11 and 3.13, after amendment 5; run by the orchestrator, who wrote it)
+- Status: smoke-tested 2027-01-01 (9 of 9 checks, 1 skipped as not a discretisation, `test_register_check.py`, on Python 3.11 and 3.13, after the settlement of amendment 5; run by the orchestrator, who wrote it)
 
 ## 7. The plan
 
@@ -885,3 +974,14 @@ the plan and objected to none (D-358); points 1 to 4 are in force. Point 5 is st
    the repository is not touched.
 5. For the next block, no answer needed for the wave: on which project and bank the check runs first, and
    where (the projects on the cluster live on `sci/coarse`, which this branch does not contain).
+6. **What delta means** (Block 3; raised by the final checks, D-366). With delta = 0.05 the verdict "as the
+   bulk" excludes, with an error of about 5 %, an excess of about 0.07 of the region's calibration gap over
+   the bulk's, when the bulk has at least 2,000 rows; an excess of exactly 0.05 is let through in up to
+   28 % of cases (44 % with a bulk of 500 rows). Proposal: keep the rule and the default, read delta as the
+   threshold of the bound, and fix delta and the smallest bulk with point 5, on the first bank's numbers.
+   The other way: an equivalence test at delta (another rule, to be specified before the check on a bank).
+7. **How far the register's check reaches** (Block 5; raised by the final checks, D-366). It now demands
+   that every definition be registered or listed. Imports, and statements that are not definitions, stay
+   outside it and are left to the change audit, which reads every hunk. Proposal: keep that limit. The
+   other way: a further revision of the check that holds the imports in a region and refuses any other
+   statement (its own block, with its own change audit).
