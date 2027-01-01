@@ -5,6 +5,7 @@
 | 2026-12-31 | v0. The frame only: what the user decided (D-352, D-353, D-354), the notation, the rules agreed so far, the plan's five steps, the toy's numbers. No block is specified yet and nothing here is code. |
 | 2026-12-31 | v1. Blocks 1 to 4 written, status drafted: the toy problem with its exact posterior and its small estimator (step S1), the rule of need on arrays and the reference test (step S2). Rule 3 made exact in Block 3: one row per simulated network, the region's gap against a permutation null, the verdict. Sec. 2: five symbols added. Sec. 4: the rule on the toy, on simulated HPD values, and the grid's accuracy. Sec. 5 the blocks' conventions, sec. 6 the blocks, sec. 7 the plan, sec. 8 the questions for the user. No code yet. |
 | 2027-01-01 | v2. The plan of sec. 7 approved by the user (D-358); the proposals of sec. 8 stand, none objected to. Block 5 written, status drafted: the register of the PT identification codes and its check. The register is written once Blocks 1 to 3 are merged (its fingerprints are those of the merged code), not with the contract commit as v1 said. |
+| 2027-01-01 | v3. Contract amendment 1 (D-360, `[orchestrator]`), Block 3: the null is refused when region and bulk admit no more than n_null distinct partitions or either holds fewer than two values; the family is refused when J >= alpha (1 + n_null), equality included; refusals added, a NeedConfig outside its ranges among them; ties stated. Evidence: the implementer's, reproduced. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -369,7 +370,9 @@ this section carry a bias of that order.
     uniformly without replacement, g_j = g_{U_j}. p = ( 1 + #{ j : g_j >= g_R } ) / ( 1 + n_null ). If the
     n_r + n_b values are exchangeable (the flow is calibrated near the node exactly as in the bulk), then for
     each fixed alpha in (0, 1): P(p <= alpha) <= alpha. One-sided: a region better calibrated than the bulk
-    gives a large p.
+    gives a large p. Gaps equal up to roundoff count as g_j >= g_R. The sets are drawn, never enumerated: when
+    region and bulk admit no more than n_null distinct partitions (or either holds fewer than two values) the
+    call is refused, since the null would be shorter than n_null and p would lose its "+ 1" (D-360).
   - (PT-NEED-01) Two sizes beside p: the excess e = g_R - median_j g_j, the region's gap beyond what a set of its
     size shows by chance; the sensitivity s = quantile_{0.95}(g_j) - median_j g_j, the excess at which one
     node's p reaches 0.05 (g_R at the null's 0.95 quantile). e + s is used as an upper bound of the excess the
@@ -380,8 +383,9 @@ this section carry a bias of that order.
     applies: n_r < n_min -> "too few to tell"; q < alpha -> "worse than the bulk"; e + s <= delta -> "as the
     bulk" (an excess of delta or more is excluded, within the approximation of (PT-NEED-01)); otherwise -> "too
     few to tell" (not shown worse, and an excess of delta not excluded).
-    The smallest p the null can give is 1 / (1 + n_null): when it exceeds alpha / J a single bad node could
-    never be found, and the call is refused.
+    The smallest p the null can give is 1 / (1 + n_null). With one bad node at that p and the others large,
+    q = J / (1 + n_null), and the node is found only when q < alpha: the call is refused when
+    J >= alpha (1 + n_null), equality included (tested with a relative tolerance of 1e-12) (D-360).
 - Public API:
   - `LEVELS`: the tuple (0.05, 0.10, ..., 0.95)
   - `NeedConfig` (frozen dataclass)
@@ -404,8 +408,11 @@ this section carry a bias of that order.
   "null_q95", "excess", "sensitivity", "p": floats, or None for all five when n_region < n_min}. `verdicts`: the
   same dicts in the same order, each with "q" (float, or None where p is None) and "verdict" (one of the three
   strings). An empty or non-finite array, an HPD value outside [0, 1], mismatched shapes, a k out of range,
-  levels not increasing in (0, 1), or an n_null too small for J and alpha raises ValueError naming the
-  argument.
+  levels not increasing in (0, 1), a `donor` that is not an integer array, an `eligible` that is not boolean,
+  a `k` or `n_null` that is not an integer >= 1, a NeedConfig field outside its range (checked by `node_need`
+  and `verdicts`), too few partitions for the null, or an n_null too small for J and alpha raises ValueError
+  naming the argument. Rows at exactly equal distance at the k-th place are taken as scikit-learn returns
+  them.
 - Parameters (NeedConfig): `k` = 8 [1 to 100]; `levels` = LEVELS; `n_null` = 2000 [>= 199]; `alpha` = 0.05
   [in (0, 0.5]]; `delta` = 0.05 [in (0, 0.5); the excess that has to be excluded before a node is called "as the bulk"]; `n_min` = 30 [>= 10]. All are proposals (sec. 8, question 2).
 - Library calls relied on: `sklearn.neighbors.NearestNeighbors(algorithm="brute", metric="euclidean")`

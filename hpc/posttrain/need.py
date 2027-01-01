@@ -96,7 +96,9 @@ def region_rows(z_node, z_pool, donor, k, eligible=None) -> dict:
     eligible row; "n_candidates": int, the number of rows with hits >= 1 before
     the one-per-donor rule}.
     Raises ValueError naming the argument for mismatched shapes, a non-finite
-    embedding, n_w = 0, or a k out of range.
+    embedding, n_w = 0, a donor that is not an integer array, an eligible that
+    is not boolean, or a k that is not an int in range. Rows at exactly equal
+    distance at the k-th place are taken as scikit-learn returns them.
     """
     z_node = np.asarray(z_node, dtype=np.float64)
     z_pool = np.asarray(z_pool, dtype=np.float64)
@@ -163,8 +165,13 @@ def null_test(hpd_region, hpd_bulk, n_null, rng, levels=LEVELS):
 
     hpd_region: float64 (n_r,); hpd_bulk: float64 (n_b,); both in [0, 1];
     n_null: int >= 1; rng: numpy.random.Generator.
-    Returns (p, null): p a float in (0, 1]; null float64 (n_null,).
-    Raises ValueError as calibration_gap does, for either array.
+    Returns (p, null): p a float in (0, 1]; null float64 (n_null,). Gaps equal
+    up to roundoff count as g_j >= g_R (SciPy's comparison).
+    Raises ValueError as calibration_gap does, for either array; naming n_null
+    when it is not an int >= 1; and naming hpd_region and hpd_bulk when either
+    holds fewer than two values or when together they admit no more than
+    n_null distinct partitions (SciPy would enumerate them: a shorter null and
+    a p without its "+ 1"). The sets are drawn, never enumerated.
     """
     region = _checked_hpd(hpd_region, "hpd_region")
     bulk = _checked_hpd(hpd_bulk, "hpd_bulk")
@@ -201,7 +208,9 @@ def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
     float, "null_median": float, "null_q95": float, "excess": float,
     "sensitivity": float, "p": float}; when n_region < cfg.n_min the last five
     are None and no null is drawn (rng is not used).
-    Raises ValueError as calibration_gap does, for either array.
+    Raises ValueError as calibration_gap and null_test do, and naming the
+    field for a cfg outside its ranges (k 1 to 100; levels increasing in
+    (0, 1); n_null >= 199; alpha in (0, 0.5]; delta in (0, 0.5); n_min >= 10).
     """
     region = _checked_hpd(hpd_region, "hpd_region")
     bulk = _checked_hpd(hpd_bulk, "hpd_bulk")
@@ -230,8 +239,12 @@ def verdicts(needs, cfg: NeedConfig) -> list:
     Returns a list of dicts in the same order: each a copy of the node's dict
     with "q" (float, or None where p is None) and "verdict" (WORSE, AS_BULK or
     TOO_FEW).
-    Raises ValueError naming n_null when J >= 1 and 1 / (1 + cfg.n_null) >
-    cfg.alpha / J (a single bad node could never be found).
+    Raises ValueError naming n_null when J >= 1 and J >= cfg.alpha *
+    (1 + cfg.n_null), equality included (tested as J >= alpha (1 + n_null)
+    (1 - 1e-12)): with one bad node at the smallest p, 1 / (1 + n_null), and
+    the others large, q = J / (1 + n_null), which is below alpha only when
+    J < alpha (1 + n_null). Raises ValueError naming the field for a cfg
+    outside its ranges, as node_need does.
     """
     tested = [i for i, need in enumerate(needs) if need["p"] is not None]
     if tested and 1.0 / (1 + cfg.n_null) > cfg.alpha / len(tested):
