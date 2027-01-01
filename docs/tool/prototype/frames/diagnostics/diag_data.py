@@ -38,7 +38,7 @@ import numpy as np
 from scipy import special, stats
 
 sys.dont_write_bytecode = True                  # read-only import: write nothing into the tool's checkout
-TOOL_HPC = '/home/claude/tool/hpc'
+TOOL_HPC = os.environ.get('SBITOOL_TOOL', '/home/claude/tool') + '/hpc'
 sys.path.insert(0, TOOL_HPC)
 sys.path.insert(0, TOOL_HPC + '/joint')
 sys.path.insert(0, TOOL_HPC + '/joint/stage3')

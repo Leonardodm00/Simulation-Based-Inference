@@ -36,6 +36,7 @@ Pure ASCII, LF only.
 
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -94,7 +95,7 @@ def test_t97a_built():
     if T51._node():
         r = subprocess.run([T51._node(), "--input-type=module", "-e",
                             "import * as F from %s; console.log(JSON.stringify([F.PROC, F.RESULTS, F.LINES]))"
-                            % json.dumps("file://" + os.path.join(WEB, "front_model.js"))], capture_output=True, text=True)
+                            % json.dumps(pathlib.Path(WEB, "front_model.js").as_uri())], capture_output=True, text=True)
         proc, res, lines = json.loads(r.stdout)
         ids = {q[1]: q[2] for q in res}
         have = [s.id for s in processing.LAYOUT.steps]

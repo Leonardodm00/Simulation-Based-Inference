@@ -487,7 +487,12 @@ def test_t80g_path_for():
                  "Path part: %s is not a single folder or file name" % part)
     _refused(lambda: pj.path_for("elsewhere", "a"), startswith="Folder: elsewhere is not one")
     out = _tmpdir("t80g_out")
-    os.symlink(out, os.path.join(pj.folder, "results", "link"))
+    link = os.path.join(pj.folder, "results", "link")
+    if os.name == "nt":                 # a symbolic link asks for a right there; a junction does not
+        import _winapi
+        _winapi.CreateJunction(out, link)
+    else:
+        os.symlink(out, link)
     _refused(lambda: pj.path_for("results", "link", "f.npz"), startswith="Path: ")
     p = pj.path_for("results", "a", "b", "f.npz", parents=True)
     assert p == os.path.join(pj.folder, "results", "a", "b", "f.npz")

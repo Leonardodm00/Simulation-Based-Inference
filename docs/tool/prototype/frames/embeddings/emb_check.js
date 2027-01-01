@@ -243,7 +243,7 @@ need(!/[^\x00-\x7f]/.test(src) && src.indexOf('\r') < 0, 'the sources are pure A
     need(/Discarded in Processing: 1 subregion; run Projections again to see the others under their own numbers\./.test(t) && !/keep their numbers/.test(t), 'V4b: a record without centres says nothing of the numbers kept: ' + t.slice(-160)); }
   need(!(c._cbErr || []).length, 'V4b: no callback error ' + (c._cbErr || [])[0]); }
 // no sentence of the page's tours states a fact of these data: they are built from the frame's (make_tours.py)
-{ const T = JSON.parse(require('child_process').execFileSync('python3', ['-B', '-c', 'import json, make_tours; print(json.dumps(make_tours.page_tours()))'], { cwd: __dirname, encoding: 'utf8' })), n = [];
+{ const T = JSON.parse(require('child_process').execFileSync(process.env.SBITOOL_PYTHON || 'python3', ['-B', '-c', 'import json, make_tours; print(json.dumps(make_tours.page_tours()))'], { cwd: __dirname, encoding: 'utf8' })), n = [];
   T.tours.forEach(t => [t.title, t.about].concat(...t.steps.map(s => [s.title].concat(Object.values(s.text)))).forEach(x => n.push(x)));
   const FACT = /\bS\d\b|\bculture_|\billustrative\b|\bexample\b|\b(\d+|one|two|three|four|some|a few) (of \w+ )?(windows|subregions?|electrodes?) (was|were|is|are|lie|lies|has|have)\b|\b(discarded|excluded|left out|set aside)\b|\bflags the windows\b/i, bad = n.filter(x => FACT.test(x));
   need(n.length > 60 && !bad.length, 'tours: the page\'s state no fact of the illustrative data: ' + bad.join(' | '));
