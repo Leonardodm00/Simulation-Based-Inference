@@ -282,8 +282,9 @@ class Runner:
         commit, d = self.resolve(ref, repo), self.root / folder
         if not (d / ".git").exists():
             self.git("worktree", "prune", cwd=repo)
-            self.run("worktree " + folder, GIT + ["worktree", "add", "--force", "--detach", d, commit],
-                     cwd=repo or self.root / "repo", fatal=True)
+            home = repo or self.root / "repo"
+            self.run("worktree " + folder, GIT + ["worktree", "add", "--force", "--detach", Path(os.path.relpath(d, home)).as_posix(),
+                                                  commit], cwd=home, fatal=True)     # a relative path: see GIT_INIT's remark
         elif self.git("rev-parse", "HEAD", cwd=d).stdout.strip() != commit or self.git("status", "--porcelain", cwd=d).stdout.strip():
             self.run("checkout " + folder, GIT + ["checkout", "--force", "--detach", commit], cwd=d, fatal=True)
             self.run("clean " + folder, GIT + ["clean", "-fd"], cwd=d, fatal=True)
