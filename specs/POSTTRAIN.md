@@ -7,6 +7,7 @@
 | 2027-01-01 | v2. The plan of sec. 7 approved by the user (D-358); the proposals of sec. 8 stand, none objected to. Block 5 written, status drafted: the register of the PT identification codes and its check. The register is written once Blocks 1 to 3 are merged (its fingerprints are those of the merged code), not with the contract commit as v1 said. |
 | 2027-01-01 | v3. Contract amendment 1 (D-360, `[orchestrator]`), Block 3: the null is refused when region and bulk admit no more than n_null distinct partitions or either holds fewer than two values; the family is refused when J >= alpha (1 + n_null), equality included; refusals added, a NeedConfig outside its ranges among them; ties stated. Evidence: the implementer's, reproduced. |
 | 2027-01-01 | v4. Contract amendment 2 (D-361, `[orchestrator]`), Block 1: the grid's error in log Z is second order with a heavy tail and near 0 on average; oracle 7 tests the order, the median and the mean, no longer a maximum; oracle 5's bound 3e-4; sec. 4's statement on the bias corrected (about 0.001 nats, not 0.03). Blocks 1 and 2: the implementers' stated choices entered (refusals, attributes, the patience rule, theta in the widened box for `fit` and `hpd`). Evidence: the implementers', reproduced. |
+| 2027-01-01 | v5. Contract amendment 3 (D-362, `[orchestrator]`, correcting v4 in two points), Block 1: oracle 7(a) tests the order on five fixed windows without noise, interval [3.5, 5]; the largest single-window difference seen is 0.35 and 0.18 (1,280 windows per group), and an average over 240 windows carries a bias of a few thousandths of a nat, not about 0.001. Evidence: the implementer's, the order and the failing seed reproduced. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -152,8 +153,14 @@ errors is not of that order.] With d1 that difference, over 224 windows per grou
 mean -0.0005; prior windows: median 0.0001, 0.99 quantile 0.0073, largest 0.075, signed mean -0.00001. The large
 values belong to windows whose theta lies near an edge of the box `[the implementer's inference]`. Halving the
 cells again divides the difference by 3.97 to 4.43 (the worst window of each group and seed, 14 cases): the error
-is second order, and the true error of log Z_grid is about 4/3 of d1. So the errors of this section, averages
-over 240 windows, carry a bias of about 0.001 nats; a single window's error can be off by up to about 0.15.
+is second order, and the true error of log Z_grid is about 4/3 of d1. [corrected 2027-01-01, D-362: the next
+sentence of v4 read "a bias of about 0.001 nats; a single window's error can be off by up to about 0.15".] Over
+1,280 windows per group (40 more seeds) the largest |d1| was 0.353 (corner) and 0.178 (prior) `[the
+implementer's run]`: a single window's log Z_grid can be off by almost half a nat, and there is no bound. The
+mean of d1 over 32 windows stayed within 0.015 of 0 at 49 seeds, so the errors of this section, averages over
+240 windows, carry a bias of a few thousandths of a nat `[inference: the spread of a mean falls as the square
+root of the number of windows]`. The difference between two estimators' errors on the same windows and draws
+carries none of it: log Z_grid(x) cancels.
 
 ## 5. Conventions of the blocks
 
@@ -212,8 +219,9 @@ over 240 windows, carry a bias of about 0.001 nats; a single window's error can 
     KL_hat(x) = sum_s w_s ( log p_hat(theta_s | x) - log q(theta_s | x) ), an estimate of KL(p(. | x) || q(. | x));
     H_hat(x) = - sum_s w_s log p_hat(theta_s | x), an estimate of the entropy of p(. | x). Each carries a bias of
     size | log Z_grid(x) - log Z(x) | and the noise of n_post draws. That bias is second order in the cell size
-    (oracle 7); for one window it is typically 0.004 nats in the corner and 0.0001 elsewhere, up to about 0.15
-    near an edge of the box, and about 0.001 or less once averaged over windows (sec. 4, D-361).
+    (oracle 7); for one window it is typically 0.004 nats in the corner and 0.0001 elsewhere, with no bound (up
+    to almost half a nat seen near an edge of the box), and a few thousandths of a nat once averaged over 240
+    windows; it cancels in the difference of two estimators' errors on the same windows (sec. 4, D-361, D-362).
   - The corner: C = { theta : theta_1 > kappa and theta_2 > kappa }; pi(C) = (1 - kappa)^2 (0.003249 at
     kappa = 0.943).
 - Public API:
@@ -266,14 +274,17 @@ over 240 windows, carry a bias of about 0.001 nats; a single window's error can 
      the bound is three times the largest, D-361).
   6. Identities: KL_hat(x) = 0 exactly when log q = log p_hat; KL_hat(x) = - H_hat(x) when log q = 0, within
      1e-12.
-  7. The grid's accuracy (D-361). For 32 corner windows and 32 prior windows, d1 = log Z_grid(x) on
-     (96, 96, 32) - log Z_grid(x) on (192, 192, 64). (a) The order: for the window with the largest |d1| of
-     each group, d2 = log Z_grid(x) on (192, 192, 64) - on (384, 384, 128); the ratio d1 / d2 lies in [3, 6]
-     (the midpoint rule is second order, ratio 4; observed 3.97 to 4.43 in 14 cases). (b) The size: the median
-     of |d1| is at most 0.015 in the corner and 0.001 for prior windows (observed per seed 0.0032 to 0.0064,
-     and 0.0001 to 0.0002). (c) No drift: | mean d1 | <= 0.02 in the corner and <= 0.01 for prior windows
-     (observed per seed -0.0081 to 0.0030, and -0.0024 to 0.0006). The largest |d1| is not bounded: it reached
-     0.110 and 0.075 in 224 windows per group, for windows near an edge of the box.
+  7. The grid's accuracy (D-361, D-362). d1 = log Z_grid(x) on (96, 96, 32) - log Z_grid(x) on (192, 192, 64),
+     d2 = log Z_grid(x) on (192, 192, 64) - on (384, 384, 128). (a) The order, on five fixed windows without
+     noise, x = B f(theta*) in float64, theta* = (0.97, 0.99, 0.8), (0.99, 0.95, 0.5), (0.95, 0.995, 0.9),
+     (0.99, 0.99, 0.5), (0.98, 0.98, 0.9): the ratio d1 / d2 lies in [3.5, 5] (the midpoint rule is second
+     order, ratio 4; observed 4.129, 4.141, 4.314, 4.349, 3.994, the same at every seed since B^T x = f(theta*)
+     whatever B). Not on the worst random window: the ratio is 4 only once the cells are small, and for such a
+     window they may not be (up to 8.46 seen). (b) The size, for 32 corner windows and 32 prior windows: the
+     median of |d1| is at most 0.015 in the corner and 0.001 for prior windows (observed over 49 seeds at most
+     0.0067 and 0.0003). (c) No drift: | mean d1 | <= 0.02 in the corner and <= 0.01 for prior windows (observed
+     over 49 seeds at most 0.0147 and 0.0060). The largest |d1| is not bounded: 0.353 and 0.178 were seen in
+     1,280 windows per group.
   8. Two estimators of one number: H_hat(x) from 4,096 draws against the grid's entropy
      - sum_c P_c(x) log(G P_c(x)), for 12 prior windows: their mean difference within 0.03 nats and every
      window's within 0.15 (observed over 4 seeds: -0.003 to 0.007, and at most 0.058; with 256 draws a single
