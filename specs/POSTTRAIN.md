@@ -14,6 +14,7 @@
 | 2027-01-01 | v9. Amendment 5 (D-365): the second final check (report 2027-01-01 15:25: PASS WITH ISSUES, 2 MINOR and 4 NOTE, no BLOCKER or MAJOR) and the change audit of amendment 4 (4 MINOR and 4 NOTE undeclared differences; outputs bit-identical) settled. What "as the bulk" excludes is stated with the bulk's size (sec. 4, a new table; the rule unchanged). Block 2: a diverging training raises with the best state restored; a hook result of another type is refused with ValueError. Block 5: every definition of a scanned source file is in a registered region or listed as not registered (REG-CHECK-03); markers of areas not scanned and citations across areas are reported. Block 4: two printed numbers restored. The auditor's other differences are declared in the change scopes of amendment 4. Sec. 2 names the revisions in force and has the bound b. |
 | 2027-01-01 | v10. Amendment 5 built: Block 2 amended by its agent, gated and merged (ce3de02); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes, the regions of 13 extended, 3 definitions listed as not registered). As-built notes of Blocks 2 and 5; statuses. |
 | 2027-01-01 | v11. The change audit of amendment 5 (`specs/change_audits/2027-01-01_1618_posttrain-amendment5.md`: UNDECLARED DIFFERENCES, 3 MINOR and 3 NOTE, all in the register's check, Blocks 2 and 4 only the declared change) settled (D-366): revision 02's code for markers and for the scan is restored as it was, and what revision 03 adds runs after it, so every problem of revision 02 is produced as before (A1, A2, A4, A5); a scanned source file that cannot be parsed is declared as a new problem (A3). Also declared here, since v10 said only "statuses": Block 4's oracle 4 and status give the bounds of seeds 0 to 3 after amendment 4, from the run of seeds 2 and 3 made on 2027-01-01 (A6). The third final check (`specs/test_reports/2027-01-01_1618_incremental.md`: PASS WITH ISSUES, 2 MINOR and 3 NOTE, no BLOCKER or MAJOR) settled (D-366): what "as the bulk" lets through is stated for one node and for the limit of a large family (sec. 4, a new table; the rule unchanged); the training loop's code is raised to PT-TOY-FIT-02; the limits of the register's coverage are stated (imports, statements that are not definitions); two questions added to sec. 8. |
+| 2027-01-01 | v12. The change audit of the settlement of amendment 5 (`specs/change_audits/2027-01-01_1711_posttrain-amendment5-settlement.md`): ONLY THE DECLARED CHANGE, five notes, all on wording. The change scope of the settlement is made exact (B1 to B3: a row of sec. 5 that begins with "Code", the reproducing setting, a retired code at the head of a comment). Named here because v11 did not: v11 added to Block 2's outputs the clause on how a hook's result is tested, which describes unchanged code (B5). The register records that REG-CHECK-03 was corrected before the wave closed (B4). No code changes. **Wave 1 is closed**: three rounds of the final check (the last two PASS WITH ISSUES without a BLOCKER or MAJOR finding) and three change audits, the last with only the declared change. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -870,7 +871,9 @@ carries none of it: log Z_grid(x) cancels.
   revision 02 and before those of sec. 5 and of the coverage; `read_register` skips the header "Code" in
   sec. 1, 2 and 4 and the header "File" in sec. 5 only. Against 437b44d this means: a comment that begins
   with another scanned area's code, in a file not scanned for that area, is a citation and no longer a
-  marker (so a second such marker is no longer "2 markers", and a code marked only there has "0 markers");
+  marker (so a second such marker is no longer "2 markers", a code marked only there has "0 markers", and
+  the last revision of a retired code there gives no problem where 437b44d said "marked ... but not in
+  force");
   a row of sec. 1, 2 or 4 that begins with "File" is unreadable; the problems about other areas' codes and
   about markers of areas not scanned come later in the list; with areas that hold the same files, the
   problems of revision 02 come per area, as under revision 02. In `specs/REGISTER.md`: REG-CHECK-03's
@@ -879,11 +882,13 @@ carries none of it: log Z_grid(x) cancels.
   `hpc/posttrain/toy_net.py`, `tests/test_smoke_toy_net.py` and `tests/test_reference_toy.py`: the marker
   and the citations of PT-TOY-FIT-02, in one comment and three docstring lines. The register's smoke test
   is adapted and extended. Must not change: `normalised`, `fingerprint`, `_find_symbol`, `_definitions`,
-  `_is_test_file`, the coverage rule with its problems and their wording, the reading of sec. 5, the
-  command line; the wording of every problem; everything `toy_net.py` computes and every fingerprint of a
+  `_is_test_file`, the coverage rule with its problems and their wording, the reading of sec. 5 (except
+  that a row there that begins with "Code" is no longer skipped: it is unreadable), the command line; the wording of every problem; everything `toy_net.py` computes and every fingerprint of a
   PT code (PT-TOY-FIT's region has the same fingerprint under its new revision). Reproducing setting: on a
-  tree with one area, or whose files hold no code of an area they are not scanned for, and no row that
-  begins with "File", 437b44d and the new commit return the same list.
+  tree with one area, or whose files hold no code of an area they are not scanned for, with no row that
+  begins with "File" or "Code" and no marker of an area that is not scanned, 437b44d and the new commit
+  return the same list; with such a marker they return the same problems in another order (wording made
+  exact after the audit of this change: its notes B1 to B3).
 - Test oracles (`specs/test_register_check.py`; seconds; a small source tree and register built in a temporary
   folder):
   1. Known answer: the normalised text of a six-line function written in the test equals a string written by
