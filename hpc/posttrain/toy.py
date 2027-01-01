@@ -276,6 +276,8 @@ def kl_and_entropy(log_p, log_q, w):
                          % (log_p.shape, log_q.shape, w.shape))
     if not all(np.isfinite(v).all() for v in (log_p, log_q, w)):
         raise ValueError("log_p, log_q or w has a non-finite entry")
+    if np.any(w < 0.0):
+        raise ValueError("w has a negative weight")
     if np.any(np.abs(w.sum(axis=1) - 1.0) > _W_SUM_TOL):
         raise ValueError("a row of w does not sum to 1")
     return (w * (log_p - log_q)).sum(axis=1), -(w * log_p).sum(axis=1)
