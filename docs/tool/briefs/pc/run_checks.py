@@ -56,6 +56,9 @@ CONFIG = {
     "memory_wait_s": 120,               # how long a command waits for memory before it is refused
     "timeout_s": 3600,                  # one command
     "sample_s": 0.5,                    # how often a command's memory and processes are looked at
+    # variables of a Claude Science cell that a user's own python has not: with the first `python -m sbitool...` does not find the
+    # worktree it is started in; the second would hide a file that the tool reads or writes in the system's encoding
+    "not_passed_on": ["PYTHONSAFEPATH", "PYTHONUTF8"],
     "chrome": ["C:/Program Files/Google/Chrome/Application/chrome.exe",
                "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
                "/usr/bin/google-chrome"],
@@ -153,7 +156,7 @@ class Runner:
         if free < need:
             return self.add(name, REFUSED, "NOT STARTED: %.2f GB of memory free, %.2f needed" % (free, need), 0.0, "refused",
                             fatal=fatal, free_before_gb=round(free, 2))
-        e = dict(os.environ)
+        e = {k: v for k, v in os.environ.items() if k.upper() not in CONFIG["not_passed_on"]}
         e.update({"TMP": self.tmp, "TEMP": self.tmp, "TMPDIR": self.tmp})
         e.update(env or {})
         t0, seen, peak, low, timed_out = time.time(), {}, 0.0, free, False
