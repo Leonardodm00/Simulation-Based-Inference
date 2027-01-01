@@ -9,8 +9,9 @@ found by a test.
 
 Words
     code      <AREA>-<OBJECT>-<NN>, e.g. PT-GAP-01; NN is the revision, from 01
-    region    the symbols (function, class, or Class.method) of one file that
-              the register's column "Where" names for a code
+    region    the symbols of one file that the register's column "Where" names
+              for a code: module-level functions, classes and assigned names
+              (constants), or Class.method
     marker    a comment whose first token is a code; any other occurrence of
               a code in a scanned file is a citation
 
@@ -48,86 +49,122 @@ def _area(code):
     return code.split("-", 1)[0]
 
 
+def _assigns(node, name):
+    """True when `node` is an assignment to the plain name `name`."""
+    if isinstance(node, ast.Assign):
+        return any(isinstance(t, ast.Name) and t.id == name for t in node.targets)
+    return isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == name
+
+
 def _find_symbol(tree, dotted):
-    """The ast node of a module-level function or class, or of Class.method; None if absent."""
+    """The ast node of a module-level function, class or assigned name, or of
+    Class.method (or Class.NAME); None if absent."""
     scope = tree.body
     node = None
-    for name in dotted.split("."):
+    names = dotted.split(".")
+    for position, name in enumerate(names):
         node = next((n for n in scope
                      if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name == name),
                     None)
+        if node is None and position == len(names) - 1:
+            node = next((n for n in scope if _assigns(n, name)), None)
         if node is None:
             return None
-        scope = node.body
+        scope = getattr(node, "body", [])
     return node
 
 
-def _comment_columns(source):
-    """{line number: column where that line's comment starts}."""
-    columns = {}
+def _scan_tokens(source):
+    """({line: column where its comment starts}, {line: block-nesting depth of the line}).
+
+    The depth is the tokenizer's: it rises at an INDENT and falls at a DEDENT,
+    whatever the width of the indentation. A physical line on which no token
+    starts (inside a string that spans lines) has no entry.
+    """
+    comments, depths, depth = {}, {}, 0
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type == tokenize.COMMENT:
-            columns[token.start[0]] = token.start[1]
-    return columns
+        if token.type == tokenize.INDENT:
+            depth += 1
+        elif token.type == tokenize.DEDENT:
+            depth -= 1
+        elif token.type == tokenize.COMMENT:
+            comments[token.start[0]] = token.start[1]
+        elif token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.ENDMARKER):
+            depths.setdefault(token.start[0], depth)
+    return comments, depths
 
 
-def _docstring_lines(node):
-    """Line numbers of the docstrings of `node` and of every definition nested in it."""
-    lines = set()
+def _docstring_cuts(node, lines):
+    """{line number: [(first column, end column)]}, in characters, of the docstrings of
+    `node` and of every definition nested in it (ast gives the columns in UTF-8 bytes)."""
+    cuts = {}
+
+    def column(number, offset):
+        return len(lines[number - 1].encode("utf-8")[:offset].decode("utf-8"))
+
     for sub in ast.walk(node):
         if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and sub.body:
             first = sub.body[0]
             if (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
                     and isinstance(first.value.value, str)):
-                lines.update(range(first.lineno, first.end_lineno + 1))
-    return lines
+                for number in range(first.lineno, first.end_lineno + 1):
+                    start = column(number, first.col_offset) if number == first.lineno else 0
+                    end = (column(number, first.end_col_offset) if number == first.end_lineno
+                           else len(lines[number - 1]))
+                    cuts.setdefault(number, []).append((start, end))
+    return cuts
 
 
 def _symbol_span(node):
-    """(first line, last line) of a definition, its decorators included."""
-    return min([node.lineno] + [d.lineno for d in node.decorator_list]), node.end_lineno
+    """(first line, last line) of a definition or an assignment, decorators included."""
+    return min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])]), node.end_lineno
 
 
 def normalised(path, symbols):
     """The text a fingerprint is taken of.
 
     For each symbol in the order given: its source lines (decorators included)
-    with comments removed, docstrings removed (whole lines), every run of
-    whitespace collapsed to one space, each line stripped and empty lines
-    dropped, joined by newlines; the symbols' texts joined by a newline.
-    Built from the source text and line numbers alone, so that it does not
-    depend on the Python version. Raises FileNotFoundError or KeyError (the
-    missing symbol's name).
+    with comments removed and docstrings cut out exactly, every run of
+    whitespace inside a line collapsed to one space, each line stripped and
+    empty lines dropped; each kept line is prefixed by four spaces per level of
+    block nesting below the symbol's first line, so that a body re-indented
+    consistently gives the same text and a statement moved into or out of a
+    loop or a branch does not; the lines joined by newlines; the symbols'
+    texts joined by a newline. Built from the source text, its tokens and line
+    numbers alone, so that it does not depend on the Python version. Raises
+    FileNotFoundError or KeyError (the missing symbol's name).
     """
     with open(path, encoding="utf-8") as handle:
         source = handle.read()
     tree = ast.parse(source)
     lines = source.split("\n")
-    comments = _comment_columns(source)
+    comments, depths = _scan_tokens(source)
     texts = []
     for name in symbols:
         node = _find_symbol(tree, name)
         if node is None:
             raise KeyError(name)
         first, last = _symbol_span(node)
-        skip = _docstring_lines(node)
+        cuts = _docstring_cuts(node, lines)
+        base = depth = depths.get(first, 0)
         kept = []
         for number in range(first, last + 1):
-            if number in skip:
-                continue
+            depth = depths.get(number, depth)
             line = lines[number - 1]
             if number in comments:
                 line = line[:comments[number]]
+            for start, end in sorted(cuts.get(number, []), reverse=True):
+                line = line[:start] + " " + line[end:]
             line = " ".join(line.split())
             if line:
-                kept.append(line)
+                kept.append("    " * max(depth - base, 0) + line)
         texts.append("\n".join(kept))
     return "\n".join(texts)
 
 
 def fingerprint(path, symbols):
     """The first DIGITS hexadecimal digits of the SHA-256 of normalised(path, symbols)."""
-    # REG-FINGERPRINT-01
+    # REG-FINGERPRINT-02
     return hashlib.sha256(normalised(path, symbols).encode("utf-8")).hexdigest()[:DIGITS]
 
 
@@ -222,10 +259,11 @@ def check(root, register="specs/REGISTER.md", areas=None):
     a code that is not in the register or of a revision other than the one in
     force (for a retired code: its last); a history that does not run 01, 02,
     ... in order up to the revision in force or retired; a retired code still
-    in force; a row of the register that cannot be read; a missing file or
-    symbol.
+    in force; two revisions of one code in force; a row of the register that
+    cannot be read; a code of the register whose area is not scanned; a
+    missing file or symbol.
     """
-    # REG-CHECK-01
+    # REG-CHECK-02
     areas = AREAS if areas is None else areas
     problems = []
     try:
@@ -233,6 +271,12 @@ def check(root, register="specs/REGISTER.md", areas=None):
     except OSError as exc:
         return ["%s: the register cannot be read (%s)" % (register, exc)]
     problems += ["%s: a row cannot be read: %s" % (register, row) for row in reg["unreadable"]]
+    listed = sorted(set(reg["in_force"]) | set(reg["retired"])
+                    | {"%s-%02d" % (stem, r) for stem, revisions in reg["history"].items() for r in revisions})
+    for code in listed:
+        if _area(code) not in areas:
+            problems.append("%s: its area %s is not scanned by the check (%s)"
+                            % (code, _area(code), ", ".join(sorted(areas))))
     in_force = {code: row for code, row in reg["in_force"].items() if _area(code) in areas}
     retired = [code for code in reg["retired"] if _area(code) in areas]
     known = {_split(code)[0]: _split(code)[1] for code in retired}

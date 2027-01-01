@@ -21,8 +21,8 @@ Run
         of every failure. Exit code 1 if any check failed, errored or is TODO.
     python3 -m pytest specs/test_register_check.py -q
 
-The codes used here belong to a made-up area XA, which the repository's own
-check does not scan. Pure ASCII, LF only.
+The codes used here belong to made-up areas (XA, scanned by these tests; XB,
+not scanned), which the repository's own check does not know. Pure ASCII, LF only.
 """
 from __future__ import annotations
 
@@ -65,8 +65,24 @@ class K:
         return a / 2.0
 '''
 
-F_TEXT = "def f(x, y):\nz = x + y\nreturn 2 * z"                  # written by hand from SOURCE
-G_TEXT = "@staticmethod\ndef g(a):\nreturn a / 2.0"
+F_TEXT = "def f(x, y):\n    z = x + y\n    return 2 * z"          # written by hand from SOURCE
+G_TEXT = "@staticmethod\ndef g(a):\n    return a / 2.0"
+
+LOOP = '''LIMIT = (1, 2)
+
+
+def s(xs):
+    t = 0
+    for x in xs:
+        t += x
+        if t > LIMIT[1]:
+            t *= 2
+            t -= 1
+        t += 1
+    return t
+'''
+S_TEXT = ("def s(xs):\n    t = 0\n    for x in xs:\n        t += x\n        if t > LIMIT[1]:\n"
+          "            t *= 2\n            t -= 1\n        t += 1\n    return t")
 
 
 # --------------------------------------------------------------- helpers ---
@@ -142,7 +158,8 @@ def test_known_answer():
 
 
 def test_reference():
-    # oracle 1, second case: a decorated method; and two symbols joined by a newline, in the order given
+    # oracle 1, further cases: a decorated method; two symbols joined by a newline, in the order given;
+    # nested blocks keep their depth; a module-level constant; code on a docstring's line stays
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "m.py"
         path.write_text(SOURCE, encoding="utf-8")
@@ -150,6 +167,11 @@ def test_reference():
         both = hashlib.sha256((G_TEXT + "\n" + F_TEXT).encode("utf-8")).hexdigest()[:16]
         assert rc.fingerprint(str(path), ("K.g", "f")) == both
         assert rc.fingerprint(str(path), ("f", "K.g")) != both
+        path.write_text(LOOP, encoding="utf-8")
+        assert rc.normalised(str(path), ("s",)) == S_TEXT, repr(rc.normalised(str(path), ("s",)))
+        assert rc.normalised(str(path), ("LIMIT",)) == "LIMIT = (1, 2)"
+        path.write_text('def one(x): "doc"; return x + 1\n', encoding="utf-8")
+        assert rc.normalised(str(path), ("one",)) == "def one(x): ; return x + 1"
 
 
 def test_convergence():
@@ -178,6 +200,10 @@ def test_invariants():
     for name, source in same.items():
         compile(source, "m.py", "exec")
         assert fingerprint_of(source) == base, "%s changed the fingerprint" % name
+    deeper = "class C:\n" + "\n".join("    " + line if line else line for line in SOURCE.split("\n")[4:12]) + "\n"
+    compile(deeper, "m.py", "exec")
+    assert fingerprint_of(deeper, ("C.f",)) == base, "moving the whole symbol into a class changed the fingerprint"
+    assert fingerprint_of(LOOP.replace("    ", "        "), ("s",)) == fingerprint_of(LOOP, ("s",))
     # oracle 4: what must change it, and be reported with the code's name
     changed = {
         "a constant": SOURCE.replace("return 2 * z", "return 3 * z"),
@@ -189,6 +215,17 @@ def test_invariants():
         compile(source, "m.py", "exec")
         assert fingerprint_of(source) != base, "%s did not change the fingerprint" % name
         only(problems_of(source=source), "XA-F-01", "changed", "src/area/mod.py")
+    # indentation alone: a statement moved out of its branch, then out of its loop
+    loop = fingerprint_of(LOOP, ("s",))
+    out_of_branch = LOOP.replace("            t -= 1", "        t -= 1")
+    out_of_loop = LOOP.replace("        t += 1", "    t += 1")
+    for name, source in (("out of its branch", out_of_branch), ("out of its loop", out_of_loop)):
+        compile(source, "m.py", "exec")
+        assert fingerprint_of(source, ("s",)) != loop, "a statement moved %s kept the fingerprint" % name
+    assert fingerprint_of(LOOP.replace("LIMIT = (1, 2)", "LIMIT = (1, 3)"), ("LIMIT",)) != fingerprint_of(LOOP, ("LIMIT",))
+    one = 'def one(x): "doc"; return x + 1\n'
+    assert fingerprint_of(one.replace("x + 1", "x + 2"), ("one",)) != fingerprint_of(one, ("one",))
+    assert fingerprint_of(one.replace('"doc"', '"another"'), ("one",)) == fingerprint_of(one, ("one",))
 
 
 def test_edge_cases():
@@ -224,6 +261,9 @@ def test_edge_cases():
                        history=["XA-F-01", "XA-G-01"], retired=["XA-G-01"]) == []
     only(problems_of(in_force={"XA-F-01": (mod, ("f",))}, history=["XA-F-01", "XA-G-01"], retired=["XA-G-01"]),
          "XA-G-01", "not in force")
+    # a row of an area that the check does not scan
+    only(problems_of(extra_rows=["| XB-Q-01 | a name | a statement | `src/area/mod.py`, `f` | %s | 2027-01-01 | 5 |"
+                                 % ("0" * 16)]), "XB-Q-01", "area XB is not scanned")
     # two revisions of one code in force
     found = problems_of(in_force={"XA-F-01": (mod, ("f",)), "XA-F-02": (mod, ("f",)), "XA-G-01": (mod, ("K.g",))})
     assert any("more than one revision in force" in p for p in found), found
