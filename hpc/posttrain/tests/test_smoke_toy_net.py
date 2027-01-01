@@ -9,7 +9,8 @@ Each check names the oracle (1 to 8) of the Block 2 entry it holds:
     6  test_frozen_encoder
     7  test_draw_batch_hook
     8  test_contract, test_determinism
-test_edge_cases holds the entry's refusals. The inputs are synthetic tensors;
+test_edge_cases, test_edge_cases_configs and test_edge_cases_types hold the
+entry's refusals. The inputs are synthetic tensors;
 Block 1 (toy.py) is not imported.
 
 Run
@@ -107,6 +108,16 @@ def selection_loss(net, theta, x, w=None):
     with torch.no_grad():
         nll = -net.log_q(theta, net.embed(x)).double().numpy()
     return float(np.average(nll, weights=w))
+
+
+def refusal(call):
+    """The message of the ValueError `call` raises; None if it returns. Any other
+    exception propagates."""
+    try:
+        call()
+    except ValueError as exc:
+        return str(exc)
+    return None
 
 
 def trained_net():
@@ -334,9 +345,6 @@ def test_contract():
     got = toy_net.fit(net, theta, x, theta, x, cfg, torch.Generator().manual_seed(25), True)
     assert [type(got[k]) for k in ("best_epoch", "epochs", "train_last", "sel_best")] \
         == [int, int, float, float] and len(got) == 4, got
-    none = toy_net.fit(net, theta, x, theta, x, toy_net.FitConfig(batch=100, epochs=0),
-                       torch.Generator(), False)
-    assert none["train_last"] is None and none["epochs"] == none["best_epoch"] == 0, none
     assert torch.equal(theta, kept[0]) and torch.equal(x, kept[1]), "input modified"
 
 
@@ -402,15 +410,81 @@ def test_edge_cases():
         lambda: fit(draw_batch=lambda g: torch.arange(32) + 40),
     ]
     for i, call in enumerate(refused):
-        try:
-            call()
-        except ValueError:
-            continue
-        raise AssertionError("refusal %d did not raise ValueError" % i)
+        assert refusal(call) is not None, "refusal %d did not raise ValueError" % i
     # Just inside both edges (1e-6 from them) the density is finite.
     near = torch.tensor([[-pad + 1e-6, 0.5, 1.0 + pad - 1e-6]])
     assert bool(torch.isfinite(net.log_q(near, z[:1])).all())
     report("%d refusals (%d)" % (len(refused), len(refused)))
+
+
+def test_edge_cases_configs():
+    """Amendment 4, F4: a field outside its range raises ValueError naming it;
+    the smallest allowed configs build, train and give HPD values."""
+    theta, x = synthetic_pairs(64, 33)
+    net, nan, inf = make_net(10), float("nan"), float("inf")
+    sizes = ("dim_x", "dim_z", "hidden", "flow_hidden", "transforms", "bins")
+    net_cases = [(f, v) for f in sizes for v in (0, -1, 2.0, True)]
+    net_cases += [("pad", v) for v in (0.0, -0.1, nan, inf, True)]
+    fit_cases = [(f, v) for f in ("batch", "epochs", "patience") for v in (0, -1, 2.0, True)]
+    fit_cases += [("batch", 65)] + [("lr", v) for v in (0.0, -1e-3, nan, inf, True)]
+    fit_cases += [("clip", v) for v in (-5.0, 0.0, nan, inf, True)]
+    before = [p.detach().clone() for p in net.parameters()]
+
+    def fit(field, value):
+        cfg = toy_net.FitConfig(**{"batch": 32, "epochs": 1, field: value})
+        return toy_net.fit(net, theta, x, theta, x, cfg, torch.Generator(), True)
+
+    for field, value in net_cases:
+        said = refusal(lambda: toy_net.ToyNet(toy_net.NetConfig(**{field: value})))
+        assert said is not None and said.startswith(field + " "), (field, value, said)
+    for field, value in fit_cases:
+        said = refusal(lambda: fit(field, value))
+        assert said is not None and said.startswith(field + " "), (field, value, said)
+    assert all(torch.equal(a, b) for a, b in zip(before, net.parameters())), "trained"
+
+    small = make_net(11, dim_x=1, dim_z=1, hidden=1, flow_hidden=1, transforms=1, bins=1)
+    cfg = toy_net.FitConfig(batch=1, epochs=1, patience=1)
+    out = toy_net.fit(small, theta, x[:, :1], theta, x[:, :1], cfg,
+                      torch.Generator().manual_seed(34), True)
+    assert out["epochs"] == 1 and np.isfinite(out["sel_best"]), out
+    assert np.isfinite(toy_net.hpd(small, x[:, :1], theta, 1, 35)).all()
+    report("%d NetConfig and %d FitConfig refusals, each naming its field"
+           % (len(net_cases), len(fit_cases)))
+
+
+def test_edge_cases_types():
+    """Amendment 4, F5: only float32 tensors and int counts, else ValueError
+    naming the argument."""
+    net = make_net(12)
+    theta, x = synthetic_pairs(64, 36)
+    z = net.embed(x).detach()
+    cfg = toy_net.FitConfig(batch=32, epochs=1)
+
+    def fit(**kw):
+        a = dict({"theta": theta, "x": x, "theta_sel": theta, "x_sel": x}, **kw)
+        return toy_net.fit(net, a["theta"], a["x"], a["theta_sel"], a["x_sel"], cfg,
+                           torch.Generator(), True)
+
+    cases = []
+    for bad in (torch.Tensor.double, torch.Tensor.numpy):
+        cases += [
+            ("x", lambda bad=bad: net.embed(bad(x))),
+            ("theta", lambda bad=bad: net.log_q(bad(theta), z)),
+            ("z", lambda bad=bad: net.log_q(theta, bad(z))),
+            ("z", lambda bad=bad: net.draw(bad(z[0]), 3, seed=0)),
+            ("x", lambda bad=bad: toy_net.hpd(net, bad(x), theta, 8, 0)),
+            ("theta", lambda bad=bad: toy_net.hpd(net, x, bad(theta), 8, 0)),
+            ("theta", lambda bad=bad: fit(theta=bad(theta))),
+            ("x", lambda bad=bad: fit(x=bad(x))),
+            ("theta_sel", lambda bad=bad: fit(theta_sel=bad(theta))),
+            ("x_sel", lambda bad=bad: fit(x_sel=bad(x)))]
+    for count in (3.0, True, 0, -1, "3"):
+        cases += [("n", lambda count=count: net.draw(z[0], count, seed=0)),
+                  ("n_draws", lambda count=count: toy_net.hpd(net, x, theta, count, 0))]
+    for i, (name, call) in enumerate(cases):
+        said = refusal(call)
+        assert said is not None and said.startswith(name + " "), (i, name, said)
+    report("%d refusals, each naming its argument" % len(cases))
 
 
 # ---------------------------------------------------------------- runner ---
