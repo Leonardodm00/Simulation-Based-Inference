@@ -24,7 +24,7 @@ CENTRES = [(1, 1), (5, 2), (2, 5), (6, 6)]
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTO = os.path.normpath(os.path.join(HERE, "..", "frames"))
 BUILDER = os.path.normpath(os.path.join(HERE, "..", "builder"))
-TOOL = "/home/claude/tool"
+TOOL = os.environ.get("SBITOOL_TOOL", "/home/claude/tool")
 TOURS_PATH = os.path.join(HERE, "main.tours.json")
 PAGE_PATH = os.path.join(HERE, "main.md")
 
@@ -840,7 +840,7 @@ def _logo_cached():
             return json.load(fh)
     out = logo_data()
     if path:
-        with io.open(path, "w", encoding="utf-8") as fh:
+        with io.open(path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(out, fh)
     return out
 

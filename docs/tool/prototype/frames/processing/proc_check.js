@@ -9,7 +9,7 @@ const FRAME = process.argv[2] || '/home/claude/work/frames_d232/proc/Processing.
 const F = K.load(FRAME);
 const need = F.need, QUICK = !!process.env.QUICK, NZ = {};
 if (!QUICK) K.all(F);
-const BENCH = '/home/claude/work/proto/bench/';   // the workbench's references (bench_ref.py): read only
+const BENCH = (process.env.SBITOOL_BENCH || '/home/claude/work/proto/bench') + '/';   // the workbench's references (bench_ref.py): read only
 const REF = JSON.parse(fs.readFileSync(BENCH + 'bench_ref.json', 'utf8'));
 const DATA = JSON.parse(fs.readFileSync(require('path').dirname(FRAME) + '/data/proc_data.json', 'utf8'));
 // ---------------------------------------------------------------- (1) the cores are the earlier frames', unchanged
