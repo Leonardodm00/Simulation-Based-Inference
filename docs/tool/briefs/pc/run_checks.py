@@ -74,7 +74,8 @@ if os.environ.get("SBI_PC_CONFIG"):     # a JSON file of other values for this b
     CONFIG.update(json.loads(Path(os.environ["SBI_PC_CONFIG"]).read_text(encoding="utf-8")))
 
 REFUSED, TIMED_OUT, NOT_RUN = 75, 124, "not run here"
-GIT = ["git", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", "-c", "credential.helper="]
+GIT = ["git", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", "-c", "credential.helper=",
+       "-c", "http.proxyAuthMethod=basic"]      # the cells' own proxy closes the connection when it is asked how to sign in
 # The Claude Science cells of the Windows computer may not read the folders ABOVE their work folder. Three programs look at them:
 # git (its search for a repository: GIT_CEILING_DIRECTORIES ends it at the workspace; its files of references: the store
 # `reftable` does not look), and node (the real path of every module: --preserve-symlinks). Nothing above is read by these settings.
