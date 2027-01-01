@@ -4,6 +4,7 @@
 |---|---|
 | 2026-12-31 | v0. The frame only: what the user decided (D-352, D-353, D-354), the notation, the rules agreed so far, the plan's five steps, the toy's numbers. No block is specified yet and nothing here is code. |
 | 2026-12-31 | v1. Blocks 1 to 4 written, status drafted: the toy problem with its exact posterior and its small estimator (step S1), the rule of need on arrays and the reference test (step S2). Rule 3 made exact in Block 3: one row per simulated network, the region's gap against a permutation null, the verdict. Sec. 2: five symbols added. Sec. 4: the rule on the toy, on simulated HPD values, and the grid's accuracy. Sec. 5 the blocks' conventions, sec. 6 the blocks, sec. 7 the plan, sec. 8 the questions for the user. No code yet. |
+| 2027-01-01 | v2. The plan of sec. 7 approved by the user (D-358); the proposals of sec. 8 stand, none objected to. Block 5 written, status drafted: the register of the PT identification codes and its check. The register is written once Blocks 1 to 3 are merged (its fingerprints are those of the merged code), not with the contract commit as v1 said. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -164,8 +165,8 @@ this section carry a bias of that order.
   flow is as well calibrated near the node as in the bulk" is a statement about q_bar and the simulator, which
   those numbers test and never prove.
 - Identification codes: `PT-<OBJECT>-<NN>`, written in the block's entry, at the equation in the source (a
-  comment `# PT-...`) and, once records exist, in the records. This repository has no `specs/REGISTER.md` yet
-  (sec. 8, question 4).
+  comment that starts with the code, `# PT-...`) and, once records exist, in the records. The register is
+  `specs/REGISTER.md`, started for the area PT only (D-358); Block 5 is its check.
 - Binding decisions: D-352 (the post-training exists, the flow alone); D-353 (general: nodes of a chosen level;
   no data set named in code or defaults; flagged windows left out; the order check, post-training, new
   simulations); D-354 (need = calibration near the node against the bulk's, at all levels, with its noise; gain
@@ -260,7 +261,7 @@ this section carry a bias of that order.
      identical tensors; inputs are not modified; the refusals raise ValueError.
 - Data flow: consumes nothing. Feeds Block 2's use in the reference test (sec. 7) and the reference tests of
   the later steps.
-- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
 - Status: drafted 2026-12-31
 
 ### Block 2: the toy's estimator
@@ -339,7 +340,7 @@ this section carry a bias of that order.
      identical; inputs are not modified; `draw` and `hpd` leave torch's global generator as they found it.
 - Data flow: consumes nothing at import. In the reference test (sec. 7) it is trained on pairs made by Block 1,
   and its HPD values feed Block 3.
-- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
 - Status: drafted 2026-12-31
 
 ### Block 3: the rule of need
@@ -440,7 +441,7 @@ this section carry a bias of that order.
 - Data flow: consumes HPD values (in the reference test from Block 2; on a bank from the next block) and
   embeddings. Feeds the next block (the check on a bank and the tool's step) and step S4, which applies the
   same rule after the post-training.
-- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
 - Status: drafted 2026-12-31
 
 ### Block 4: the reference test of steps S1 and S2 on the toy
@@ -478,8 +479,78 @@ this section carry a bias of that order.
   draws were clipped (Block 2's Change scope); the bounds leave room for both. A bound that fails is an issue
   for the orchestrator, never a number to re-tune silently.
 - Data flow: consumes Blocks 1, 2 and 3. Feeds nothing; steps S3 and S4 extend it with their own oracles.
-- Confirmed: proposal of 2026-12-31, to be confirmed by the user with the plan.
+- Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
 - Status: drafted 2026-12-31
+
+### Block 5: the register of the identification codes and its check
+
+- Module: `specs/register_check.py`
+- Step: S1 (scaffolding of the subproject; no theory). Purpose: `specs/REGISTER.md` holds every PT code with
+  what it names, where it lives and a fingerprint of that region of the source; this script recomputes the
+  fingerprints and compares source and register, so that a changed equation whose code was not raised is
+  found by a test and not by a reader. Written by the orchestrator once Blocks 1 to 3 are merged; the rest
+  of the repository is not registered (D-358).
+- Definitions.
+  - A code: `<AREA>-<OBJECT>-<NN>`, capitals, digits and hyphens, NN the two-digit revision from 01.
+  - A region: one or more symbols (a function, a class, or `Class.method`) of one file, named in the register's
+    column "Where" as `file`, `symbol`[, `symbol` ...].
+  - A marker: a comment whose first token is a code (`# PT-GAP-01` or `# PT-GAP-01: ...`). Any other occurrence
+    of a code in a source file is a citation.
+  - (REG-FINGERPRINT-01) The fingerprint of a region: for each symbol in the order listed, its source lines
+    (decorators included) with comments removed, the docstring removed, every run of whitespace collapsed to
+    one space, each line stripped and empty lines dropped, joined by newlines; the symbols' texts joined by a
+    newline; the first 16 hexadecimal digits of the SHA-256 of the UTF-8 bytes. It is built from the source
+    text and line numbers alone, so that it does not depend on the Python version that computes it.
+  - (REG-CHECK-01) The check fails, naming the code and the file, when: a region's fingerprint differs from the
+    register's; a code in force has no marker, or more than one, or its marker is not inside its region; a
+    marker's code is not in force; a citation names a code that is not in the register (in force or retired) or
+    a revision other than the one in force; the history of a code does not run 01, 02, ... without a gap, in
+    order, ending at the revision in force (or at the retired one); a retired code is still in force; a row of
+    the register cannot be read.
+- Public API:
+  - `fingerprint(path, symbols) -> str`
+  - `read_register(path) -> dict`
+  - `check(root, register="specs/REGISTER.md", areas=None) -> list` (the problems found, empty when none)
+  - command line: `python3 specs/register_check.py [--root DIR] [--register FILE] [--print]`; exit 0 when the
+    list is empty, 1 otherwise; `--print` prints each region's fingerprint (to fill or renew the register).
+- Inputs: `path`: a Python source file; `symbols`: a sequence of names; `root`: the repository's top folder;
+  `areas`: None for the table at the top of the script, or {area: tuple of folders scanned for markers and
+  citations}.
+- Outputs: `fingerprint`: 16 lower-case hexadecimal characters; `read_register`: {"in_force": {code: {"names",
+  "where": (file, symbols), "fingerprint", "since", "block"}}, "history": {stem: [revisions in file order]},
+  "retired": [codes]}; `check`: a list of strings, one per problem, each naming the code and the file. A
+  missing file or symbol is a problem in the list, not an exception.
+- Parameters: `AREAS` = {"PT": ("hpc/posttrain",), "REG": ("specs/register_check.py",)} (the folders or files
+  scanned, per area); `DIGITS` = 16.
+- Library calls relied on: the standard library only (`ast` for the symbols' line ranges and docstrings,
+  `tokenize` for the comments, `hashlib`, `re`, `argparse`).
+- Custom code: the whole script. Checked: no library keeps a register of equations; `ast.unparse` was
+  considered for the normalisation and set aside because its output changes between Python versions.
+- Identification codes: REG-FINGERPRINT-01, REG-CHECK-01: new (the register registers its own check).
+- Change scope: none (new files only: `specs/register_check.py`, `specs/test_register_check.py`,
+  `specs/REGISTER.md`).
+- Test oracles (`specs/test_register_check.py`; seconds; a small source tree and register built in a temporary
+  folder):
+  1. Known answer: the normalised text of a six-line function written in the test equals a string written by
+     hand, and its fingerprint equals `hashlib.sha256` of that string, first 16 digits.
+  2. A consistent tree and register give no problem.
+  3. What must not change the fingerprint: a comment added or removed, the docstring reworded, indentation and
+     blank lines changed, a trailing space.
+  4. What must change it, and be reported with the code's name: a constant, an operator, a renamed variable, a
+     statement added, in a registered symbol.
+  5. Each failure of (REG-CHECK-01) is raised by its own minimal case and by no other: marker missing; marker
+     twice; marker outside its region; marker of an unregistered code; citation of an unregistered code;
+     citation of an old revision; history 01 then 03; history out of order; a retired code in force; an
+     unreadable row.
+  6. Determinism and contract: two calls give the same list; the files are not modified; a missing file or
+     symbol is reported, not raised.
+  7. The repository itself: `python3 specs/register_check.py` exits 0 on this branch once the register is
+     written.
+- Data flow: consumes the source files of Blocks 1 to 3 and `specs/REGISTER.md`. Feeds check 2 of every later
+  block, the tester's regression suite and, from step S3 on, the start of every entry point that produces
+  results.
+- Confirmed: the user let the proposal stand with the plan's approval (D-358).
+- Status: drafted 2027-01-01
 
 ## 7. The plan
 
@@ -493,6 +564,7 @@ sys.path, as `hpc/pipeline/evaluation/_evalpath.py` does, so that `npe_local` is
 | 2 | `hpc/posttrain/toy_net.py`, `hpc/posttrain/tests/test_smoke_toy_net.py` | an implementer agent |
 | 3 | `hpc/posttrain/need.py`, `hpc/posttrain/tests/test_smoke_need.py` | an implementer agent |
 | 4 | `hpc/posttrain/tests/test_reference_toy.py` | the orchestrator, after the merge |
+| 5 | `specs/register_check.py`, `specs/test_register_check.py`, `specs/REGISTER.md` | the orchestrator, after the merge |
 
 Then the final check by an independent tester agent. No change audit: the wave changes no existing file.
 Nothing of it needs the bank, a GPU or real data; everything runs here.
@@ -511,7 +583,8 @@ of Posteriors on a set of nodes, D-350 and D-351), and the user says where the f
 
 ## 8. Questions for the user
 
-Proposals the first wave rests on; each stands unless the user says otherwise.
+Proposals the first wave rests on; each stands unless the user says otherwise. **2027-01-01: the user approved
+the plan and objected to none (D-358); points 1 to 4 are in force. Point 5 is still to be answered.**
 
 1. **One row per simulated network, and a permutation null** (Block 3). The alternative read and set aside:
    every row near the node, with whole networks resampled (the evaluation's donor bootstrap): more rows, but
