@@ -16479,7 +16479,7 @@ Sizes measured by the implementer at p = 23 (253 pairs), 9 nodes: `two` whole 15
 - Page: with no node ticked Chrome logs the engine's refusal (HTTP 400) of `posteriors/states`; expected and listed by T101r.
 - Directive 9: the independent check of the assembled tool (block R3) has not run; these blocks will be in it.
 
-### Plan F, block P0: the user's computer runs every check (2027-01-01; D-359, D-360)
+### Plan F, block P0: the user's computer runs every check (2027-01-01; D-359, D-369)
 
 **Why.** The user (D-359): code that must be run is run on his computer through the Claude Science tools; packages are installed there as needed. Until now every suite ran on the session's Linux machine. Probed by the orchestrator (three cells, 2027-01-01): Windows 11, 8 processors, 15.6 GB of memory of which 1.1 to 2.2 GB were free (the Python kernel was replaced twice for memory pressure while idle), no GPU, 18 GB of disk free, Python 3.12 (numpy, scipy, matplotlib, pandas there), git 2.55, node 24, npm 11, Chrome at `C:\Program Files\Google\Chrome\Application\chrome.exe`, Edge; github.com, registry.npmjs.org and pypi.org reachable; no `flock`, no GNU tools but a `bash` of another program.
 
