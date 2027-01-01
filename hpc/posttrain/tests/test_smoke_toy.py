@@ -336,6 +336,10 @@ def test_oracle_10_refusals():
     for args in ((p, p[:1], w), (p[0], p[0], w[0]), (p, p, w[:, :2]), (p_nan, p, w),
                  (p, p_nan, w), (p, p - inf, w), (p, p, p_nan), (p, p, w_off)):
         refuses(toy.kl_and_entropy, *args)
+    # weights that sum to 1 with one of them negative; a zero weight is valid
+    two = np.zeros((1, 2))
+    refuses(toy.kl_and_entropy, two, two, np.array([[2.0, -1.0]]))
+    toy.kl_and_entropy(two, two, np.array([[1.0, 0.0]]))
 
 
 def test_reference():
