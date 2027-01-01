@@ -16,8 +16,35 @@ Pure ASCII, LF only.
 """
 
 from dataclasses import dataclass
+import math
 
+import numpy as np
 import torch
+import zuko
+
+import _ptpath  # noqa: F401  (puts hpc/ on sys.path)
+from npe_local import hpd_values
+
+# Evaluations of the flow per pass in hpd (rows times draws): memory, not science.
+_HPD_CHUNK = 32768
+
+
+def _check_matrix(name, a, width):
+    """ValueError unless `a` is a finite (n, width) tensor."""
+    if a.ndim != 2 or a.shape[1] != width:
+        raise ValueError("%s must be (n, %d), got %s" % (name, width, tuple(a.shape)))
+    if not torch.isfinite(a).all():
+        raise ValueError("%s has a non-finite entry" % name)
+
+
+def _check_pairs(name, theta, x, net):
+    """ValueError unless (theta, x) are matching rows, theta in the widened box."""
+    _check_matrix("theta%s" % name, theta, 3)
+    _check_matrix("x%s" % name, x, net.cfg.dim_x)
+    if theta.shape[0] != x.shape[0]:
+        raise ValueError("theta%s has %d rows, x%s has %d"
+                         % (name, theta.shape[0], name, x.shape[0]))
+    net._edge_distances(theta)
 
 
 @dataclass(frozen=True)
@@ -53,12 +80,39 @@ class ToyNet(torch.nn.Module):
         context=dim_z, transforms=transforms, bins=bins,
         hidden_features=(flow_hidden, flow_hidden)). Raises ValueError for pad <= 0.
         """
-        raise NotImplementedError
+        super().__init__()
+        if not (cfg.pad > 0 and math.isfinite(cfg.pad)):
+            raise ValueError("pad must be finite and > 0, got %r" % (cfg.pad,))
+        self.cfg = cfg
+        self.encoder = torch.nn.Sequential(
+            torch.nn.Linear(cfg.dim_x, cfg.hidden), torch.nn.ReLU(),
+            torch.nn.Linear(cfg.hidden, cfg.hidden), torch.nn.ReLU(),
+            torch.nn.Linear(cfg.hidden, cfg.dim_z))
+        self.flow = zuko.flows.NSF(
+            features=3, context=cfg.dim_z, transforms=cfg.transforms,
+            bins=cfg.bins, hidden_features=(cfg.flow_hidden, cfg.flow_hidden))
 
     def embed(self, x: torch.Tensor) -> torch.Tensor:
         """z = h(x) / | h(x) |_2.  x: float32 (n, dim_x). Returns float32 (n, dim_z), rows of norm 1."""
         # PT-TOY-ENC-01
-        raise NotImplementedError
+        _check_matrix("x", x, self.cfg.dim_x)
+        h = self.encoder(x)
+        return h / torch.linalg.vector_norm(h, dim=1, keepdim=True)
+
+    def _edge_distances(self, theta):
+        """theta_j + pad and 1 + pad - theta_j, both > 0 inside the widened box.
+
+        Taken apart, neither loses digits near its own edge. ValueError outside.
+        """
+        low, high = theta + self.cfg.pad, (1.0 + self.cfg.pad) - theta
+        if not ((low > 0).all() and (high > 0).all()):
+            raise ValueError("theta outside the widened box (-pad, 1 + pad)^3")
+        return low, high
+
+    def _sample(self, z, n):
+        """n draws for each row of z, from torch's global generator: (n, rows, 3)."""
+        u = self.flow(z).sample((n,))
+        return (1.0 + 2.0 * self.cfg.pad) * torch.sigmoid(u) - self.cfg.pad
 
     def log_q(self, theta: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
         """log q(theta | z) on the widened box.
@@ -71,7 +125,18 @@ class ToyNet(torch.nn.Module):
         widened box, a non-finite input or mismatched shapes.
         """
         # PT-TOY-FLOW-01
-        raise NotImplementedError
+        # Custom: the logit of the widened box with its log determinant, written
+        # out as in the SPEC. Checked: zuko.transforms, torch.distributions
+        # (SigmoidTransform, AffineTransform), which would hide the refusals.
+        _check_matrix("theta", theta, 3)
+        _check_matrix("z", z, self.cfg.dim_z)
+        if theta.shape[0] != z.shape[0]:
+            raise ValueError("theta has %d rows, z has %d" % (theta.shape[0], z.shape[0]))
+        width = 1.0 + 2.0 * self.cfg.pad
+        low, high = self._edge_distances(theta)
+        log_t, log_1mt = torch.log(low / width), torch.log(high / width)
+        log_qu = self.flow(z).log_prob(log_t - log_1mt)
+        return log_qu - (log_t + log_1mt).sum(dim=1) - 3.0 * math.log(width)
 
     def draw(self, z: torch.Tensor, n: int, seed: int) -> torch.Tensor:
         """n draws theta ~ q(. | z) for one embedding, never clipped:
@@ -82,15 +147,50 @@ class ToyNet(torch.nn.Module):
         global generator as it was. z: float32 (dim_z,); n: int >= 1.
         Returns float32 (n, 3) in the widened box; no gradient.
         """
-        raise NotImplementedError
+        if z.ndim != 1:
+            raise ValueError("z must be (%d,), got %s" % (self.cfg.dim_z, tuple(z.shape)))
+        _check_matrix("z", z[None], self.cfg.dim_z)
+        if n < 1:
+            raise ValueError("n must be >= 1, got %r" % (n,))
+        with torch.no_grad(), torch.random.fork_rng():
+            torch.manual_seed(seed)
+            return self._sample(z[None], n)[:, 0]
 
     def flow_parameters(self):
         """The flow's parameters (a list), for an optimiser of the flow alone."""
-        raise NotImplementedError
+        return list(self.flow.parameters())
 
     def encoder_parameters(self):
         """The encoder's parameters (a list)."""
-        raise NotImplementedError
+        return list(self.encoder.parameters())
+
+
+def _check_weights(w_sel, n_sel):
+    """The selection weights as float64, normalised to sum 1 (equal when None)."""
+    if w_sel is None:
+        return torch.full((n_sel,), 1.0 / n_sel, dtype=torch.float64)
+    w = torch.as_tensor(w_sel, dtype=torch.float64)
+    if w.shape != (n_sel,):
+        raise ValueError("w_sel must be (%d,), got %s" % (n_sel, tuple(w.shape)))
+    if not (torch.isfinite(w).all() and (w >= 0).all() and w.sum() > 0):
+        raise ValueError("w_sel must be finite, >= 0, with a positive sum")
+    return w / w.sum()
+
+
+def _epoch_batches(n, cfg, gen, draw_batch):
+    """The floor(n / batch) index tensors of one epoch."""
+    perm = torch.randperm(n, generator=gen) if draw_batch is None else None
+    for b in range(n // cfg.batch):
+        if draw_batch is None:
+            yield perm[b * cfg.batch:(b + 1) * cfg.batch]
+            continue
+        rows = draw_batch(gen)
+        if rows.shape != (cfg.batch,) or rows.dtype != torch.int64:
+            raise ValueError("draw_batch must return int64 (%d,), got %s %s"
+                             % (cfg.batch, rows.dtype, tuple(rows.shape)))
+        if rows.min() < 0 or rows.max() >= n:
+            raise ValueError("draw_batch returned a row outside 0 .. %d" % (n - 1))
+        yield rows
 
 
 def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
@@ -122,7 +222,62 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     negative somewhere or sums to 0.
     """
     # PT-TOY-FIT-01
-    raise NotImplementedError
+    # Custom: a short training loop. Checked: the pipeline's train_joint, which
+    # needs the pipeline's batcher, shards and config.
+    _check_pairs("", theta, x, net)
+    _check_pairs("_sel", theta_sel, x_sel, net)
+    n, n_sel = theta.shape[0], theta_sel.shape[0]
+    if cfg.batch < 1 or n < cfg.batch:
+        raise ValueError("batch must be in 1 .. n = %d, got %r" % (n, cfg.batch))
+    if n_sel < 1:
+        raise ValueError("no selection pairs")
+    w = _check_weights(w_sel, n_sel)
+
+    if train_encoder:
+        params, embed, ctx, ctx_sel = list(net.parameters()), net.embed, x, x_sel
+    else:  # the stored embeddings take the windows' place
+        params = net.flow_parameters()
+        with torch.no_grad():
+            ctx, ctx_sel = net.embed(x), net.embed(x_sel)
+
+        def embed(z):
+            return z
+
+    def selection_loss():
+        with torch.no_grad():
+            log_q = net.log_q(theta_sel, embed(ctx_sel))
+        return float(-(w * log_q.double()).sum())
+
+    def snapshot():
+        return {k: v.detach().clone() for k, v in net.state_dict().items()}
+
+    opt = torch.optim.Adam(params, lr=cfg.lr)
+    best, best_epoch, best_state = selection_loss(), 0, snapshot()
+    reference, stale = best, 0  # the last value that counted as a decrease; epochs since
+    epoch, train_last = 0, None
+    net.train()
+    while epoch < cfg.epochs and stale < cfg.patience:
+        epoch += 1
+        losses = []
+        for rows in _epoch_batches(n, cfg, gen, draw_batch):
+            loss = -net.log_q(theta[rows], embed(ctx[rows])).mean()
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(params, cfg.clip)
+            opt.step()
+            losses.append(loss.item())
+        train_last = float(np.mean(losses))
+        sel = selection_loss()
+        if sel < best:
+            best, best_epoch, best_state = sel, epoch, snapshot()
+        if sel < reference - 1e-6:
+            reference, stale = sel, 0
+        else:
+            stale += 1
+    net.load_state_dict(best_state)
+    net.eval()
+    return {"best_epoch": best_epoch, "epochs": epoch,
+            "train_last": train_last, "sel_best": best}
 
 
 def hpd(net, x, theta, n_draws: int, seed: int):
@@ -137,4 +292,17 @@ def hpd(net, x, theta, n_draws: int, seed: int):
     Returns numpy float64 (n,) in [0, 1]. No gradient.
     """
     # PT-TOY-HPD-01
-    raise NotImplementedError
+    _check_pairs("", theta, x, net)
+    if n_draws < 1:
+        raise ValueError("n_draws must be >= 1, got %r" % (n_draws,))
+    n, step = x.shape[0], max(1, _HPD_CHUNK // n_draws)
+    out = np.empty(n, dtype=np.float64)
+    with torch.no_grad(), torch.random.fork_rng():
+        torch.manual_seed(seed)
+        for a in range(0, n, step):
+            z = net.embed(x[a:a + step])
+            draws = net._sample(z, n_draws).transpose(0, 1)  # (rows, n_draws, 3)
+            log_draws = net.log_q(draws.reshape(-1, 3), z.repeat_interleave(n_draws, dim=0))
+            out[a:a + step] = hpd_values(net.log_q(theta[a:a + step], z).numpy(),
+                                         log_draws.reshape(-1, n_draws).numpy())
+    return out

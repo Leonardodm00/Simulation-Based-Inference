@@ -1,44 +1,29 @@
-"""Smoke test for <ALGORITHM> -- Block <N> in specs/SPEC.md.
+"""Smoke test for the toy's estimator -- Block 2 in specs/POSTTRAIN.md.
 
-Adapt this file for one algorithm: replace every EDIT marker and every
-NotImplementedError. A check that does not apply is not deleted; make it
-raise unittest.SkipTest("<reason>") so the summary shows why it was skipped.
-Until a check is adapted it is reported as TODO and the run fails, so an
-unadapted copy can never pass.
-
-Checks, from the strongest oracle to the weakest
-    test_known_answer   analytic or tabulated solution
-    test_reference      independent implementation (library function, or
-                        brute force on a tiny input)
-    test_convergence    discretisations only: observed order p in
-                        e(h) ~ C * h**p, where e(h) is the error at step h
-    test_invariants     conservation laws, symmetries, bounds, normalisation
-    test_contract       output shapes, dtypes and finiteness
-    test_determinism    identical output for an identical seed
-    test_edge_cases     degenerate or boundary inputs named in the spec
+Each check names the oracle (1 to 8) of the Block 2 entry it holds:
+    1  test_invariants_norm
+    2  test_known_answer
+    3  test_reference_jacobian
+    4  test_reference_uniform_hpd, test_reference_hpd
+    5  test_training_lowers_loss, test_training_stops_and_restores
+    6  test_frozen_encoder
+    7  test_draw_batch_hook
+    8  test_contract, test_determinism
+test_edge_cases holds the entry's refusals. The inputs are synthetic tensors;
+Block 1 (toy.py) is not imported.
 
 Run
-    python tests/smoke/test_smoke_<algorithm>.py
-        Prints the environment and a PASS / FAIL / ERROR / TODO / SKIP table,
-        then the full message of every failure. Exit code 1 if any check
-        failed, errored or is still TODO.
-    python -m pytest tests/smoke -q
-        The same checks through pytest (TODO checks show up as failures).
+    OMP_NUM_THREADS=1 python hpc/posttrain/tests/test_smoke_toy_net.py
+        Prints the environment and a PASS / FAIL / ERROR / TODO / SKIP table
+        with the measured value and, in brackets, its bound; then the full
+        message of every failure. Exit code 1 if any check failed.
+    python -m pytest hpc/posttrain/tests/test_smoke_toy_net.py -q
 
 Debug
-    A failed check_close() saves both arrays to
-        tests/smoke/artifacts/<check name>.npz
-    Inspect it with
-        d = np.load("tests/smoke/artifacts/<check name>.npz")
-        diff = d["actual"] - d["expected"]
-        np.unravel_index(np.argmax(np.abs(diff)), diff.shape)
+    A failed check_close() saves both arrays to artifacts/<check name>.npz
+    beside this file.
 
-Add a check
-    Define a function test_<something>() with no arguments that raises
-    AssertionError on failure; the runner below and pytest both pick it up.
-
-Keep this file pure ASCII (no Greek letters, dashes or arrows outside ASCII)
-so it survives transfer to the cluster.
+Pure ASCII, LF only.
 """
 from __future__ import annotations
 
@@ -52,23 +37,26 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from numpy.testing import assert_allclose, assert_array_equal  # noqa: F401
+from numpy.testing import assert_allclose, assert_array_equal
 
-# EDIT: import the code under test, for example
-# from mypackage.model.integrators import trapezoid
+import torch
+from scipy.stats import kstest
 
-SEED = 12345  # EDIT if SPEC.md fixes a seed
-REPORT_PACKAGES = ("numpy", "scipy")  # EDIT: packages whose versions matter
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import _ptpath  # noqa: E402,F401
+import toy_net  # noqa: E402
+
+torch.set_num_threads(1)
+
+SEED = 12345
+REPORT_PACKAGES = ("numpy", "scipy", "torch", "zuko")
 ARTIFACT_DIR = Path(__file__).resolve().parent / "artifacts"
 _SAVED_ARTIFACTS = []  # files written by check_close during this run
+_NOTES = []  # measured values of the running check, see report()
+_TRAINED = {}  # the shared training, see trained_net()
 
 
 # --------------------------------------------------------------- helpers ---
-
-def make_rng(seed: int = SEED) -> np.random.Generator:
-    """Fresh generator, to be passed explicitly to the code under test."""
-    return np.random.default_rng(seed)
-
 
 def check_close(name, actual, expected, rtol=1e-12, atol=0.0):
     """numpy.testing.assert_allclose that keeps the evidence on failure.
@@ -90,72 +78,339 @@ def check_close(name, actual, expected, rtol=1e-12, atol=0.0):
         raise
 
 
-def observed_order(h, err):
-    """Least-squares slope p of log e(h) = log C + p * log h.
+def report(text):
+    """Keep a measured value, printed beside the check's row of the table."""
+    _NOTES.append(text)
 
-    h: step sizes (any order); err: positive errors e(h) at those steps.
-    """
-    h = np.asarray(h, dtype=float)
-    err = np.asarray(err, dtype=float)
-    if np.any(err <= 0.0):
-        raise ValueError("observed_order needs strictly positive errors")
-    slope, _intercept = np.polyfit(np.log(h), np.log(err), 1)
-    return float(slope)
+
+def make_net(seed, **sizes):
+    """An untrained net; the weights come from torch's global generator."""
+    torch.manual_seed(seed)
+    return toy_net.ToyNet(toy_net.NetConfig(**sizes))
+
+
+def synthetic_pairs(n, seed):
+    """Pairs whose window carries theta: x = A theta + 0.1 eps, A fixed; float32."""
+    gen = torch.Generator().manual_seed(seed)
+    mix = 2.0 * torch.randn(16, 3, generator=torch.Generator().manual_seed(99))
+    theta = torch.rand(n, 3, generator=gen).clamp(1e-6, 1.0 - 1e-6)
+    return theta, (theta - 0.5) @ mix.T + 0.1 * torch.randn(n, 16, generator=gen)
+
+
+def flow_logit(theta, pad):
+    """u(theta) written independently of the module, by torch.logit."""
+    return torch.logit((theta + pad) / (1.0 + 2.0 * pad))
+
+
+def selection_loss(net, theta, x, w=None):
+    """The (weighted) mean of - log q, recomputed from the public API."""
+    with torch.no_grad():
+        nll = -net.log_q(theta, net.embed(x)).double().numpy()
+    return float(np.average(nll, weights=w))
+
+
+def trained_net():
+    """One small joint training shared by oracles 4 and 5 (made once)."""
+    if not _TRAINED:
+        net = make_net(3)
+        theta, x = synthetic_pairs(4096, 1)
+        theta_sel, x_sel = synthetic_pairs(1024, 2)
+        at_start = selection_loss(net, theta_sel, x_sel)
+        out = toy_net.fit(net, theta, x, theta_sel, x_sel, toy_net.FitConfig(epochs=3),
+                          torch.Generator().manual_seed(4), train_encoder=True)
+        _TRAINED.update(net=net, out=out, at_start=at_start,
+                        theta_sel=theta_sel, x_sel=x_sel)
+    return _TRAINED
 
 
 # ---------------------------------------------------------------- checks ---
 
 def test_known_answer():
-    # EDIT: an input whose exact output is known analytically or tabulated,
-    # e.g. check_close("known_answer", algorithm(x), exact, rtol=...)
-    raise NotImplementedError("EDIT: known-answer check")
+    """Oracle 2: q(. | z) integrates to 1 over the widened box."""
+    net = make_net(0)
+    pad, k = net.cfg.pad, 64
+    mid = -pad + (1.0 + 2.0 * pad) * (torch.arange(k) + 0.5) / k
+    grid = torch.cartesian_prod(mid, mid, mid)
+    cell = ((1.0 + 2.0 * pad) / k) ** 3
+    z = net.embed(torch.randn(4, 16, generator=torch.Generator().manual_seed(5)))
+    with torch.no_grad():
+        mass = [float(net.log_q(grid, zi.expand(len(grid), -1)).double().exp().sum()) * cell
+                for zi in z]
+    report("mass %.5f to %.5f (1 +- 0.01)" % (min(mass), max(mass)))
+    # 0.01: the midpoint error of a smooth density on cells of side 1/64 (the
+    # entry observed at most 4e-4), far below any missing term of the change of
+    # variables (3 log(1.04) alone is 12 %).
+    check_close("oracle_2_mass", mass, np.ones(4), rtol=0.0, atol=0.01)
 
 
-def test_reference():
-    # EDIT: compare with an independent implementation on a tiny input,
-    # e.g. a SciPy routine, or a brute-force loop that is obviously correct.
-    raise NotImplementedError("EDIT: reference-implementation check")
+def test_reference_jacobian():
+    """Oracle 3: the change of variables against autograd's Jacobian."""
+    net = make_net(1)
+    pad = net.cfg.pad
+    gen = torch.Generator().manual_seed(6)
+    theta = -pad + (1.0 + 2.0 * pad) * torch.rand(16, 3, generator=gen)
+    z = net.embed(torch.randn(16, 16, generator=gen))
+    with torch.no_grad():
+        got = net.log_q(theta, z) - net.flow(z).log_prob(flow_logit(theta, pad))
+    want = [float(torch.linalg.slogdet(torch.autograd.functional.jacobian(
+        lambda t: flow_logit(t, pad), row))[1]) for row in theta.double()]
+    err = np.abs(got.double().numpy() - want).max()
+    report("max error %.1e (<= 1e-4)" % err)
+    # 1e-4: float32 log densities of size ~10 carry ~1e-6 each, and the two
+    # float32 routes to u differ by a few ulp.
+    check_close("oracle_3_logdet", got.double().numpy(), want, rtol=0.0, atol=1e-4)
+
+
+def test_reference_hpd():
+    """Oracle 4, added: hpd against a row-by-row loop on a TRAINED net, whose
+    posteriors differ between rows, so draws paired with a wrong row would show."""
+    net = trained_net()["net"]
+    theta, x = synthetic_pairs(30, 8)
+    m = 1000
+    got = toy_net.hpd(net, x, theta, m, seed=9)
+    want = np.empty(30)
+    with torch.no_grad():
+        z = net.embed(x)
+        for i in range(30):
+            draws = net.draw(z[i], m, seed=1000 + i)
+            log_q = net.log_q(draws, z[i].expand(m, -1))
+            want[i] = float((log_q >= net.log_q(theta[i:i + 1], z[i:i + 1])).double().mean())
+    err = np.abs(got - want).max()
+    report("max difference %.4f (<= 0.112)" % err)
+    # Two independent shares of m draws differ with a standard deviation of at
+    # most sqrt(2 * 0.25 / m) = 0.0224; 0.112 is five of them.
+    check_close("oracle_4_hpd_loop", got, want, rtol=0.0, atol=0.112)
+
+
+def test_reference_uniform_hpd():
+    """Oracle 4: theta_i ~ q(. | z_i) gives uniform HPD values; no clipping."""
+    net = make_net(0)
+    pad = net.cfg.pad
+    x = torch.randn(2000, 16, generator=torch.Generator().manual_seed(10))
+    with torch.no_grad():
+        z = net.embed(x)
+    theta = torch.cat([net.draw(zi, 1, seed=10000 + i) for i, zi in enumerate(z)])
+    p = kstest(toy_net.hpd(net, x, theta, 256, seed=11), "uniform").pvalue
+    outside = 0
+    for s in range(20):  # 20 x 25,000 draws, in parts to bound the memory
+        draws = net.draw(z[s], 25000, seed=20 + s)
+        assert bool(((draws > -pad) & (draws < 1.0 + pad)).all()), "draw outside the widened box"
+        outside += int(((draws <= 0.0) | (draws >= 1.0)).any(dim=1).sum())
+    assert bool(((theta > -pad) & (theta < 1.0 + pad)).all())
+    report("KS p %.3f (> 0.001); %d of 500000 outside the unit box (>= 1)" % (p, outside))
+    # p > 0.001: a correct module fails for one seed in a thousand; the seed is fixed.
+    assert p > 0.001, "HPD values not uniform: KS p = %g" % p
+    # Hundreds are expected, so a count of 0 means that the draws were clipped.
+    assert outside >= 1, "no draw outside (0, 1)^3: clipped?"
 
 
 def test_convergence():
-    # EDIT (discretisations): errors at decreasing step sizes h, e.g.
-    #   hs = np.array([...]); errs = np.array([abs(run(h) - exact) for h in hs])
-    #   p = observed_order(hs, errs)
-    #   assert abs(p - EXPECTED_ORDER) < 0.1, f"observed order {p:.3f}"
-    # Not a discretisation: raise unittest.SkipTest("<reason>").
-    raise NotImplementedError("EDIT: convergence check")
+    raise unittest.SkipTest("no discretisation in this block: no order to observe")
 
 
-def test_invariants():
-    # EDIT: properties that must hold for any valid input: conservation,
-    # symmetry, bounds, normalisation, linearity, exactness on a class of
-    # inputs the method integrates or fits exactly.
-    raise NotImplementedError("EDIT: invariant check")
+def test_invariants_norm():
+    """Oracle 1: the embedding lies on the unit sphere."""
+    x = 10.0 * torch.randn(1000, 16, generator=torch.Generator().manual_seed(12))
+    with torch.no_grad():
+        norms = make_net(2).embed(x).double().norm(dim=1).numpy()
+    report("max |norm - 1| %.1e (<= 1e-5)" % np.abs(norms - 1.0).max())
+    # 1e-5: float32 roundoff of an 8-term norm and a division is ~1e-7.
+    check_close("oracle_1_norm", norms, np.ones(1000), rtol=0.0, atol=1e-5)
+
+
+def test_training_lowers_loss():
+    """Oracle 5: three epochs lower the selection loss; the best state is kept."""
+    run = trained_net()
+    out = run["out"]
+    err = abs(selection_loss(run["net"], run["theta_sel"], run["x_sel"]) - out["sel_best"])
+    report("selection loss %.3f -> %.3f; recomputed within %.1e (<= 1e-6)"
+           % (run["at_start"], out["sel_best"], err))
+    assert out["sel_best"] < run["at_start"]
+    assert out["epochs"] == 3 and 1 <= out["best_epoch"] <= 3, out
+    assert not run["net"].training
+    # 1e-6: the same forward pass on the same state; only the average is redone.
+    assert err <= 1e-6, err
+
+
+def test_training_stops_and_restores():
+    """Oracle 5, added: best state, patience and w_sel (PT-TOY-FIT-01)."""
+    theta, x = synthetic_pairs(512, 13)
+    theta_sel, x_sel = synthetic_pairs(200, 14)
+    # A tenth of the selection thetas are exchanged between windows: the loss
+    # first falls, then rises as the flow sharpens, so the patience runs out.
+    theta_sel[:20] = theta_sel[:20].flip(0)
+    w = np.random.default_rng(SEED).uniform(0.0, 3.0, 200)
+    net = make_net(4)
+    cfg = toy_net.FitConfig(batch=64, epochs=40, patience=3, lr=3e-3)
+    out = toy_net.fit(net, theta, x, theta_sel, x_sel, cfg, torch.Generator().manual_seed(15),
+                      train_encoder=True, w_sel=torch.as_tensor(w))
+    err = abs(selection_loss(net, theta_sel, x_sel, w) - out["sel_best"])
+    report("best epoch %d, stopped after %d; weighted loss within %.1e (<= 1e-6)"
+           % (out["best_epoch"], out["epochs"], err))
+    assert out["best_epoch"] >= 1, out
+    assert out["epochs"] == out["best_epoch"] + cfg.patience < cfg.epochs, out
+    assert err <= 1e-6, err  # as in oracle 5: one forward pass, one average
+
+
+def test_frozen_encoder():
+    """Oracle 6: train_encoder False moves the flow alone."""
+    net = make_net(5)
+    theta, x = synthetic_pairs(1024, 16)
+    theta_sel, x_sel = synthetic_pairs(256, 17)
+    enc = [p.detach().clone() for p in net.encoder_parameters()]
+    flow = [p.detach().clone() for p in net.flow_parameters()]
+    assert len(enc) + len(flow) == len(list(net.parameters()))
+    out = toy_net.fit(net, theta, x, theta_sel, x_sel, toy_net.FitConfig(epochs=2, lr=3e-4),
+                      torch.Generator().manual_seed(18), train_encoder=False)
+    moved_enc = sum(not torch.equal(a, b) for a, b in zip(enc, net.encoder_parameters()))
+    moved_flow = sum(not torch.equal(a, b) for a, b in zip(flow, net.flow_parameters()))
+    report("encoder tensors changed %d (0), flow %d of %d (>= 1), best epoch %d"
+           % (moved_enc, moved_flow, len(flow), out["best_epoch"]))
+    assert moved_enc == 0 and moved_flow >= 1
+
+
+def test_draw_batch_hook():
+    """Oracle 7: the hook alone chooses the training rows."""
+    n, batch, epochs = 700, 64, 2
+    theta, x = synthetic_pairs(n, 19)
+    theta[:, 0] = (torch.arange(n) + 0.5) / n  # the row's index, readable from theta
+    theta_sel, x_sel = synthetic_pairs(100, 20)
+    cfg = toy_net.FitConfig(batch=batch, epochs=epochs, patience=epochs)
+    subset = torch.arange(0, n, 7)
+
+    def run(hook):
+        net, seen = make_net(6), []
+        inner = net.log_q
+
+        def recording(t, z):
+            if not torch.equal(t, theta_sel):
+                seen.append(torch.round(t[:, 0] * n - 0.5).long())
+            return inner(t, z)
+
+        net.log_q = recording
+        toy_net.fit(net, theta, x, theta_sel, x_sel, cfg, torch.Generator().manual_seed(21),
+                    train_encoder=True, draw_batch=hook)
+        return seen
+
+    calls = []
+
+    def hook(gen):
+        rows = subset[torch.randint(len(subset), (batch,), generator=gen)]
+        calls.append(rows)
+        return rows
+
+    seen = run(hook)
+    per_epoch = n // batch
+    report("hook calls %d (%d)" % (len(calls), epochs * per_epoch))
+    assert len(calls) == len(seen) == epochs * per_epoch
+    assert all(torch.equal(a, b) for a, b in zip(calls, seen)), "rows other than the hook's"
+    assert set(torch.cat(seen).tolist()) <= set(subset.tolist())
+    # Without the hook: the consecutive batches of one fresh permutation per epoch.
+    gen = torch.Generator().manual_seed(21)
+    want = [torch.randperm(n, generator=gen)[:per_epoch * batch] for _ in range(epochs)]
+    assert torch.equal(torch.cat(run(None)), torch.cat(want)), "not the permutation's batches"
 
 
 def test_contract():
-    # EDIT: output shape and axis order, dtype, finiteness, units where they
-    # are checkable, e.g.
-    #   out = algorithm(x)
-    #   assert out.shape == (n_trials, n_bins), out.shape
-    #   assert out.dtype == np.float64, out.dtype
-    #   assert np.all(np.isfinite(out))
-    raise NotImplementedError("EDIT: output-contract check")
+    """Oracle 8: shapes, dtypes, finiteness, inputs and global generator untouched."""
+    net = make_net(7)
+    theta, x = synthetic_pairs(300, 22)
+    kept = theta.clone(), x.clone()
+    z = net.embed(x)
+    log_q = net.log_q(theta, z)
+    assert z.shape == (300, 8) and z.dtype == torch.float32 and z.requires_grad
+    assert log_q.shape == (300,) and log_q.dtype == torch.float32 and log_q.requires_grad
+    z0 = z[0].detach()
+    state = torch.random.get_rng_state()
+    draws = net.draw(z0, 7, seed=23)
+    values = toy_net.hpd(net, x, theta, 200, seed=24)  # 300 rows: more than one chunk
+    assert torch.equal(state, torch.random.get_rng_state()), "global generator moved"
+    assert draws.shape == (7, 3) and draws.dtype == torch.float32 and not draws.requires_grad
+    assert values.shape == (300,) and values.dtype == np.float64
+    assert values.min() >= 0.0 and values.max() <= 1.0
+    for out in (z, log_q, draws, torch.as_tensor(values)):
+        assert bool(torch.isfinite(out).all())
+    cfg = toy_net.FitConfig(batch=100, epochs=1)
+    got = toy_net.fit(net, theta, x, theta, x, cfg, torch.Generator().manual_seed(25), True)
+    assert [type(got[k]) for k in ("best_epoch", "epochs", "train_last", "sel_best")] \
+        == [int, int, float, float] and len(got) == 4, got
+    none = toy_net.fit(net, theta, x, theta, x, toy_net.FitConfig(batch=100, epochs=0),
+                       torch.Generator(), False)
+    assert none["train_last"] is None and none["epochs"] == none["best_epoch"] == 0, none
+    assert torch.equal(theta, kept[0]) and torch.equal(x, kept[1]), "input modified"
 
 
 def test_determinism():
-    # EDIT: two runs with the same seed must give bit-identical output, e.g.
-    #   a = algorithm(x, rng=make_rng()); b = algorithm(x, rng=make_rng())
-    #   assert_array_equal(a, b)
-    # No randomness: raise unittest.SkipTest("deterministic algorithm").
-    raise NotImplementedError("EDIT: determinism check")
+    """Oracle 8: the same seeds on one thread give identical results."""
+    theta, x = synthetic_pairs(512, 26)
+    theta_sel, x_sel = synthetic_pairs(128, 27)
+
+    def run():
+        net = make_net(8)
+        out = toy_net.fit(net, theta, x, theta_sel, x_sel, toy_net.FitConfig(batch=64, epochs=2),
+                          torch.Generator().manual_seed(28), train_encoder=True)
+        z0 = net.embed(x[:1])[0].detach()
+        return (out, list(net.state_dict().values()), net.draw(z0, 50, seed=29),
+                toy_net.hpd(net, x, theta, 64, seed=30), net.draw(z0, 50, seed=31))
+
+    a, b = run(), run()
+    assert a[0] == b[0], (a[0], b[0])
+    assert all(torch.equal(p, q) for p, q in zip(a[1], b[1])), "states differ"
+    assert torch.equal(a[2], b[2])
+    assert_array_equal(a[3], b[3])
+    assert not torch.equal(a[2], a[4]), "the seed of draw has no effect"
 
 
 def test_edge_cases():
-    # EDIT: degenerate and boundary inputs named in SPEC.md (empty input,
-    # single sample, zero-length interval, constant signal, ...), each with
-    # its expected behaviour: a value, or a specific exception.
-    raise NotImplementedError("EDIT: edge-case check")
+    """The refusals of the entry's Outputs and of fit's docstring: ValueError."""
+    net = make_net(9)
+    theta, x = synthetic_pairs(64, 32)
+    z = net.embed(x).detach()
+    pad = net.cfg.pad
+    cfg, gen = toy_net.FitConfig(batch=32, epochs=1), torch.Generator()
+
+    def spoiled(a, value):
+        b = a.clone()
+        b[3, 1] = value
+        return b
+
+    def fit(t=theta, c=x, ts=theta, cs=x, conf=cfg, **kw):
+        return toy_net.fit(net, t, c, ts, cs, conf, gen, True, **kw)
+
+    nan, inf = float("nan"), float("inf")
+    bad_weight = torch.ones(64)
+    bad_weight[0] = -1.0
+    refused = [
+        lambda: toy_net.ToyNet(toy_net.NetConfig(pad=0.0)),
+        lambda: toy_net.ToyNet(toy_net.NetConfig(pad=-0.1)),
+        lambda: net.embed(x[:, :15]), lambda: net.embed(x[0]),
+        lambda: net.embed(spoiled(x, nan)),
+        lambda: net.log_q(theta[:5], z[:1]), lambda: net.log_q(theta[:, :2], z),
+        lambda: net.log_q(theta, z[:, :7]),
+        lambda: net.log_q(theta, spoiled(z, inf)), lambda: net.log_q(spoiled(theta, nan), z),
+        lambda: net.log_q(spoiled(theta, -pad), z), lambda: net.log_q(spoiled(theta, 1 + pad), z),
+        lambda: net.log_q(spoiled(theta, 1.5), z),
+        lambda: net.draw(z, 3, seed=0), lambda: net.draw(z[0], 0, seed=0),
+        lambda: net.draw(z[0, :7], 3, seed=0), lambda: net.draw(z[0] * nan, 3, seed=0),
+        lambda: toy_net.hpd(net, x[:5], theta, 8, 0), lambda: toy_net.hpd(net, x, theta, 0, 0),
+        lambda: toy_net.hpd(net, x, spoiled(theta, 2.0), 8, 0),
+        lambda: fit(t=theta[:5]), lambda: fit(ts=theta[:5]), lambda: fit(t=spoiled(theta, 1.5)),
+        lambda: fit(conf=toy_net.FitConfig(batch=65)),
+        lambda: fit(w_sel=torch.zeros(64)), lambda: fit(w_sel=bad_weight),
+        lambda: fit(w_sel=torch.ones(63)),
+        lambda: fit(draw_batch=lambda g: torch.arange(31)),
+        lambda: fit(draw_batch=lambda g: torch.arange(32) + 40),
+    ]
+    for i, call in enumerate(refused):
+        try:
+            call()
+        except ValueError:
+            continue
+        raise AssertionError("refusal %d did not raise ValueError" % i)
+    # Just inside both edges (1e-6 from them) the density is finite.
+    near = torch.tensor([[-pad + 1e-6, 0.5, 1.0 + pad - 1e-6]])
+    assert bool(torch.isfinite(net.log_q(near, z[:1])).all())
+    report("%d refusals (%d)" % (len(refused), len(refused)))
 
 
 # ---------------------------------------------------------------- runner ---
@@ -180,10 +435,11 @@ def main():
 
     results = []
     for name, func in checks:
+        _NOTES.clear()
         start = time.perf_counter()
         try:
             func()
-            status, detail = "PASS", ""
+            status, detail = "PASS", "; ".join(_NOTES)
         except unittest.SkipTest as exc:
             status, detail = "SKIP", str(exc)
         except NotImplementedError as exc:
