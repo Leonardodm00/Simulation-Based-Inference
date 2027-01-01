@@ -12,6 +12,7 @@
 | 2027-01-01 | v7. The final check (an independent tester, `specs/test_reports/2027-01-01_1443_incremental.md`: PASS WITH ISSUES, 8 findings) settled, contract amendment 4 (D-364, `[orchestrator]`). Block 3: "as the bulk" when g_R + s - g_B <= delta, no longer e + s <= delta (PT-NEED-02, PT-VERDICT-02; sec. 4 gives what each rule does). Block 5: the fingerprint keeps each line's nesting depth and cuts docstrings exactly (REG-FINGERPRINT-02); a row of an area not scanned is a problem (REG-CHECK-02); constants can be symbols. New codes for the configuration defaults, the prior and the corner. Block 2: the configs' ranges checked, float32 required. Block 1: a negative weight refused. |
 | 2027-01-01 | v8. Amendment 4 built: Blocks 1 to 3 amended by their agents, gated and merged (0a54d82); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes). Each block's Change scope for amendment 4 written, for the change audit. Block 2: `train_last` is always a float. |
 | 2027-01-01 | v9. Amendment 5 (D-365): the second final check (report 2027-01-01 15:25: PASS WITH ISSUES, 2 MINOR and 4 NOTE, no BLOCKER or MAJOR) and the change audit of amendment 4 (4 MINOR and 4 NOTE undeclared differences; outputs bit-identical) settled. What "as the bulk" excludes is stated with the bulk's size (sec. 4, a new table; the rule unchanged). Block 2: a diverging training raises with the best state restored; a hook result of another type is refused with ValueError. Block 5: every definition of a scanned source file is in a registered region or listed as not registered (REG-CHECK-03); markers of areas not scanned and citations across areas are reported. Block 4: two printed numbers restored. The auditor's other differences are declared in the change scopes of amendment 4. Sec. 2 names the revisions in force and has the bound b. |
+| 2027-01-01 | v10. Amendment 5 built: Block 2 amended by its agent, gated and merged (ce3de02); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes, the regions of 13 extended, 3 definitions listed as not registered). As-built notes of Blocks 2 and 5; statuses. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -405,7 +406,14 @@ carries none of it: log Z_grid(x) cancels.
   `w_sel` that is negative, non-finite or sums to 0, a `draw_batch` result that is not a torch int64 tensor
   (batch,) within 0 to n - 1 (a list, None and a numpy array included; before amendment 5 a list or None ended
   in AttributeError, the second tester's F4), and n or n_draws < 1. A training that diverges raises
-  RuntimeError (PT-TOY-FIT-01). As built: the net's submodules are `encoder` and `flow`, its config `cfg`;
+  RuntimeError (PT-TOY-FIT-01). As built (amendment 5): an embedding of the selection rows that is not
+  finite before any training (joint stage; it takes an overflowing x or a net given with non-finite weights)
+  raises that RuntimeError naming epoch 0, where `log_q` raised ValueError before. In the flow-only stage the
+  embeddings are computed once, and a non-finite one is still refused by `log_q` with ValueError, for a
+  training row when that row is first drawn. A ValueError raised during training (an invalid hook result,
+  such an embedding) leaves the net as trained so far: only a divergence loads the best state. A selection
+  loss that is NaN in the last epoch run ends the training without an error: the best state is returned,
+  and `best_epoch` says which it is (0: no epoch improved on the state given). As built: the net's submodules are `encoder` and `flow`, its config `cfg`;
   `hpd` evaluates the flow in passes of 32,768 draws (memory only; the pass size decides which random draws a
   row gets, not their distribution); a selection loss that is NaN counts as no improvement.
 - Parameters: NetConfig: `dim_x` = 16, `dim_z` = 8, `hidden` = 128, `flow_hidden` = 128, `transforms` = 4,
@@ -445,7 +453,9 @@ carries none of it: log Z_grid(x) cancels.
   tensor raises ValueError naming `draw_batch` (before: AttributeError for a list or None); a training that
   diverges raises RuntimeError with the best state loaded, as (PT-TOY-FIT-01) states (before: the flow-only
   stage returned with `train_last` NaN; the joint stage raised ValueError from `log_q` and left the net
-  diverged); the docstring of `fit`; in the smoke test, oracles 9 and 10. Must not change: for every call in
+  diverged); a non-finite embedding of the selection rows before training, joint stage, raises that
+  RuntimeError naming epoch 0 (before: ValueError from `log_q`); the docstring of `fit`; in the smoke test,
+  oracles 9 and 10 (three checks). Must not change: for every call in
   which every embedding and every training loss is finite and the hook, if given, returns valid tensors: the
   trained parameters and the returned dict, bit for bit on the same seeds, and the random numbers drawn and
   their order; `embed`, `log_q`, `draw`, `hpd` and the checks of the configs, entirely; every refusal that
@@ -482,7 +492,7 @@ carries none of it: log Z_grid(x) cancels.
 - Data flow: consumes nothing at import. In the reference test (sec. 7) it is trained on pairs made by Block 1,
   and its HPD values feed Block 3.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: smoke-tested 2027-01-01 (14 of 14 checks, 1 skipped as not a discretisation, `test_smoke_toy_net.py`, rerun by the orchestrator at the gate after amendment 4; an implementer agent, `ad5800f` then `c09d6dc`; not run: Python 3.9, older torch and zuko)
+- Status: smoke-tested 2027-01-01 (17 of 17 checks, 1 skipped as not a discretisation, `test_smoke_toy_net.py`, rerun by the orchestrator at the gate after amendment 5; an implementer agent, `ad5800f`, `c09d6dc`, then `998a760`; not run: Python 3.9, older torch and zuko)
 
 ### Block 3: the rule of need
 
@@ -672,7 +682,7 @@ carries none of it: log Z_grid(x) cancels.
   re-tune silently.
 - Data flow: consumes Blocks 1, 2 and 3. Feeds nothing; steps S3 and S4 extend it with their own oracles.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: smoke-tested 2027-01-01 (5 of 5 oracles at seeds 0 and 1 after amendment 4, at seeds 0 to 3 before it; run by the orchestrator, who wrote it)
+- Status: smoke-tested 2027-01-01 (5 of 5 oracles at seeds 0 to 3 after amendment 4; at seeds 0 and 1 after amendment 5, with the same values; run by the orchestrator, who wrote it)
 
 ### Block 5: the register of the identification codes and its check
 
@@ -689,7 +699,7 @@ carries none of it: log Z_grid(x) cancels.
     or `Class.NAME` for a name assigned in a class body (the last declared after the change audit, A2).
   - A definition: a function, a class or an assigned name that is a statement of a module (also inside an
     `if`, `try`, `with`, `for` or `while` at module level) or of a class body. What is inside a function is
-    part of that function.
+    part of that function; an import is not a definition. A name assigned twice is two definitions.
   - A marker: a comment whose first token is a code (`# PT-GAP-01` or `# PT-GAP-01: ...`). Any other occurrence
     of a code in a source file is a citation.
   - (REG-FINGERPRINT-02) The fingerprint of a region: for each symbol in the order listed, its source lines
@@ -774,8 +784,8 @@ carries none of it: log Z_grid(x) cancels.
   scanned source file that is in no region and not listed as not registered, a wrong row of sec. 5, a marker
   of an area that is not scanned, and a citation, in any scanned file, of any scanned area's code that is
   not in force (REG-CHECK-03); `read_register` also reads sec. 5 and returns "unregistered"; `_occurrences`
-  takes the areas and returns the markers of areas that are not scanned as well; a helper lists a file's
-  definitions; `specs/REGISTER.md`: REG-CHECK-03, sec. 5, the regions of twelve PT codes and of
+  takes the areas and returns the markers of areas that are not scanned as well; two helpers, `_definitions`
+  (a file's definitions) and `_is_test_file`; `specs/REGISTER.md`: REG-CHECK-03, sec. 5, the regions of twelve PT codes and of
   REG-FINGERPRINT-02 extended to the helpers and constants they are changed with (their fingerprints
   renewed; no source line of `toy.py` or `need.py` changes), PT-TOY-FIT-01's fingerprint renewed after Block
   2's amendment 5; the smoke test extended. Must not change: `normalised` and `fingerprint` (the fingerprint
@@ -783,6 +793,10 @@ carries none of it: log Z_grid(x) cancels.
   wording, and the order of those problems in the list; the keys `read_register` returned; the command line.
   Reproducing setting: on a tree in which every definition is in a region or listed, with no marker of an
   area that is not scanned and no citation across areas, the old and the new `check` return the same list.
+  Consequences, declared: a tree in which a code's file or symbol is missing, or a code was retired while
+  its function stays, now also gets the problem of the definition left without a region; the new problems
+  come after those of revision 02 in the list, except a marker of an area that is not scanned, which is
+  reported where its file is scanned.
 - Test oracles (`specs/test_register_check.py`; seconds; a small source tree and register built in a temporary
   folder):
   1. Known answer: the normalised text of a six-line function written in the test equals a string written by
@@ -810,14 +824,15 @@ carries none of it: log Z_grid(x) cancels.
      scanned source file outside every region is reported, each by its name; it is no longer reported once
      it is listed in sec. 5, or once it is added to a code's region; a class whose every member is in a
      region is not reported; a file in a folder named `tests` or named `test_*.py` is not subject to the
-     rule; a definition inside an `if` at module level is reported; a row of sec. 5 whose definition does not
+     rule; a definition inside an `if` at module level is reported; a second definition of a registered
+     name outside its region is reported, and listing the name does not hide it; a row of sec. 5 whose definition does not
      exist, or is in a region, or whose reason is empty, or whose file is not a scanned source file, is
      reported.
 - Data flow: consumes the source files of Blocks 1 to 3 and `specs/REGISTER.md`. Feeds check 2 of every later
   block, the tester's regression suite and, from step S3 on, the start of every entry point that produces
   results.
 - Confirmed: the user let the proposal stand with the plan's approval (D-358).
-- Status: smoke-tested 2027-01-01 (8 of 8 checks, 1 skipped as not a discretisation, `test_register_check.py`, on Python 3.11 and 3.13, after amendment 4; run by the orchestrator, who wrote it)
+- Status: smoke-tested 2027-01-01 (9 of 9 checks, 1 skipped as not a discretisation, `test_register_check.py`, on Python 3.11 and 3.13, after amendment 5; run by the orchestrator, who wrote it)
 
 ## 7. The plan
 
