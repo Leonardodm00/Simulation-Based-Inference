@@ -10,9 +10,11 @@ entry, on a small source tree and register built in a temporary folder:
     test_consistent      oracle 2: a consistent tree and register give no problem
     test_invariants      oracles 3 and 4: what must not, and what must, change a fingerprint
     test_edge_cases      oracle 5: each failure of the check, by its own minimal case
+    test_coverage        oracle 8: every definition is in a region or listed as not registered
     test_contract        oracle 6: types; files not modified; missing file or symbol reported
     test_determinism     oracle 6: two calls give the same list
-    test_repository      oracle 7: the repository itself passes
+    test_repository      oracle 7: the repository itself passes, and three changes of
+                         helpers on a copy of it are reported
     test_convergence     skipped: not a discretisation
 
 Run
@@ -21,14 +23,16 @@ Run
         of every failure. Exit code 1 if any check failed, errored or is TODO.
     python3 -m pytest specs/test_register_check.py -q
 
-The codes used here belong to made-up areas (XA, scanned by these tests; XB,
-not scanned), which the repository's own check does not know. Pure ASCII, LF only.
+The codes used here belong to made-up areas (XA, scanned by these tests; XC,
+scanned by some; XB, never scanned), which the repository's own check does not
+know. Pure ASCII, LF only.
 """
 from __future__ import annotations
 
 import hashlib
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,15 +91,21 @@ S_TEXT = ("def s(xs):\n    t = 0\n    for x in xs:\n        t += x\n        if t
 
 # --------------------------------------------------------------- helpers ---
 
-def build(tmp, source=SOURCE, in_force=None, history=None, retired=(), extra_rows=()):
+def build(tmp, source=SOURCE, in_force=None, history=None, retired=(), extra_rows=(), unregistered=(),
+          others=None, reference=SOURCE):
     """Write the tree under tmp and return its root. in_force: {code: (file, symbols)};
-    the fingerprints written are the true ones of `SOURCE` unless a tuple has a third entry."""
+    the fingerprints written are the true ones of `reference` (SOURCE unless given) for
+    src/area/mod.py, and of the file itself for a file of `others` ({path: source}),
+    unless a tuple has a third entry. unregistered: rows (file, definition, reason) of sec. 5."""
     root = Path(tmp)
     (root / "src" / "area").mkdir(parents=True, exist_ok=True)
     (root / "specs").mkdir(exist_ok=True)
     (root / "src" / "area" / "mod.py").write_text(source, encoding="utf-8")
-    reference = root / "src" / "area" / "_reference.txt"            # the unmodified source, for fingerprints
-    reference.write_text(SOURCE, encoding="utf-8")
+    for path, text in (others or {}).items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8")
+    reference_text, reference = reference, root / "src" / "area" / "_reference.txt"   # for the fingerprints
+    reference.write_text(reference_text, encoding="utf-8")
     if in_force is None:
         in_force = {"XA-F-01": ("src/area/mod.py", ("f",)), "XA-G-01": ("src/area/mod.py", ("K.g",))}
     if history is None:
@@ -108,8 +118,8 @@ def build(tmp, source=SOURCE, in_force=None, history=None, retired=(), extra_row
             mark = where[2]
         else:
             try:
-                mark = rc.fingerprint(str(reference), symbols)
-            except KeyError:
+                mark = rc.fingerprint(str(reference if path == "src/area/mod.py" else root / path), symbols)
+            except (KeyError, OSError):
                 mark = "0" * rc.DIGITS
         lines.append("| %s | a name | y = a \\| b | `%s`, %s | %s | 2027-01-01, abc | 5 |"
                      % (code, path, ", ".join("`%s`" % s for s in symbols), mark))
@@ -121,13 +131,15 @@ def build(tmp, source=SOURCE, in_force=None, history=None, retired=(), extra_row
               "|---|---|---|---|---|", "| | | | | |", "", "## 4. Retired codes", "",
               "| Code (last revision) | Retired on | Commit | Decision | What replaced it |", "|---|---|---|---|---|"]
     lines += ["| %s | 2027-01-01 | abc | D-2 | gone |" % code for code in retired]
+    lines += ["", "## 5. Not registered", "", "| File | Definition | Why it has no code |", "|---|---|---|"]
+    lines += [row if isinstance(row, str) else "| `%s` | `%s` | %s |" % row for row in unregistered]
     (root / "specs" / "REGISTER.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return str(root)
 
 
-def problems_of(**kwargs):
+def problems_of(areas=None, **kwargs):
     with tempfile.TemporaryDirectory() as tmp:
-        return rc.check(build(tmp, **kwargs), areas=AREAS)
+        return rc.check(build(tmp, **kwargs), areas=AREAS if areas is None else areas)
 
 
 def fingerprint_of(source, symbols=("f",)):
@@ -142,6 +154,13 @@ def only(problems, *needles):
     assert len(problems) == 1, "expected one problem, got %d: %r" % (len(problems), problems)
     for needle in needles:
         assert needle in problems[0], "%r not in %r" % (needle, problems[0])
+
+
+def pair(problems, first, second):
+    """Exactly two problems: one holds every needle of `first`, the other every needle of `second`."""
+    assert len(problems) == 2, "expected two problems, got %d: %r" % (len(problems), problems)
+    for needles in (first, second):
+        assert sum(all(n in problem for n in needles) for problem in problems) == 1, (needles, problems)
 
 
 # ---------------------------------------------------------------- checks ---
@@ -223,6 +242,13 @@ def test_invariants():
         compile(source, "m.py", "exec")
         assert fingerprint_of(source, ("s",)) != loop, "a statement moved %s kept the fingerprint" % name
     assert fingerprint_of(LOOP.replace("LIMIT = (1, 2)", "LIMIT = (1, 3)"), ("LIMIT",)) != fingerprint_of(LOOP, ("LIMIT",))
+    held = "class P:\n    RATE = 0.5\n\n    def m(self):\n        return self.RATE\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "m.py"
+        path.write_text(held, encoding="utf-8")
+        assert rc.normalised(str(path), ("P.RATE",)) == "RATE = 0.5"
+    assert fingerprint_of(held.replace("RATE = 0.5", "RATE = 0.25"), ("P.RATE",)) != fingerprint_of(held, ("P.RATE",))
+    assert fingerprint_of(held.replace("return self.RATE", "return 2"), ("P.RATE",)) == fingerprint_of(held, ("P.RATE",))
     one = 'def one(x): "doc"; return x + 1\n'
     assert fingerprint_of(one.replace("x + 1", "x + 2"), ("one",)) != fingerprint_of(one, ("one",))
     assert fingerprint_of(one.replace('"doc"', '"another"'), ("one",)) == fingerprint_of(one, ("one",))
@@ -256,11 +282,29 @@ def test_edge_cases():
     only(problems_of(in_force={"XA-F-01": (mod, ("f",), "0" * 16), "XA-G-01": (mod, ("K.g",))}),
          "XA-F-01", "changed", "0000000000000000")
     # a code retired for good: cited with its last revision it is fine, marked it is not
+    # (K.g then has no code: it is listed in sec. 5, or the coverage rule of oracle 8 would speak too)
     gone = SOURCE.replace("        # XA-G-01: the half\n", "")
+    listed = [(mod, "K", "its code was retired")]
     assert problems_of(source=gone.replace("Half.", "Half (XA-G-01)."), in_force={"XA-F-01": (mod, ("f",))},
-                       history=["XA-F-01", "XA-G-01"], retired=["XA-G-01"]) == []
-    only(problems_of(in_force={"XA-F-01": (mod, ("f",))}, history=["XA-F-01", "XA-G-01"], retired=["XA-G-01"]),
-         "XA-G-01", "not in force")
+                       history=["XA-F-01", "XA-G-01"], retired=["XA-G-01"], unregistered=listed) == []
+    only(problems_of(in_force={"XA-F-01": (mod, ("f",))}, history=["XA-F-01", "XA-G-01"], retired=["XA-G-01"],
+                     unregistered=listed), "XA-G-01", "not in force")
+    # a marker of an area that is not scanned
+    only(problems_of(source=SOURCE.replace("    # XA-F-01\n", "    # XA-F-01\n    # XB-Q-01: a typing error\n")),
+         "XB-Q-01", "marked at", "area XB is not scanned")
+    # a word of that form inside a line, of an area that is not scanned, is not a code
+    assert problems_of(source=SOURCE.replace("z = x + y   # add", "z = x + y   # as in ISO-8859-15")) == []
+    # two scanned areas: each file is searched for the codes of both
+    two_areas = {"XA": ("src/area",), "XC": ("src/other",)}
+    other = {"src/other/h.py": "def h(v):\n    # XC-H-02\n    return v + 1\n"}
+    both = {"XA-F-01": (mod, ("f",)), "XA-G-01": (mod, ("K.g",)), "XC-H-02": ("src/other/h.py", ("h",))}
+    assert problems_of(areas=two_areas, others=other, in_force=both) == []
+    only(problems_of(areas=two_areas, others=other, in_force=both,
+                     source=SOURCE.replace("cites (XA-F-01)", "cites (XA-F-01) and (XC-H-01)")),
+         "XC-H-01", "cited at src/area/mod.py", "revision in the register is 02")
+    only(problems_of(areas=two_areas, others=other, in_force=both,
+                     source=SOURCE.replace("    # XA-F-01\n", "    # XA-F-01\n    # XC-H-02\n")),
+         "XC-H-02", "2 markers")
     # a row of an area that the check does not scan
     only(problems_of(extra_rows=["| XB-Q-01 | a name | a statement | `src/area/mod.py`, `f` | %s | 2027-01-01 | 5 |"
                                  % ("0" * 16)]), "XB-Q-01", "area XB is not scanned")
@@ -280,16 +324,17 @@ def test_contract():
         register = rc.read_register(str(files[1]))
         assert isinstance(found, list) and found == []
         assert [p.read_bytes() for p in files] == before, "the check modified a file"
-        assert set(register) == {"in_force", "history", "retired", "unreadable"}
+        assert set(register) == {"in_force", "history", "retired", "unregistered", "unreadable"}
+        assert register["unregistered"] == []
         row = register["in_force"]["XA-G-01"]
         assert row["where"] == (mod, ("K.g",)) and len(row["fingerprint"]) == rc.DIGITS
         assert register["history"] == {"XA-F": [1], "XA-G": [1]} and register["retired"] == []
         mark = rc.fingerprint(str(files[0]), ("f",))
         assert isinstance(mark, str) and len(mark) == 16 and set(mark) <= set("0123456789abcdef")
-    only(problems_of(in_force={"XA-F-01": ("src/area/none.py", ("f",)), "XA-G-01": (mod, ("K.g",))}),
-         "XA-F-01", "none.py", "missing")
-    only(problems_of(in_force={"XA-F-01": (mod, ("nope",)), "XA-G-01": (mod, ("K.g",))}),
-         "XA-F-01", "nope", "is not in")
+    pair(problems_of(in_force={"XA-F-01": ("src/area/none.py", ("f",)), "XA-G-01": (mod, ("K.g",))}),
+         ("XA-F-01", "none.py", "missing"), (mod, "f (line", "in no region"))
+    pair(problems_of(in_force={"XA-F-01": (mod, ("nope",)), "XA-G-01": (mod, ("K.g",))}),
+         ("XA-F-01", "nope", "is not in"), (mod, "f (line", "in no region"))
     with tempfile.TemporaryDirectory() as tmp:
         only(rc.check(tmp, areas=AREAS), "the register cannot be read")
 
@@ -312,6 +357,68 @@ def test_repository():
     assert run.returncode == 0, run.stdout + run.stderr
     assert "register check: 0 problem(s)" in run.stdout, run.stdout
     assert rc.check(str(REPO)) == []
+    # three helpers that registered functions compute with: each change is reported, with its code
+    changes = (("hpc/posttrain/need.py", "h = np.asarray(hpd, dtype=np.float64)",
+                "h = np.asarray(hpd, dtype=np.float64) ** 2", "PT-GAP-01"),
+               ("hpc/posttrain/need.py", "a = np.asarray(levels, dtype=np.float64)",
+                "a = np.asarray(levels, dtype=np.float64) / 2", "PT-GAP-01"),
+               ("hpc/posttrain/toy.py", "_EDGE = 2.0 ** -24", "_EDGE = 2.0 ** -3", "PT-TOY-PRIOR-01"))
+    for path, old, new, code in changes:
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder in ("hpc/posttrain", "specs"):
+                shutil.copytree(REPO / folder, Path(tmp) / folder, ignore=shutil.ignore_patterns("__pycache__"))
+            text = (Path(tmp) / path).read_text(encoding="utf-8")
+            assert text.count(old) == 1, "%r is not once in %s" % (old, path)
+            (Path(tmp) / path).write_text(text.replace(old, new), encoding="utf-8")
+            only(rc.check(tmp), code, "changed", path)
+
+
+def test_coverage():
+    # oracle 8: every definition of a scanned source file is in a region, or listed in sec. 5
+    mod = "src/area/mod.py"
+    helper = SOURCE + "\n\ndef helper(v):\n    return v * 2\n"
+    added = {
+        "helper": helper,
+        "SCALE": SOURCE.replace("import math\n", "import math\n\nSCALE = 3\n"),
+        "K.h": SOURCE + "\n    def h(self):\n        return 1\n",
+        "K.RATE": SOURCE.replace("class K:\n", "class K:\n    RATE = 0.5\n\n"),
+        "E": SOURCE + "\n\nclass E(Exception):\n    pass\n",
+        "FLAG": SOURCE.replace("import math\n", "import math\n\nif math.pi > 3:\n    FLAG = 1\n"),
+    }
+    for name, source in added.items():
+        compile(source, "m.py", "exec")
+        only(problems_of(source=source), mod, "%s (line" % name, "in no region")
+        assert problems_of(source=source, unregistered=[(mod, name, "plumbing")]) == [], name
+    # once it is in a code's region it is not reported
+    assert problems_of(source=helper, reference=helper,
+                       in_force={"XA-F-01": (mod, ("f", "helper")), "XA-G-01": (mod, ("K.g",))}) == []
+    # a class is in a region through its members (K, in SOURCE); listing a class covers its body
+    assert problems_of() == []
+    body = SOURCE + "\n\nclass Q:\n    A = 1\n\n    def m(self):\n        return self.A\n"
+    found = problems_of(source=body)
+    assert len(found) == 2 and all("in no region" in p for p in found), found
+    assert any("Q.A (line" in p for p in found) and any("Q.m (line" in p for p in found), found
+    assert problems_of(source=body, unregistered=[(mod, "Q", "a helper class")]) == []
+    # a second definition of a registered name, outside its region, is reported (and cannot be listed away)
+    again = SOURCE + "\n\nf = None\n"
+    only(problems_of(source=again), mod, "f (line 23)", "in no region")
+    only(problems_of(source=again, unregistered=[(mod, "f", "a reason")]), "sec. 5", "f of", "in the region of XA-F-01")
+    grown = SOURCE.replace("import math\n", "import math\n\nSCALE = 3\n") + "\nSCALE += 1\n"
+    found = problems_of(source=grown)
+    assert len(found) == 2 and all("SCALE (line" in p for p in found), found
+    # test files are not subject to the rule
+    tests = {"src/area/tests/check_it.py": "def a():\n    return 1\n", "src/area/test_mod.py": "B = 2\n"}
+    assert problems_of(others=tests) == []
+    only(problems_of(others={"src/area/extra.py": "B = 2\n"}), "src/area/extra.py", "B (line 1)", "in no region")
+    # the rows of sec. 5
+    only(problems_of(unregistered=[(mod, "nothing", "a reason")]), "sec. 5", "nothing", "not a definition")
+    only(problems_of(unregistered=[(mod, "f", "a reason")]), "sec. 5", "f of", "in the region of XA-F-01")
+    only(problems_of(unregistered=[(mod, "K", "a reason")]), "sec. 5", "K of", "every definition of its body")
+    only(problems_of(source=helper, unregistered=[(mod, "helper", "")]), "sec. 5", "no reason", "helper")
+    only(problems_of(unregistered=[("src/elsewhere.py", "x", "a reason")]), "sec. 5", "not a scanned source file")
+    only(problems_of(unregistered=[("src/area/test_mod.py", "B", "a reason")], others=tests),
+         "sec. 5", "not a scanned source file")
+    only(problems_of(unregistered=["| src/area/mod.py | helper | no ticks |"]), "a row cannot be read", "no ticks")
 
 
 # ---------------------------------------------------------------- runner ---

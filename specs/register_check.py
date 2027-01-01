@@ -11,9 +11,12 @@ Words
     code      <AREA>-<OBJECT>-<NN>, e.g. PT-GAP-01; NN is the revision, from 01
     region    the symbols of one file that the register's column "Where" names
               for a code: module-level functions, classes and assigned names
-              (constants), or Class.method
+              (constants), or Class.method, or Class.NAME
     marker    a comment whose first token is a code; any other occurrence of
               a code in a scanned file is a citation
+    definition  a function, a class or an assigned name that is a statement of
+              a module or of a class body; each must lie in a region, or be
+              listed in the register's sec. 5 ("Not registered")
 
 Run
     python3 specs/register_check.py            exit 0 when nothing is wrong
@@ -174,15 +177,15 @@ def _cells(line):
 
 
 def read_register(path):
-    """The register's three tables.
+    """The register's tables.
 
     Returns {"in_force": {code: {"names", "where": (file, symbols), "fingerprint",
     "since", "block"}}, "history": {stem: [revisions in file order]}, "retired":
-    [codes], "unreadable": [rows that could not be read]}. Sections are found by
-    their headings "## 1", "## 2" and "## 4"; header, separator and empty rows
-    are skipped.
+    [codes], "unregistered": [(file, definition, reason)], "unreadable": [rows
+    that could not be read]}. Sections are found by their headings "## 1",
+    "## 2", "## 4" and "## 5"; header, separator and empty rows are skipped.
     """
-    out = {"in_force": {}, "history": {}, "retired": [], "unreadable": []}
+    out = {"in_force": {}, "history": {}, "retired": [], "unregistered": [], "unreadable": []}
     section = None
     with open(path, encoding="utf-8") as handle:
         for raw in handle:
@@ -190,10 +193,17 @@ def read_register(path):
             if line.startswith("## "):
                 section = line[3:4]
                 continue
-            if section not in ("1", "2", "4") or not line.lstrip().startswith("|"):
+            if section not in ("1", "2", "4", "5") or not line.lstrip().startswith("|"):
                 continue
             cells = _cells(line)
-            if not any(cells) or set("".join(cells)) <= set("-: ") or cells[0].startswith("Code"):
+            if not any(cells) or set("".join(cells)) <= set("-: ") or cells[0].startswith(("Code", "File")):
+                continue
+            if section == "5":  # `file` | `definition` | why it has no code
+                ticks = [_TICK_RE.fullmatch(cell) for cell in cells[:2]]
+                if len(cells) != 3 or not all(ticks):
+                    out["unreadable"].append(line)
+                else:
+                    out["unregistered"].append((ticks[0].group(1), ticks[1].group(1), cells[2]))
                 continue
             code = cells[0].strip("`")
             if not re.fullmatch(_CODE, code):
@@ -229,25 +239,70 @@ def _source_files(root, places):
     return sorted(set(found))
 
 
-def _occurrences(root, relative, area):
-    """(markers, citations) of one file: lists of (code, line number), for codes of `area`."""
+def _definitions(tree):
+    """Every definition of a module, in source order: [(name, first line, last line)].
+
+    A definition is a function, a class or an assigned name that is a statement
+    of the module (also inside an if, try, with, for, while or match there) or
+    of a class body; a member's name is Class.member. What is inside a function
+    belongs to that function.
+    """
+    found = []
+
+    def visit(body, prefix):
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                found.append((prefix + node.name,) + _symbol_span(node))
+                if isinstance(node, ast.ClassDef):
+                    visit(node.body, prefix + node.name + ".")
+            elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    for leaf in ast.walk(target):
+                        if isinstance(leaf, ast.Name) and isinstance(leaf.ctx, ast.Store):
+                            found.append((prefix + leaf.id, node.lineno, node.end_lineno))
+            else:
+                for field in ("body", "orelse", "finalbody"):
+                    inner = getattr(node, field, None)
+                    if isinstance(inner, list):
+                        visit(inner, prefix)
+                for branch in list(getattr(node, "handlers", [])) + list(getattr(node, "cases", [])):
+                    visit(branch.body, prefix)
+
+    visit(tree.body, "")
+    return found
+
+
+def _is_test_file(relative):
+    """True for a file in a folder named tests, or named test_*.py: it holds citations, no equation."""
+    parts = relative.split("/")
+    return "tests" in parts[:-1] or parts[-1].startswith("test_")
+
+
+def _occurrences(root, relative, areas):
+    """(markers, citations, strangers) of one file: lists of (code, line number).
+
+    Markers and citations are those of the codes of the scanned `areas`;
+    strangers are the comments that begin with a word of the form of a code
+    whose area is not scanned.
+    """
     with open(os.path.join(root, relative), encoding="utf-8") as handle:
         source = handle.read()
-    markers, marker_at = [], set()
+    markers, strangers, marker_at = [], [], set()
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type == tokenize.COMMENT:
             words = token.string.lstrip("#").split()
             if words:
                 head = words[0].rstrip(":")
-                if re.fullmatch(_CODE, head) and _area(head) == area:
-                    markers.append((head, token.start[0]))
+                if re.fullmatch(_CODE, head):
+                    (markers if _area(head) in areas else strangers).append((head, token.start[0]))
                     marker_at.add((token.start[0], token.string.index(head) + token.start[1]))
     citations = []
     for number, line in enumerate(source.split("\n"), start=1):
         for match in _CODE_RE.finditer(line):
-            if _area(match.group(1)) == area and (number, match.start(1)) not in marker_at:
+            if _area(match.group(1)) in areas and (number, match.start(1)) not in marker_at:
                 citations.append((match.group(1), number))
-    return markers, citations
+    return markers, citations, strangers
 
 
 def check(root, register="specs/REGISTER.md", areas=None):
@@ -261,9 +316,14 @@ def check(root, register="specs/REGISTER.md", areas=None):
     ... in order up to the revision in force or retired; a retired code still
     in force; two revisions of one code in force; a row of the register that
     cannot be read; a code of the register whose area is not scanned; a
-    missing file or symbol.
+    missing file or symbol; a marker of an area that is not scanned; a
+    definition of a scanned source file (test files apart) that is in no
+    region and is not listed in the register's sec. 5; a row of sec. 5 whose
+    file is not such a file, whose definition does not exist or is in a
+    region, or whose reason is empty. Every scanned file is searched for the
+    codes of every scanned area.
     """
-    # REG-CHECK-02
+    # REG-CHECK-03
     areas = AREAS if areas is None else areas
     problems = []
     try:
@@ -305,14 +365,21 @@ def check(root, register="specs/REGISTER.md", areas=None):
                             "raise the revision, or record the rewrite"
                             % (code, ", ".join(symbols), relative, found, row["fingerprint"]))
 
-    marked = {}
+    marked, scanned, unscannable = {}, [], set()
     for area in sorted(areas):
         for relative in _source_files(root, areas[area]):
+            if relative in scanned:
+                continue
+            scanned.append(relative)
             try:
-                markers, citations = _occurrences(root, relative, area)
+                markers, citations, strangers = _occurrences(root, relative, areas)
             except (OSError, SyntaxError, tokenize.TokenError) as exc:
                 problems.append("%s: cannot be scanned (%s)" % (relative, exc))
+                unscannable.add(relative)
                 continue
+            for code, number in strangers:
+                problems.append("%s: marked at %s:%d, but its area %s is not scanned by the check (%s)"
+                                % (code, relative, number, _area(code), ", ".join(sorted(areas))))
             for code, number in markers:
                 marked.setdefault(code, []).append((relative, number))
                 if code not in in_force:
@@ -352,6 +419,59 @@ def check(root, register="specs/REGISTER.md", areas=None):
         if revisions != list(range(1, last + 1)):
             problems.append("%s: its history reads %s, it must run 01 to %02d in order"
                             % (stem, ", ".join("%02d" % r for r in revisions) or "nothing", last))
+
+    # coverage: every definition of a scanned source file is in a region, or listed as not registered
+    sources = [relative for relative in scanned if not _is_test_file(relative)]
+    listed = {}
+    for relative, name, reason in reg["unregistered"]:
+        listed.setdefault(relative, {})[name] = reason
+        if relative not in sources:
+            problems.append("%s: sec. 5 lists %s of %s, which is not a scanned source file"
+                            % (register, name, relative))
+        elif not reason:
+            problems.append("%s: sec. 5 gives no reason for %s of %s" % (register, name, relative))
+    for relative in sources:
+        if relative in unscannable:
+            continue
+        try:
+            with open(os.path.join(root, relative), encoding="utf-8") as handle:
+                definitions = _definitions(ast.parse(handle.read()))
+        except (OSError, SyntaxError) as exc:
+            problems.append("%s: cannot be parsed (%s)" % (relative, exc))
+            continue
+        regions = [(code, a, b) for code, (where, ranges) in sorted(spans.items()) if where == relative
+                   for a, b in ranges]
+        # per definition: the code whose region holds it, "" for a class held through its members, else None
+        held = [None] * len(definitions)
+        members_of = [[] for _ in definitions]
+        for i in range(len(definitions) - 1, -1, -1):
+            name, first, last = definitions[i]
+            members_of[i] = [j for j, (other, a, b) in enumerate(definitions)
+                             if j != i and first <= a and b <= last and other.startswith(name + ".")
+                             and "." not in other[len(name) + 1:]]
+            inside = [code for code, a, b in regions if a <= first and last <= b]
+            if inside:
+                held[i] = inside[0]
+            elif members_of[i] and all(held[j] is not None for j in members_of[i]):
+                held[i] = ""
+        exempt = listed.get(relative, {})
+        for name in sorted(exempt):
+            where = [i for i, definition in enumerate(definitions) if definition[0] == name]
+            holders = [held[i] for i in where if held[i] is not None]
+            if not where:
+                problems.append("%s: sec. 5 lists %s, which is not a definition of %s" % (register, name, relative))
+            elif holders:
+                problems.append("%s: sec. 5 lists %s of %s as not registered, but %s"
+                                % (register, name, relative, "it is in the region of " + holders[0]
+                                   if holders[0] else "every definition of its body is in a region"))
+        for i, (name, first, last) in enumerate(definitions):
+            parts = name.split(".")
+            if held[i] is not None or any(".".join(parts[:k]) in exempt for k in range(1, len(parts) + 1)):
+                continue
+            if members_of[i]:
+                continue  # a class is reported through those of its members that are in no region
+            problems.append("%s: %s (line %d) is in no region of the register and is not listed as "
+                            "not registered (sec. 5)" % (relative, name, first))
     return problems
 
 
