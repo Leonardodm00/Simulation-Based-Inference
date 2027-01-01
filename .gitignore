@@ -4,3 +4,6 @@
 # python bytecode
 __pycache__/
 *.pyc
+
+# posttrain: arrays saved by a failed smoke-test check
+hpc/posttrain/tests/artifacts/

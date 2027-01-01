@@ -164,7 +164,8 @@ this section carry a bias of that order.
 - Two levels, kept apart: c_S(a), g_S, the null's gaps and p are numbers computed from finite sets of rows; "the
   flow is as well calibrated near the node as in the bulk" is a statement about q_bar and the simulator, which
   those numbers test and never prove.
-- Identification codes: `PT-<OBJECT>-<NN>`, written in the block's entry, at the equation in the source (a
+- Identification codes: `PT-<OBJECT>-<NN>`, written in the block's entry, at the equation in the source, in the
+  symbol the contract's stub names (a
   comment that starts with the code, `# PT-...`) and, once records exist, in the records. The register is
   `specs/REGISTER.md`, started for the area PT only (D-358); Block 5 is its check.
 - Binding decisions: D-352 (the post-training exists, the flow alone); D-353 (general: nodes of a chosen level;
@@ -223,7 +224,8 @@ this section carry a bias of that order.
   float64 (n_post,) summing to 1; `prior_draws`: float32 (n, 3) uniform on (0, 1)^3; `corner_draws`: float32
   (n, 3), theta_1 and theta_2 uniform on (kappa, 1), theta_3 uniform on (0, 1); `in_corner`: bool (n,);
   `kl_and_entropy`: two numpy float64 arrays (n,), nats. A theta outside (0, 1), a non-finite input or a wrong
-  shape raises ValueError.
+  shape raises ValueError. Every theta the block itself draws (prior, corner, posterior) is kept inside the
+  open box: its float32 entries are clamped to [2^-24, 1 - 2^-24], since a cast can round a draw to 0 or 1.
 - Parameters: `dim_x` = 16 [int >= 6]; `sigma` = 0.3 [> 0]; `grid` = (96, 96, 32) [ints >= 1]; `kappa` = 0.943
   [in (0, 1)].
 - Library calls relied on: `torch.linalg.qr`, `torch.logsumexp`, `torch.softmax`, `torch.multinomial`,
@@ -385,6 +387,7 @@ this section carry a bias of that order.
   - `NeedConfig` (frozen dataclass)
   - `region_rows(z_node, z_pool, donor, k, eligible=None) -> dict`
   - `calibration_gap(hpd, levels=LEVELS) -> float`
+  - `null_test(hpd_region, hpd_bulk, n_null, rng, levels=LEVELS) -> (p, null)`
   - `node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict`
   - `verdicts(needs, cfg: NeedConfig) -> list`
 - Inputs: `z_node`: float array (M, n_w, d_z), n_w >= 1, the aimed windows in each member's embedding,
@@ -396,7 +399,8 @@ this section carry a bias of that order.
 - Outputs: `region_rows`: {"rows": int64 (n_r,) ascending, of distinct donors; "hits": int64 (n_r,) >= 1;
   "radius": float64 (M, n_w), the distance from each aimed window to its k-th nearest eligible row;
   "n_candidates": int, the rows with hits >= 1 before the one-per-donor rule}. `calibration_gap`: g_S, a float
-  in [0, 1]. `node_need`: {"n_region", "n_bulk": ints; "gap_region", "gap_bulk": floats; "null_median",
+  in [0, 1]. `null_test`: p of (PT-NULL-01), a float in (0, 1], and the null's gaps g_j, float64 (n_null,).
+  `node_need`: {"n_region", "n_bulk": ints; "gap_region", "gap_bulk": floats; "null_median",
   "null_q95", "excess", "sensitivity", "p": floats, or None for all five when n_region < n_min}. `verdicts`: the
   same dicts in the same order, each with "q" (float, or None where p is None) and "verdict" (one of the three
   strings). An empty or non-finite array, an HPD value outside [0, 1], mismatched shapes, a k out of range,
