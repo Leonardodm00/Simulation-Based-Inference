@@ -10,6 +10,7 @@
 | 2027-01-01 | v5. Contract amendment 3 (D-362, `[orchestrator]`, correcting v4 in two points), Block 1: oracle 7(a) tests the order on five fixed windows without noise, interval [3.5, 5]; the largest single-window difference seen is 0.35 and 0.18 (1,280 windows per group), and an average over 240 windows carries a bias of a few thousandths of a nat, not about 0.001. Evidence: the implementer's, the order and the failing seed reproduced. |
 | 2027-01-01 | v6. Blocks 1 to 3 merged after the gate (34eaa90) and smoke-tested; Blocks 4 and 5 written by the orchestrator. Block 4: its five oracles measured with the rule as built at seeds 0 to 3, every bound held; the corner node's excess bound 0.08 -> 0.05 = delta (D-363); a note in (PT-NEED-01) on the excess when the bulk is small. Block 5 as built: `normalised` public, the key `unreadable`, two revisions of one code in force as a further failure; `specs/REGISTER.md` written (15 codes). |
 | 2027-01-01 | v7. The final check (an independent tester, `specs/test_reports/2027-01-01_1443_incremental.md`: PASS WITH ISSUES, 8 findings) settled, contract amendment 4 (D-364, `[orchestrator]`). Block 3: "as the bulk" when g_R + s - g_B <= delta, no longer e + s <= delta (PT-NEED-02, PT-VERDICT-02; sec. 4 gives what each rule does). Block 5: the fingerprint keeps each line's nesting depth and cuts docstrings exactly (REG-FINGERPRINT-02); a row of an area not scanned is a problem (REG-CHECK-02); constants can be symbols. New codes for the configuration defaults, the prior and the corner. Block 2: the configs' ranges checked, float32 required. Block 1: a negative weight refused. |
+| 2027-01-01 | v8. Amendment 4 built: Blocks 1 to 3 amended by their agents, gated and merged (0a54d82); Blocks 4 and 5 amended by the orchestrator; the register renewed (19 codes). Each block's Change scope for amendment 4 written, for the change audit. Block 2: `train_last` is always a float. |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -287,6 +288,12 @@ carries none of it: log Z_grid(x) cancels.
 - Change scope: none (new files only). The mathematics is that of `rare_windows_check.py`, the script the
   numbers of sec. 4 were made with, unchanged; the posterior is evaluated in float64 where the script summed
   in float32.
+  **Change scope of amendment 4 (D-364; old 5da3bfb).** Changes: `kl_and_entropy` raises ValueError for a
+  negative weight; two marker comments are added (PT-TOY-CFG-01 in `ToyConfig`, PT-TOY-PRIOR-01 in
+  `prior_draws`); docstrings; in the smoke test, two refusal cases added to oracle 10. Must not change: every
+  output of every function of `toy.py` for inputs that were accepted before and still are (all weights >= 0);
+  the random numbers drawn and their order; every other refusal. Reproducing setting: any call with weights
+  >= 0 gives identical outputs.
 - Test oracles (`hpc/posttrain/tests/test_smoke_toy.py`; about half a minute on one core):
   1. Analytic values: f(0, 0, 1/2) = (0, 0, 0, 0, 0) and f(1, 1, 1) = (6, 6, 0, 2, sin(12) cos(6)) evaluated at
      points 1e-6 inside the box, within 1e-3 (the points are not the vertices: g's slope is at most 18.95).
@@ -323,7 +330,7 @@ carries none of it: log Z_grid(x) cancels.
 - Data flow: consumes nothing. Feeds Block 2's use in the reference test (sec. 7) and the reference tests of
   the later steps.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: smoke-tested 2027-01-01 (14 of 14 checks, `test_smoke_toy.py`, rerun by the orchestrator at the gate; an implementer agent, `7ef8ea0`, after amendments 2 and 3; not run: Python 3.9, older torch)
+- Status: smoke-tested 2027-01-01 (14 of 14 checks, `test_smoke_toy.py`, rerun by the orchestrator at the gate after amendment 4; an implementer agent, `7ef8ea0` then `4898214`; not run: Python 3.9, older torch)
 
 ### Block 2: the toy's estimator
 
@@ -362,7 +369,7 @@ carries none of it: log Z_grid(x) cancels.
   `(gen) -> int64 tensor (batch,)` of training-row indices; `w_sel`: None or float (n_sel,) >= 0 with a positive
   sum.
 - Outputs: `embed`: float32 (n, dim_z), every row of norm 1; `log_q`: float32 (n,) nats; `draw`: float32 (n, 3)
-  in the widened box; `fit`: {"best_epoch": int, "epochs": int, "train_last": float or None, "sel_best": float}
+  in the widened box; `fit`: {"best_epoch": int, "epochs": int, "train_last": float, "sel_best": float}
   and the net left in its best state; `hpd`: numpy float64 (n,) in [0, 1]. A theta outside the widened box, a
   non-finite input, a wrong shape, or an x, theta or z that is not a float32 tensor raises ValueError naming
   the argument (the dtype added 2027-01-01, finding F5); so do an empty selection set, a batch < 1 or > n, a
@@ -387,6 +394,17 @@ carries none of it: log Z_grid(x) cancels.
   clipped the flow's draws to [0, 1]^3 before computing HPD values; here they are not clipped (PT-TOY-FLOW-01).
   The errors KL_hat do not use those draws and are unaffected; the gaps of sec. 4 are re-measured by the
   reference test.
+  **Change scope of amendment 4 (D-364; old 5da3bfb).** Changes: `ToyNet(cfg)` checks the ranges of NetConfig
+  and `fit` those of FitConfig (ValueError naming the field; the ranges of "Parameters"); x, theta and z must
+  be float32 torch tensors and n, n_draws ints >= 1 in `embed`, `log_q`, `draw`, `fit` and `hpd` (ValueError
+  naming the argument); private helpers for these checks; `_edge_distances` takes the argument's name for its
+  message; one marker comment (PT-TOY-NETCFG-01 in `NetConfig`); docstrings; in the smoke test, two checks
+  added (the configs' refusals, the types' refusals) and the case epochs = 0 removed from the contract check.
+  No longer accepted, declared: epochs < 1, patience < 1, clip <= 0 or not finite, lr <= 0 or not finite, a
+  size < 1, a tensor that is not float32, a non-integer n or n_draws. Must not change: for every input still
+  accepted, the outputs of `embed`, `log_q`, `draw`, `fit` (the trained parameters and the returned dict) and
+  `hpd`, bit for bit on the same seeds; the random numbers drawn and their order; the refusals that existed.
+  Reproducing setting: the default configs.
 - Test oracles (`hpc/posttrain/tests/test_smoke_toy_net.py`; under two minutes on one core; inputs are synthetic
   tensors, Block 1 is not imported; the gradient clipping has no oracle of its own and was checked by reading):
   1. Every row of `embed(x)` has norm 1 within 1e-5.
@@ -412,7 +430,7 @@ carries none of it: log Z_grid(x) cancels.
 - Data flow: consumes nothing at import. In the reference test (sec. 7) it is trained on pairs made by Block 1,
   and its HPD values feed Block 3.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: smoke-tested 2027-01-01 (12 of 12 checks, 1 skipped as not a discretisation, `test_smoke_toy_net.py`, rerun by the orchestrator at the gate; an implementer agent, `ad5800f`; not run: Python 3.9, older torch and zuko)
+- Status: smoke-tested 2027-01-01 (14 of 14 checks, 1 skipped as not a discretisation, `test_smoke_toy_net.py`, rerun by the orchestrator at the gate after amendment 4; an implementer agent, `ad5800f` then `c09d6dc`; not run: Python 3.9, older torch and zuko)
 
 ### Block 3: the rule of need
 
@@ -504,6 +522,15 @@ carries none of it: log Z_grid(x) cancels.
   their defaults, the levels and the three verdict strings: `NeedConfig`, `LEVELS`, `WORSE`, `AS_BULK`,
   `TOO_FEW`).
 - Change scope: none (new files only).
+  **Change scope of amendment 4 (D-364; old 5da3bfb).** Changes: `node_need` returns the new key "bound" =
+  gap_region + sensitivity - gap_bulk (None with the other five when n_region < n_min); `verdicts` gives
+  AS_BULK when bound <= delta, no longer when excess + sensitivity <= delta; the marker comments of the two
+  functions are renamed to PT-NEED-02 and PT-VERDICT-02; one marker comment added (PT-NEED-CFG-01 in
+  `NeedConfig`); docstrings and the comment of `delta`; in the smoke test, oracle 7 restated and oracle 11
+  added. Must not change: `region_rows`, `calibration_gap`, `null_test` and the config check, entirely; in
+  `node_need`, every other key's value and the random numbers drawn; in `verdicts`, q, the verdict WORSE, the
+  verdict TOO_FEW of a node without p, and the refusal. Reproducing setting: for needs in which bound <= delta
+  and excess + sensitivity <= delta agree, the verdicts are identical.
 - Test oracles (`hpc/posttrain/tests/test_smoke_need.py`; under two minutes on one core; simulated HPD values):
   1. Analytic: every HPD value 0.5 gives g = 5 / 19 within 1e-12 (the coverage is 0 below 0.5 and 1 from 0.5
      on).
@@ -531,13 +558,14 @@ carries none of it: log Z_grid(x) cancels.
      not modified.
   11. What "as the bulk" states (D-364), bulk uniform with 2,000 rows, n_null = 199, one node, 200 trials each:
      a region of 200 rows with HPD = u^(1 / b), b chosen for a population gap of 0.08, is called "as the bulk"
-     in at most 5 % of trials (observed 1 % in 300); a uniform region of 400 rows in at least 85 % (observed
-     96 %).
+     in at most 5 % of trials (observed 1.5 %); a uniform region of 400 rows in at least 85 % (observed 93 %).
+     This oracle does not tell the two rules apart at these sizes (the old rule gives 3 % and 93 %): oracle 7
+     does, exactly.
 - Data flow: consumes HPD values (in the reference test from Block 2; on a bank from the next block) and
   embeddings. Feeds the next block (the check on a bank and the tool's step) and step S4, which applies the
   same rule after the post-training.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: smoke-tested 2027-01-01 (10 of 10 checks, 1 skipped as not a discretisation, `test_smoke_need.py`, rerun by the orchestrator at the gate; an implementer agent, `d39f877`, after amendment 1; not run: Python 3.9, SciPy 1.10, scikit-learn 1.3)
+- Status: smoke-tested 2027-01-01 (11 of 11 checks, 1 skipped as not a discretisation, `test_smoke_need.py`, rerun by the orchestrator at the gate after amendment 4; an implementer agent, `d39f877` then `bc1e27f`; not run: Python 3.9, SciPy 1.10, scikit-learn 1.3)
 
 ### Block 4: the reference test of steps S1 and S2 on the toy
 
@@ -558,6 +586,11 @@ carries none of it: log Z_grid(x) cancels.
 - Custom code: none.
 - Identification codes: none of its own; it reports the codes of the blocks it exercises.
 - Change scope: none (new file only).
+  **Change scope of amendment 4 (D-364; old 5da3bfb).** Changes: oracle 4 tests the node's "bound" against
+  0.05, no longer excess + sensitivity, and prints the sensitivity and the bulk's gap; the docstring cites the
+  codes in force; comments of the bounds. Must not change: everything that is computed (sizes, seeds, the
+  order of the random draws) and oracles 1, 2, 3 and 5: their measured values at seeds 0 and 1 are identical
+  to those before.
 - Test oracles (each for every seed; observed = this test at seeds 0 to 3, with Blocks 1 to 3 as built, D-363):
   1. The estimator learned the bulk: the mean KL_hat over the prior windows is at most 0.60 nats (observed 0.28
      to 0.37).
@@ -576,7 +609,7 @@ carries none of it: log Z_grid(x) cancels.
   re-tune silently.
 - Data flow: consumes Blocks 1, 2 and 3. Feeds nothing; steps S3 and S4 extend it with their own oracles.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: smoke-tested 2027-01-01 (5 of 5 oracles at each of seeds 0 to 3, run by the orchestrator, who wrote it)
+- Status: smoke-tested 2027-01-01 (5 of 5 oracles at seeds 0 and 1 after amendment 4, at seeds 0 to 3 before it; run by the orchestrator, who wrote it)
 
 ### Block 5: the register of the identification codes and its check
 
@@ -637,6 +670,17 @@ carries none of it: log Z_grid(x) cancels.
   from 01 on the tester's findings, D-364).
 - Change scope: none (new files only: `specs/register_check.py`, `specs/test_register_check.py`,
   `specs/REGISTER.md`).
+  **Change scope of amendment 4 (D-364; old 5da3bfb).** Changes: `normalised` prefixes each kept line with
+  its block-nesting depth below the symbol's first line and cuts docstrings out exactly (REG-FINGERPRINT-02);
+  `_find_symbol` also finds module-level assigned names; `check` reports a code whose area is not scanned
+  (REG-CHECK-02); the helpers `_comment_columns` and `_docstring_lines` are replaced by `_scan_tokens` and
+  `_docstring_cuts`, and `_assigns` is new; `specs/REGISTER.md` is renewed (every fingerprint; PT-NEED-02,
+  PT-VERDICT-02, REG-FINGERPRINT-02, REG-CHECK-02; four new codes; five rewrites recorded); the smoke test is
+  extended to the new rules. Must not change: `read_register`; every other problem the check reports, its
+  condition and its wording; the command line; the fingerprint's other rules (comments and docstrings do not
+  count, whitespace inside a line is collapsed, the first 16 digits of the SHA-256). Reproducing setting: on
+  a tree whose register holds each version's own fingerprints, the old and the new `check` return the same
+  problems.
 - Test oracles (`specs/test_register_check.py`; seconds; a small source tree and register built in a temporary
   folder):
   1. Known answer: the normalised text of a six-line function written in the test equals a string written by
@@ -660,7 +704,7 @@ carries none of it: log Z_grid(x) cancels.
   block, the tester's regression suite and, from step S3 on, the start of every entry point that produces
   results.
 - Confirmed: the user let the proposal stand with the plan's approval (D-358).
-- Status: smoke-tested 2027-01-01 (8 of 8 checks, 1 skipped as not a discretisation, `test_register_check.py`, on Python 3.11 and 3.13, run by the orchestrator, who wrote it)
+- Status: smoke-tested 2027-01-01 (8 of 8 checks, 1 skipped as not a discretisation, `test_register_check.py`, on Python 3.11 and 3.13, after amendment 4; run by the orchestrator, who wrote it)
 
 ## 7. The plan
 

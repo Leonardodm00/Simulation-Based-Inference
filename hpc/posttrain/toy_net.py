@@ -264,7 +264,7 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     (n_sel, 3) and (n_sel, dim_x); w_sel: None or float (n_sel,) >= 0 with a
     positive sum.
     Returns {"best_epoch": int (0 = before any training), "epochs": int (epochs
-    run), "train_last": float or None (mean training loss of the last epoch
+    run, at least 1), "train_last": float (mean training loss of the last epoch
     run), "sel_best": float}; the net is left in its best state, in eval mode.
     Raises ValueError for mismatched shapes, a tensor that is not float32, a
     theta outside the widened box, n < batch, an empty selection set, a cfg
