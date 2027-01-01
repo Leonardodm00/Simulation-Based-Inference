@@ -232,6 +232,9 @@ def _epoch_batches(n, cfg, gen, draw_batch):
             yield perm[b * cfg.batch:(b + 1) * cfg.batch]
             continue
         rows = draw_batch(gen)
+        if not (hasattr(rows, "shape") and hasattr(rows, "dtype")):  # a list, None, ...
+            raise ValueError("draw_batch must return an int64 torch tensor (%d,), got %s"
+                             % (cfg.batch, type(rows).__name__))
         if rows.shape != (cfg.batch,) or rows.dtype != torch.int64:
             raise ValueError("draw_batch must return int64 (%d,), got %s %s"
                              % (cfg.batch, rows.dtype, tuple(rows.shape)))
@@ -249,7 +252,7 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     once, without gradient). One epoch is floor(n / batch) batches. A batch is
     `batch` consecutive rows of a fresh permutation (torch.randperm with `gen`)
     of the n training rows or, when `draw_batch` is given, the rows
-    draw_batch(gen) returns (an int64 tensor (batch,) of training-row indices).
+    draw_batch(gen) returns (an int64 torch tensor (batch,) of training-row indices).
     Gradients are clipped to the norm cfg.clip.
 
     The selection loss is the mean of - log q over the selection pairs, weighted
@@ -257,7 +260,12 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     before the first epoch (epoch 0) and after each epoch; the state with the
     smallest selection loss is kept and loaded back at the end; training stops
     after cfg.patience epochs without a decrease of more than 1e-6, or after
-    cfg.epochs.
+    cfg.epochs. A selection loss that is NaN counts as no decrease.
+
+    Divergence: when an embedding computed here (of a batch or of the selection
+    rows, train_encoder True) has a non-finite entry, or a batch's training loss
+    is not finite, the state with the smallest selection loss so far is loaded
+    into the net, the net is put in eval mode and RuntimeError names the epoch.
 
     theta: float32 (n, 3) in the widened box (the toy's own pairs lie in
     (0, 1)^3); x: float32 (n, dim_x); theta_sel, x_sel: the selection pairs,
@@ -268,9 +276,9 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     run), "sel_best": float}; the net is left in its best state, in eval mode.
     Raises ValueError for mismatched shapes, a tensor that is not float32, a
     theta outside the widened box, n < batch, an empty selection set, a cfg
-    field outside its range (naming it), a draw_batch result that is not int64
-    (batch,) within 0 to n - 1, or a w_sel that is negative or non-finite
-    somewhere or sums to 0.
+    field outside its range (naming it), a draw_batch result that is not a torch
+    int64 tensor (batch,) within 0 to n - 1, or a w_sel that is negative or
+    non-finite somewhere or sums to 0; RuntimeError for a training that diverges.
     """
     # PT-TOY-FIT-01
     # Custom: a short training loop. Checked: the pipeline's train_joint, which
@@ -283,8 +291,26 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
         raise ValueError("no selection pairs")
     w = _check_weights(w_sel, n_sel)
 
+    def snapshot():
+        return {k: v.detach().clone() for k, v in net.state_dict().items()}
+
+    epoch, best_epoch, best_state = 0, 0, snapshot()
+
+    def diverged(what):
+        """Leave the net in its best state so far; the error to raise."""
+        net.load_state_dict(best_state)
+        net.eval()
+        return RuntimeError("training diverged in epoch %d: %s is not finite; the net holds "
+                            "the state of epoch %d" % (epoch, what, best_epoch))
+
     if train_encoder:
-        params, embed, ctx, ctx_sel = list(net.parameters()), net.embed, x, x_sel
+        params, ctx, ctx_sel = list(net.parameters()), x, x_sel
+
+        def embed(windows):
+            z = net.embed(windows)
+            if not torch.isfinite(z).all():
+                raise diverged("an embedding")
+            return z
     else:  # the stored embeddings take the windows' place
         params = net.flow_parameters()
         with torch.no_grad():
@@ -298,24 +324,23 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
             log_q = net.log_q(theta_sel, embed(ctx_sel))
         return float(-(w * log_q.double()).sum())
 
-    def snapshot():
-        return {k: v.detach().clone() for k, v in net.state_dict().items()}
-
     opt = torch.optim.Adam(params, lr=cfg.lr)
-    best, best_epoch, best_state = selection_loss(), 0, snapshot()
+    best = selection_loss()
     reference, stale = best, 0  # the last value that counted as a decrease; epochs since
-    epoch, train_last = 0, None
+    train_last = None
     net.train()
     while epoch < cfg.epochs and stale < cfg.patience:
         epoch += 1
         losses = []
         for rows in _epoch_batches(n, cfg, gen, draw_batch):
             loss = -net.log_q(theta[rows], embed(ctx[rows])).mean()
+            losses.append(loss.item())
+            if not math.isfinite(losses[-1]):
+                raise diverged("a batch's training loss")
             opt.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, cfg.clip)
             opt.step()
-            losses.append(loss.item())
         train_last = float(np.mean(losses))
         sel = selection_loss()
         if sel < best:

@@ -9,6 +9,8 @@ Each check names the oracle (1 to 8) of the Block 2 entry it holds:
     6  test_frozen_encoder
     7  test_draw_batch_hook
     8  test_contract, test_determinism
+    9  test_edge_cases_hook
+    10 test_divergence, test_divergence_after_progress
 test_edge_cases, test_edge_cases_configs and test_edge_cases_types hold the
 entry's refusals. The inputs are synthetic tensors;
 Block 1 (toy.py) is not imported.
@@ -485,6 +487,103 @@ def test_edge_cases_types():
         said = refusal(call)
         assert said is not None and said.startswith(name + " "), (i, name, said)
     report("%d refusals, each naming its argument" % len(cases))
+
+
+def test_edge_cases_hook():
+    """Oracle 9: a hook's result that is not an int64 torch tensor (batch,) within
+    0 to n - 1 raises ValueError naming draw_batch."""
+    net = make_net(13)
+    theta, x = synthetic_pairs(64, 37)
+    results = [list(range(32)), None, np.arange(32), torch.arange(32).float(),
+               torch.arange(31), torch.arange(32) + 40, torch.arange(32) - 1]
+    for train_encoder in (True, False):
+        for i, rows in enumerate(results):
+            said = refusal(lambda: toy_net.fit(
+                net, theta, x, theta, x, toy_net.FitConfig(batch=32, epochs=1),
+                torch.Generator(), train_encoder, draw_batch=lambda gen: rows))
+            assert said is not None and said.startswith("draw_batch "), (i, said)
+    report("%d results refused, in both stages" % len(results))
+
+
+def diverging_fit(net, pairs, cfg, train_encoder, draw_batch=None):
+    """The message of the RuntimeError a fit must raise."""
+    theta, x, theta_sel, x_sel = pairs
+    try:
+        out = toy_net.fit(net, theta, x, theta_sel, x_sel, cfg,
+                          torch.Generator().manual_seed(40), train_encoder, draw_batch)
+    except RuntimeError as exc:
+        return str(exc)
+    raise AssertionError("no RuntimeError, fit returned %s" % (out,))
+
+
+def check_state(net, want):
+    """The net holds `want` bit for bit, finite, and is in eval mode."""
+    got = list(net.parameters())
+    assert all(bool(torch.isfinite(p).all()) for p in got), "non-finite parameter left"
+    assert len(got) == len(want) and all(torch.equal(a, b) for a, b in zip(got, want))
+    assert not net.training
+
+
+def test_divergence():
+    """Oracle 10: lr = 1e30 diverges in the first epoch, in both stages; the net
+    is left as it was before training."""
+    pairs = synthetic_pairs(256, 38) + synthetic_pairs(64, 39)
+    # (train_encoder, batch, what is found not finite). With one batch per epoch
+    # the joint stage meets the selection rows' embeddings first.
+    cases = [(True, 64, "an embedding"), (True, 256, "an embedding"),
+             (False, 64, "a batch's training loss")]
+    for train_encoder, batch, what in cases:
+        net = make_net(14)
+        start = [p.detach().clone() for p in net.parameters()]
+        said = diverging_fit(net, pairs, toy_net.FitConfig(batch=batch, lr=1e30), train_encoder)
+        assert "epoch 1: " + what in said, said
+        check_state(net, start)
+    report("%d fits raised RuntimeError in epoch 1, start state restored" % len(cases))
+
+
+def test_divergence_after_progress():
+    """Oracle 10: a divergence in epoch 3, made by a hook that spoils one weight,
+    leaves the best state of epochs 0 to 2, known from a run stopped there. A NaN
+    selection loss with finite embeddings is no divergence."""
+    pairs = synthetic_pairs(256, 38) + synthetic_pairs(64, 39)
+    n, batch = 256, 64
+
+    def hook_spoiling(net, call, part):
+        calls = []
+
+        def hook(gen):
+            calls.append(1)
+            if len(calls) == call:
+                with torch.no_grad():
+                    getattr(net, part)()[0].fill_(float("nan"))
+            return torch.randint(n, (batch,), generator=gen)
+        return hook
+
+    for train_encoder, part, what in ((True, "encoder_parameters", "an embedding"),
+                                      (True, "flow_parameters", "a batch's training loss"),
+                                      (False, "flow_parameters", "a batch's training loss")):
+        net = make_net(15)
+        out = toy_net.fit(net, *pairs, toy_net.FitConfig(batch=batch, epochs=2),
+                          torch.Generator().manual_seed(40), train_encoder,
+                          hook_spoiling(net, 0, part))
+        assert out["best_epoch"] >= 1, out  # else the start state would do as well
+        want = [p.detach().clone() for p in net.parameters()]
+        net = make_net(15)
+        said = diverging_fit(net, pairs, toy_net.FitConfig(batch=batch, epochs=5), train_encoder,
+                             hook_spoiling(net, 2 * (n // batch) + 2, part))
+        assert "epoch 3: " + what in said, said
+        check_state(net, want)
+
+    # One flow-only step at lr = 1e30: the training loss was finite before it, the
+    # selection loss after it is NaN; fit returns with the start state.
+    net = make_net(15)
+    start = [p.detach().clone() for p in net.parameters()]
+    out = toy_net.fit(net, *pairs, toy_net.FitConfig(batch=n, lr=1e30, epochs=1),
+                      torch.Generator().manual_seed(40), False)
+    assert out["best_epoch"] == 0 and out["epochs"] == 1, out
+    assert np.isfinite([out["train_last"], out["sel_best"]]).all(), out
+    check_state(net, start)
+    report("3 fits raised in epoch 3, best state of epochs 0 to 2 restored")
 
 
 # ---------------------------------------------------------------- runner ---
