@@ -2,6 +2,7 @@
 
 | Date | Change |
 |---|---|
+| 2027-01-01 | v2. Block P0 (D-359, D-369): the last section, 'The user's computer', from runs there. |
 | 2026-12-23 | v1. Written after the session's cloud environment was REPLACED (2026-12-23, about 14:20 CET) and everything that was only on it was lost: the unpushed branches of three blocks (96e merged locally, 100c and 101b in progress), the renderer's single-thread copy, the briefs, the notes, the frames' build folder, the proof pictures. What was pushed survived (sci/tool f80da97, main). |
 
 ## Rule (binding for the orchestrator and every implementer, from 2026-12-23)
@@ -73,3 +74,48 @@
    canvas only after its screens were looked at, D-248). [corrected 2026-12-23: before, 1797997021-0412, seven frames on kit ef074ea]
 
 Packages found missing later (2026-12-23): `pytorch-metric-learning==2.9.0` (below 3), installed by block 100's implementer on the rebuilt machine [reported; which import needs it was not checked by the orchestrator].
+
+## The user's computer (block P0, 2027-01-01) [run there unless marked]
+
+Everything there goes through the Claude Science tools of the linked computer and through one runner, `docs/tool/briefs/pc/run_checks.py`;
+its docstring gives every sub-command, its `CONFIG` block every parameter. Nothing is written outside the Claude Science work folder `<W>`
+(`$CS_WORKDIR`), nothing of the user's is read, no browser profile of the user's is opened.
+
+**Layout**, under `<W>/.cache/sbi/`: `repo/` (the clone; the runner is called from it), `wt/<name>/` (worktrees), `sbix/` (Sbi-extractor at
+`feat/real-arm-parity`), `coarse/`, `pipeline/` (worktrees of `sci/coarse`, `sci/pipeline`), `render/` (the renderer and its node modules),
+`bench/` (what Processing's data and check read of the workbench), `build/<name>/` (frames, pictures), `fixture/path.txt` (the model bundle's
+folder), `t/` (temporary folders, removed after each call), `logs/`, `machine.lock`.
+
+**A call**, from a cell that is a job of its own (`kernel: {language: python, lifetime: fresh}`, a real `timeoutS`, a short `waitMs`, then
+`await`). First bring the runner up to date, then call it:
+
+```python
+import os, subprocess, sys
+W = os.environ["CS_WORKDIR"]; root = os.path.join(W, ".cache", "sbi"); repo = root + "/repo"
+E = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CEILING_DIRECTORIES=os.path.dirname(root))
+G = ["git", "-c", "http.proxyAuthMethod=basic", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", "-c", "credential.helper="]
+for a in (["fetch", "-q", "origin"], ["checkout", "-q", "--force", "--detach", "refs/remotes/origin/wave-v"]):
+    subprocess.run(G + a, cwd=repo, env=E, check=True)
+run = [sys.executable, repo + "/docs/tool/briefs/pc/run_checks.py"]
+for a in (["sync", "wave-v", "a"], ["suite", "a", "nodes", "results"]):
+    print(subprocess.run(run + a, capture_output=True, text=True, encoding="utf-8").stdout)
+```
+
+The first time the clone is made by hand, because the runner is in it: `git init --ref-format=reftable .` in `repo/`, `git remote add origin
+<url>`, then the two commands above, then `run_checks.py setup`. A gate is: `sync <ref> <name>`, `frames <name> <new build> [<earlier build>]`,
+`node --build <build> <name> <script> BUILD/<file>` for each frame, `pages --build <build> <name>`, `suite --build <build> <name> ...`.
+
+**What is different there, and what the runner does about it**
+- The cells may not read the folders above their work folder. git then fails at once ("failed to stat", "unable to create directory"): the
+  clones keep their references in the `reftable` store, git's search stops at the workspace (`GIT_CEILING_DIRECTORIES`), worktrees are added by
+  relative path. node fails on every module ("EPERM, lstat 'C:\\Users'"): `--preserve-symlinks --preserve-symlinks-main`. Chrome starts only
+  with `--no-sandbox`, which the renderer and the page tests pass already.
+- The cells' proxy closes a connection that asks how to sign in: `http.proxyAuthMethod=basic`. Something on the computer signs its HTTPS
+  traffic again: node needs `NODE_USE_SYSTEM_CA=1` for npm (the check of certificates stays on).
+- A cell sets `PYTHONSAFEPATH` and `PYTHONUTF8`; the runner takes both away, so that the tool runs as in the user's own python.
+- `core.abbrev=7` in the clones: a built page carries the kit's commit as git abbreviates it, and a larger clone abbreviates to 8 digits; the
+  pages then look stale though they are not (met on Linux too, in a fresh clone).
+- Long paths are off in Windows, and `<W>` alone has 151 characters of the 260: the temporary folders have very short names.
+- `bash` and `sh` there belong to another program and do not start in a cell: nothing may rely on them.
+- PyPI downloads stall there for 15 s and more at times, and the `packages` tool gives up at 15 s: repeat the call. It installs wheels only and
+  has no conda.
