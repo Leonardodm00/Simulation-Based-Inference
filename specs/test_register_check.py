@@ -302,9 +302,23 @@ def test_edge_cases():
     only(problems_of(areas=two_areas, others=other, in_force=both,
                      source=SOURCE.replace("cites (XA-F-01)", "cites (XA-F-01) and (XC-H-01)")),
          "XC-H-01", "cited at src/area/mod.py", "revision in the register is 02")
+    # in a file that is not scanned for its area a code is a citation, also at the head of a comment
+    assert problems_of(areas=two_areas, others=other, in_force=both,
+                       source=SOURCE.replace("    # XA-F-01\n", "    # XA-F-01\n    # XC-H-02\n")) == []
     only(problems_of(areas=two_areas, others=other, in_force=both,
-                     source=SOURCE.replace("    # XA-F-01\n", "    # XA-F-01\n    # XC-H-02\n")),
-         "XC-H-02", "2 markers")
+                     source=SOURCE.replace("    # XA-F-01\n", "    # XA-F-01\n    # XC-H-01\n")),
+         "XC-H-01", "cited at src/area/mod.py", "revision in the register is 02")
+    # markers are looked for in the files of the code's own area, as in revision 02: a code whose region
+    # and only marker are in another area's file has none
+    astray = {"src/other/h.py": "def h(v):\n    # XA-H-01\n    return v + 1\n"}
+    only(problems_of(areas=two_areas, others=astray,
+                     in_force={"XA-F-01": (mod, ("f",)), "XA-G-01": (mod, ("K.g",)), "XA-H-01": ("src/other/h.py", ("h",))}),
+         "XA-H-01", "0 markers")
+    # two areas that hold the same files: nothing is reported twice, nothing new
+    assert problems_of(areas={"XA": ("src/area",), "XC": ("src/area",)}) == []
+    # a row of sec. 1 that does not begin with a code, whatever its first word
+    only(problems_of(extra_rows=["| File-X-01 | a name | a statement | `src/area/mod.py`, `f` | abc | 2027-01-01 | 5 |"]),
+         "a row cannot be read", "File-X-01")
     # a row of an area that the check does not scan
     only(problems_of(extra_rows=["| XB-Q-01 | a name | a statement | `src/area/mod.py`, `f` | %s | 2027-01-01 | 5 |"
                                  % ("0" * 16)]), "XB-Q-01", "area XB is not scanned")
@@ -419,6 +433,8 @@ def test_coverage():
     only(problems_of(unregistered=[("src/area/test_mod.py", "B", "a reason")], others=tests),
          "sec. 5", "not a scanned source file")
     only(problems_of(unregistered=["| src/area/mod.py | helper | no ticks |"]), "a row cannot be read", "no ticks")
+    # a source file that cannot be parsed: its definitions cannot be listed
+    only(problems_of(others={"src/area/broken.py": "x = = 1\n"}), "src/area/broken.py", "cannot be parsed")
 
 
 # ---------------------------------------------------------------- runner ---

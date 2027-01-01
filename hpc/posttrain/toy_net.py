@@ -10,7 +10,7 @@ Units: theta, x and z dimensionless; log densities in nats; HPD values in [0, 1]
 
 Identification codes defined here (one marker comment each, in the symbol
 named): PT-TOY-ENC-01 in ToyNet.embed (with ToyNet.__init__); PT-TOY-FLOW-01
-in ToyNet.log_q (with ToyNet.draw); PT-TOY-FIT-01 in fit; PT-TOY-HPD-01 in hpd;
+in ToyNet.log_q (with ToyNet.draw); PT-TOY-FIT-02 in fit; PT-TOY-HPD-01 in hpd;
 PT-TOY-NETCFG-01 in NetConfig (with FitConfig).
 
 Pure ASCII, LF only.
@@ -280,7 +280,7 @@ def fit(net, theta, x, theta_sel, x_sel, cfg: FitConfig, gen: torch.Generator,
     int64 tensor (batch,) within 0 to n - 1, or a w_sel that is negative or
     non-finite somewhere or sums to 0; RuntimeError for a training that diverges.
     """
-    # PT-TOY-FIT-01
+    # PT-TOY-FIT-02
     # Custom: a short training loop. Checked: the pipeline's train_joint, which
     # needs the pipeline's batcher, shards and config.
     _check_pairs("", theta, x, net)

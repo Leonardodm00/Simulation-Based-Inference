@@ -196,7 +196,7 @@ def read_register(path):
             if section not in ("1", "2", "4", "5") or not line.lstrip().startswith("|"):
                 continue
             cells = _cells(line)
-            if not any(cells) or set("".join(cells)) <= set("-: ") or cells[0].startswith(("Code", "File")):
+            if not any(cells) or set("".join(cells)) <= set("-: ") or cells[0].startswith("File" if section == "5" else "Code"):
                 continue
             if section == "5":  # `file` | `definition` | why it has no code
                 ticks = [_TICK_RE.fullmatch(cell) for cell in cells[:2]]
@@ -279,30 +279,51 @@ def _is_test_file(relative):
     return "tests" in parts[:-1] or parts[-1].startswith("test_")
 
 
-def _occurrences(root, relative, areas):
-    """(markers, citations, strangers) of one file: lists of (code, line number).
-
-    Markers and citations are those of the codes of the scanned `areas`;
-    strangers are the comments that begin with a word of the form of a code
-    whose area is not scanned.
-    """
+def _occurrences(root, relative, area):
+    """(markers, citations) of one file: lists of (code, line number), for codes of `area`."""
     with open(os.path.join(root, relative), encoding="utf-8") as handle:
         source = handle.read()
-    markers, strangers, marker_at = [], [], set()
+    markers, marker_at = [], set()
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type == tokenize.COMMENT:
             words = token.string.lstrip("#").split()
             if words:
                 head = words[0].rstrip(":")
-                if re.fullmatch(_CODE, head):
-                    (markers if _area(head) in areas else strangers).append((head, token.start[0]))
+                if re.fullmatch(_CODE, head) and _area(head) == area:
+                    markers.append((head, token.start[0]))
                     marker_at.add((token.start[0], token.string.index(head) + token.start[1]))
     citations = []
     for number, line in enumerate(source.split("\n"), start=1):
         for match in _CODE_RE.finditer(line):
-            if _area(match.group(1)) in areas and (number, match.start(1)) not in marker_at:
+            if _area(match.group(1)) == area and (number, match.start(1)) not in marker_at:
                 citations.append((match.group(1), number))
-    return markers, citations, strangers
+    return markers, citations
+
+
+def _foreign(root, relative, areas, own):
+    """(citations, strangers) of one file, beyond what its own areas look for: lists of (code, line number).
+
+    `own` are the areas the file is scanned for. A citation here is any
+    occurrence, also at the head of a comment, of a code of another scanned
+    area; a stranger is a comment that begins with a word of the form of a
+    code whose area is not scanned at all.
+    """
+    with open(os.path.join(root, relative), encoding="utf-8") as handle:
+        source = handle.read()
+    strangers = []
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT:
+            words = token.string.lstrip("#").split()
+            if words:
+                head = words[0].rstrip(":")
+                if re.fullmatch(_CODE, head) and _area(head) not in areas:
+                    strangers.append((head, token.start[0]))
+    citations = []
+    for number, line in enumerate(source.split("\n"), start=1):
+        for match in _CODE_RE.finditer(line):
+            if _area(match.group(1)) in areas and _area(match.group(1)) not in own:
+                citations.append((match.group(1), number))
+    return citations, strangers
 
 
 def check(root, register="specs/REGISTER.md", areas=None):
@@ -320,8 +341,9 @@ def check(root, register="specs/REGISTER.md", areas=None):
     definition of a scanned source file (test files apart) that is in no
     region and is not listed in the register's sec. 5; a row of sec. 5 whose
     file is not such a file, whose definition does not exist or is in a
-    region, or whose reason is empty. Every scanned file is searched for the
-    codes of every scanned area.
+    region, or whose reason is empty; a scanned source file that cannot be
+    parsed. Markers are looked for in the files scanned for their own area;
+    any occurrence of a code of another scanned area is a citation.
     """
     # REG-CHECK-03
     areas = AREAS if areas is None else areas
@@ -365,21 +387,16 @@ def check(root, register="specs/REGISTER.md", areas=None):
                             "raise the revision, or record the rewrite"
                             % (code, ", ".join(symbols), relative, found, row["fingerprint"]))
 
-    marked, scanned, unscannable = {}, [], set()
+    marked, files_of, unscannable = {}, {}, set()
     for area in sorted(areas):
-        for relative in _source_files(root, areas[area]):
-            if relative in scanned:
-                continue
-            scanned.append(relative)
+        files_of[area] = _source_files(root, areas[area])
+        for relative in files_of[area]:
             try:
-                markers, citations, strangers = _occurrences(root, relative, areas)
+                markers, citations = _occurrences(root, relative, area)
             except (OSError, SyntaxError, tokenize.TokenError) as exc:
                 problems.append("%s: cannot be scanned (%s)" % (relative, exc))
                 unscannable.add(relative)
                 continue
-            for code, number in strangers:
-                problems.append("%s: marked at %s:%d, but its area %s is not scanned by the check (%s)"
-                                % (code, relative, number, _area(code), ", ".join(sorted(areas))))
             for code, number in markers:
                 marked.setdefault(code, []).append((relative, number))
                 if code not in in_force:
@@ -419,6 +436,27 @@ def check(root, register="specs/REGISTER.md", areas=None):
         if revisions != list(range(1, last + 1)):
             problems.append("%s: its history reads %s, it must run 01 to %02d in order"
                             % (stem, ", ".join("%02d" % r for r in revisions) or "nothing", last))
+
+    # revision 03, after every problem of revision 02: what each file holds of the codes of areas it is
+    # not scanned for, and of areas that are not scanned at all
+    scanned = []
+    for area in sorted(areas):
+        scanned += [relative for relative in files_of[area] if relative not in scanned]
+    for relative in scanned:
+        if relative in unscannable:
+            continue
+        own = {area for area in areas if relative in files_of[area]}
+        citations, strangers = _foreign(root, relative, areas, own)
+        for code, number in strangers:
+            problems.append("%s: marked at %s:%d, but its area %s is not scanned by the check (%s)"
+                            % (code, relative, number, _area(code), ", ".join(sorted(areas))))
+        for code, number in citations:
+            stem, revision = _split(code)
+            if stem not in known:
+                problems.append("%s: cited at %s:%d but not in the register" % (code, relative, number))
+            elif revision != known[stem]:
+                problems.append("%s: cited at %s:%d, but the revision in the register is %02d"
+                                % (code, relative, number, known[stem]))
 
     # coverage: every definition of a scanned source file is in a region, or listed as not registered
     sources = [relative for relative in scanned if not _is_test_file(relative)]

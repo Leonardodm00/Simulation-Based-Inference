@@ -246,7 +246,7 @@ def test_training_lowers_loss():
 
 
 def test_training_stops_and_restores():
-    """Oracle 5, added: best state, patience and w_sel (PT-TOY-FIT-01)."""
+    """Oracle 5, added: best state, patience and w_sel (PT-TOY-FIT-02)."""
     theta, x = synthetic_pairs(512, 13)
     theta_sel, x_sel = synthetic_pairs(200, 14)
     # A tenth of the selection thetas are exchanged between windows: the loss

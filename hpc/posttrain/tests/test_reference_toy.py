@@ -17,7 +17,7 @@ Oracles, each for every seed (the bounds and what was observed are in CFG)
 
 It exercises (PT-TOY-CFG-01), (PT-TOY-PRIOR-01), (PT-TOY-SIG-01),
 (PT-TOY-SIM-01), (PT-TOY-POST-01), (PT-TOY-ERR-01), (PT-TOY-NETCFG-01),
-(PT-TOY-ENC-01), (PT-TOY-FLOW-01), (PT-TOY-FIT-01), (PT-TOY-HPD-01),
+(PT-TOY-ENC-01), (PT-TOY-FLOW-01), (PT-TOY-FIT-02), (PT-TOY-HPD-01),
 (PT-NEED-CFG-01), (PT-REGION-01), (PT-GAP-01), (PT-NULL-01), (PT-NEED-02)
 and (PT-VERDICT-02).
 
