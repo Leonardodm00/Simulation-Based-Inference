@@ -334,7 +334,7 @@ class Runner:
         npm = shutil.which("npm.cmd") or shutil.which("npm") or "npm"
         r = self.run("node modules", [npm, "ci", "--no-audit", "--no-fund", "--ignore-scripts"], cwd=dst,
                   # the certificates this computer trusts, as its browser and git do: node alone knows only its own list
-                  env={"NODE_USE_SYSTEM_CA": "1", "NODE_OPTIONS": ""})
+                  env={"NODE_USE_SYSTEM_CA": "1", "NODE_OPTIONS": "", "npm_config_cache": str(self.root / "npm")})
         if not r["exit"]:
             stamp.write_text(lock, encoding="utf-8", newline="\n")
         return r

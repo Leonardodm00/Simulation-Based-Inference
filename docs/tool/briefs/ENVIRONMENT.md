@@ -75,7 +75,11 @@
 
 Packages found missing later (2026-12-23): `pytorch-metric-learning==2.9.0` (below 3), installed by block 100's implementer on the rebuilt machine [reported; which import needs it was not checked by the orchestrator].
 
-## The user's computer (block P0, 2027-01-01) [run there unless marked]
+## The user's computer (block P0, 2027-01-01)
+
+State on 2027-01-01, 22:00 CET: the computer went off line twice and the baseline is NOT made. Run there: the runner's own test (7 of 7),
+`setup`, `sync`, `suite` with the cheap suites. Not run there yet: `frames`, `node`, `render`, `pages` (all run on Linux through the same
+runner), and every suite that needs a package not yet installed.
 
 Everything there goes through the Claude Science tools of the linked computer and through one runner, `docs/tool/briefs/pc/run_checks.py`;
 its docstring gives every sub-command, its `CONFIG` block every parameter. Nothing is written outside the Claude Science work folder `<W>`
@@ -117,5 +121,13 @@ The first time the clone is made by hand, because the runner is in it: `git init
   pages then look stale though they are not (met on Linux too, in a fresh clone).
 - Long paths are off in Windows, and `<W>` alone has 151 characters of the 260: the temporary folders have very short names.
 - `bash` and `sh` there belong to another program and do not start in a cell: nothing may rely on them.
+- Packages installed by the `packages` tool: python 3.12.15, numpy 2.6.0 (the tool moved it from 2.5.5), scipy 1.18.1, matplotlib 3.11.2,
+  pandas 3.1.2, flask 3.1.3, h5py 3.16.0, safetensors 0.8.0, pyyaml 6.0.5, psutil 7.2.2, filelock 4.7.0, and scikit-learn, scikit-optimize,
+  threadpoolctl (versions to be read there). NOT installed: torch 2.15.0 (a wheel exists, 121 MB; five attempts timed out), spikeinterface and tqdm
+  (the last attempt was running when the computer went off line), pytorch-metric-learning 2.9.0; sbi 0.27.0 cannot be: it needs nflows,
+  which has no wheel. What a check lacks for sbi is listed by the runner as 'not run here'.
+- Free memory [GB] asked for before a command starts: light 0.4, a suite 0.8, a heavy suite, a frame's data or check and a render 1.5; a
+  command waits 120 s for it. These are first values: 0.9 to 2.8 GB were free there, and on Linux the largest peaks (the sum over a command's
+  processes, Chrome's shared pages counted more than once) were 1.6 GB for an engine suite, 2.6 GB for a page suite, 1.4 GB for a node check.
 - PyPI downloads stall there for 15 s and more at times, and the `packages` tool gives up at 15 s: repeat the call. It installs wheels only and
   has no conda.

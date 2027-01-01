@@ -42,7 +42,11 @@ SUITES = {
 
 class Box:
     def __init__(self):
-        self.dir = Path(tempfile.mkdtemp(prefix="pc"))
+        base = None                     # in a Claude Science cell: inside the workspace, as everything else
+        if os.environ.get("CS_WORKDIR"):
+            base = os.path.join(os.environ["CS_WORKDIR"], ".cache", "sbi", "t")
+            os.makedirs(base, exist_ok=True)
+        self.dir = Path(tempfile.mkdtemp(prefix="pc", dir=base))
         self.src, self.root, self.busy = self.dir / "src", self.dir / "root", self.dir / "busy"
         tests = self.src / "sbitool" / "tests"
         tests.mkdir(parents=True)
