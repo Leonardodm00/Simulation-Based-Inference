@@ -1,47 +1,38 @@
-"""Smoke test for <ALGORITHM> -- Block <N> in specs/SPEC.md.
+"""Smoke test for the rule of need -- Block 3 in specs/POSTTRAIN.md.
 
-Adapt this file for one algorithm: replace every EDIT marker and every
-NotImplementedError. A check that does not apply is not deleted; make it
-raise unittest.SkipTest("<reason>") so the summary shows why it was skipped.
-Until a check is adapted it is reported as TODO and the run fails, so an
-unadapted copy can never pass.
+Every test oracle of the block's entry, under its number there:
+    test_oracle_01_gap_known_answer       every HPD value 0.5: g = 5 / 19
+    test_oracle_02_gap_population_limit   HPD = u^(1 / 2.5), 200,000 rows
+    test_oracle_03_gap_reference          against ev_metrics.coverage_curve
+    test_oracle_04_size                   share of p <= 0.05, calibrated region
+    test_oracle_05_power                  the same, overconfident region
+    test_oracle_06_region_brute_force     region_rows against numpy argsort
+    test_oracle_07_verdicts               the verdicts and the adjusted p-values
+    test_oracle_08_invariance             the order of the rows does not matter
+    test_oracle_09_refusals               ValueError naming the argument
+    test_oracle_10_contract_determinism   types, ranges, seeds, inputs untouched
+    test_convergence                      skipped: nothing is discretised
 
-Checks, from the strongest oracle to the weakest
-    test_known_answer   analytic or tabulated solution
-    test_reference      independent implementation (library function, or
-                        brute force on a tiny input)
-    test_convergence    discretisations only: observed order p in
-                        e(h) ~ C * h**p, where e(h) is the error at step h
-    test_invariants     conservation laws, symmetries, bounds, normalisation
-    test_contract       output shapes, dtypes and finiteness
-    test_determinism    identical output for an identical seed
-    test_edge_cases     degenerate or boundary inputs named in the spec
+Inputs are built here (simulated HPD values, random embeddings): no other
+block's code is imported.
 
 Run
-    python tests/smoke/test_smoke_<algorithm>.py
-        Prints the environment and a PASS / FAIL / ERROR / TODO / SKIP table,
-        then the full message of every failure. Exit code 1 if any check
-        failed, errored or is still TODO.
-    python -m pytest tests/smoke -q
-        The same checks through pytest (TODO checks show up as failures).
+    python3 hpc/posttrain/tests/test_smoke_need.py
+        Prints the environment and a PASS / FAIL / ERROR / TODO / SKIP table
+        with the measured values, then the full message of every failure.
+        Exit code 1 if any check failed, errored or is still TODO.
+    python3 -m pytest hpc/posttrain/tests/test_smoke_need.py -q
+        The same checks through pytest.
 
 Debug
     A failed check_close() saves both arrays to
-        tests/smoke/artifacts/<check name>.npz
-    Inspect it with
-        d = np.load("tests/smoke/artifacts/<check name>.npz")
-        diff = d["actual"] - d["expected"]
-        np.unravel_index(np.argmax(np.abs(diff)), diff.shape)
+        hpc/posttrain/tests/artifacts/<check name>.npz
 
-Add a check
-    Define a function test_<something>() with no arguments that raises
-    AssertionError on failure; the runner below and pytest both pick it up.
-
-Keep this file pure ASCII (no Greek letters, dashes or arrows outside ASCII)
-so it survives transfer to the cluster.
+Pure ASCII, LF only.
 """
 from __future__ import annotations
 
+import copy
 import importlib.metadata
 import platform
 import re
@@ -54,13 +45,16 @@ from pathlib import Path
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal  # noqa: F401
 
-# EDIT: import the code under test, for example
-# from mypackage.model.integrators import trapezoid
+POSTTRAIN = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(POSTTRAIN))
+import _ptpath  # noqa: E402,F401
+import need  # noqa: E402
 
-SEED = 12345  # EDIT if SPEC.md fixes a seed
-REPORT_PACKAGES = ("numpy", "scipy")  # EDIT: packages whose versions matter
+SEED = 12345
+REPORT_PACKAGES = ("numpy", "scipy", "scikit-learn")
 ARTIFACT_DIR = Path(__file__).resolve().parent / "artifacts"
 _SAVED_ARTIFACTS = []  # files written by check_close during this run
+_MEASURED = []  # what the running check measured, for the table
 
 
 # --------------------------------------------------------------- helpers ---
@@ -90,72 +84,262 @@ def check_close(name, actual, expected, rtol=1e-12, atol=0.0):
         raise
 
 
-def observed_order(h, err):
-    """Least-squares slope p of log e(h) = log C + p * log h.
+def measured(text, *values):
+    """Note a measured value beside its bound, for the summary table."""
+    _MEASURED.append(text % values)
 
-    h: step sizes (any order); err: positive errors e(h) at those steps.
-    """
-    h = np.asarray(h, dtype=float)
-    err = np.asarray(err, dtype=float)
-    if np.any(err <= 0.0):
-        raise ValueError("observed_order needs strictly positive errors")
-    slope, _intercept = np.polyfit(np.log(h), np.log(err), 1)
-    return float(slope)
+
+def must_raise(argument, func, *args, **kwargs):
+    """func(*args, **kwargs) raises ValueError whose message names the argument."""
+    try:
+        func(*args, **kwargs)
+    except ValueError as exc:
+        assert re.search(r"\b%s\b" % argument, str(exc)), f"{argument} not named in: {exc}"
+        return
+    raise AssertionError(f"{func.__name__} accepted a bad {argument}")
+
+
+def overconfident(rng, n):
+    """HPD values u^(1 / 2.5): coverage c(a) = a^2.5 < a, the flow too narrow."""
+    return rng.random(n) ** (1.0 / 2.5)
+
+
+def share_of_small_p(draw_region, n_region, n_trials, rng):
+    """The share of trials with p <= 0.05, the bulk 1,000 uniform values, n_null = 199."""
+    p = [need.null_test(draw_region(rng, n_region), rng.random(1000), 199, rng)[0]
+         for _ in range(n_trials)]
+    return float(np.mean(np.asarray(p) <= 0.05))
 
 
 # ---------------------------------------------------------------- checks ---
 
-def test_known_answer():
-    # EDIT: an input whose exact output is known analytically or tabulated,
-    # e.g. check_close("known_answer", algorithm(x), exact, rtol=...)
-    raise NotImplementedError("EDIT: known-answer check")
+def test_oracle_01_gap_known_answer():
+    gap = need.calibration_gap(np.full(7, 0.5))
+    # float64 roundoff of a mean of 19 terms of order 1: 1e-12 is ample
+    check_close("oracle_01", gap, 5.0 / 19.0, rtol=0.0, atol=1e-12)
+    # the same by hand on two values and two levels: |1/2 - 0.3| and |1/2 - 0.6|
+    check_close("oracle_01_hand", need.calibration_gap([0.3, 0.9], (0.3, 0.6)), 0.15, rtol=0.0, atol=1e-12)
+    measured("|g - 5/19| = %.1e (<= 1e-12)", abs(gap - 5.0 / 19.0))
 
 
-def test_reference():
-    # EDIT: compare with an independent implementation on a tiny input,
-    # e.g. a SciPy routine, or a brute-force loop that is obviously correct.
-    raise NotImplementedError("EDIT: reference-implementation check")
+def test_oracle_02_gap_population_limit():
+    a = np.arange(1, 20) / 20.0
+    population = float(np.mean(a - a ** 2.5))
+    check_close("oracle_02_population", population, 0.225015, rtol=0.0, atol=5e-7)  # the entry's six decimals
+    gap = need.calibration_gap(overconfident(make_rng(), 200_000))
+    # 0.005: twice the spread seen at 200,000 rows (the entry)
+    check_close("oracle_02", gap, population, rtol=0.0, atol=0.005)
+    measured("g = %.6f, population %.6f, difference %.1e (<= 0.005)", gap, population, abs(gap - population))
+
+
+def test_oracle_03_gap_reference():
+    saved = list(sys.path)
+    try:
+        sys.path.insert(0, str(POSTTRAIN.parent / "pipeline" / "evaluation"))
+        from ev_metrics import coverage_curve
+    except Exception as exc:  # the entry allows the skip, with the reason
+        raise unittest.SkipTest(f"ev_metrics cannot be imported: {type(exc).__name__}: {exc}")
+    finally:
+        sys.path[:] = saved
+    rng = make_rng()
+    worst = 0.0
+    for n in (1, 2, 30, 1001):
+        # the last set lies on the levels themselves: "<=" and "<" differ there
+        for hpd in (rng.random(n), overconfident(rng, n), rng.choice(need.LEVELS, n)):
+            reference = float(np.mean(np.abs(coverage_curve(hpd, need.LEVELS) - np.asarray(need.LEVELS))))
+            gap = need.calibration_gap(hpd)
+            check_close("oracle_03", gap, reference, rtol=0.0, atol=1e-12)  # float64 roundoff
+            worst = max(worst, abs(gap - reference))
+    measured("12 sets, largest difference %.1e (<= 1e-12)", worst)
+
+
+def test_oracle_04_size():
+    rng = make_rng()
+    shares = [share_of_small_p(lambda g, n: g.random(n), n_r, 2000, rng) for n_r in (30, 60, 200)]
+    measured("share of p <= 0.05 at n_r = 30, 60, 200: %.4f, %.4f, %.4f (in [0.035, 0.065])", *shares)
+    # 0.05 and three standard errors of a share over 2,000 trials, sqrt(0.05 * 0.95 / 2000) = 0.0049
+    assert all(0.035 <= share <= 0.065 for share in shares), shares
+
+
+def test_oracle_05_power():
+    share = share_of_small_p(overconfident, 30, 300, make_rng())
+    measured("share of p <= 0.05 at n_r = 30: %.4f (>= 0.95)", share)
+    # 0.997 measured in sec. 4; one standard error at 0.95 over 300 trials is 0.013
+    assert share >= 0.95, share
+
+
+def test_oracle_06_region_brute_force():
+    rng = make_rng()
+    n_members, n_w, n_pool, k = 2, 5, 200, 4
+    z_node = rng.normal(size=(n_members, n_w, 3))
+    z_pool = rng.normal(size=(n_members, n_pool, 3))
+    donor = rng.permutation(np.arange(n_pool) // 3)  # 3 rows each (the last donor: 2)
+    several, tied, worst = 0, 0, 0.0
+    for eligible in (None, rng.random(n_pool) < 0.3):
+        allowed = np.ones(n_pool, dtype=bool) if eligible is None else eligible
+        hits, radius = np.zeros(n_pool, dtype=int), np.empty((n_members, n_w))
+        for m in range(n_members):
+            for w in range(n_w):
+                distance = np.sqrt(((z_pool[m] - z_node[m, w]) ** 2).sum(axis=1))
+                distance[~allowed] = np.inf
+                nearest = np.argsort(distance)[:k]
+                hits[nearest] += 1
+                radius[m, w] = distance[nearest[-1]]
+        rows = []
+        for d in np.unique(donor):
+            members = [r for r in range(n_pool) if donor[r] == d and hits[r] >= 1]
+            if members:
+                best = max(hits[r] for r in members)
+                rows.append(min(r for r in members if hits[r] == best))
+                several += len(members) > 1
+                tied += sum(hits[r] == best for r in members) > 1
+        rows = sorted(rows)
+        out = need.region_rows(z_node, z_pool, donor, k, eligible)
+        assert_array_equal(out["rows"], rows)
+        assert_array_equal(out["hits"], hits[rows])
+        assert out["n_candidates"] == int((hits >= 1).sum())
+        # scikit-learn expands |a - b|^2: an error of about sqrt(eps) = 1.5e-8 at worst, below 1e-6
+        check_close("oracle_06_radius", out["radius"], radius, rtol=0.0, atol=1e-6)
+        worst = max(worst, float(np.abs(out["radius"] - radius).max()))
+        assert np.unique(donor[out["rows"]]).size == out["rows"].size, "a donor twice"
+        assert np.all(allowed[out["rows"]]), "an ineligible row"
+    assert several and tied, "the random case does not exercise the one-per-donor rule and its ties"
+    # the most hits beat the smaller index: donor 0 holds rows 0 (1 hit) and 1 (2 hits)
+    out = need.region_rows([[[0.0], [3.0], [-1.0]]], [[[-1.1], [1.0], [9.0]]], np.array([0, 0, 1]), 1)
+    assert_array_equal(out["rows"], [1])
+    assert_array_equal(out["hits"], [2])
+    assert out["n_candidates"] == 2
+    measured("same rows, hits, n_candidates in 2 cases (%d donors with several candidates, %d tied); "
+             "radius difference %.1e (<= 1e-6)", several, tied, worst)
+
+
+def _hand_made(p, excess=None, sensitivity=None):
+    return {"p": p, "excess": excess, "sensitivity": sensitivity}
+
+
+def test_oracle_07_verdicts():
+    cfg = need.NeedConfig()
+    too_small = need.node_need(np.full(cfg.n_min - 1, 0.5), np.full(50, 0.5), cfg, make_rng())
+    out = need.verdicts([too_small, _hand_made(0.001, 0.20, 0.02), _hand_made(0.6, 0.01, 0.03),
+                         _hand_made(0.6, 0.01, 0.06)], cfg)
+    assert [o["verdict"] for o in out] == ["too few to tell", "worse than the bulk", "as the bulk",
+                                           "too few to tell"], out
+    assert out[0]["q"] is None
+    q = [o["q"] for o in need.verdicts([_hand_made(p, 0.2, 0.1) for p in (0.001, 0.02, 0.04, 0.5)], cfg)]
+    # by hand, p * 4 / rank: 0.004, 0.04, 0.16 / 3, 0.5; float64 roundoff
+    check_close("oracle_07_q", q, [0.004, 0.04, 0.16 / 3.0, 0.5], rtol=0.0, atol=1e-12)
+    measured("four strings as expected; q = (%.3f, %.3f, %.6f, %.3f)", *q)
+
+
+def test_oracle_08_invariance():
+    rng = make_rng()
+    region, bulk = rng.random(60), rng.random(1000)
+    region_2, bulk_2 = rng.permutation(region), rng.permutation(bulk)
+    gap_change = max(abs(need.calibration_gap(a) - need.calibration_gap(b))
+                     for a, b in ((region, region_2), (bulk, bulk_2)))
+    assert gap_change <= 1e-15, gap_change  # the coverage is a count: the order cannot enter
+    p = need.null_test(region, bulk, 1999, make_rng())[0]
+    p_2 = need.null_test(region_2, bulk_2, 1999, make_rng())[0]
+    measured("gap change %.1e (<= 1e-15); p = %.4f and %.4f (apart by <= 0.05)", gap_change, p, p_2)
+    # three Monte Carlo spreads of a difference, sqrt(2 * 0.25 / 1999) = 0.016 at p = 0.5
+    assert abs(p - p_2) <= 0.05, (p, p_2)
+
+
+def test_oracle_09_refusals():
+    good, cfg = np.linspace(0.1, 0.9, 40), need.NeedConfig()
+    bad_hpd = (np.array([]), np.array([0.5, np.nan]), np.array([0.5, np.inf]), np.array([0.5, 1.01]),
+               np.array([-0.01, 0.5]), np.full((2, 20), 0.5))
+    for bad in bad_hpd:
+        must_raise("hpd", need.calibration_gap, bad)
+        must_raise("hpd_region", need.null_test, bad, good, 199, make_rng())
+        must_raise("hpd_bulk", need.null_test, good, bad, 199, make_rng())
+        must_raise("hpd_region", need.node_need, bad, good, cfg, make_rng())
+        must_raise("hpd_bulk", need.node_need, good, bad, cfg, make_rng())
+    for levels in ((), (0.5, 0.4), (0.5, 0.5), (0.0, 0.5), (0.5, 1.0), (0.5, np.nan)):
+        must_raise("levels", need.calibration_gap, good, levels)
+        must_raise("levels", need.null_test, good, good, 199, make_rng(), levels)
+    must_raise("n_null", need.null_test, good, good, 0, make_rng())
+    # fewer distinct partitions than n_null (30 + 2 values: 496): SciPy would enumerate, not draw
+    must_raise("hpd_bulk", need.null_test, good[:30], good[:2], 2000, make_rng())
+    must_raise("hpd_bulk", need.null_test, good, good[:1], 199, make_rng())
+
+    rng = make_rng()
+    z_node, z_pool, donor = rng.normal(size=(2, 3, 4)), rng.normal(size=(2, 10, 4)), np.arange(10)
+    z_nan, z_inf = z_node.copy(), z_pool.copy()
+    z_nan[0, 0, 0], z_inf[1, 2, 3] = np.nan, np.inf
+    must_raise("z_node", need.region_rows, z_nan, z_pool, donor, 2)
+    must_raise("z_pool", need.region_rows, z_node, z_inf, donor, 2)
+    must_raise("z_node", need.region_rows, z_node[:, :0], z_pool, donor, 2)
+    must_raise("z_node", need.region_rows, z_node[0], z_pool, donor, 2)
+    must_raise("z_pool", need.region_rows, z_node, z_pool[:1], donor, 2)
+    must_raise("z_pool", need.region_rows, z_node, z_pool[:, :, :3], donor, 2)
+    must_raise("donor", need.region_rows, z_node, z_pool, donor[:9], 2)
+    must_raise("eligible", need.region_rows, z_node, z_pool, donor, 2, np.ones(9, dtype=bool))
+    must_raise("eligible", need.region_rows, z_node, z_pool, donor, 2, donor)  # row indices, not a mask
+    must_raise("k", need.region_rows, z_node, z_pool, donor, 0)
+    must_raise("k", need.region_rows, z_node, z_pool, donor, 11)
+    must_raise("k", need.region_rows, z_node, z_pool, donor, 5, donor < 4)
+
+    small = need.NeedConfig(n_null=199)  # 1 / 200 against 0.05 / J: refused from J = 11 on
+    must_raise("n_null", need.verdicts, [_hand_made(0.5, 0.0, 0.0)] * 11, small)
+    assert len(need.verdicts([_hand_made(0.5, 0.0, 0.0)] * 9 + [_hand_made(None)] * 5, small)) == 14
+    measured("every refusal raises ValueError naming its argument")
+
+
+def test_oracle_10_contract_determinism():
+    assert need.LEVELS == tuple(j / 20.0 for j in range(1, 20))
+    rng, cfg = make_rng(), need.NeedConfig(n_null=199)
+    region, bulk = rng.random(40), rng.random(300)
+    region_0, bulk_0 = region.copy(), bulk.copy()
+
+    gap = need.calibration_gap(region)
+    assert type(gap) is float and 0.0 <= gap <= 1.0
+    p, null = need.null_test(region, bulk, 199, make_rng())
+    p_2, null_2 = need.null_test(region, bulk, 199, make_rng())
+    assert type(p) is float and 0.0 < p <= 1.0
+    assert null.shape == (199,) and null.dtype == np.float64 and null.min() >= 0.0 and null.max() <= 1.0
+    assert p == p_2
+    assert_array_equal(null, null_2)
+    # the definition of p, recomputed; 1e-13 counts sets whose gap equals g_R but for roundoff
+    assert p == (1 + int((null >= gap - 1e-13).sum())) / 200.0
+
+    keys = ["n_region", "n_bulk", "gap_region", "gap_bulk", "null_median", "null_q95", "excess",
+            "sensitivity", "p"]
+    full = need.node_need(region, bulk, cfg, make_rng())
+    assert list(full) == keys
+    assert [type(full[key]) for key in keys] == [int] * 2 + [float] * 7
+    assert (full["n_region"], full["n_bulk"], full["p"]) == (40, 300, p)
+    # float64 roundoff
+    check_close("oracle_10_sizes", [full["excess"], full["sensitivity"]],
+                [gap - np.median(null), np.quantile(null, 0.95) - np.median(null)], rtol=0.0, atol=1e-15)
+    untouched = make_rng()
+    few = need.node_need(region[:29], bulk, cfg, untouched)
+    assert [few[key] for key in keys[4:]] == [None] * 5 and type(few["gap_region"]) is float
+    assert untouched.bit_generator.state == make_rng().bit_generator.state, "rng used without a null"
+
+    needs = [full, few]
+    needs_0 = copy.deepcopy(needs)
+    out = need.verdicts(needs, cfg)
+    assert needs == needs_0 and out[0] is not full
+    assert list(out[0]) == keys + ["q", "verdict"] and type(out[0]["q"]) is float and out[1]["q"] is None
+    assert need.verdicts([few], cfg)[0]["verdict"] == need.TOO_FEW and need.verdicts([], cfg) == []
+
+    z_node, z_pool = rng.normal(size=(2, 3, 4)).astype(np.float32), rng.normal(size=(2, 50, 4)).astype(np.float32)
+    donor, eligible = np.arange(50) // 2, np.arange(50) % 5 != 0
+    before = [x.copy() for x in (z_node, z_pool, donor, eligible)]
+    near = need.region_rows(z_node, z_pool, donor, 3, eligible)
+    assert sorted(near) == ["hits", "n_candidates", "radius", "rows"]
+    assert near["rows"].dtype == near["hits"].dtype == np.int64 and near["rows"].shape == near["hits"].shape
+    assert np.all(np.diff(near["rows"]) > 0) and near["hits"].min() >= 1
+    assert near["radius"].shape == (2, 3) and near["radius"].dtype == np.float64
+    assert type(near["n_candidates"]) is int and near["n_candidates"] >= near["rows"].size
+    for x, x_0 in zip((region, bulk, z_node, z_pool, donor, eligible), [region_0, bulk_0] + before):
+        assert_array_equal(x, x_0)
+    measured("types, shapes and ranges hold; same seed, same p (%.3f) and null; inputs unmodified", p)
 
 
 def test_convergence():
-    # EDIT (discretisations): errors at decreasing step sizes h, e.g.
-    #   hs = np.array([...]); errs = np.array([abs(run(h) - exact) for h in hs])
-    #   p = observed_order(hs, errs)
-    #   assert abs(p - EXPECTED_ORDER) < 0.1, f"observed order {p:.3f}"
-    # Not a discretisation: raise unittest.SkipTest("<reason>").
-    raise NotImplementedError("EDIT: convergence check")
-
-
-def test_invariants():
-    # EDIT: properties that must hold for any valid input: conservation,
-    # symmetry, bounds, normalisation, linearity, exactness on a class of
-    # inputs the method integrates or fits exactly.
-    raise NotImplementedError("EDIT: invariant check")
-
-
-def test_contract():
-    # EDIT: output shape and axis order, dtype, finiteness, units where they
-    # are checkable, e.g.
-    #   out = algorithm(x)
-    #   assert out.shape == (n_trials, n_bins), out.shape
-    #   assert out.dtype == np.float64, out.dtype
-    #   assert np.all(np.isfinite(out))
-    raise NotImplementedError("EDIT: output-contract check")
-
-
-def test_determinism():
-    # EDIT: two runs with the same seed must give bit-identical output, e.g.
-    #   a = algorithm(x, rng=make_rng()); b = algorithm(x, rng=make_rng())
-    #   assert_array_equal(a, b)
-    # No randomness: raise unittest.SkipTest("deterministic algorithm").
-    raise NotImplementedError("EDIT: determinism check")
-
-
-def test_edge_cases():
-    # EDIT: degenerate and boundary inputs named in SPEC.md (empty input,
-    # single sample, zero-length interval, constant signal, ...), each with
-    # its expected behaviour: a value, or a specific exception.
-    raise NotImplementedError("EDIT: edge-case check")
+    raise unittest.SkipTest("not a discretisation: no step size to refine")
 
 
 # ---------------------------------------------------------------- runner ---
@@ -180,10 +364,11 @@ def main():
 
     results = []
     for name, func in checks:
+        del _MEASURED[:]
         start = time.perf_counter()
         try:
             func()
-            status, detail = "PASS", ""
+            status, detail = "PASS", "; ".join(_MEASURED)
         except unittest.SkipTest as exc:
             status, detail = "SKIP", str(exc)
         except NotImplementedError as exc:

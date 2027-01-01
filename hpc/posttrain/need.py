@@ -19,13 +19,20 @@ Pure ASCII, LF only.
 from dataclasses import dataclass
 from typing import Tuple
 
-import numpy as np  # noqa: F401
+import numpy as np
+from scipy.stats import permutation_test
+from sklearn.neighbors import NearestNeighbors
+
+import _ptpath  # noqa: F401  (sys.path: hpc/, for npe_local)
+import npe_local
 
 LEVELS = tuple(j / 20.0 for j in range(1, 20))   # 0.05, 0.10, ..., 0.95
 
 WORSE = "worse than the bulk"
 AS_BULK = "as the bulk"
 TOO_FEW = "too few to tell"
+
+_BATCH_VALUES = 5_000_000   # values permuted at a time in null_test: memory only, not the result
 
 
 @dataclass(frozen=True)
@@ -38,6 +45,35 @@ class NeedConfig:
     alpha: float = 0.05                  # level of the Benjamini-Hochberg rule over the nodes; in (0, 0.5]
     delta: float = 0.05                  # excess to be excluded before a node is "as the bulk"; in (0, 0.5)
     n_min: int = 30                      # fewer region rows than this: no test; >= 10
+
+
+def _checked_levels(levels):
+    """The levels as float64 (L,), or ValueError."""
+    a = np.asarray(levels, dtype=np.float64)
+    if a.ndim != 1 or a.size == 0 or not (np.all(a > 0.0) and np.all(a < 1.0)
+                                          and np.all(np.diff(a) > 0.0)):
+        raise ValueError("levels must be a non-empty increasing sequence in (0, 1)")
+    return a
+
+
+def _checked_hpd(hpd, name):
+    """The HPD values as float64 (n,), or ValueError naming the argument."""
+    h = np.asarray(hpd, dtype=np.float64)
+    if h.ndim != 1 or h.size == 0:
+        raise ValueError("%s must be a non-empty array of shape (n,), got shape %s" % (name, h.shape))
+    if not np.all(np.isfinite(h)):
+        raise ValueError("%s holds non-finite values" % name)
+    if h.min() < 0.0 or h.max() > 1.0:
+        raise ValueError("%s holds values outside [0, 1]" % name)
+    return h
+
+
+# Custom: no library function gives the mean |coverage - level| of a set. Checked: scipy.stats,
+# ev_metrics.coverage_curve (the same curve, but its import pulls in the pipeline's configuration).
+def _gap(h, a):
+    """The gap of each set held along the last axis of h, (..., n) -> (...); a: levels (L,)."""
+    coverage = (h[..., None] <= a).mean(axis=-2)        # c_S(a_l), (..., L)
+    return np.abs(coverage - a).mean(axis=-1)
 
 
 def region_rows(z_node, z_pool, donor, k, eligible=None) -> dict:
@@ -62,8 +98,44 @@ def region_rows(z_node, z_pool, donor, k, eligible=None) -> dict:
     Raises ValueError naming the argument for mismatched shapes, a non-finite
     embedding, n_w = 0, or a k out of range.
     """
+    z_node = np.asarray(z_node, dtype=np.float64)
+    z_pool = np.asarray(z_pool, dtype=np.float64)
+    donor = np.asarray(donor)
+    if z_node.ndim != 3 or 0 in z_node.shape:
+        raise ValueError("z_node must have shape (M, n_w, d_z), none of them 0, got %s" % (z_node.shape,))
+    if z_pool.ndim != 3 or (z_pool.shape[0], z_pool.shape[2]) != (z_node.shape[0], z_node.shape[2]):
+        raise ValueError("z_pool must have shape (M, n_pool, d_z) with the M and d_z of z_node %s, got %s"
+                         % (z_node.shape, z_pool.shape))
+    for name, z in (("z_node", z_node), ("z_pool", z_pool)):
+        if not np.all(np.isfinite(z)):
+            raise ValueError("%s holds non-finite values" % name)
+    n_members, n_w, _d_z = z_node.shape
+    n_pool = z_pool.shape[1]
+    if donor.shape != (n_pool,) or donor.dtype.kind not in "iu":
+        raise ValueError("donor must be an integer array of shape (%d,), got %s %s"
+                         % (n_pool, donor.dtype, donor.shape))
+    eligible = np.ones(n_pool, dtype=bool) if eligible is None else np.asarray(eligible)
+    if eligible.shape != (n_pool,) or eligible.dtype != bool:
+        raise ValueError("eligible must be None or a bool array of shape (%d,), got %s %s"
+                         % (n_pool, eligible.dtype, eligible.shape))
+    pool_rows = np.flatnonzero(eligible)
+    if not isinstance(k, (int, np.integer)) or not 1 <= k <= pool_rows.size:
+        raise ValueError("k must be an int in [1, %d] (the eligible rows), got %r" % (pool_rows.size, k))
+
     # PT-REGION-01
-    raise NotImplementedError
+    hits = np.zeros(n_pool, dtype=np.int64)
+    radius = np.empty((n_members, n_w), dtype=np.float64)
+    for m in range(n_members):
+        nearest = NearestNeighbors(n_neighbors=int(k), algorithm="brute", metric="euclidean")
+        distance, index = nearest.fit(z_pool[m, pool_rows]).kneighbors(z_node[m])   # (n_w, k), ascending
+        radius[m] = distance[:, -1]
+        hits += np.bincount(pool_rows[index.ravel()], minlength=n_pool)
+    candidates = np.flatnonzero(hits)
+    # by donor, then most hits first, then smallest row: the first row of each donor is kept
+    order = candidates[np.lexsort((candidates, -hits[candidates], donor[candidates]))]
+    _, first = np.unique(donor[order], return_index=True)
+    rows = np.sort(order[first]).astype(np.int64)
+    return {"rows": rows, "hits": hits[rows], "radius": radius, "n_candidates": int(candidates.size)}
 
 
 def calibration_gap(hpd, levels=LEVELS) -> float:
@@ -75,7 +147,7 @@ def calibration_gap(hpd, levels=LEVELS) -> float:
     increasing in (0, 1).
     """
     # PT-GAP-01
-    raise NotImplementedError
+    return float(_gap(_checked_hpd(hpd, "hpd"), _checked_levels(levels)))
 
 
 def null_test(hpd_region, hpd_bulk, n_null, rng, levels=LEVELS):
@@ -94,8 +166,28 @@ def null_test(hpd_region, hpd_bulk, n_null, rng, levels=LEVELS):
     Returns (p, null): p a float in (0, 1]; null float64 (n_null,).
     Raises ValueError as calibration_gap does, for either array.
     """
+    region = _checked_hpd(hpd_region, "hpd_region")
+    bulk = _checked_hpd(hpd_bulk, "hpd_bulk")
+    a = _checked_levels(levels)
+    if not isinstance(n_null, (int, np.integer)) or n_null < 1:
+        raise ValueError("n_null must be an int >= 1, got %r" % (n_null,))
+    for name, h in (("hpd_region", region), ("hpd_bulk", bulk)):
+        if h.size < 2:
+            raise ValueError("%s needs two or more values for scipy.stats.permutation_test" % name)
+
+    def statistic(region, bulk, axis):
+        return _gap(np.moveaxis(region, axis, -1), a)
+
     # PT-NULL-01
-    raise NotImplementedError
+    result = permutation_test((region, bulk), statistic, permutation_type="independent",
+                              alternative="greater", vectorized=True, n_resamples=int(n_null),
+                              batch=max(1, _BATCH_VALUES // (region.size + bulk.size)), random_state=rng)
+    null = np.asarray(result.null_distribution, dtype=np.float64)
+    if null.shape != (n_null,):     # SciPy enumerates the partitions when there are at most n_null of them
+        raise ValueError("hpd_region and hpd_bulk (%d and %d values) have only %d distinct partitions, "
+                         "not more than n_null = %d: the null of PT-NULL-01 cannot be drawn"
+                         % (region.size, bulk.size, null.size, n_null))
+    return float(result.pvalue), null
 
 
 def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
@@ -111,8 +203,19 @@ def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
     are None and no null is drawn (rng is not used).
     Raises ValueError as calibration_gap does, for either array.
     """
+    region = _checked_hpd(hpd_region, "hpd_region")
+    bulk = _checked_hpd(hpd_bulk, "hpd_bulk")
+    need = {"n_region": int(region.size), "n_bulk": int(bulk.size),
+            "gap_region": calibration_gap(region, cfg.levels), "gap_bulk": calibration_gap(bulk, cfg.levels),
+            "null_median": None, "null_q95": None, "excess": None, "sensitivity": None, "p": None}
+    if region.size < cfg.n_min:
+        return need
+    p, null = null_test(region, bulk, cfg.n_null, rng, cfg.levels)
     # PT-NEED-01
-    raise NotImplementedError
+    median, q95 = float(np.median(null)), float(np.quantile(null, 0.95))
+    need.update(null_median=median, null_q95=q95, excess=need["gap_region"] - median,
+                sensitivity=q95 - median, p=p)
+    return need
 
 
 def verdicts(needs, cfg: NeedConfig) -> list:
@@ -130,5 +233,25 @@ def verdicts(needs, cfg: NeedConfig) -> list:
     Raises ValueError naming n_null when J >= 1 and 1 / (1 + cfg.n_null) >
     cfg.alpha / J (a single bad node could never be found).
     """
+    tested = [i for i, need in enumerate(needs) if need["p"] is not None]
+    if tested and 1.0 / (1 + cfg.n_null) > cfg.alpha / len(tested):
+        raise ValueError("n_null = %d is too small for %d nodes at alpha = %g: the smallest p, 1 / (1 + n_null), "
+                         "exceeds alpha / J" % (cfg.n_null, len(tested), cfg.alpha))
+    q = [None] * len(needs)
+    if tested:
+        family = npe_local.benjamini_hochberg([needs[i]["p"] for i in tested], alpha=cfg.alpha)
+        for i, adjusted in zip(tested, family.adjusted):
+            q[i] = float(adjusted)
     # PT-VERDICT-01
-    raise NotImplementedError
+    out = []
+    for need, q_node in zip(needs, q):
+        if q_node is None:
+            verdict = TOO_FEW
+        elif q_node < cfg.alpha:
+            verdict = WORSE
+        elif need["excess"] + need["sensitivity"] <= cfg.delta:
+            verdict = AS_BULK
+        else:
+            verdict = TOO_FEW
+        out.append(dict(need, q=q_node, verdict=verdict))
+    return out
