@@ -8,6 +8,7 @@
 | 2027-01-01 | v3. Contract amendment 1 (D-360, `[orchestrator]`), Block 3: the null is refused when region and bulk admit no more than n_null distinct partitions or either holds fewer than two values; the family is refused when J >= alpha (1 + n_null), equality included; refusals added, a NeedConfig outside its ranges among them; ties stated. Evidence: the implementer's, reproduced. |
 | 2027-01-01 | v4. Contract amendment 2 (D-361, `[orchestrator]`), Block 1: the grid's error in log Z is second order with a heavy tail and near 0 on average; oracle 7 tests the order, the median and the mean, no longer a maximum; oracle 5's bound 3e-4; sec. 4's statement on the bias corrected (about 0.001 nats, not 0.03). Blocks 1 and 2: the implementers' stated choices entered (refusals, attributes, the patience rule, theta in the widened box for `fit` and `hpd`). Evidence: the implementers', reproduced. |
 | 2027-01-01 | v5. Contract amendment 3 (D-362, `[orchestrator]`, correcting v4 in two points), Block 1: oracle 7(a) tests the order on five fixed windows without noise, interval [3.5, 5]; the largest single-window difference seen is 0.35 and 0.18 (1,280 windows per group), and an average over 240 windows carries a bias of a few thousandths of a nat, not about 0.001. Evidence: the implementer's, the order and the failing seed reproduced. |
+| 2027-01-01 | v6. Blocks 1 to 3 merged after the gate (34eaa90) and smoke-tested; Blocks 4 and 5 written by the orchestrator. Block 4: its five oracles measured with the rule as built at seeds 0 to 3, every bound held; the corner node's excess bound 0.08 -> 0.05 = delta (D-363); a note in (PT-NEED-01) on the excess when the bulk is small. Block 5 as built: `normalised` public, the key `unreadable`, two revisions of one code in force as a further failure; `specs/REGISTER.md` written (15 codes). |
 
 Roadmap: `specs/roadmap/posttrain.yaml` (steps S1 to S5; theory topics T3 and T4, D-356). Branch: `sci/posttrain`, from
 `sci/tool` c758364. This file is the subproject's specification; its blocks are numbered here (Block 1, 2, ...),
@@ -296,7 +297,7 @@ carries none of it: log Z_grid(x) cancels.
 - Data flow: consumes nothing. Feeds Block 2's use in the reference test (sec. 7) and the reference tests of
   the later steps.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: drafted 2026-12-31
+- Status: smoke-tested 2027-01-01 (14 of 14 checks, `test_smoke_toy.py`, rerun by the orchestrator at the gate; an implementer agent, `7ef8ea0`, after amendments 2 and 3; not run: Python 3.9, older torch)
 
 ### Block 2: the toy's estimator
 
@@ -379,7 +380,7 @@ carries none of it: log Z_grid(x) cancels.
 - Data flow: consumes nothing at import. In the reference test (sec. 7) it is trained on pairs made by Block 1,
   and its HPD values feed Block 3.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: drafted 2026-12-31
+- Status: smoke-tested 2027-01-01 (12 of 12 checks, 1 skipped as not a discretisation, `test_smoke_toy_net.py`, rerun by the orchestrator at the gate; an implementer agent, `ad5800f`; not run: Python 3.9, older torch and zuko)
 
 ### Block 3: the rule of need
 
@@ -412,7 +413,10 @@ carries none of it: log Z_grid(x) cancels.
     size shows by chance; the sensitivity s = quantile_{0.95}(g_j) - median_j g_j, the excess at which one
     node's p reaches 0.05 (g_R at the null's 0.95 quantile). e + s is used as an upper bound of the excess the
     node could truly have; this takes the spread of g_R around its own centre to be the null's, an
-    approximation `[proposal, own reasoning]`.
+    approximation `[proposal, own reasoning]`. The null's sets are drawn from region and bulk together: when the
+    bulk is not much larger than the region they hold many region rows, and e understates how far a worse
+    region is from the bulk (p is exact all the same); the caller keeps the bulk several times the region, and
+    the record carries the bulk's own gap beside e (D-363).
   - (PT-VERDICT-01) Over the J nodes with n_r >= n_min, q = the Benjamini-Hochberg adjustment of their p-values
     (plain; the nodes' regions may share rows, a positive dependence). For each node, the first that
     applies: n_r < n_min -> "too few to tell"; q < alpha -> "worse than the bulk"; e + s <= delta -> "as the
@@ -488,14 +492,14 @@ carries none of it: log Z_grid(x) cancels.
   embeddings. Feeds the next block (the check on a bank and the tool's step) and step S4, which applies the
   same rule after the post-training.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: drafted 2026-12-31
+- Status: smoke-tested 2027-01-01 (10 of 10 checks, 1 skipped as not a discretisation, `test_smoke_need.py`, rerun by the orchestrator at the gate; an implementer agent, `d39f877`, after amendment 1; not run: Python 3.9, SciPy 1.10, scikit-learn 1.3)
 
 ### Block 4: the reference test of steps S1 and S2 on the toy
 
 - Module: `hpc/posttrain/tests/test_reference_toy.py`
 - Step: S2 (it closes S1 as well). Purpose: Blocks 1 to 3 together at the toy's reference size, against the
-  numbers of sec. 4. A slow test (about two minutes per seed on one core), apart from the three smoke tests;
-  written by the orchestrator once the first wave is merged.
+  numbers of sec. 4. A slow test (about two minutes per seed on one core: 88 to 112 s), apart from the three
+  smoke tests; written by the orchestrator once the first wave was merged.
 - What it runs, per seed (seeds 0 and 1): Block 1's simulator; 20,000 training pairs and 4,000 selection pairs
   from the prior; Block 2's joint training (`train_encoder` True, the defaults); 240 corner windows and 240
   prior windows with 256 draws of their exact posteriors; the rule of need (Block 3, the defaults, one member)
@@ -509,24 +513,25 @@ carries none of it: log Z_grid(x) cancels.
 - Custom code: none.
 - Identification codes: none of its own; it reports the codes of the blocks it exercises.
 - Change scope: none (new file only).
-- Test oracles (each for every seed):
-  1. The estimator learned the bulk: the mean KL_hat over the prior windows is at most 0.60 nats (observed over
-     4 seeds 0.32 to 0.43).
+- Test oracles (each for every seed; observed = this test at seeds 0 to 3, with Blocks 1 to 3 as built, D-363):
+  1. The estimator learned the bulk: the mean KL_hat over the prior windows is at most 0.60 nats (observed 0.28
+     to 0.37).
   2. The corner is where it fails: the mean KL_hat over the corner windows minus that over the prior windows is
-     at least 1.5 nats (observed 2.17 to 2.79).
-  3. The rule finds the corner node: p <= 0.005 and excess >= 0.08 (observed p = 0.0005, the smallest 2,000
-     draws allow, and excesses of 0.12 to 0.18); alone in its family (J = 1) its verdict is "worse than the
-     bulk".
-  4. The rule leaves a node of prior windows alone: e + s <= 0.05 (observed 0.011 and -0.013 for these two
-     seeds, -0.013 to 0.036 over four), p > 0.05 (observed 0.76 and 1.00), verdict "as the bulk".
+     at least 1.5 nats (observed 1.90 to 2.37; corner 2.21 to 2.74).
+  3. The rule finds the corner node: p <= 0.005 and excess >= delta = 0.05 (observed p = 0.0005, the smallest
+     2,000 draws allow; excess 0.086 to 0.156; region rows 187 to 227, gap 0.124 to 0.182, null median 0.027 to
+     0.048); alone in its family (J = 1) its verdict is "worse than the bulk".
+  4. The rule leaves a node of prior windows alone: e + s <= 0.05 (observed 0.019 to 0.036), p > 0.05 (observed
+     0.10 to 0.42), verdict "as the bulk" (region rows 471 to 480).
   5. The corner node's region is not the corner: between 0.3 and 0.8 of its rows have theta in the corner
-     (observed 0.48 to 0.57), since nearness is in the embedding.
-  The observed values were made with `rare_windows_check.py`, whose null drew from the bulk alone and whose
-  draws were clipped (Block 2's Change scope); the bounds leave room for both. A bound that fails is an issue
-  for the orchestrator, never a number to re-tune silently.
+     (observed 0.50 to 0.59), since nearness is in the embedding.
+  The bound 0.08 of v1 on the corner node's excess was read off `rare_windows_check.py` (0.12 to 0.18), whose
+  null drew from the bulk alone and whose draws were clipped; with the rule as built the excess is lower, and
+  the bound is stated by its meaning. A bound that fails is an issue for the orchestrator, never a number to
+  re-tune silently.
 - Data flow: consumes Blocks 1, 2 and 3. Feeds nothing; steps S3 and S4 extend it with their own oracles.
 - Confirmed: put to the user 2026-12-31; the plan approved 2027-01-01 with no objection (D-358).
-- Status: drafted 2026-12-31
+- Status: smoke-tested 2027-01-01 (5 of 5 oracles at each of seeds 0 to 3, run by the orchestrator, who wrote it)
 
 ### Block 5: the register of the identification codes and its check
 
@@ -551,9 +556,10 @@ carries none of it: log Z_grid(x) cancels.
     register's; a code in force has no marker, or more than one, or its marker is not inside its region; a
     marker's code is not in force; a citation names a code that is not in the register (in force or retired) or
     a revision other than the one in force; the history of a code does not run 01, 02, ... without a gap, in
-    order, ending at the revision in force (or at the retired one); a retired code is still in force; a row of
-    the register cannot be read.
+    order, ending at the revision in force (or at the retired one); a retired code is still in force; two
+    revisions of one code are in force; a row of the register cannot be read.
 - Public API:
+  - `normalised(path, symbols) -> str` (the text a fingerprint is taken of)
   - `fingerprint(path, symbols) -> str`
   - `read_register(path) -> dict`
   - `check(root, register="specs/REGISTER.md", areas=None) -> list` (the problems found, empty when none)
@@ -564,7 +570,8 @@ carries none of it: log Z_grid(x) cancels.
   citations}.
 - Outputs: `fingerprint`: 16 lower-case hexadecimal characters; `read_register`: {"in_force": {code: {"names",
   "where": (file, symbols), "fingerprint", "since", "block"}}, "history": {stem: [revisions in file order]},
-  "retired": [codes]}; `check`: a list of strings, one per problem, each naming the code and the file. A
+  "retired": [codes], "unreadable": [rows]}; `normalised` and `fingerprint` raise FileNotFoundError or KeyError
+  (the missing symbol); a pipe inside a cell of the register is written with a backslash before it; `check`: a list of strings, one per problem, each naming the code and the file. A
   missing file or symbol is a problem in the list, not an exception.
 - Parameters: `AREAS` = {"PT": ("hpc/posttrain",), "REG": ("specs/register_check.py",)} (the folders or files
   scanned, per area); `DIGITS` = 16.
@@ -596,7 +603,7 @@ carries none of it: log Z_grid(x) cancels.
   block, the tester's regression suite and, from step S3 on, the start of every entry point that produces
   results.
 - Confirmed: the user let the proposal stand with the plan's approval (D-358).
-- Status: drafted 2027-01-01
+- Status: smoke-tested 2027-01-01 (8 of 8 checks, 1 skipped as not a discretisation, `test_register_check.py`, on Python 3.11 and 3.13, run by the orchestrator, who wrote it)
 
 ## 7. The plan
 
