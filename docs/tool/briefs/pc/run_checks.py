@@ -332,7 +332,9 @@ class Runner:
         if stamp.exists() and stamp.read_text(encoding="utf-8") == lock:
             return self.add("node modules", 0, "already installed", 0.0, "pass")
         npm = shutil.which("npm.cmd") or shutil.which("npm") or "npm"
-        r = self.run("node modules", [npm, "ci", "--no-audit", "--no-fund", "--ignore-scripts"], cwd=dst)
+        r = self.run("node modules", [npm, "ci", "--no-audit", "--no-fund", "--ignore-scripts"], cwd=dst,
+                  # the certificates this computer trusts, as its browser and git do: node alone knows only its own list
+                  env={"NODE_USE_SYSTEM_CA": "1", "NODE_OPTIONS": ""})
         if not r["exit"]:
             stamp.write_text(lock, encoding="utf-8", newline="\n")
         return r
