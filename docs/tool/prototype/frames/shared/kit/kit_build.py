@@ -237,5 +237,5 @@ def build(title, layout_js, data, out, tours=None, props=None):
 </html>
 """ % (title, FONTS, css, markup(), json.dumps(P, separators=(',', ':')), script(layout_js, data, tours))
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    open(out, 'w', encoding='utf8', newline='\n').write(html)
+    open(out, 'w', encoding='utf8').write(html)
     return out
