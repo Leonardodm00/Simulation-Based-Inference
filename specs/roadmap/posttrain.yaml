@@ -117,3 +117,12 @@ implementation:
     needs_theory: []
     needs_hpc: false
     jobs: []
+  - id: I5
+    title: "The register of the identification codes and its check"
+    summary: "specs/REGISTER.md holds every PT code with what it names, where it lives and a fingerprint of that region of the source; the check recomputes the fingerprints and fails when an equation changed and its code did not."
+    block: 5
+    parent: S1
+    depends_on: [I1, I2, I3]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
