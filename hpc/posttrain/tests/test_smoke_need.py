@@ -258,10 +258,15 @@ def test_oracle_09_refusals():
     for levels in ((), (0.5, 0.4), (0.5, 0.5), (0.0, 0.5), (0.5, 1.0), (0.5, np.nan)):
         must_raise("levels", need.calibration_gap, good, levels)
         must_raise("levels", need.null_test, good, good, 199, make_rng(), levels)
-    must_raise("n_null", need.null_test, good, good, 0, make_rng())
-    # fewer distinct partitions than n_null (30 + 2 values: 496): SciPy would enumerate, not draw
-    must_raise("hpd_bulk", need.null_test, good[:30], good[:2], 2000, make_rng())
-    must_raise("hpd_bulk", need.null_test, good, good[:1], 199, make_rng())
+    for n_null in (0, 199.0, True):
+        must_raise("n_null", need.null_test, good, good, n_null, make_rng())
+    # the null that cannot be drawn: fewer than two values, or no more than n_null distinct partitions
+    # (30 + 2 values: 496, refused at n_null = 496 and accepted at 495); the message names both arrays
+    for region, bulk, n_null in ((good, good[:1], 199), (good[:1], good, 199), (good[:30], good[:2], 2000),
+                                 (good[:30], good[:2], 496)):
+        must_raise("hpd_region", need.null_test, region, bulk, n_null, make_rng())
+        must_raise("hpd_bulk", need.null_test, region, bulk, n_null, make_rng())
+    assert need.null_test(good[:30], good[:2], 495, make_rng())[1].shape == (495,)
 
     rng = make_rng()
     z_node, z_pool, donor = rng.normal(size=(2, 3, 4)), rng.normal(size=(2, 10, 4)), np.arange(10)
@@ -278,12 +283,37 @@ def test_oracle_09_refusals():
     must_raise("eligible", need.region_rows, z_node, z_pool, donor, 2, donor)  # row indices, not a mask
     must_raise("k", need.region_rows, z_node, z_pool, donor, 0)
     must_raise("k", need.region_rows, z_node, z_pool, donor, 11)
+    must_raise("k", need.region_rows, z_node, z_pool, donor, 2.0)
+    must_raise("donor", need.region_rows, z_node, z_pool, donor.astype(float), 2)
     must_raise("k", need.region_rows, z_node, z_pool, donor, 5, donor < 4)
 
-    small = need.NeedConfig(n_null=199)  # 1 / 200 against 0.05 / J: refused from J = 11 on
-    must_raise("n_null", need.verdicts, [_hand_made(0.5, 0.0, 0.0)] * 11, small)
-    assert len(need.verdicts([_hand_made(0.5, 0.0, 0.0)] * 9 + [_hand_made(None)] * 5, small)) == 14
-    measured("every refusal raises ValueError naming its argument")
+    # J >= alpha (1 + n_null) = 0.05 * 200 = 10 is refused, equality included; untested nodes do not count
+    small = need.NeedConfig(n_null=199)
+
+    def one_bad_of(n_nodes):
+        return [_hand_made(1.0 / 200.0, 0.3, 0.01)] + [_hand_made(0.9, 0.0, 0.01)] * (n_nodes - 1)
+
+    out = need.verdicts(one_bad_of(9) + [_hand_made(None)] * 5, small)
+    assert len(out) == 14 and out[0]["verdict"] == need.WORSE, out[0]
+    must_raise("n_null", need.verdicts, one_bad_of(10), small)
+    must_raise("n_null", need.verdicts, one_bad_of(11), small)
+    # equality where alpha (1 + n_null) is rounded: J = n * alpha exactly, for every n of a grid
+    for hundreds in range(2, 41):
+        for alpha, n_nodes in ((0.05, 5 * hundreds), (0.01, hundreds), (0.07, 7 * hundreds)):
+            must_raise("n_null", need.verdicts, one_bad_of(n_nodes),
+                       need.NeedConfig(n_null=100 * hundreds - 1, alpha=alpha))
+
+    bad_fields = {"k": (0, 101, 8.0), "levels": ((), (0.5, 0.4), (0.0, 0.5)), "n_null": (198, 2000.0),
+                  "alpha": (0.0, 0.51, np.nan), "delta": (0.0, 0.5, np.nan), "n_min": (9, 30.0)}
+    assert set(bad_fields) == set(vars(cfg)), "a NeedConfig field without a refusal"
+    for field, values in bad_fields.items():
+        for value in values:
+            bad_cfg = need.NeedConfig(**{field: value})
+            must_raise(field, need.node_need, good, good, bad_cfg, make_rng())
+            must_raise(field, need.verdicts, [], bad_cfg)
+    edges = need.NeedConfig(k=100, n_null=199, alpha=0.5, n_min=10)  # the closed ends are inside
+    assert need.node_need(good, good, edges, make_rng())["p"] is not None
+    measured("every refusal raises ValueError naming its argument; J = 9 finds the bad node, 10 and 11 refused")
 
 
 def test_oracle_10_contract_determinism():

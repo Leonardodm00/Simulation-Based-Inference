@@ -16,6 +16,7 @@ PT-NULL-01 in null_test; PT-NEED-01 in node_need; PT-VERDICT-01 in verdicts.
 Pure ASCII, LF only.
 """
 
+import math
 from dataclasses import dataclass
 from typing import Tuple
 
@@ -66,6 +67,22 @@ def _checked_hpd(hpd, name):
     if h.min() < 0.0 or h.max() > 1.0:
         raise ValueError("%s holds values outside [0, 1]" % name)
     return h
+
+
+def _is_int(value):
+    return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
+
+
+def _check_config(cfg):
+    """ValueError naming the first field of cfg outside its range (the comments of NeedConfig)."""
+    _checked_levels(cfg.levels)
+    for name, ok, wanted in (("k", _is_int(cfg.k) and 1 <= cfg.k <= 100, "an int in 1 to 100"),
+                             ("n_null", _is_int(cfg.n_null) and cfg.n_null >= 199, "an int >= 199"),
+                             ("alpha", 0.0 < cfg.alpha <= 0.5, "in (0, 0.5]"),
+                             ("delta", 0.0 < cfg.delta < 0.5, "in (0, 0.5)"),
+                             ("n_min", _is_int(cfg.n_min) and cfg.n_min >= 10, "an int >= 10")):
+        if not ok:
+            raise ValueError("NeedConfig.%s must be %s, got %r" % (name, wanted, getattr(cfg, name)))
 
 
 # Custom: no library function gives the mean |coverage - level| of a set. Checked: scipy.stats,
@@ -121,7 +138,7 @@ def region_rows(z_node, z_pool, donor, k, eligible=None) -> dict:
         raise ValueError("eligible must be None or a bool array of shape (%d,), got %s %s"
                          % (n_pool, eligible.dtype, eligible.shape))
     pool_rows = np.flatnonzero(eligible)
-    if not isinstance(k, (int, np.integer)) or not 1 <= k <= pool_rows.size:
+    if not _is_int(k) or not 1 <= k <= pool_rows.size:
         raise ValueError("k must be an int in [1, %d] (the eligible rows), got %r" % (pool_rows.size, k))
 
     # PT-REGION-01
@@ -176,11 +193,15 @@ def null_test(hpd_region, hpd_bulk, n_null, rng, levels=LEVELS):
     region = _checked_hpd(hpd_region, "hpd_region")
     bulk = _checked_hpd(hpd_bulk, "hpd_bulk")
     a = _checked_levels(levels)
-    if not isinstance(n_null, (int, np.integer)) or n_null < 1:
+    if not _is_int(n_null) or n_null < 1:
         raise ValueError("n_null must be an int >= 1, got %r" % (n_null,))
-    for name, h in (("hpd_region", region), ("hpd_bulk", bulk)):
-        if h.size < 2:
-            raise ValueError("%s needs two or more values for scipy.stats.permutation_test" % name)
+    if min(region.size, bulk.size) < 2:
+        raise ValueError("hpd_region and hpd_bulk must hold two or more values each, got %d and %d"
+                         % (region.size, bulk.size))
+    n_partitions = math.comb(region.size + bulk.size, region.size)
+    if n_partitions <= n_null:      # SciPy would enumerate the partitions instead of drawing
+        raise ValueError("hpd_region and hpd_bulk (%d and %d values) admit only %d distinct partitions, "
+                         "not more than n_null = %d" % (region.size, bulk.size, n_partitions, n_null))
 
     def statistic(region, bulk, axis):
         return _gap(np.moveaxis(region, axis, -1), a)
@@ -189,12 +210,7 @@ def null_test(hpd_region, hpd_bulk, n_null, rng, levels=LEVELS):
     result = permutation_test((region, bulk), statistic, permutation_type="independent",
                               alternative="greater", vectorized=True, n_resamples=int(n_null),
                               batch=max(1, _BATCH_VALUES // (region.size + bulk.size)), random_state=rng)
-    null = np.asarray(result.null_distribution, dtype=np.float64)
-    if null.shape != (n_null,):     # SciPy enumerates the partitions when there are at most n_null of them
-        raise ValueError("hpd_region and hpd_bulk (%d and %d values) have only %d distinct partitions, "
-                         "not more than n_null = %d: the null of PT-NULL-01 cannot be drawn"
-                         % (region.size, bulk.size, null.size, n_null))
-    return float(result.pvalue), null
+    return float(result.pvalue), np.asarray(result.null_distribution, dtype=np.float64)
 
 
 def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
@@ -212,6 +228,7 @@ def node_need(hpd_region, hpd_bulk, cfg: NeedConfig, rng) -> dict:
     field for a cfg outside its ranges (k 1 to 100; levels increasing in
     (0, 1); n_null >= 199; alpha in (0, 0.5]; delta in (0, 0.5); n_min >= 10).
     """
+    _check_config(cfg)
     region = _checked_hpd(hpd_region, "hpd_region")
     bulk = _checked_hpd(hpd_bulk, "hpd_bulk")
     need = {"n_region": int(region.size), "n_bulk": int(bulk.size),
@@ -246,10 +263,11 @@ def verdicts(needs, cfg: NeedConfig) -> list:
     J < alpha (1 + n_null). Raises ValueError naming the field for a cfg
     outside its ranges, as node_need does.
     """
+    _check_config(cfg)
     tested = [i for i, need in enumerate(needs) if need["p"] is not None]
-    if tested and 1.0 / (1 + cfg.n_null) > cfg.alpha / len(tested):
-        raise ValueError("n_null = %d is too small for %d nodes at alpha = %g: the smallest p, 1 / (1 + n_null), "
-                         "exceeds alpha / J" % (cfg.n_null, len(tested), cfg.alpha))
+    if tested and len(tested) >= cfg.alpha * (1 + cfg.n_null) * (1 - 1e-12):    # 1e-12: equality up to roundoff
+        raise ValueError("n_null = %d is too small for J = %d nodes at alpha = %g: a single bad node needs "
+                         "J < alpha (1 + n_null)" % (cfg.n_null, len(tested), cfg.alpha))
     q = [None] * len(needs)
     if tested:
         family = npe_local.benjamini_hochberg([needs[i]["p"] for i in tested], alpha=cfg.alpha)
