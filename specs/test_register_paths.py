@@ -1,10 +1,12 @@
-"""Smoke test for the register's areas and files -- Block 0 in specs/CODES.md (REG-PATHS-02).
+"""Smoke test for the register's areas and files -- Block 0 in specs/CODES.md (REG-PATHS-03).
 
 Checks
     test_known_answer    oracle 1: a written index gives the expected areas, in order
     test_reference       oracle 2: files_of, the exact list on a made-up tree with hidden names, __pycache__,
                          .git and links; against glob.glob on a tree without them
     test_old_walk        oracle 2: files_of against revision 03's _source_files, read from the contract commit
+    test_read_source     oracle 7: the text of a source file (line ends, the byte order mark, what is not UTF-8)
+    test_files_of_names  oracle 7: what counts as a file; the components "." and ".."; "**" as the last component
     test_convergence     skipped: nothing is discretised
     test_invariants      oracle 4: is_test_file and base_of on the entry's cases
     test_contract        oracle 5: cells, escaped pipes included; the types returned
@@ -165,6 +167,85 @@ def test_old_walk():
             now = rp.files_of(root, (folder + "/**/*.py",))
             assert was == now, (folder, was, now)
         assert "src/a/.dot.py" in rp.files_of(root, ("src/**/*.py",))
+
+
+def refused(call, *errors):
+    try:
+        call()
+    except errors:
+        return True
+    return False
+
+
+def test_read_source():
+    with tempfile.TemporaryDirectory() as tmp:
+        def put(name, data):
+            path = os.path.join(tmp, name)
+            with open(path, "wb") as handle:
+                handle.write(data)
+            return path
+
+        assert rp.read_source(put("a.py", b"x = 1\r\ny = 2\rz = 3\n")) == "x = 1\ny = 2\nz = 3\n"
+        assert rp.read_source(put("b.py", b"\xef\xbb\xbfx = 1\n")) == "x = 1\n"          # the mark is left out
+        assert rp.read_source(put("c.py", b"\xef\xbb\xbf")) == "" and rp.read_source(put("d.py", b"")) == ""
+        assert rp.read_source(put("e.py", b"s = '\xc3\xa9'\n")) == "s = '\u00e9'\n"       # UTF-8 beyond ASCII
+        for name, data in (("f.py", b"\xef"), ("g.py", b"\xef\xbb"), ("h.py", b"x = '\xe9'\n")):
+            path = put(name, data)
+            assert refused(lambda: rp.read_source(path), UnicodeDecodeError), name
+        # the error says where in the whole file it is, also in a file read in more than one piece by open()
+        big = b"\xef\xbb\xbf" + b"a = 1\n" * 30000 + b"b = '\xe9'\n"
+        path = put("i.py", big)
+        try:
+            rp.read_source(path)
+        except UnicodeDecodeError as exc:
+            assert exc.object == big[3:] and exc.object[:exc.start].count(b"\n") == 30000
+        else:
+            raise AssertionError("a byte that is not UTF-8 must raise UnicodeDecodeError")
+        assert refused(lambda: rp.read_source(os.path.join(tmp, "missing.py")), OSError)
+        if link("nowhere.py", os.path.join(tmp, "dead.py")):
+            assert refused(lambda: rp.read_source(os.path.join(tmp, "dead.py")), OSError)
+    # on every file of the areas of this repository: the text open(path, encoding="utf-8").read() gives
+    top = os.path.dirname(HERE)
+    index = os.path.join(top, "specs", "REGISTER.md")
+    if os.path.isfile(index):
+        compared = 0
+        for entry in rp.read_areas(index).values():
+            for relative in rp.files_of(top, entry["patterns"]):
+                full = os.path.join(top, *relative.split("/"))
+                try:
+                    with open(full, encoding="utf-8") as handle:
+                        expected = handle.read()
+                except (OSError, UnicodeDecodeError):
+                    continue
+                if not expected.startswith("\ufeff"):
+                    assert rp.read_source(full) == expected, relative
+                    compared += 1
+        assert compared > 0
+
+
+def test_files_of_names():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_tree(tmp)
+        plain = rp.files_of(root, ("src/a/*.py",))
+        assert plain == ["src/a/one.py", "src/a/with (odd) name.py"], plain
+        # "." and empty components are left out, in files_of and in base_of
+        assert rp.files_of(root, ("./src//a/./*.py",)) == plain
+        assert rp.base_of("./src//a/*.py") == "src/a" and rp.base_of("./*.py") == "" and rp.base_of("src/a/*.py") == "src/a"
+        # a pattern with a component ".." matches no file
+        assert rp.files_of(root, ("src/a/../b/*.py",)) == [] and rp.files_of(root, ("src/../tool.py",)) == []
+        # "**" as the last component stands for one or more names
+        assert rp.files_of(root, ("src/b/**",)) == ["src/b/four.py", "src/b/sub/five.py"]
+        assert rp.files_of(root, ("src/a/one.py/**",)) == []
+        # a named pipe is not a file; a link that leads nowhere is one
+        if hasattr(os, "mkfifo") and not refused(lambda: os.mkfifo(os.path.join(root, "src", "b", "pipe.py")), OSError):
+            assert rp.files_of(root, ("src/b/*.py",)) == ["src/b/four.py"]
+        if link("nowhere.py", os.path.join(root, "src", "b", "dead.py")):
+            assert rp.files_of(root, ("src/b/*.py",)) == ["src/b/dead.py", "src/b/four.py"]
+        # the folder a pattern names before its first wildcard is entered whatever it is; below it a linked
+        # folder is not followed
+        if link("a", os.path.join(root, "src", "linked")):
+            assert rp.files_of(root, ("src/linked/*.py",)) == [name.replace("src/a/", "src/linked/") for name in plain]
+            assert not [name for name in rp.files_of(root, ("src/**/*.py",)) if name.startswith("src/linked/")]
 
 
 def test_convergence():

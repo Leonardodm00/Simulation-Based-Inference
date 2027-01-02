@@ -124,15 +124,14 @@ def _scan_tokens(source):
 class _Source:
     """One source file: read at creation, tokenized and parsed at the first use of `scan` and `tree`, once each.
 
-    The text is UTF-8, a byte order mark at its start left out; for a file that is not UTF-8 text the creation
-    raises SyntaxError. An error of the tokenizer or of the parser is kept too, and raised again at every use;
+    The text is what register_paths.read_source gives; for a file that is not UTF-8 text the creation raises
+    SyntaxError. An error of the tokenizer or of the parser is kept too, and raised again at every use;
     the compiler's warnings, which depend on the Python version, are silenced.
     """
 
     def __init__(self, path):
         try:
-            with open(path, encoding="utf-8-sig") as handle:
-                self.text = handle.read()
+            self.text = register_paths.read_source(path)
         except UnicodeDecodeError as exc:
             raise SyntaxError(str(exc)) from exc
         self.lines = self.text.split("\n")
@@ -426,7 +425,7 @@ def _print_codes(root, areas):
         relative, symbols = row["where"]
         try:
             print("%s  %s  %s: %s" % (_digest(_text(load(relative), symbols)), code, relative, ", ".join(symbols)))
-        except (OSError, KeyError, SyntaxError, tokenize.TokenError) as exc:
+        except (OSError, KeyError, SyntaxError, ValueError, tokenize.TokenError) as exc:
             print("%s  %s  %s: %r" % ("?" * DIGITS, code, relative, exc))
 
 
@@ -460,7 +459,7 @@ def check(root, register="specs/REGISTER.md"):
     any code in a file with a row *, which is searched as plain text. Of an
     area whose table cannot be read only that is reported.
     """
-    # REG-CHECK-05
+    # REG-CHECK-06
     return [text for _, text in _problems(root, register)]
 
 
@@ -558,7 +557,8 @@ def _problems(root, register):
         except KeyError as exc:
             problem(_area(code), "%s: its symbol %s is not in %s", code, exc.args[0], relative)
             continue
-        except (SyntaxError, tokenize.TokenError) as exc:
+        except (SyntaxError, ValueError, tokenize.TokenError) as exc:
+            # ValueError: a null byte in the file's name, a number after "#" too long to read
             problem(_area(code), "%s: its file %s cannot be parsed (%s)", code, relative, getattr(exc, "msg", exc))
             continue
         if found != row["fingerprint"]:
