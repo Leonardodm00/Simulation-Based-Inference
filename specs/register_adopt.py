@@ -45,6 +45,12 @@ def _numbered(body):
     return found
 
 
+def _which(symbol):
+    """The words that say which definition of its name a symbol name#k names; nothing for a symbol without #k."""
+    k = symbol.partition("#")[2]
+    return " (definition %s of that name)" % k if k else ""
+
+
 def part(name):
     """A part of a code: the name in capitals, every character outside A to Z and 0 to 9 removed; "X" if nothing is left.
 
@@ -74,7 +80,8 @@ def units_of_source(source):
 
     source: the file's text. Returns a list of (parts, what, symbols):
     parts, a tuple of str, the unit's own parts ("MODULE",), (name,),
-    (class, "CLASS") or (class, member); what, a str, what the unit names;
+    (class, "CLASS") or (class, member); what, a str, what the unit names,
+    with " (definition k of that name)" at its end for a symbol with #k;
     symbols, a tuple with the unit's one symbol ("<module>", "name",
     "name#2", "Class", "Class.<class>", "Class.name", "Class.name#2").
     Raises SyntaxError for a source that does not parse.
@@ -94,7 +101,7 @@ def units_of_source(source):
             units.append(((part(name),), "the function `%s`" % name, (symbol,)))
             continue
         members = _numbered(node.body)
-        # No symbol names a member of the k-th class of one name, k >= 2 (sec. 2): such a class is one unit, whole.
+        # The k-th class of one name, k >= 2, is one unit, whole: no symbol names a member of it (sec. 2).
         if not members or symbol != name:
             units.append(((part(name),), "the class `%s`" % name, (symbol,)))
             continue
@@ -103,7 +110,7 @@ def units_of_source(source):
             kind = "method" if isinstance(member, _FUNCTIONS) else "class"
             units.append(((part(name), part(member.name)), "the %s `%s.%s`" % (kind, name, member.name),
                           ("%s.%s" % (name, inner),)))
-    return units
+    return [(parts, what + _which(symbol), (symbol,)) for parts, what, (symbol,) in units]
 
 
 def adopt_area(root, area, patterns, fingerprint):
@@ -187,7 +194,7 @@ def table_text(area, covers, adopted, since, block, result):
     lines += ["", "## 3. Rewrites without a new revision", ""]
     lines += _head("Code", "Date", "Commit", "What was rewritten", "Evidence that no result changed")
     lines += ["", "## 4. Retired", ""]
-    lines += _head("Code", "Retired on", "Commit", "Decision", "What replaced it, or why it went")
+    lines += _head("Code (last revision)", "Retired on", "Commit", "Decision", "What replaced it, or why it went")
     lines += ["", "## 5. Not registered", ""]
     lines += _head("File", "Definition", "Why it has no code")
     lines += ["| `%s` | `*` | %s |" % (relative, _cell(reason)) for relative, reason in result["unparsed"]]

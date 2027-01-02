@@ -92,6 +92,35 @@ async def later():
 
 def _plain():
     return 2
+
+
+class Full:
+    field = 3
+
+    def x(self):
+        return 3
+
+
+class Bare:
+    class Inner:
+        pass
+
+    class Inner:
+        def deep(self):
+            return 2
+
+
+class Bare:
+    code = 3
+
+
+class Twice:
+    class Inner:
+        pass
+
+    class Inner:
+        def deep(self):
+            return 2
 '''
 
 UNITS = [
@@ -101,9 +130,15 @@ UNITS = [
     (("FULL", "CLASS"), "the class `Full`: its own statements", ("Full.<class>",)),
     (("FULL", "INNER"), "the class `Full.Inner`", ("Full.Inner",)),
     (("FULL", "X"), "the method `Full.x`", ("Full.x",)),
-    (("FULL", "X"), "the method `Full.x`", ("Full.x#2",)),
+    (("FULL", "X"), "the method `Full.x` (definition 2 of that name)", ("Full.x#2",)),
     (("LATER",), "the function `later`", ("later",)),
-    (("PLAIN",), "the function `_plain`", ("_plain#2",)),
+    (("PLAIN",), "the function `_plain` (definition 2 of that name)", ("_plain#2",)),
+    (("FULL",), "the class `Full` (definition 2 of that name)", ("Full#2",)),      # whole, its method included
+    (("BARE",), "the class `Bare` (definition 2 of that name)", ("Bare#2",)),
+    (("BARE",), "the class `Bare` (definition 3 of that name)", ("Bare#3",)),
+    (("TWICE", "CLASS"), "the class `Twice`: its own statements", ("Twice.<class>",)),
+    (("TWICE", "INNER"), "the class `Twice.Inner`", ("Twice.Inner",)),
+    (("TWICE", "INNER"), "the class `Twice.Inner` (definition 2 of that name)", ("Twice.Inner#2",)),
 ]
 
 TREE = {
@@ -271,6 +306,12 @@ def test_round_trip():
     headings = [line for line in lines if line.startswith("## ")]
     assert headings == ["## 1. Codes in force", "## 2. History", "## 3. Rewrites without a new revision",
                         "## 4. Retired", "## 5. Not registered"], headings
+    for head in ("| Code | What it names | Statement | Where | Fingerprint | Since | Block |",
+                 "| Code | Date | Commit | Decision | What changed | Evidence | Results produced with it |",
+                 "| Code | Date | Commit | What was rewritten | Evidence that no result changed |",
+                 "| Code (last revision) | Retired on | Commit | Decision | What replaced it, or why it went |",
+                 "| File | Definition | Why it has no code |"):
+        assert lines.count(head) == 1, head
     adopted = "Adopted: 2027-01-02, commit 5b3d3418, decision D-373"
     assert lines.count(adopted) == 1 and lines.index(adopted) < lines.index(headings[0])
     with tempfile.TemporaryDirectory() as tmp:
