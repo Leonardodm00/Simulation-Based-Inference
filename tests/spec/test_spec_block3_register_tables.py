@@ -162,3 +162,51 @@ def test_what_the_index_says_it_leaves_out():
             elif name.endswith(".py") and path.split("/")[0] in ("hpc", "sbitool") or path.startswith("test_"):
                 found["tests"] += name.startswith("test_") or "tests" in path.split("/")[:-1]
     assert dict(found) == said
+
+
+# ---- amendment 7 of specs/CODES.md. The revisions are read in the specification, so that the next one needs no new test.
+
+def reg_codes_of_the_spec():
+    """The codes the items "Identification codes" of sec. 5 give first: those in force."""
+    items = re.findall(r"- Identification codes: (.*?)(?:\(marked|\(all of)", " ".join(read("specs/CODES.md").split()))
+    return sorted(code for item in items for code in re.findall(r"REG-[A-Z]+-\d\d", item))
+
+
+def test_reg_codes_in_force_are_those_of_the_spec():
+    codes, listed = tables("REG")
+    expected = reg_codes_of_the_spec()
+    assert len(expected) == 5 and sorted(codes) == expected and listed == []
+    markers, lines = [], collections.defaultdict(list)
+    for path in REG_FILES:
+        for token in tokenize.generate_tokens(io.StringIO(read(path)).readline):
+            head = token.string.lstrip("# ").split(" ")[0]
+            if token.type == tokenize.COMMENT and re.fullmatch(r"REG(-[A-Z0-9]+)+-\d\d", head):
+                markers.append((head, path, token.start[0]))
+    assert sorted(m[0] for m in markers) == expected
+    for code, (path, symbols, found) in codes.items():
+        own = h.Own(read(path))
+        assert own.fingerprint(symbols) == found, code
+        region = [i for symbol in symbols for i in own.lines_of(symbol)]
+        assert [m[2] in region for m in markers if m[:2] == (code, path)] == [True]
+        lines[path] += region
+    for path in REG_FILES:                       # no line of the three files is in no region, and none in two
+        assert sorted(lines[path]) == list(range(1, len(h.Own(read(path)).lines) + 1))
+
+
+def test_the_row_of_the_fingerprint_says_where_the_reader_is():
+    """Section 1 of REG's table: the code said to hold `_Source` is the one in force whose region holds it."""
+    text = read("specs/register/REG.md")
+    said = re.search(r"`_Source`\) is under (REG-CHECK-\d\d)", text[text.index("## 1"):text.index("## 2")]).group(1)
+    holder, = [code for code, (_, symbols, _) in tables("REG")[0].items() if "_Source" in symbols]
+    assert said == holder
+
+
+def test_the_source_files_are_read_in_one_way():
+    """Sec. 4: the check and the generator read a source file with read_source, and in no other way."""
+    import register_adopt
+    import register_check
+    import register_paths
+    assert register_check.register_paths is register_paths is register_adopt.register_paths
+    opened = {path: len(re.findall(r"(?<![\w.])open\(", "\n".join(h.Own(read(path)).clean))) for path in REG_FILES}
+    # the table read by the check; the table written by the generator; the index and a source file in register_paths
+    assert opened == {"specs/register_check.py": 1, "specs/register_adopt.py": 1, "specs/register_paths.py": 2}

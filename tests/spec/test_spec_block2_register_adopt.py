@@ -181,3 +181,90 @@ def test_an_area_without_a_file(tmp_path, capsys):
     assert ra.main(["--root", root] + ARGS + ["--all"]) == 0 and "0 codes" in capsys.readouterr().out
     got = rc.check(root, "R.md")
     assert len(got) == 1 and "p/*.py" in got[0]
+
+
+# ---- amendment 7 of specs/CODES.md (REG-ADOPT-03)
+
+TWO = INDEX[:INDEX.index("| XC")]
+
+
+@pytest.mark.parametrize("areas", [["--all"], ["--area", "XA", "XB"], ["--area", "XB", "XA"]])
+def test_a_link_that_leads_nowhere(tmp_path, capsys, areas):
+    root = h.write(tmp_path, {"R.md": TWO, "p/a.py": SOURCE, "q/b.py": "x = 1\n"})
+    os.symlink("nowhere", os.path.join(root, "q", ".#b.py"))
+    with pytest.raises(OSError):
+        ra.adopt_area(root, "XB", ("q/*.py",), rc.fingerprint)
+    assert ra.main(["--root", root] + ARGS + areas) == 2
+    said = capsys.readouterr()
+    assert ".#b.py" in said.err and "Traceback" not in said.err and sorted(os.listdir(root)) == ["R.md", "p", "q"]
+    assert ra.main(["--root", root] + ARGS + ["--area", "XA"]) == 0                # an area that can be read is written
+    os.rename(os.path.join(root, "q", ".#b.py"), os.path.join(root, "q", "test_b.py"))
+    assert ra.main(["--root", root] + ARGS + ["--area", "XB"]) == 0                # a test file is not read
+
+
+def as_nobody(function):
+    """The value of function() run in a child without the superuser's rights (the superuser reads everything)."""
+    if os.getuid() != 0:
+        return function()
+    child = os.fork()
+    if child == 0:
+        code = 99
+        try:
+            os.setgroups([])
+            os.setgid(65534)
+            os.setuid(65534)
+            code = function()
+        finally:
+            os._exit(code)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+
+
+@pytest.fixture
+def open_tree():
+    """A tree of its own that every user can enter and write to (tmp_path is closed to others)."""
+    import shutil
+    import tempfile
+    root = tempfile.mkdtemp()
+    h.write(root, {"R.md": TWO.replace("p/*.py", "p/**/*.py"), "p/a.py": "x = 1\n", "p/sub/c.py": "def g():\n    return 1\n",
+                   "q/b.py": "x = 1\n"})
+    os.chmod(root, 0o777)
+    yield root
+    os.chmod(os.path.join(root, "p", "sub"), 0o755)
+    shutil.rmtree(root)
+
+
+def test_a_file_without_permission(open_tree):
+    os.chmod(os.path.join(open_tree, "p", "sub", "c.py"), 0)
+    assert as_nobody(lambda: ra.main(["--root", open_tree] + ARGS + ["--all"])) == 2 and not os.path.exists(open_tree + "/r")
+
+
+@pytest.mark.parametrize("mode", [0o000, 0o444])
+def test_a_folder_without_permission(open_tree, mode):
+    """(REG-ADOPT-03): "the generator writes a table only from a tree it can read whole"."""
+    os.chmod(os.path.join(open_tree, "p", "sub"), mode)
+    got = as_nobody(lambda: ra.main(["--root", open_tree] + ARGS + ["--all"]))
+    assert got == 2 and not os.path.exists(open_tree + "/r")
+
+
+@pytest.mark.parametrize("before,mark", [(b"x = 1\n" * 40000, b""), (b"x = 1\r\n" * 40000, b"\xef\xbb\xbf"), (b"", b"")])
+def test_the_line_of_a_byte_that_is_not_utf8(tmp_path, before, mark):
+    h.write(tmp_path, {"p/a.py": mark + before + b"y = '\xe9'\n" + b"z = 1\n" * 3000})
+    (name, reason), = ra.adopt_area(str(tmp_path), "XA", ("p/*.py",), rc.fingerprint)["unparsed"]
+    assert name == "p/a.py" and reason == "cannot be parsed: not UTF-8 text (line %d)" % (before.count(b"\n") + 1)
+
+
+def test_a_truncated_mark_is_listed_whole(tmp_path):
+    root = h.write(tmp_path, {"R.md": TWO, "p/a.py": b"\xef", "p/b.py": b"\xef\xbb", "q/b.py": ""})
+    got = ra.adopt_area(root, "XA", ("p/*.py",), rc.fingerprint)
+    assert got == {"rows": [], "unparsed": [(n, "cannot be parsed: not UTF-8 text (line 1)") for n in ("p/a.py", "p/b.py")]}
+    assert ra.main(["--root", root] + ARGS + ["--all"]) == 0 and rc.check(root, "R.md") == []
+
+
+def test_a_pattern_written_with_a_dot_gives_the_same_table(tmp_path):
+    texts = []
+    for pattern in ("p/**/*.py", "./p//**/*.py", "p/./**/*.py"):
+        root = h.write(tmp_path / str(len(texts)), {"R.md": TWO.replace("p/*.py", pattern), "p/a.py": SOURCE, "p/s/a.py": SOURCE,
+                                                   "q/b.py": ""})
+        assert ra.main(["--root", root] + ARGS + ["--all"]) == 0 and rc.check(root, "R.md") == []
+        texts.append(open(os.path.join(root, "r", "A.md"), "rb").read())
+    assert texts[0] == texts[1] == texts[2] and texts[0].count(b"| XA-") == 2 * len(UNITS)

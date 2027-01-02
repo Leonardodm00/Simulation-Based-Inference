@@ -163,3 +163,101 @@ def test_no_folder_deeper_than_the_pattern_is_entered(tree, monkeypatch):
 def test_is_test_file_as_corrected():
     """Sec. 2 as amended: "or whose name starts with test_", whatever the ending."""
     assert rp.is_test_file("a/test_notes.md") is True and rp.is_test_file(".test_a.py") is False
+
+
+# ---- amendment 7 of specs/CODES.md (REG-PATHS-03): read_source, what counts as a file, the components of a pattern.
+
+MARK = b"\xef\xbb\xbf"
+
+
+def own_text(data):
+    data = data[3:] if data[:3] == MARK else data
+    return re.sub("\r\n|\r", "\n", data.decode("utf-8"))
+
+
+@pytest.mark.parametrize("data", [b"", MARK, b"a\r\nb\rc\n\r\n\r\r\nd", MARK + b"x\r", MARK + MARK + b"x\n", b"x" + MARK,
+                                  "a\x0cb\x0b\x1c\u0085c\u2028d\x00 \u00e9\U0001f600\r\n".encode("utf-8"), b"y\r" * 70000])
+def test_read_source_text(tmp_path, data):
+    h.write(tmp_path, {"s.py": data})
+    path = str(tmp_path / "s.py")
+    assert rp.read_source(path) == own_text(data)
+    if data[:3] != MARK:
+        with open(path, encoding="utf-8") as handle:
+            assert rp.read_source(path) == handle.read()
+
+
+@pytest.mark.parametrize("data", [b"\xef", b"\xef\xbb", b"\xef\xbb(", MARK + b"\xef\xbb", b"ab\r\nc\xe9\n",
+                                  MARK + b"ab\nc\xe9\n", b"x = 1\r\n" * 30000 + b"\xff" + b"y\n" * 9000])
+def test_read_source_error_counts_from_the_files_first_byte_of_text(tmp_path, data):
+    h.write(tmp_path, {"s.py": data})
+    with pytest.raises(UnicodeDecodeError) as caught:
+        rp.read_source(str(tmp_path / "s.py"))
+    body = data[3:] if data[:3] == MARK else data
+    bad = next(i for i in range(len(body)) if body[i] in (0xe9, 0xff) or body[i] == 0xef)     # the first bad sequence
+    assert caught.value.object == body and caught.value.start == bad
+
+
+def test_read_source_of_what_cannot_be_opened(tmp_path):
+    os.symlink("nowhere", str(tmp_path / "gone.py"))
+    for name in ("gone.py", "none.py"):
+        with pytest.raises(OSError):
+            rp.read_source(str(tmp_path / name))
+
+
+def test_what_counts_as_a_file(tmp_path):
+    import socket
+    root = h.write(tmp_path, {"a/f.py": "", "a/d.py/x.txt": ""})
+    os.mkfifo(os.path.join(root, "a", "pipe.py"))
+    for name, target in (("l_file.py", "f.py"), ("l_gone.py", "nowhere"), ("l_self.py", "l_self.py"), ("l_pipe.py", "pipe.py"),
+                         ("l_null.py", "/dev/null"), ("l_dir.py", "d.py")):
+        os.symlink(target, os.path.join(root, "a", name))
+    with socket.socket(socket.AF_UNIX) as held:
+        here = os.getcwd()
+        os.chdir(os.path.join(root, "a"))           # the path of a socket is limited to about 100 characters
+        try:
+            held.bind("sock.py")
+        finally:
+            os.chdir(here)
+        for pattern in ("a/*.py", "**/*.py", "a/**"):
+            assert [n for n in rp.files_of(root, (pattern,)) if n.endswith(".py")] == [
+                "a/f.py", "a/l_file.py", "a/l_gone.py", "a/l_self.py"]
+        assert rp.files_of(root, ("a/pipe.py", "a/sock.py", "a/l_null.py")) == []
+
+
+def own_regex(pattern):
+    """One regular expression for a whole path; None for a pattern that matches no file."""
+    parts = [p for p in pattern.split("/") if p not in ("", ".")]
+    if ".." in parts or not parts:
+        return None
+    out = ""
+    for i, part in enumerate(parts):
+        last = i == len(parts) - 1
+        if part == "**":
+            out += "(?:[^/]+/)*" + ("[^/]+" if last else "")
+        else:
+            out += re.escape(part).replace(r"\*", "[^/]*").replace(r"\?", "[^/]") + ("" if last else "/")
+    return re.compile(out, re.S)
+
+
+def test_patterns_with_dots_empty_components_and_a_last_double_star(tmp_path):
+    names = ["s.py", "a/s.py", "a/b/s.py", "a/b/c/s.py", "a/b/c/t.txt", "a/.h/s.py", "b/a/b/t.py", "a/b.py", "a/c.py/s.py"]
+    root = h.write(tmp_path, {n: "" for n in names})
+    assert rp.files_of(root, ("./a//*.py",)) == rp.files_of(root, ("a/*.py",)) == ["a/b.py", "a/s.py"]
+    assert rp.files_of(root, ("a/b.py/**",)) == rp.files_of(root, ("a/../s.py",)) == rp.files_of(root, ("a/*/../*.py",)) == []
+    assert rp.files_of(root, ("a/**",)) == sorted(n for n in names if n.startswith("a/"))
+    assert rp.files_of(root, ("**",)) == sorted(names) and rp.files_of(root, ("../**", ".", "a/", "a")) == []
+    rng, hits = random.Random(7), 0
+    for _ in range(3000):
+        pattern = "/".join(rng.choice(["**", "**", "*", "a", "b", "c", "b.py", "*.py", "?.py", "s.py", ".", "", ".*", "c.*"]
+                                      + [".."] * (rng.random() < .1)) for _ in range(rng.randint(1, 5)))
+        regex = own_regex(pattern)
+        expected = sorted(n for n in names if regex and regex.fullmatch(n))
+        assert rp.files_of(root, (pattern,)) == expected, pattern
+        hits += bool(expected)
+    assert hits > 500
+
+
+@pytest.mark.parametrize("pattern,base", [("./src/*.py", "src"), (".//a/./b//c/*.py", "a/b/c"), ("./*.py", ""), ("./a/s.py", "a"),
+                                          ("a/**", "a"), ("**", ""), ("a/./[x]/b/*.py", "a"), ("a/s.py/.", "a")])
+def test_base_of_with_dots(pattern, base):
+    assert rp.base_of(pattern) == base

@@ -574,3 +574,46 @@ def test_reproducing_setting_with_hidden_files_caches_and_links(tmp_path, old):
     before, after = old.check(root, "T.md", {"XA": ("a",)}), rc.check(root, "R.md")
     # the marker of XA-F-01 stands outside f, as well: every kind of line is there; 4 files give two problems each
     assert after == before and len(before) >= 9 and not any("__pycache__" in p or "linked" in p for p in before)
+
+
+# ---- amendment 7 of specs/CODES.md (REG-CHECK-06, points 16 and 17)
+
+@pytest.mark.parametrize("data", [b"\xef", b"\xef\xbb"])
+def test_point_16_a_truncated_mark(repo, src, data):
+    path = src(data, "b.py")
+    for function in (rc.normalised, rc.fingerprint):
+        with pytest.raises(SyntaxError):
+            function(path, ("<module>",))
+    repo.files["a/w.py"] = data
+    only(repo.check(), "a/w.py")
+    repo.a["not_registered"] = [("a/w.py", "*", "not UTF-8 text")]
+    assert repo.check() == []
+
+
+@pytest.mark.parametrize("path,symbol", [("a/\x00.py", "f"), ("a/s.py\x00", "<module>"), ("a/s.py", "f#" + "9" * 5000),
+                                         ("a/s.py", "K.m#" + "9" * 5000)])
+def test_point_17_one_problem_for_a_damaged_row(repo, capsys, path, symbol):
+    repo.a["rows"].append(("XA-Q-01", path, (symbol,), "0" * 16))
+    only(repo.check(), "XA-Q-01", path)
+    capsys.readouterr()
+    assert rc.main(["--root", repo.root, "--register", "R.md", "--print"]) == 1
+    said = capsys.readouterr()
+    assert said.err == "" and said.out.count("PROBLEM") == 1 and "XA-F-01" in said.out         # the other codes are printed
+    repo.files["a/s.py"] = XA_SRC.replace("x + C", "x - C")                                    # and the check goes on
+    got = repo.check()
+    assert len(got) == 2 and sum("XA-F-01" in p for p in got) == 1
+
+
+def test_a_link_that_leads_nowhere_and_a_pipe(repo):
+    repo.put()
+    os.mkfifo(os.path.join(repo.root, "a", "pipe.py"))             # not a source file: reading it would never end
+    assert rc.check(repo.root, "R.md") == []
+    os.symlink("nowhere", os.path.join(repo.root, "a", "gone.py"))
+    only(rc.check(repo.root, "R.md"), "a/gone.py")
+
+
+def test_patterns_written_with_a_dot(repo):
+    repo.patterns["XA"] = "`./a//**/*.py`"
+    assert repo.check() == []
+    repo.patterns["XA"] = "`a/**/*.py`, `a/../a/*.py`"
+    only(repo.check(), "XA", "a/../a/*.py")
