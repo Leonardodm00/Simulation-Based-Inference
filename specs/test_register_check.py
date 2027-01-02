@@ -1,4 +1,4 @@
-"""Smoke test for the register's check, revision 04 -- Block 1 in specs/CODES.md.
+"""Smoke test for the register's check, revision 05 -- Block 1 in specs/CODES.md.
 
 specs/register_check.py recomputes the fingerprint of every registered region
 of the source and compares source and register. The oracles of the Block 1
@@ -12,6 +12,7 @@ entry, on a small source tree, index and tables built in a temporary folder:
     test_invariants      oracle 4: what must not, and what must, change a fingerprint
     test_edge_cases      oracle 5: each problem of revision 03, by its own minimal case
     test_revision_04     oracle 5: each of the nine points of revision 04, by its own minimal case
+    test_revision_05     oracle 5: the points 10 to 15 of revision 05, by their own minimal cases
     test_coverage        oracles 5 and 6: every definition is in a region or listed as not registered
     test_full_coverage   oracle 6: a file registered whole, then without one code at a time
     test_old_kinds       oracle 7: the fingerprints of revision 03, as values
@@ -163,6 +164,9 @@ MODULE_TEXT = ("import math\nimport os\nLIMIT = 3\nif LIMIT > 2:\n    FLAG = Tru
 CLASS_TEXT = "@decorate(1)\nclass K(Base):\n    RATE = 0.5\n    if RATE:\n        SLOW = 1"
 SETTER_TEXT = "@x.setter\ndef x(self, value):\n    self._x = value"
 GETTER_TEXT = "@property\ndef x(self):\n    return self._x"
+# <module> and the class's own statements: what register_check.fingerprint of 392ecfb gives
+PSEUDO = ((SOURCE, "<module>", "b67c9ddef3e0c371"), (SOURCE, "K.<class>", "6a2853fdbec5769b"), (LOOP, "<module>", "c0b64d26ae09bb4d"),
+          (PARTS, "<module>", "6603c9f61375cff9"), (PARTS, "K.<class>", "1e20b4e024c38133"), (HELD, "P.<class>", "34aac79daaedb664"))
 UNITS = {"XA-MODULE-01": ("<module>",), "XA-F-01": ("f",), "XA-K-CLASS-01": ("K.<class>",),
          "XA-K-INIT-01": ("K.__init__",), "XA-K-X-01": ("K.x",), "XA-K-X2-01": ("K.x#2",)}
 PARTS_ROWS = {code: (MOD, symbols) for code, symbols in UNITS.items()}
@@ -430,6 +434,11 @@ def test_invariants():
         compile(source, "m.py", "exec")
         assert (fingerprint_of(source, ("<module>",)) != module) == module_changes, "<module>: " + name
         assert (fingerprint_of(source, ("K.<class>",)) != own) == class_changes, "K.<class>: " + name
+    # the stated limit: a statement moved across a function keeps the fingerprint of <module>
+    moved = ("N = 1\ndef f(a=N): return a\nN = 2\n", "N = 1\nN = 2\ndef f(a=N): return a\n")
+    assert fingerprint_of(moved[0], ("<module>",)) == fingerprint_of(moved[1], ("<module>",))
+    for source, symbol, mark in PSEUDO:
+        assert fingerprint_of(source, (symbol,)) == mark, (symbol, fingerprint_of(source, (symbol,)), mark)
     branch = "if a:\n    b = 1\n    c = 2\n"                 # the indentation alone
     assert fingerprint_of(branch, ("<module>",)) != fingerprint_of(branch.replace("    c", "c"), ("<module>",))
     assert fingerprint_of(branch, ("<module>",)) == fingerprint_of(branch.replace("    ", "  "), ("<module>",))
@@ -617,7 +626,6 @@ def test_revision_04():
     star = ("src/area/broken.py", "*", "it does not parse")
     assert len(problems_of(others=broken)) >= 1
     assert problems_of(others=broken, unregistered=[star]) == []
-    assert problems_of(others={"src/area/fine.py": "B = 2\n"}, unregistered=[("src/area/fine.py", "*", "why")]) == []
     only(problems_of(others=broken, unregistered=[star[:2] + ("",)]), "sec. 5", "no reason for * of src/area/broken.py")
     only(problems_of(unregistered=[star]), "sec. 5", "*", "not a scanned source file")
     only(problems_of(others={"src/area/broken.py": "x = = 1   # (XA-Q-01)\n"}, unregistered=[star]),
@@ -651,13 +659,14 @@ def test_revision_04():
                          ("src/area/test_h.py", {"src/area/test_h.py": "def h(v):\n    return v + 1\n"}),
                          ("docs/h.py", {"docs/h.py": "def h(v):\n    return v + 1\n"})):
         rows = {"XA-F-01": (MOD, ("f",)), "XA-G-01": (MOD, ("K.g",)), "XA-H-01": (where, ("h",))}
+        files["src/other/empty.py"] = ""                # so that the pattern of XC matches a file
         only(problems_of(areas=two_areas, others=files, in_force=rows, markers="later"),
              "XA-H-01", where, "not a source file of its area XA")
         only(problems_of(areas=two_areas, others=files, in_force=rows), "XA-H-01", "0 markers")
     del rows["XA-H-01"]
     rows["XC-G-01"] = rows.pop("XA-G-01")               # the file is another area's: the code's own area counts
     only(problems_of(source=SOURCE.replace("        # XA-G-01: the half\n", ""), areas=two_areas, in_force=rows,
-                     markers="later"), "XC-G-01", MOD, "not a source file of its area XC")
+                     others={"src/other/empty.py": ""}, markers="later"), "XC-G-01", MOD, "not a source file of its area XC")
     rows = {"XA-F-01": (MOD, ("f",)), "XA-G-01": (MOD, ("K.g",)), "XA-H-01": ("docs/none.py", ("h",))}
     only(problems_of(in_force=rows, markers="later"), "XA-H-01", "docs/none.py", "missing")     # said once
     # point 7 is test_one_read; point 8: --area
@@ -677,6 +686,64 @@ def test_revision_04():
         assert [line.split()[1] for line in text.splitlines()[:3]] == ["XA-F-01", "XA-G-01", "XC-H-01"], text
         code, text = run_main(["--root", root, "--area", "XQ"])
         assert code == 2 and "XQ" in text, (code, text)
+
+
+def started(root, *flags, module=False, folder=None, arguments=()):
+    """A run of root/specs/register_check.py in a process of its own; module: with -m, from root."""
+    what = ["-m", "specs.register_check"] if module else [str(Path(root) / "specs" / "register_check.py")]
+    environment = {name: value for name, value in os.environ.items() if name not in ("PYTHONPATH", "PYTHONWARNINGS")}
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    return subprocess.run([sys.executable] + list(flags) + what + list(arguments), cwd=str(root if module else folder or root),
+                          env=environment, capture_output=True, text=True)
+
+
+def test_revision_05():
+    # oracle 5: the points 10 to 15 of (REG-CHECK-05), each by its own minimal case and by no other
+    # point 10: a row * of a file that can be parsed, and of one that cannot
+    fine, star = {"src/area/s.py": "B = 2\n\n\ndef g():\n    return B\n"}, ("src/area/s.py", "*", "it did not parse")
+    only(problems_of(others=fine, unregistered=[star]), TABLE % "XA", "src/area/s.py", "can be parsed")
+    only(problems_of(others=fine, unregistered=[star[:2] + ("",)]), "src/area/s.py", "can be parsed")
+    assert problems_of(others={"src/area/s.py": "def (\n"}, unregistered=[star]) == []
+    # point 11: a pattern that matches no file, one problem for each
+    only(problems_of(areas={"XA": ("src/area", "src/aera")}), INDEX, "XA", "src/aera/**/*.py", "matches no file")
+    pair(problems_of(areas={"XA": ("src/area",), "XC": ("src/one", "src/two")}),
+         ("XC", "src/one/**/*.py", "matches no file"), ("XC", "src/two/**/*.py", "matches no file"))
+    # point 13: a byte order mark at the start of a file; the file is checked like any other
+    marked = "\ufeff" + SOURCE
+    assert problems_of(source=marked) == []
+    assert fingerprint_of(marked) == fingerprint_of(SOURCE)
+    assert fingerprint_of(marked, ("<module>",)) == fingerprint_of(SOURCE, ("<module>",))
+    only(problems_of(source=marked.replace("return 2 * z", "return 3 * z")), "XA-F-01", "changed")
+    only(problems_of(source=marked + "\n\nLOOSE = 1\n"), MOD, "LOOSE (line", "in no region")
+    only(problems_of(source=marked.replace("    # XA-F-01\n", "")), "XA-F-01", "0 markers")
+    # point 14: SyntaxError for a file that is not UTF-8 text and for one with a null byte
+    for data in (b"x = '\xe9'\n", b"x = 1\n\x00\n", b"x = '\x00'\n"):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "m.py"
+            path.write_bytes(data)
+            for function in (rc.normalised, rc.fingerprint):
+                try:
+                    function(str(path), ("x",))
+                except SyntaxError:
+                    pass
+                else:
+                    raise AssertionError("no SyntaxError for %r" % data)
+    # points 12 and 15, in processes of their own
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as elsewhere:
+        root = build(tmp, source=SOURCE.replace("return 2 * z", "return 3 * z"),
+                     others={"src/area/w.py": "import re\n\nP = re.compile('\\d')\n"},
+                     unregistered=[("src/area/w.py", "P", "plumbing")])
+        for name in ("register_check.py", "register_paths.py"):
+            shutil.copyfile(Path(__file__).resolve().parent / name, Path(root) / "specs" / name)
+        expected = "".join("PROBLEM  %s\n" % p for p in rc.check(root)) + "register check: 1 problem(s)\n"
+        assert "XA-F-01" in expected and expected.count("PROBLEM") == 1, expected
+        for run in (started(root), started(root, "-W", "error"), started(root, "-W", "always"),
+                    started(root, folder=elsewhere), started(root, "-I", folder=elsewhere), started(root, module=True),
+                    started(root, "-W", "error", module=True, arguments=["--area", "XA"])):
+            assert (run.returncode, run.stdout, run.stderr) == (1, expected, ""), (run.args, run.stdout, run.stderr)
+        run = subprocess.run([sys.executable, "-B", "-c", "import specs.register_check as c; print(c.DIGITS)"], cwd=root,
+                             capture_output=True, text=True)
+        assert (run.stdout, run.stderr) == ("16\n", ""), run
 
 
 def test_full_coverage():
