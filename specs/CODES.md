@@ -3,7 +3,7 @@
 | Date | Change |
 |---|---|
 | 2027-01-02 | v1. The campaign's first two waves: sec. 1 to 5, Blocks 0 to 3. Plan approved by the user (D-373), on the answers of D-371 and the directive of D-370. |
-| 2027-01-02 | v2, amendment 1 `[orchestrator]`, on two issues raised by the implementer of Block 2 and reproduced. (a) Sec. 2 and (REG-NAMING-01): the k-th class of one name in a scope, k >= 2, is one unit, whole, with the symbol `name#k`, whatever its body holds; before, the naming asked for the class's own statements and members, for which sec. 2 has no symbol (no such class in the six areas). (b) (REG-NAMING-01): what a unit with `#k` names says which definition it is. (c) Sec. 4: the result does not depend on the Python version for the files that parse under it; whether a file parses and the words of a `*` row are those of the Python that wrote the table (`x = f"{"a"}"` parses from 3.12 on and not before). (d) Block 2: the choices of the implementation that the entry did not state are written into it. Blocks concerned: 1 (oracle 6 gains the case of (a)) and 2. |
+| 2027-01-02 | v2, amendment 1 `[orchestrator]` (D-374), on two issues raised by the implementer of Block 2 and reproduced. (a) Sec. 2 and (REG-NAMING-01): the k-th class of one name in a scope, k >= 2, is one unit, whole, with the symbol `name#k`, whatever its body holds; before, the naming asked for the class's own statements and members, for which sec. 2 has no symbol (no such class in the six areas). (b) (REG-NAMING-01): what a unit with `#k` names says which definition it is. (c) Sec. 4: the result does not depend on the Python version for the files that parse under it; whether a file parses and the words of a `*` row are those of the Python that wrote the table (`x = f"{"a"}"` parses from 3.12 on and not before). (d) Block 2: the choices of the implementation that the entry did not state are written into it. Blocks concerned: 1 (oracle 6 gains the case of (a)) and 2. |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -277,8 +277,9 @@ None of these names is the first part of a word of the form of a code anywhere i
     order, one row of section 1 per unit, with the fingerprint of the unit's symbols; a file that cannot be
     parsed gives no unit and one row `*` of section 5 with the words "cannot be parsed: ", the parser's
     message and, in parentheses, the line (for a file that is not UTF-8 text: "not UTF-8 text" and the line).
-    The table has the adoption line, the five headings, and empty sections 2 to 4 with the column headers of
-    the register's template.
+    The table has the adoption line, the five headings, and empty sections 2 to 4: section 2 with the header
+    of sec. 3 of this file, sections 3 and 4 with the column headers of the register's template
+    (`scientific-coding`, `references/register_template.md`).
 - Public API:
   - `part(name) -> str`
   - `module_parts(relative, base) -> tuple[str, ...]`
@@ -328,7 +329,11 @@ None of these names is the first part of a word of the form of a code anywhere i
      not in the index gives 2; `--all` writes one table per area of the index that has none.
 - Data flow: reads what Block 0 gives and the source files; writes the tables Block 1's `check` reads.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted
+- Status: smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; the
+  check with the real fingerprint waits for Block 1), merged after the gate. Also stated by the
+  implementation: `units_of_source` silences the compiler's warnings, which depend on the Python version, and
+  gives SyntaxError for a null character; `module_parts` raises ValueError for a file that is not below the
+  base.
 
 ### Block 3: the areas of the reference branch registered
 
