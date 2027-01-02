@@ -1,0 +1,347 @@
+# Identification codes for the scripts -- specification
+
+| Date | Change |
+|---|---|
+| 2027-01-02 | v1. The campaign's first two waves: sec. 1 to 5, Blocks 0 to 3. Plan approved by the user (D-373), on the answers of D-371 and the directive of D-370. |
+
+Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
+by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
+
+## 1. Goal
+
+Every equation and every implementation of an algorithm in the scripts carries an identification code, kept in
+one register with its history, so that the parts of the code can be tracked and a change to one part cannot
+change another part unnoticed (the user, D-370; `scientific-coding`, section 12). The scripts of the reference
+branch are 325 source files outside the tests, 144,146 lines, 3,537 functions and 223 classes `[counted on
+5b3d341, D-371]`. The campaign has four waves (D-373):
+
+- C1: the register's check on the reference's line, and a generator that lists what to register.
+- C2: every area registered, mechanically, without touching a source file.
+- C3: what each code names (the equation in full notation or the specification's item; which definitions are
+  plumbing; where a function needs finer codes), area by area, reviewed by the user.
+- C4, later: marker comments in the source, the codes in the records of every run, entry points that refuse
+  to start when the check fails.
+
+This file specifies C1 and C2. Not in them, by the approved plan: the 61 shell and job scripts; the file
+`Inference_object.py`, which does not parse (invalid syntax at line 470) and is listed as not registered.
+Found while planning and outside the six areas: 85 Python files under `docs/` and `specs/roadmap/roadmap.py`;
+they are not registered and are named in the register's index.
+
+## 2. Words
+
+- A **code**: `<AREA>-<PART>-...-<NN>`, capitals, digits and hyphens: the area, one or more parts, and a
+  two-digit revision from `01`. Its **stem** is the code without the revision. An area and a stem never change,
+  and a code is never reused.
+- An **area**: a named set of source files (sec. 3). A code belongs to the area its first part names.
+- A **symbol** names lines of one source file. Kinds, with `name` a Python identifier:
+  - `name`: a function, a class or an assigned name that is a direct statement of the module;
+  - `Class.name`: a method, a nested class or an assigned name that is a direct statement of the body of the
+    module-level class `Class`;
+  - `name#k` and `Class.name#k`, k >= 2: the k-th function or class of that name among the direct statements
+    of its scope, in source order (a property's setter after its getter); without `#k` the first is meant;
+  - `<module>`: the module's own statements, that is every line of the file that lies in no function or class
+    which is a direct statement of the module;
+  - `Class.<class>`: the class's own statements, that is every line of the class (its decorators and header
+    included) that lies in no function or class which is a direct statement of its body.
+  The last two are the **pseudo-symbols**. A function or class lies on the lines from its first decorator to
+  its last line. A definition inside an `if`, `try`, `with`, `for` or `while` is not a direct statement: it
+  belongs to the pseudo-symbol of the module or class that holds it.
+- A **region**: the lines of the symbols the register gives for a code, all in one file.
+- A **fingerprint**: 16 hexadecimal digits computed from a region's text (REG-FINGERPRINT-03, Block 1).
+- A **marker**: a comment whose first token is a code, in a file scanned for the code's area. Any other
+  occurrence of a code in a scanned file is a **citation**.
+- A **definition**: a function, a class or an assigned name that is a statement of a module (also inside an
+  `if`, `try`, `with`, `for` or `while` at module level) or of a class body. An import is not a definition.
+- A **test file**: a file in a folder named `tests`, or named `test_*.py`. It holds citations and no equation:
+  it is scanned, and nothing in it is registered.
+- The **index**: `specs/REGISTER.md`. A **table**: the file that holds the codes of one area.
+
+## 3. The register's layout (the contract between the blocks)
+
+**The index**, `specs/REGISTER.md`, holds the rules in words and, under the heading `## Areas`, one table:
+
+```
+| Area | What it covers | Scanned | Table | Markers |
+|---|---|---|---|---|
+| TOOL | the tool | `sbitool/**/*.py` | `specs/register/TOOL.md` | later |
+```
+
+- Area: `[A-Z][A-Z0-9]*`, each once.
+- Scanned: one or more patterns, each in backticks, separated by commas; a pattern is a path from the
+  repository's top with `/` as separator, in the syntax of Python's `glob` with `**` for any depth of folders.
+- Table: the path of the area's table, in backticks.
+- Markers: `required` (every code in force has exactly one marker) or `later` (a code may have no marker yet).
+
+**A table** has the five sections of the register as the check has read them since its revision 03, found by
+their headings `## 1` to `## 5`:
+
+1. `## 1. Codes in force`: `| Code | What it names | Statement | Where | Fingerprint | Since | Block |`; the cell
+   "Where" is the file in backticks, then each symbol in backticks.
+2. `## 2. History`: `| Code | Date | Commit | Decision | What changed | Evidence | Results produced with it |`.
+3. `## 3. Rewrites without a new revision` (read by people only).
+4. `## 4. Retired`: the code in the first cell.
+5. `## 5. Not registered`: `| File | Definition | Why it has no code |`, file and definition in backticks. New
+   here: the definition `*` stands for the whole file, which is then not parsed and has no code (a file that
+   cannot be parsed).
+
+A pipe inside a cell is written with a backslash before it; a file whose name holds a pipe or a backtick
+cannot be written in a table. New here, before section 1, a table may hold one
+**adoption line**:
+
+```
+Adopted: 2027-01-02, commit 5b3d3418, decision D-373
+```
+
+In a table with an adoption line, revision `01` of every code is the code as it stood at that commit, and it
+needs no row in section 2: the rows of a stem there run `02, 03, ...` (or `01, 02, ...`) in order up to the
+revision in force, and are none for a code at `01`. Without the line they run `01, 02, ...` as before.
+
+**The areas of this branch** (Block 3 writes them into the index):
+
+| Area | Scanned | Source files | Markers |
+|---|---|---|---|
+| TOOL | `sbitool/**/*.py` | 35 | later |
+| PIPE | `hpc/pipeline/**/*.py` | 72 | later |
+| JOINT | `hpc/joint/**/*.py` | 68 | later |
+| DSN | `hpc/dsn/**/*.py` | 99 | later |
+| HPC | `hpc/*.py` | 46 | later |
+| ROOT | `*.py` | 5 | later |
+| REG | `specs/register_check.py`, `specs/register_adopt.py`, `specs/register_paths.py` | 3 | required |
+
+None of these names is the first part of a word of the form of a code anywhere in the existing scripts
+`[checked on 5b3d341: the only such words are two of the form V-VT-40 in a deprecated file]`.
+
+## 4. Conventions of the blocks
+
+- Python 3.9 grammar, standard library only, pure ASCII, LF line ends (`hpc-python-compat`).
+- Paths handed between functions are relative to the repository's top, with `/`.
+- No function writes outside the paths it is given; the check writes nothing.
+- Every function is deterministic: its result depends on the files' contents alone, not on the order in which
+  the system lists them, nor on the Python version (3.9 to 3.13).
+- Each block has a smoke test made from `assets/smoke_test_template.py`, run as a script and through pytest.
+- Problems are strings that name the code and the file, as in revision 03.
+
+## 5. Blocks
+
+### Block 0: where the register's parts are
+
+- Module: `specs/register_paths.py`; smoke test `specs/test_register_paths.py`.
+- Step: C1. Written by the orchestrator with the contract, because Blocks 1 and 2 both read it.
+- Public API:
+  - `AREA_RE`, `MODES = ("required", "later")`
+  - `cells(line) -> list[str]`: the cells of a table row, exactly as revision 03's `_cells` gave them: the
+    line stripped of blanks and of its outer pipes, split at the pipes that have no backslash before them,
+    each cell stripped; an escaped pipe stays in its cell with its backslash.
+  - `read_areas(register) -> dict`: `{area: {"covers": str, "patterns": tuple[str, ...], "table": str,
+    "markers": "required" | "later"}}`, in the order of the index's table. ValueError, naming the line, for:
+    no heading `## Areas` or no row under it; a row without five cells; an area that does not match `AREA_RE`
+    or comes twice; a cell "Scanned" or "Table" without a path in backticks; a mode outside `MODES`.
+  - `files_of(root, patterns) -> list[str]`: the files under `root` that match any of the patterns, as paths
+    from `root` with `/`, each once, sorted. Folders whose name starts with a dot are not entered.
+  - `is_test_file(relative) -> bool`: the rule of sec. 2.
+  - `base_of(pattern) -> str`: the folders of a pattern before its first component that holds `*`, `?` or `[`,
+    and before its last component in any case: `sbitool/**/*.py` gives `sbitool`, `hpc/*.py` gives `hpc`,
+    `*.py` gives the empty string, `specs/register_check.py` gives `specs`.
+- Inputs and outputs: as above; text files are read as UTF-8.
+- Library calls: `glob.glob(..., recursive=True)`, `os.path`, `re`. Custom code: none beyond the parsing of
+  the table.
+- Identification codes: REG-PATHS-01 (all of the module).
+- Test oracles: 1. a written index gives the expected dictionary, order included; 2. `files_of` against
+  `os.walk` with `fnmatch` on a made-up tree with `**`, a plain file and two patterns that overlap; 3. each
+  ValueError by its own case; 4. `is_test_file` and `base_of` on the cases of this entry; 5. escaped pipes in
+  `cells`; 6. same result whatever the order in which the tree was created.
+- Data flow: read by Blocks 1 and 2.
+- Confirmed: by the user with the plan (D-373).
+- Status: smoke-tested 2027-01-02 (6 of 6 checks, 1 skipped as not a discretisation, `test_register_paths.py`, on Python 3.11 and 3.13; written and run by the orchestrator; not run: Python 3.9)
+
+### Block 1: the check, revision 04
+
+- Module: `specs/register_check.py`; smoke test `specs/test_register_check.py`. Both start from the files of
+  `sci/posttrain` at `09f2c2f` (revision 03), copied here unchanged by the contract commit.
+- Step: C1. An implementer agent.
+- Mathematics:
+  - (REG-FINGERPRINT-03) `normalised(path, symbols)`: for each symbol in the order given, the lines it names
+    (sec. 2), each with its comment removed and the docstrings cut out exactly (the docstring of the module,
+    of a class and of a function, wherever it lies on those lines), every run of whitespace collapsed to one
+    space, the line stripped, empty lines dropped; each kept line prefixed by four spaces per level of block
+    nesting below the symbol's first line (for `<module>`: below the file's first line); the lines joined by
+    newlines, in source order; the symbols' texts joined by a newline. The fingerprint is the first 16
+    hexadecimal digits of the SHA-256 of that text in UTF-8. Revision 03 adds the pseudo-symbols and `#k`; for
+    every symbol revision 02 knew, the text and the fingerprint are the same as under revision 02.
+    Stated limits: whitespace inside a string literal is collapsed like any other; a statement that shares a
+    line with the end of a function or class (after a semicolon) goes with that function or class.
+  - (REG-CHECK-04) `check(root, register)` returns the list of problems, empty when there is none. It reads the
+    areas from the index (`register_paths.read_areas`), the files of each area (`files_of`), and each area's
+    codes from its table. Revision 03's problems stand, with the same wording wherever their condition is the
+    same: a region's fingerprint differs from the table's; a marker's code is not in force, or stands outside
+    its region, or twice; a citation names a code that is not in the register or a revision other than the
+    one in force; the history of a stem does not run in order up to the revision in force (with the adoption
+    rule of sec. 3); a retired code in force; two revisions of one stem in force; a row that cannot be read;
+    a file or symbol that is missing; a source file that cannot be scanned or parsed; a marker of an area
+    that is not in the index; a definition of a scanned source file that lies in no region and is not listed
+    in section 5; a wrong row of section 5. Changed or new with revision 04:
+    1. the areas, their patterns, tables and marker modes come from the index: the constant `AREAS` and the
+       argument `areas` of `check` are gone; an index that cannot be read is one problem, with the message of
+       `read_areas`; a table that is missing is one problem;
+    2. a code in a table whose first part is not the table's area is a problem;
+    3. in an area whose markers are `later`, a code in force without a marker is not a problem; more than one
+       marker, a marker outside its region and a marker of a code not in force stay problems;
+    4. the adoption line (sec. 3): the key "adopted" of `read_register`, and the history rule;
+    5. a row `*` of section 5: the file is not parsed and none of its definitions is reported; without such a
+       row a file that cannot be parsed is the problem it was;
+    6. a definition is in a region when its lines lie within the lines of a symbol of a code in force in the
+       same file, pseudo-symbols included; a class is also in a region when every definition of its body is;
+    7. each source file is read, tokenized and parsed once in a call of `check`, whatever the number of codes
+       registered in it;
+    8. `main` gains `--area`, to check or print the codes of the areas named only.
+- Public API: `normalised(path, symbols) -> str`; `fingerprint(path, symbols) -> str`; `read_register(path)
+  -> dict` with the keys "in_force", "history", "retired", "unregistered", "unreadable" as before and
+  "adopted" (the text after `Adopted: `, or None); `check(root, register="specs/REGISTER.md") -> list[str]`;
+  `main(argv=None) -> int` with `--root`, `--register`, `--print`, `--area`; `DIGITS = 16`.
+- Inputs: a repository's top folder; the index's path from it. Outputs: as above; `normalised` and
+  `fingerprint` raise FileNotFoundError, KeyError (the symbol that is not in the file) or SyntaxError.
+- Library calls: `ast`, `tokenize`, `hashlib`, `re`, and `register_paths` for the index, the files, the test
+  files and the cells. Custom code: the normalisation and the comparison, as in revision 03.
+- Identification codes: REG-FINGERPRINT-03, REG-CHECK-04 (marked in the source; the orchestrator writes their
+  rows).
+- Change scope (old: the contract commit, whose two files are those of `sci/posttrain` at `09f2c2f`).
+  Changes: the eight points above; the pseudo-symbols and `#k` in `normalised`, `fingerprint` and wherever a
+  symbol is resolved; `AREAS`, `_source_files`, `_is_test_file` and `_cells` give way to the index and to
+  `register_paths`; the two marker comments become REG-FINGERPRINT-03 and REG-CHECK-04; the smoke test is
+  adapted to the index and the tables and extended. Must not change: for every symbol of the four kinds of
+  revision 02 (a function, a class, `Class.name`, an assigned name), in any file, the text of `normalised`
+  and the fingerprint; the wording of every problem whose condition is the same; the order in which
+  revision 03's problems come for one area; what `read_register` returns under its five old keys for a table
+  without an adoption line and without a `*` row; the meaning of `--root`, `--register` and `--print`.
+  Reproducing setting: a register with one index row per area of the old constant, each pointing to one
+  table, markers `required`, no adoption line, no pseudo-symbol: the list of problems is the one revision 03
+  gives with the same areas.
+- Test oracles:
+  1. Known answer: the exact text of `normalised` for `<module>` and for `K.<class>` on a written source
+     (imports, a constant, a statement inside an `if`, a function, a class with a decorator, a docstring,
+     a field and two methods), and for `K.x#2` on a property with its setter.
+  2. Reference: the fingerprint is the first 16 digits of `hashlib.sha256` of that text.
+  3. Convergence: skipped, nothing is discretised.
+  4. Invariants. `<module>` keeps its fingerprint when a function's or a method's body changes, and when
+     comments, docstrings, blank lines or the spacing inside a line change; it changes when an import, a
+     constant, a statement under an `if`, or a decorator-free statement at module level is added, removed or
+     changed. `K.<class>` keeps it when a method's body changes; it changes with the class's bases, its
+     decorator, a field, and a statement of its body. The invariants of revision 02's symbols as before.
+  5. Each problem of (REG-CHECK-04) by its own minimal case and by no other, the eight points included:
+     `later` and `required`; the adoption line with and without rows; the `*` row; a code in the wrong
+     table; an unreadable index; a missing table.
+  6. Coverage: with `<module>`, `K.<class>` and one code per function and method registered, a made-up file
+     has no definition outside a region; removing any one code's row gives exactly the problems of the
+     definitions it held.
+  7. The old kinds: on sources of revision 03's smoke test, the fingerprints are the values revision 03
+     gives (computed with the contract commit's file).
+  8. One read per file: with 200 codes registered in one file, `check` opens that file a number of times
+     that does not grow with the number of codes.
+  9. Contract and determinism: types; two calls give the same list; the result does not depend on the order
+     of the rows of a table.
+- Data flow: reads what Block 0 gives; its `fingerprint` is handed to Block 2's `adopt_area`; its `check`
+  reads the tables Block 2 writes.
+- Confirmed: by the user with the plan (D-373).
+- Status: drafted
+
+### Block 2: the generator
+
+- Module: `specs/register_adopt.py`; smoke test `specs/test_register_adopt.py`.
+- Step: C1. An implementer agent.
+- Mathematics:
+  - (REG-NAMING-01) The units of a source file, in this order: `<module>`; then each function and class that
+    is a direct statement of the module, in source order. A function is one unit, symbol `name`. A class whose
+    body holds no function and no class as a direct statement is one unit, symbol `Class`. Any other class
+    gives `Class.<class>`, then one unit per function or class that is a direct statement of its body, in
+    source order, symbols `Class.name` (a nested class is one unit, whole). The k-th function or class of one
+    name in one scope, k >= 2, has the symbol `name#k`. Assigned names give no unit of their own: they lie in
+    a pseudo-symbol or in a whole class.
+    The parts of a unit's code: for `<module>`, `MODULE`; for a function, its name; for a whole class, its
+    name; for `Class.<class>`, the class's name then `CLASS`; for a member, the class's name then the
+    member's. A part is the name in capitals with every character outside A to Z and 0 to 9 removed, `X` if
+    nothing is left. The code is the area, the parts of the file's path below the base of the first of the
+    area's patterns that matches it (each folder and the file's name without `.py`, as parts), the unit's
+    parts, and `01`, joined by hyphens. Within an area the codes are made file by file in sorted order and
+    unit by unit in the order above; a stem that was already given takes the suffix 2, 3, ... on its last
+    part, the first that is free.
+    Example: `sbitool/diagnostics.py`, function `_sample_bank`, area TOOL: `TOOL-DIAGNOSTICS-SAMPLEBANK-01`.
+  - (REG-ADOPT-01) The table of an area: for each of its source files that is not a test file, in sorted
+    order, one row of section 1 per unit, with the fingerprint of the unit's symbols; a file that cannot be
+    parsed gives no unit and one row `*` of section 5 with the parser's message and line. The table has the
+    adoption line, the five headings, and empty sections 2 to 4.
+- Public API:
+  - `part(name) -> str`
+  - `module_parts(relative, base) -> tuple[str, ...]`
+  - `units_of_source(source) -> list[tuple[tuple[str, ...], str, tuple[str, ...]]]`: (the unit's parts, what
+    it names, its symbols), before the file's parts and the suffixes; SyntaxError for a source that does not
+    parse. "What it names" is: "the module's own statements (imports, constants, what runs at import)", "the
+    function `name`", "the class `Class`", "the class `Class`: its own statements", "the method
+    `Class.name`", "the class `Class.name`".
+  - `adopt_area(root, area, patterns, fingerprint) -> dict`: `{"rows": [(code, what, file, symbols,
+    fingerprint)], "unparsed": [(file, reason)]}`; `fingerprint` is a callable `(path, symbols) -> str`, in
+    production `register_check.fingerprint`, called with the file's full path.
+  - `table_text(area, covers, adopted, since, block, result) -> str`: the table as Markdown; the cell
+    "Statement" of every row is `not yet stated`; the cell "Since" is `since`, the cell "Block" is `block`.
+  - `main(argv=None) -> int`: `--root`, `--register` (the index), `--area NAME` (one or more) or `--all`,
+    `--date`, `--commit`, `--decision`, `--block`; for each area named it writes the table at the path the
+    index gives. It never writes over a table that exists: it then writes nothing at all and returns 2, as
+    for an area that is not in the index.
+- Inputs: as above. Outputs: the tables; nothing else is written; no source file is opened for writing.
+- Library calls: `ast` for the units; `register_paths` for the index, the files, the test files and the
+  base; `register_check.fingerprint` through the argument. Custom code: the naming.
+- Identification codes: REG-NAMING-01, REG-ADOPT-01 (marked in the source; the orchestrator writes their rows).
+- Test oracles:
+  1. Known answer: the exact list of `units_of_source` for a written module: a function, a class without
+     methods, a class with a field, a nested class and a property with its setter, a function inside an `if`,
+     an empty module, a module that is one docstring.
+  2. Reference: on every file of `specs/` that Blocks 0 to 2 wrote, the functions and classes that are
+     direct statements of the module or of a class with members, found by an own walk of `ast`, are the
+     symbols of the units, one each.
+  3. Convergence: skipped, nothing is discretised.
+  4. Naming: `part` and `module_parts` on names with underscores, digits, parentheses and dots; `_f` then `f`
+     give `F` and `F2`; the same module name in two folders gives different codes; every code matches the
+     form of a code and is unique in its area.
+  5. `adopt_area` with a made-up callable: rows complete and in order; a file that does not parse is in
+     "unparsed" and has no row; test files have no row; the callable gets full paths and the unit's symbols.
+  6. Round trip: the text of `table_text`, read by `register_check.read_register` of the contract commit,
+     gives the same codes, files, symbols and fingerprints in "in_force", the `*` rows in "unregistered",
+     and no unreadable row; a file name with a parenthesis or a blank survives; one with a pipe or a
+     backtick makes `adopt_area` raise ValueError.
+  7. Determinism: two runs give the same bytes; the result does not depend on the order in which the files
+     were created.
+  8. `main`: a table that exists is not written over and 2 is returned with no file written; an area that is
+     not in the index gives 2; `--all` writes one table per area of the index that has none.
+- Data flow: reads what Block 0 gives and the source files; writes the tables Block 1's `check` reads.
+- Confirmed: by the user with the plan (D-373).
+- Status: drafted
+
+### Block 3: the areas of the reference branch registered
+
+- Files: `specs/REGISTER.md` (the index) and `specs/register/<AREA>.md` for the seven areas of sec. 3.
+- Step: C2. Run by the orchestrator: it is the generator's production run, not new code.
+- What is done: the index is written; `register_adopt.py` writes the tables of TOOL, PIPE, JOINT, DSN, HPC
+  and ROOT with the adoption line of commit `5b3d3418`; the table of REG is written by hand, with one
+  code per function and class of the three files of `specs/`, markers required.
+- Validation targets: `python3 specs/register_check.py` gives 0 problems; `git diff --stat
+  origin/sci/coarse -- . ':!specs'` is empty (no source file touched); the number of codes of each area is
+  the number of units an own count of `ast` gives; a change made to a copy of any function, method, class
+  header, constant or import of a sample of files is reported with the code that holds it.
+- Left out, and named in the index: the shell and job scripts; `Inference_object.py` (a row `*`); the Python
+  files under `docs/`; `specs/roadmap/roadmap.py`.
+- Data flow: consumes Blocks 0 to 2.
+- Confirmed: by the user with the plan (D-373).
+- Status: drafted
+
+## 6. The plan
+
+Wave C1, one fan-out: the contract commit holds this file, Block 0 (written and smoke-tested), the two files
+of revision 03 unchanged, and the generator's stubs. Two Opus implementers work in parallel, one on Block 1 and
+one on Block 2, each in its own worktree on its own files. The generator is built against the argument
+`fingerprint` and revision 03's `read_register`, so it does not need Block 1's new code. Gate, merge. Wave
+C2: Block 3. Then, in parallel on the merged commit: an independent Opus tester (final check) and an
+independent Opus change auditor for Block 1 (old: the contract commit).
+
+## 7. Questions for the user
+
+1. The 85 Python files under `docs/` and `specs/roadmap/roadmap.py` are outside the approved areas. Register
+   them in a later wave (areas DOCS and a tool area), or leave them out?

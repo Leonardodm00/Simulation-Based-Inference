@@ -1,0 +1,204 @@
+"""Smoke test for the register's areas and files -- Block 0 in specs/CODES.md (REG-PATHS-01).
+
+Checks
+    test_known_answer    oracle 1: a written index gives the expected areas, in order
+    test_reference       oracle 2: files_of against os.walk with fnmatch on a made-up tree
+    test_convergence     skipped: nothing is discretised
+    test_invariants      oracle 4: is_test_file and base_of on the entry's cases
+    test_contract        oracle 5: cells, escaped pipes included; the types returned
+    test_determinism     oracle 6: the same result whatever the order in which the tree was made
+    test_edge_cases      oracle 3: each refusal of read_areas by its own case
+
+Run
+    python3 specs/test_register_paths.py
+        Prints the environment and a PASS / FAIL / ERROR / TODO / SKIP table,
+        then the full message of every failure. Exit code 1 if any check
+        failed, errored or is still TODO.
+    python3 -m pytest specs/test_register_paths.py -q
+
+Standard library only. Pure ASCII, LF only.
+"""
+from __future__ import annotations
+
+import fnmatch
+import os
+import platform
+import sys
+import tempfile
+import time
+import traceback
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import register_paths as rp  # noqa: E402
+
+INDEX = """# Register
+
+Some words before the table, with a | pipe | in them.
+
+## Areas
+
+| Area | What it covers | Scanned | Table | Markers |
+|---|---|---|---|---|
+| XA | the first area | `src/a/**/*.py` | `specs/register/XA.md` | later |
+| XB2 | two patterns \\| and a pipe | `src/b/*.py`, `tool.py` | `specs/register/XB2.md` | required |
+
+## Something else
+
+| Area | What it covers | Scanned | Table | Markers |
+|---|---|---|---|---|
+| XC | not an area: another section | `x/*.py` | `specs/register/XC.md` | later |
+"""
+
+TREE = ["src/a/one.py", "src/a/deep/two.py", "src/a/deep/er/three.py", "src/a/notes.txt", "src/a/tests/test_one.py",
+        "src/b/four.py", "src/b/sub/five.py", "tool.py", "other.py", "src/a/.hidden/six.py", "src/a/with (odd) name.py"]
+
+
+def make_tree(tmp, names=TREE):
+    for name in names:
+        path = Path(tmp) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x = 1\n", encoding="utf-8")
+    return str(tmp)
+
+
+def index_of(text):
+    handle = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8")
+    handle.write(text)
+    handle.close()
+    return handle.name
+
+
+def refusal(text, *needles):
+    try:
+        rp.read_areas(index_of(text))
+    except ValueError as exc:
+        for needle in needles:
+            assert needle in str(exc), "%r not in %r" % (needle, str(exc))
+        return
+    raise AssertionError("no ValueError for %r" % needles[0])
+
+
+def test_known_answer():
+    areas = rp.read_areas(index_of(INDEX))
+    assert list(areas) == ["XA", "XB2"], list(areas)                     # the table's order; other sections not read
+    assert areas["XA"] == {"covers": "the first area", "patterns": ("src/a/**/*.py",),
+                           "table": "specs/register/XA.md", "markers": "later"}, areas["XA"]
+    assert areas["XB2"]["patterns"] == ("src/b/*.py", "tool.py") and areas["XB2"]["markers"] == "required"
+    assert areas["XB2"]["covers"] == "two patterns \\| and a pipe"
+
+
+def test_reference():
+    # files_of against an own walk: "**" is any depth of folders (none included), "*" stays inside one folder
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_tree(tmp)
+        walked = []
+        for folder, dirs, names in os.walk(root):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            walked += [os.path.relpath(os.path.join(folder, n), root).replace(os.sep, "/") for n in names]
+        deep = sorted(f for f in walked if f.startswith("src/a/") and f.endswith(".py"))
+        assert rp.files_of(root, ("src/a/**/*.py",)) == deep, (rp.files_of(root, ("src/a/**/*.py",)), deep)
+        assert "src/a/one.py" in deep and "src/a/deep/er/three.py" in deep and "src/a/.hidden/six.py" not in deep
+        flat = sorted(f for f in walked if fnmatch.fnmatch(f, "src/b/*.py") and f.count("/") == 2)
+        assert rp.files_of(root, ("src/b/*.py",)) == flat == ["src/b/four.py"]
+        assert rp.files_of(root, ("*.py",)) == ["other.py", "tool.py"]
+        # two patterns that overlap give each file once; a plain file is a pattern; a missing one gives nothing
+        assert rp.files_of(root, ("src/a/**/*.py", "src/a/*.py", "tool.py", "none.py")) == sorted(deep + ["tool.py"])
+        assert rp.files_of(root, ("src/a/notes.txt",)) == ["src/a/notes.txt"]
+
+
+def test_convergence():
+    raise unittest.SkipTest("nothing is discretised")
+
+
+def test_invariants():
+    for name, expected in (("sbitool/tests/test_a.py", True), ("sbitool/tests/helper.py", True),
+                           ("sbitool/test_a.py", True), ("test_a.py", True), ("sbitool/a_test.py", False),
+                           ("sbitool/testing/a.py", False), ("tests.py", False), ("sbitool/latest/a.py", False)):
+        assert rp.is_test_file(name) is expected, name
+    for pattern, expected in (("sbitool/**/*.py", "sbitool"), ("hpc/*.py", "hpc"), ("*.py", ""),
+                              ("specs/register_check.py", "specs"), ("hpc/pipeline/**/*.py", "hpc/pipeline"),
+                              ("a/b*/c/*.py", "a"), ("tool.py", "")):
+        assert rp.base_of(pattern) == expected, (pattern, rp.base_of(pattern))
+
+
+def test_contract():
+    assert rp.cells("| a | b \\| c |  | d |") == ["a", "b \\| c", "", "d"]
+    assert rp.cells("  |---|---|  ") == ["---", "---"]
+    assert rp.cells("no pipes") == ["no pipes"]
+    areas = rp.read_areas(index_of(INDEX))
+    assert isinstance(areas, dict) and all(isinstance(v["patterns"], tuple) for v in areas.values())
+    assert rp.MODES == ("required", "later") and rp.AREA_RE.fullmatch("XB2") and not rp.AREA_RE.fullmatch("2X")
+    with tempfile.TemporaryDirectory() as tmp:
+        found = rp.files_of(make_tree(tmp), ("src/**/*.py",))
+        assert isinstance(found, list) and all(isinstance(f, str) and "\\" not in f for f in found)
+        assert "src/a/with (odd) name.py" in found
+
+
+def test_determinism():
+    with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+        a = rp.files_of(make_tree(one), ("src/**/*.py", "*.py"))
+        b = rp.files_of(make_tree(two, list(reversed(TREE))), ("*.py", "src/**/*.py"))
+        assert a == b == sorted(a) and len(a) == len(set(a)), (a, b)
+    # a folder whose own name holds a wildcard character is taken literally
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_tree(os.path.join(tmp, "odd[1]root"))
+        assert rp.files_of(root, ("*.py",)) == ["other.py", "tool.py"]
+
+
+def test_edge_cases():
+    head = "## Areas\n\n| Area | What it covers | Scanned | Table | Markers |\n|---|---|---|---|---|\n"
+    good = "| XA | words | `a/*.py` | `specs/register/XA.md` | later |\n"
+    assert list(rp.read_areas(index_of(head + good))) == ["XA"]
+    refusal("# no areas here\n\n" + good, "no heading '## Areas'")
+    refusal(head, "no area under the heading")
+    refusal(head + "| XA | words | `a/*.py` | `specs/register/XA.md` |\n", "4 cells", "line 5")
+    refusal(head + "| xa | words | `a/*.py` | `specs/register/XA.md` | later |\n", "'xa'", "not the name of an area")
+    refusal(head + good + good, "XA comes twice", "line 6")
+    refusal(head + "| XA | words | a/*.py | `specs/register/XA.md` | later |\n", "names no pattern")
+    refusal(head + "| XA | words | `a/*.py` | specs/register/XA.md | later |\n", "must name one table")
+    refusal(head + "| XA | words | `a/*.py` | `one.md`, `two.md` | later |\n", "must name one table")
+    refusal(head + "| XA | words | `a/*.py` | `specs/register/XA.md` | sometimes |\n", "'sometimes'", "required, later")
+    try:
+        rp.read_areas("/nonexistent/REGISTER.md")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("a missing index must raise FileNotFoundError")
+
+
+def main():
+    checks = [(name, obj) for name, obj in globals().items() if name.startswith("test_") and callable(obj)]
+    print("== %s" % Path(__file__).name)
+    print("python %s | %s" % (platform.python_version(), platform.platform()))
+    results = []
+    for name, func in checks:
+        start = time.perf_counter()
+        try:
+            func()
+            status, detail = "PASS", ""
+        except unittest.SkipTest as exc:
+            status, detail = "SKIP", str(exc)
+        except NotImplementedError as exc:
+            status, detail = "TODO", str(exc)
+        except AssertionError as exc:
+            status, detail = "FAIL", str(exc) or traceback.format_exc()
+        except Exception:  # unexpected errors are reported, never hidden
+            status, detail = "ERROR", traceback.format_exc()
+        results.append((name, status, time.perf_counter() - start, detail))
+    width = max(len(name) for name, _, _, _ in results)
+    for name, status, seconds, detail in results:
+        lines = detail.strip().splitlines()
+        print(("%-5s  %-*s  %8.3fs  %s" % (status, width, name, seconds, lines[0] if lines else "")).rstrip())
+    for name, status, _seconds, detail in results:
+        if status in ("FAIL", "ERROR"):
+            print("\n---- %s: %s\n%s" % (status, name, detail.strip()))
+    counts = {s: sum(1 for r in results if r[1] == s) for s in ("PASS", "FAIL", "ERROR", "TODO", "SKIP")}
+    print("\n-- " + ", ".join("%d %s" % (n, s.lower()) for s, n in counts.items()))
+    return 1 if counts["FAIL"] + counts["ERROR"] + counts["TODO"] else 0
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    sys.exit(main())
