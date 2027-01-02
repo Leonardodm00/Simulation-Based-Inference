@@ -1,0 +1,83 @@
+# Roadmap of the subproject codes. Source of truth for the stages and the
+# theory statuses; the implementation statuses are computed by
+# specs/roadmap/roadmap.py (never written by hand).
+#
+# Made by `roadmap.py init --plan` from the plan approved in D-373: one
+# implementation step per wave of the campaign (C1 to C4; its blocks are
+# added while the step is carried out, with `roadmap.py add block`). No
+# theory group: the campaign is a routine and rests on no new concept.
+schema: 1
+name: codes
+title: "Simulation-Based-Inference: identification codes for the scripts (`specs/REGISTER.md`)"
+repo: Leonardodm00/Simulation-Based-Inference
+branch: sci/codes
+spec: specs/CODES.md
+hpc_branch: hpc-status
+stale_after_hours: 48      # a running HPC marker older than this is reported as failing
+
+theory: []      # the campaign is a routine: it rests on no new concept
+
+implementation:
+  # ---- steps of the plan (groups; blocks are added under them as they are written)
+  - id: C1
+    title: "The check on the reference's line"
+    summary: "The register's check reads one table per area and accepts a code that has no marker yet; a generator lists every definition of an area and names its code."
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+  - id: C2
+    title: "Every area registered"
+    summary: "Each function, method, class and module of the scripts on the reference branch gets a code and a fingerprint, without touching a source file; an independent agent confirms that a change anywhere is reported with its code."
+    depends_on: [C1]
+    needs_theory: []
+    needs_hpc: false
+  - id: C3
+    title: "What each code names"
+    summary: "For every code, the equation in full notation or the specification's item it implements, which definitions are plumbing, and where a function needs finer codes; area by area, reviewed by the user."
+    depends_on: [C2]
+    needs_theory: []
+    needs_hpc: false
+  - id: C4
+    title: "Markers, run records and entry points"
+    summary: "Marker comments in the source, the codes written into the records of every run, and entry points that refuse to start when the check fails."
+    depends_on: [C2]
+    needs_theory: []
+    needs_hpc: false
+
+  # ---- blocks of specs/CODES.md (parent = the wave each belongs to)
+  - id: I0
+    title: "Where the register's parts are"
+    summary: "Reads the areas of the index, lists the files an area scans, and says what a test file is; shared by the check and the generator."
+    block: 0
+    parent: C1
+    depends_on: []
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I1
+    title: "The check, revision 04"
+    summary: "The register's check with one table per area, markers that may come later, and regions for a module's and a class's own statements."
+    block: 1
+    parent: C1
+    depends_on: [I0]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I2
+    title: "The generator"
+    summary: "Lists the units of every source file of an area, names the code of each and writes the area's table with its fingerprints."
+    block: 2
+    parent: C1
+    depends_on: [I0]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
+  - id: I3
+    title: "The areas of the reference branch registered"
+    summary: "The index and the tables of the seven areas: every function, method, class and module of the scripts with a code and a fingerprint, no source file touched."
+    block: 3
+    parent: C2
+    depends_on: [I1, I2]
+    needs_theory: []
+    needs_hpc: false
+    jobs: []
