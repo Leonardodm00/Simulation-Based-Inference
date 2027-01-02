@@ -1,8 +1,10 @@
-"""Smoke test for the register's areas and files -- Block 0 in specs/CODES.md (REG-PATHS-01).
+"""Smoke test for the register's areas and files -- Block 0 in specs/CODES.md (REG-PATHS-02).
 
 Checks
     test_known_answer    oracle 1: a written index gives the expected areas, in order
-    test_reference       oracle 2: files_of against os.walk with fnmatch on a made-up tree
+    test_reference       oracle 2: files_of, the exact list on a made-up tree with hidden names, __pycache__,
+                         .git and links; against glob.glob on a tree without them
+    test_old_walk        oracle 2: files_of against revision 03's _source_files, read from the contract commit
     test_convergence     skipped: nothing is discretised
     test_invariants      oracle 4: is_test_file and base_of on the entry's cases
     test_contract        oracle 5: cells, escaped pipes included; the types returned
@@ -20,9 +22,10 @@ Standard library only. Pure ASCII, LF only.
 """
 from __future__ import annotations
 
-import fnmatch
+import glob
 import os
 import platform
+import subprocess
 import sys
 import tempfile
 import time
@@ -30,7 +33,8 @@ import traceback
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = str(Path(__file__).resolve().parent)
+sys.path.insert(0, HERE)
 import register_paths as rp  # noqa: E402
 
 INDEX = """# Register
@@ -89,23 +93,78 @@ def test_known_answer():
     assert areas["XB2"]["covers"] == "two patterns \\| and a pipe"
 
 
+def link(target, name):
+    """Make the link `name` to `target`; False where the system makes no links."""
+    try:
+        os.symlink(target, name)
+    except (OSError, NotImplementedError, AttributeError):
+        return False
+    return True
+
+
+def odd_tree(tmp):
+    """The made-up tree, and in it: a hidden file, __pycache__, .git, a linked folder and file, a dead link."""
+    root = make_tree(tmp)
+    for name in ("src/a/.dot.py", "src/a/__pycache__/cached.py", "src/a/.git/hook.py", "elsewhere/far.py"):
+        path = Path(root) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x = 1\n", encoding="utf-8")
+    linked = (link(os.path.join("..", "..", "elsewhere"), os.path.join(root, "src", "a", "linked"))
+              and link("one.py", os.path.join(root, "src", "a", "again.py"))
+              and link("nowhere.py", os.path.join(root, "src", "a", "dead.py")))
+    return root, linked
+
+
 def test_reference():
-    # files_of against an own walk: "**" is any depth of folders (none included), "*" stays inside one folder
+    # the exact list: "**" is any depth of folders (none included), "*" stays inside one folder; a name that
+    # starts with a dot is matched like any other; __pycache__ and .git are not entered; a linked folder is not
+    # followed; a linked file and a link that leads nowhere are files
     with tempfile.TemporaryDirectory() as tmp:
-        root = make_tree(tmp)
-        walked = []
-        for folder, dirs, names in os.walk(root):
-            dirs[:] = [d for d in dirs if not d.startswith(".")]
-            walked += [os.path.relpath(os.path.join(folder, n), root).replace(os.sep, "/") for n in names]
-        deep = sorted(f for f in walked if f.startswith("src/a/") and f.endswith(".py"))
+        root, linked = odd_tree(tmp)
+        deep = ["src/a/.dot.py", "src/a/.hidden/six.py", "src/a/deep/er/three.py", "src/a/deep/two.py",
+                "src/a/one.py", "src/a/tests/test_one.py", "src/a/with (odd) name.py"]    # test files are scanned
+        if linked:
+            deep = sorted(deep + ["src/a/again.py", "src/a/dead.py"])
         assert rp.files_of(root, ("src/a/**/*.py",)) == deep, (rp.files_of(root, ("src/a/**/*.py",)), deep)
-        assert "src/a/one.py" in deep and "src/a/deep/er/three.py" in deep and "src/a/.hidden/six.py" not in deep
-        flat = sorted(f for f in walked if fnmatch.fnmatch(f, "src/b/*.py") and f.count("/") == 2)
-        assert rp.files_of(root, ("src/b/*.py",)) == flat == ["src/b/four.py"]
+        assert rp.files_of(root, ("src/b/*.py",)) == ["src/b/four.py"]            # src/b/sub/five.py is deeper
         assert rp.files_of(root, ("*.py",)) == ["other.py", "tool.py"]
+        assert rp.files_of(root, ("src/*/*.py",)) == sorted(
+            [name for name in deep if name.count("/") == 2] + ["src/b/four.py"])
+        assert rp.files_of(root, ("src/**",))[:1] == ["src/a/.dot.py"]            # "**" last: every file below
         # two patterns that overlap give each file once; a plain file is a pattern; a missing one gives nothing
         assert rp.files_of(root, ("src/a/**/*.py", "src/a/*.py", "tool.py", "none.py")) == sorted(deep + ["tool.py"])
         assert rp.files_of(root, ("src/a/notes.txt",)) == ["src/a/notes.txt"]
+        assert rp.files_of(root, ("SRC/a/*.py",)) == [] or os.path.isdir(os.path.join(root, "SRC"))  # case counts
+    # against glob.glob, on a tree without hidden names, __pycache__ and links, where the two must agree
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_tree(tmp, [name for name in TREE if "/." not in name])
+        for pattern in ("src/a/**/*.py", "src/**/*.py", "src/b/*.py", "*.py", "src/*/*.py", "src/a/one.py", "**/*.py"):
+            by_glob = sorted(os.path.relpath(full, root).replace(os.sep, "/")
+                             for full in glob.glob(os.path.join(glob.escape(root), *pattern.split("/")), recursive=True)
+                             if os.path.isfile(full))
+            assert rp.files_of(root, (pattern,)) == by_glob and by_glob, (pattern, rp.files_of(root, (pattern,)), by_glob)
+
+
+def test_old_walk():
+    # revision 03 of the check chose the files of an area with its own _source_files(root, folders): the files a
+    # folder gave then are those the pattern <folder>/**/*.py gives now, hidden names, __pycache__ and links included
+    top = os.path.dirname(HERE)
+    try:
+        old = subprocess.run(["git", "-C", top, "show", "f62274bcf84f0a0504f5a57a916f2e8408bebcfb:specs/register_check.py"],
+                             capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise unittest.SkipTest("revision 03's file cannot be read from git here (%s)" % type(exc).__name__)
+    scope = {"__name__": "register_check_03"}
+    exec(compile(old, "register_check_03.py", "exec"), scope)
+    with tempfile.TemporaryDirectory() as tmp:
+        root, linked = odd_tree(tmp)
+        if not linked:
+            raise unittest.SkipTest("this system makes no links")
+        for folder in ("src", "src/a", "src/b", "src/a/deep", "elsewhere", "missing"):
+            was = [name for name in scope["_source_files"](root, (folder,)) if "/.git/" not in name]
+            now = rp.files_of(root, (folder + "/**/*.py",))
+            assert was == now, (folder, was, now)
+        assert "src/a/.dot.py" in rp.files_of(root, ("src/**/*.py",))
 
 
 def test_convergence():

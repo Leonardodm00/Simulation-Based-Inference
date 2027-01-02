@@ -32,6 +32,8 @@ Run
     python3 specs/register_check.py --print          also print every region's fingerprint
     python3 specs/register_check.py --area XA XB     only the codes of the areas named
     python3 specs/register_check.py --root DIR --register INDEX
+    python3 -I specs/register_check.py, and from the repository's top
+    python3 -m specs.register_check                  the same
 
 Exit code 1 when there is a problem, 2 when --area names an area that is not
 in the index. The standard library only. Pure ASCII, LF only.
@@ -46,8 +48,12 @@ import os
 import re
 import sys
 import tokenize
+import warnings
 
-import register_paths
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:      # started with -I or -m, or imported as specs.register_check
+    sys.path.insert(0, _HERE)
+import register_paths  # noqa: E402
 
 DIGITS = 16              # hexadecimal digits of a fingerprint
 MODULE = "<module>"      # the symbol of a module's own statements
@@ -118,21 +124,30 @@ def _scan_tokens(source):
 class _Source:
     """One source file: read at creation, tokenized and parsed at the first use of `scan` and `tree`, once each.
 
-    An error of the tokenizer or of the parser is kept too, and raised again at every use.
+    The text is UTF-8, a byte order mark at its start left out; for a file that is not UTF-8 text the creation
+    raises SyntaxError. An error of the tokenizer or of the parser is kept too, and raised again at every use;
+    the compiler's warnings, which depend on the Python version, are silenced.
     """
 
     def __init__(self, path):
-        with open(path, encoding="utf-8") as handle:
-            self.text = handle.read()
+        try:
+            with open(path, encoding="utf-8-sig") as handle:
+                self.text = handle.read()
+        except UnicodeDecodeError as exc:
+            raise SyntaxError(str(exc)) from exc
         self.lines = self.text.split("\n")
         self._kept = {}
 
     def _once(self, function):
         if function not in self._kept:
             try:
-                self._kept[function] = (function(self.text), None)
-            except (SyntaxError, ValueError, tokenize.TokenError) as exc:   # ValueError: a null byte, before 3.12
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    self._kept[function] = (function(self.text), None)
+            except (SyntaxError, tokenize.TokenError) as exc:
                 self._kept[function] = (None, exc)
+            except ValueError as exc:      # ast.parse before Python 3.12, for a null byte
+                self._kept[function] = (None, SyntaxError(str(exc)))
         value, error = self._kept[function]
         if error is not None:
             raise error
@@ -257,11 +272,14 @@ def normalised(path, symbols):
     lines joined by newlines; the symbols' texts joined by a newline. Built
     from the source text, its tokens and line numbers alone, so that it does
     not depend on the Python version. Raises FileNotFoundError, KeyError (the
-    missing symbol's name) or SyntaxError.
+    missing symbol's name) or SyntaxError (a file that cannot be parsed, is
+    not UTF-8 text or holds a null byte).
 
-    Limits: whitespace inside a string literal is collapsed like any other; a
-    statement that shares a line with the end of a function or class goes with
-    that function or class.
+    Limits: whitespace inside a string literal is collapsed like any other, and
+    a blank line inside one is dropped; a statement that shares a line with the
+    end of a function or class goes with that function or class; the text of
+    a pseudo-symbol does not say where the functions and classes stand, so that
+    a statement moved across one leaves it as it was.
     """
     return _text(_Source(path), symbols)
 
@@ -388,7 +406,7 @@ class _Files:
         if relative not in self._kept:
             try:
                 self._kept[relative] = _Source(os.path.join(self.root, relative))
-            except (OSError, UnicodeDecodeError) as exc:
+            except (OSError, SyntaxError) as exc:
                 self._kept[relative] = exc
         found = self._kept[relative]
         if isinstance(found, Exception):
@@ -408,7 +426,7 @@ def _print_codes(root, areas):
         relative, symbols = row["where"]
         try:
             print("%s  %s  %s: %s" % (_digest(_text(load(relative), symbols)), code, relative, ", ".join(symbols)))
-        except (OSError, KeyError, SyntaxError, ValueError, tokenize.TokenError) as exc:
+        except (OSError, KeyError, SyntaxError, tokenize.TokenError) as exc:
             print("%s  %s  %s: %r" % ("?" * DIGITS, code, relative, exc))
 
 
@@ -417,8 +435,9 @@ def check(root, register="specs/REGISTER.md"):
 
     root: the repository's top folder; register: the index's path from it.
 
-    A problem is: an index or a table that cannot be read; a region whose
-    fingerprint differs from the table's; a code in force with more than one
+    A problem is: an index or a table that cannot be read; a pattern of the
+    index that matches no file; a region whose fingerprint differs from the
+    table's; a code in force with more than one
     marker, with none in an area whose markers are "required", or whose marker
     is not inside its region; a marker of a code that is not in force; a
     citation of a code that is not in the register or of a revision other than
@@ -430,17 +449,18 @@ def check(root, register="specs/REGISTER.md"):
     the index, or that stands in the table of another area; a missing file or
     symbol; in an area whose markers are "later", a code whose file is not a
     source file of its area (test files are not); a marker of an area that is
-    not in the index; a definition of a scanned source file (test files apart) that is in no region and is not
-    listed in a table's sec. 5; a row of sec. 5 whose file is not such a file,
-    whose definition does not exist or is in a region, or whose reason is
-    empty; a scanned source file that cannot be parsed (or is not UTF-8 text)
-    and has no row * in sec. 5; a code in force in a file that has one. Markers are looked for in
-    the files scanned for their own area; any occurrence of a code of another
-    area of the index is a citation, and so is any code in a file with a row *,
-    which is read as plain text. Of an area whose table cannot be read only
-    that is reported.
+    not in the index; a definition of a scanned source file (test files apart)
+    that is in no region and is not listed in a table's sec. 5; a row of
+    sec. 5 whose file is not such a file, whose definition does not exist or
+    is in a region, or whose reason is empty; a scanned source file that
+    cannot be parsed (or is not UTF-8 text) and has no row * in sec. 5; a row
+    * of a file that can be parsed; a code in force in a file that has a
+    row *. Markers are looked for in the files scanned for their own area; any
+    occurrence of a code of another area of the index is a citation, and so is
+    any code in a file with a row *, which is searched as plain text. Of an
+    area whose table cannot be read only that is reported.
     """
-    # REG-CHECK-04
+    # REG-CHECK-05
     return [text for _, text in _problems(root, register)]
 
 
@@ -460,6 +480,15 @@ def _problems(root, register):
     def problem(about, text, *values):
         problems.append(({about} if isinstance(about, str) else set(about), text % values))
 
+    files_of = {}
+    for area in sorted(areas):
+        found = set()
+        for pattern in dict.fromkeys(areas[area]["patterns"]):
+            matched = register_paths.files_of(root, [pattern])
+            if not matched:
+                problem(area, "%s: the pattern %s of the area %s matches no file", register, pattern, area)
+            found.update(matched)
+        files_of[area] = sorted(found)
     tables, no_table = {}, set()
     for area in sorted(areas):
         try:
@@ -501,7 +530,6 @@ def _problems(root, register):
 
     # the files: those of each area, all of them, the source files, those that sec. 5 lists whole
     load = _Files(root)
-    files_of = {area: register_paths.files_of(root, areas[area]["patterns"]) for area in sorted(areas)}
     areas_of = {}
     for area in sorted(areas):
         for relative in files_of[area]:
@@ -530,7 +558,7 @@ def _problems(root, register):
         except KeyError as exc:
             problem(_area(code), "%s: its symbol %s is not in %s", code, exc.args[0], relative)
             continue
-        except (SyntaxError, ValueError, tokenize.TokenError) as exc:
+        except (SyntaxError, tokenize.TokenError) as exc:
             problem(_area(code), "%s: its file %s cannot be parsed (%s)", code, relative, getattr(exc, "msg", exc))
             continue
         if found != row["fingerprint"]:
@@ -555,10 +583,10 @@ def _problems(root, register):
                 if relative not in mentions:
                     heads[relative] = [] if relative in whole else _heads(load(relative))
                     mentions[relative] = _mentions(load(relative))
-            except (OSError, SyntaxError, ValueError, tokenize.TokenError) as exc:
+            except (OSError, SyntaxError, tokenize.TokenError) as exc:
                 if relative not in whole and area not in no_table:
                     problem(area, "%s: cannot be %s (%s)", relative,
-                            "parsed" if isinstance(exc, UnicodeDecodeError) else "scanned", exc)
+                            "parsed" if isinstance(exc.__cause__, UnicodeDecodeError) else "scanned", exc)
                 unscannable.add(relative)
                 continue
             marker_at = {(number, column) for code, number, column in heads[relative] if _area(code) == area}
@@ -614,6 +642,12 @@ def _problems(root, register):
                 cited(code, relative, number)
 
     # coverage: every definition of a scanned source file is in a region, or listed as not registered
+    def parses(relative):
+        try:
+            return load(relative).tree is not None
+        except (OSError, SyntaxError):
+            return False
+
     listed = {}
     for area, held in tables.items():
         table = areas[area]["table"]
@@ -621,6 +655,9 @@ def _problems(root, register):
             listed.setdefault(relative, {})[name] = area
             if relative not in source_areas:
                 problem(area, "%s: sec. 5 lists %s of %s, which is not a scanned source file", table, name, relative)
+            elif name == WHOLE and parses(relative):
+                problem(area, "%s: sec. 5 lists %s whole as not registered, but it can be parsed: register it",
+                        table, relative)
             elif not reason:
                 problem(area, "%s: sec. 5 gives no reason for %s of %s", table, name, relative)
     regions_of = {}
@@ -631,7 +668,7 @@ def _problems(root, register):
             continue
         try:
             definitions = _definitions(load(relative).tree)
-        except (SyntaxError, ValueError) as exc:
+        except SyntaxError as exc:
             problem(areas_of[relative], "%s: cannot be parsed (%s)", relative, exc)
             continue
         regions = regions_of.get(relative, [])

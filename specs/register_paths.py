@@ -10,11 +10,11 @@ The index holds, under the heading "## Areas", one table:
     |---|---|---|---|---|
     | TOOL | the tool | `sbitool/**/*.py` | `specs/register/TOOL.md` | later |
 
-Identification code: REG-PATHS-01 (the whole module).
+Identification code: REG-PATHS-02 (the whole module).
 
 Standard library only, Python 3.9 grammar. Pure ASCII, LF only.
 """
-import glob
+import fnmatch
 import os
 import re
 
@@ -23,6 +23,7 @@ MODES = ("required", "later")              # every code has its marker | a code 
 
 _TICK_RE = re.compile(r"`([^`]+)`")
 _GLOB_CHARS = "*?["
+_NOT_ENTERED = ("__pycache__", ".git")     # folders whose files belong to no area
 
 
 def cells(line):
@@ -41,7 +42,7 @@ def read_areas(register):
     path in backticks, and for a mode outside MODES. FileNotFoundError when
     the index is missing.
     """
-    # REG-PATHS-01
+    # REG-PATHS-02
     with open(register, encoding="utf-8") as handle:
         lines = handle.read().split("\n")
     areas, inside, seen_heading = {}, False, False
@@ -80,17 +81,51 @@ def read_areas(register):
     return areas
 
 
-def files_of(root, patterns):
-    """The files under root that match any of the patterns: paths from root with "/", each once, sorted.
+def _matches(pattern, path):
+    """True when the components of a path match those of a pattern.
 
-    A pattern is a path from root in the syntax of glob, with "**" for any
-    depth of folders. Folders whose name starts with a dot are not entered.
+    pattern, path: tuples of components. "**" stands for any number of
+    folders, none included; any other component is matched against one name
+    with fnmatch.fnmatchcase, so that a name that starts with a dot is matched
+    like any other and the case of the letters counts on every system.
     """
+    if not pattern:
+        return not path
+    if pattern[0] == "**":
+        return any(_matches(pattern[1:], path[skipped:]) for skipped in range(len(path) + 1))
+    return bool(path) and fnmatch.fnmatchcase(path[0], pattern[0]) and _matches(pattern[1:], path[1:])
+
+
+def files_of(root, patterns):
+    """The files under root whose path matches any of the patterns: paths from root with "/", each once, sorted.
+
+    A pattern is a path from root, matched component by component (_matches).
+    The tree is walked as revision 03 of the check walked it: a folder named
+    __pycache__ is not entered, a linked folder is not followed, and every
+    name that is not a folder counts as a file, a link that leads nowhere
+    included. A folder named .git is not entered either. For a pattern
+    without "**" no folder deeper than the pattern is entered.
+    """
+    # Custom: glob.glob leaves out the names that start with a dot (include_hidden exists only from Python
+    # 3.11), enters __pycache__ and follows linked folders. Checked: glob.glob, glob.iglob, pathlib.Path.glob
+    # (what it does with links and with a pattern's last component changed between Python 3.9 and 3.13).
     found = set()
     for pattern in patterns:
-        for full in glob.glob(os.path.join(glob.escape(root), *pattern.split("/")), recursive=True):
-            if os.path.isfile(full):
-                found.add(os.path.relpath(full, root).replace(os.sep, "/"))
+        base = base_of(pattern)
+        above = tuple(base.split("/")) if base else ()
+        below = tuple(pattern.split("/"))[len(above):]
+        deep = "**" in below
+        top = os.path.join(root, *above)
+        for folder, folders, names in os.walk(top):      # os.walk lists a linked folder and does not enter it
+            inner = os.path.relpath(folder, top)
+            here = () if inner == os.curdir else tuple(inner.split(os.sep))
+            if deep or len(here) + 1 < len(below):
+                folders[:] = sorted(name for name in folders if name not in _NOT_ENTERED)
+            else:
+                folders[:] = []
+            for name in names:
+                if _matches(below, here + (name,)):
+                    found.add("/".join(above + here + (name,)))
     return sorted(found)
 
 
