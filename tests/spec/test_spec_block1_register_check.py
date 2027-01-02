@@ -458,3 +458,119 @@ def test_reproducing_setting_against_revision_03(repo, old):
         assert clean(after) == clean(before)
         lengths.append(len(after))
     assert max(lengths) > 5 and len(set(lengths)) > 4          # the random registers are not all alike
+
+
+# ---- amendments 3 to 6 of specs/CODES.md (REG-CHECK-05, points 10 to 15). Point 10 replaces the expectation of
+# test_star_row above, written for the base commit: a row * of a file that parses is a problem.
+
+BOM = b"\xef\xbb\xbf"
+
+
+def test_point_10_a_repaired_file(repo):
+    repo.a["not_registered"] = [("a/w.py", "*", "cannot be parsed")]
+    for data in ("def q(:\n", b"x = '\xe9'\n", b"x = 1\x00\n"):
+        repo.files["a/w.py"] = data
+        assert repo.check() == []
+    repo.files["a/w.py"] = "def q():  # XA-F-01\n    return 1\n"
+    only(repo.check(), "r/XA.md", "a/w.py")                                      # q has no code: not said
+    repo.files["a/w.py"] = BOM + b"def q():\n    return 1\n"
+    only(repo.check(), "r/XA.md", "a/w.py")
+
+
+def test_point_10_what_is_still_reported(repo):
+    """Status of Block 1: a wrong citation and a code in force there are reported, an empty reason is not."""
+    repo.files["a/w.py"] = "def q():  # XA-NO-01\n    return 1\n"
+    repo.a["not_registered"] = [("a/w.py", "*", "")]
+    repo.a["rows"].append(("XA-Q-01", "a/w.py", ("q",), "0" * 16))
+    got = repo.check()
+    assert len(got) == 3 and sum("XA-NO-01" in p for p in got) == 1 and sum("XA-Q-01" in p for p in got) == 1
+
+
+def test_point_11_a_pattern_without_a_file(repo):
+    repo.patterns["XA"] = "`a/**/*.py`, `aa/**/*.py`"
+    only(repo.check(), "XA", "aa/**/*.py")
+    repo.patterns["XA"] = "`a/**/*.py`, `aa/*.py`, `aa/*.py`, `ab.py`"           # once if it is written twice
+    got = repo.check()
+    assert len(got) == 2 and "aa/*.py" in got[0] and "ab.py" in got[1]
+    repo.patterns["XA"] = "`a/**/*.py`, `aa/*.py`"
+    repo.put()
+    os.remove(os.path.join(repo.root, "r", "XA.md"))
+    got = rc.check(repo.root, "R.md")
+    assert len(got) == 2 and sum("aa/*.py" in p for p in got) == 1 and sum("r/XA.md" in p for p in got) == 1
+    repo.patterns["XA"] = "`a/**/*.py`"                                           # the slip in a folder's name of F8
+    repo.patterns["XB"] = "`b/*.py`, `a/tests/*.py`"                              # test files alone are files
+    repo.files["a/tests/u.py"] = ""
+    assert repo.check() == []
+
+
+def run(repo, *how):
+    return subprocess.run([sys.executable] + list(how) + ["--root", repo.root, "--register", "R.md"],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=h.REPO)
+
+
+def test_point_12_the_warnings(repo):
+    text = XA_SRC + "S = '\\d'\nT = 1 is 1\n"
+    repo.files["a/s.py"] = text
+    repo.a["rows"][0] = repo.row("XA-MOD-01", "a/s.py", "<module>")
+    script = os.path.join(h.SPECS, "register_check.py")
+    for broken in (False, True):
+        repo.files["a/s.py"] = text.replace("x + C", "x - C") if broken else text
+        repo.put()
+        plain, strict = run(repo, script), run(repo, "-W", "error", script)
+        assert plain.returncode == strict.returncode == int(broken) and plain.stdout == strict.stdout
+        assert plain.stderr == strict.stderr == b"" and plain.stdout.count(b"PROBLEM") == int(broken)
+
+
+def test_point_13_the_byte_order_mark(repo, src):
+    plain, marked = src(SOURCE), src(BOM + SOURCE.encode(), "bom.py")
+    for symbol, text in TEXTS.items():
+        assert rc.normalised(marked, (symbol,)) == text == rc.normalised(plain, (symbol,))
+    repo.files["b/t.py"] = BOM + XB_SRC.encode()                                   # its first line is a marker
+    assert repo.check() == []
+    repo.files["b/t.py"] = BOM + XB_SRC.replace("return D", "return -D").encode()
+    only(repo.check(), "XB-G-02")
+    repo.files["b/t.py"] = BOM + XB_SRC.encode() + b"\n\ndef new():\n    return 1\n"
+    only(repo.check(), "new", "b/t.py")
+
+
+@pytest.mark.parametrize("data", [b"x = '\xe9'\n", b"x = 1\x00\n", b"x = 1  # \x00\n", BOM + b"x = '\xe9'\n", BOM + BOM + b"x = 1\n"])
+def test_point_14_syntax_error(src, data):
+    path = src(data, "b.py")
+    for function in (rc.normalised, rc.fingerprint):
+        with pytest.raises(SyntaxError):
+            function(path, ("x",))
+
+
+@pytest.mark.parametrize("name", ["register_check", "register_adopt", "register_paths"])
+def test_point_15_the_ways_of_starting(tmp_path, name):
+    script = os.path.join(h.SPECS, name + ".py")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    for how, at in (([script], str(tmp_path)), (["-I", script], str(tmp_path)), (["-m", "specs." + name], h.REPO)):
+        done = subprocess.run([sys.executable] + how + ["--help"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=at, env=env)
+        assert done.returncode == 0 and done.stderr == b"" and (b"usage" in done.stdout) == (name != "register_paths")
+    done = subprocess.run([sys.executable, "-c", "import specs.%s" % name], cwd=h.REPO, env=env, stderr=subprocess.PIPE)
+    assert done.returncode == 0, done.stderr
+
+
+def test_the_stated_limit_of_f1(src):
+    """Entry of Block 1: `N = 1`, `def f(a=N)`, `N = 2` has the text of `N = 1`, `N = 2`, `def f(a=N)`."""
+    f = "def f(a=N):\n    return a\n"
+    one, two = src("N = 1\n" + f + "N = 2\n", "one.py"), src("N = 1\nN = 2\n" + f, "two.py")
+    assert rc.normalised(one, ("<module>",)) == rc.normalised(two, ("<module>",)) == "N = 1\nN = 2"
+
+
+def test_reproducing_setting_with_hidden_files_caches_and_links(tmp_path, old):
+    """Amendment 3: the list of revision 03 whatever the tree holds, order included (one area, one table)."""
+    bad = "def z():\n    return 1  # XA-NO-01\n"
+    root = h.write(tmp_path / "t", {"a/s.py": "# XA-F-01\ndef f():\n    return 1\n", "a/.h.py": bad, "a/.hid/k.py": bad,
+                                   "a/__pycache__/c.py": bad, "a/q/__pycache__/c.py": bad, "a/q/n.py": bad})
+    h.write(tmp_path, {"out/l.py": bad})
+    os.symlink(str(tmp_path / "out"), os.path.join(root, "a", "linked"))
+    os.symlink(str(tmp_path / "out" / "l.py"), os.path.join(root, "a", "link.py"))
+    os.symlink("nowhere", os.path.join(root, "a", "gone.py"))
+    rows = [("XA-F-01", "a/s.py", ("f",), h.Own("def f():\n    return 1\n").fingerprint(["f"]))]
+    h.write(root, {"T.md": table(rows, history=["XA-F-01"]), "R.md": "## Areas\n\n| Area | c | s | t | m |\n"
+                   "|---|---|---|---|---|\n| XA | c | `a/**/*.py` | `T.md` | required |\n"})
+    before, after = old.check(root, "T.md", {"XA": ("a",)}), rc.check(root, "R.md")
+    # the marker of XA-F-01 stands outside f, as well: every kind of line is there; 4 files give two problems each
+    assert after == before and len(before) >= 9 and not any("__pycache__" in p or "linked" in p for p in before)

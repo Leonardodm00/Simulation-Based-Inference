@@ -89,3 +89,77 @@ def test_is_test_file_needs_the_py_ending():
     ("a/b?/c/*.py", "a"), ("a/b/[xy]/d.py", "a/b"), ("a/b/c.py", "a/b"), ("**/*.py", "")])
 def test_base_of(pattern, expected):
     assert rp.base_of(pattern) == expected
+
+
+# ---- amendments 3 and 4 of specs/CODES.md (REG-PATHS-02). They replace two expectations above, written for the base
+# commit: names that start with a dot are matched like any other, and a test file is known by its first letters only.
+
+def own_matches(parts, names):
+    """Component by component, with a translation of its own for *, ? and [...]."""
+    if not parts:
+        return not names
+    if parts[0] == "**":
+        return own_matches(parts[1:], names) or (len(names) > 1 and own_matches(parts, names[1:]))
+    regex = re.escape(parts[0]).replace(r"\*", ".*").replace(r"\?", ".").replace(r"\[", "[").replace(r"\]", "]").replace(r"\-", "-")
+    return bool(names) and re.fullmatch(regex, names[0], re.S) is not None and own_matches(parts[1:], names[1:])
+
+
+def own_tree(root, at=()):
+    for entry in os.scandir(os.path.join(root, *at)):
+        if entry.is_dir(follow_symlinks=False):
+            if entry.name not in ("__pycache__", ".git"):
+                yield from own_tree(root, at + (entry.name,))
+        elif not entry.is_dir():
+            yield at + (entry.name,)
+
+
+@pytest.fixture
+def tree(tmp_path):
+    root = h.write(tmp_path / "top", {n: "" for n in (
+        "a.py", ".h.py", "A.PY", "p/a.py", "p/.h.py", "p/.hid/d.py", "p/q/b.py", "p/q/r/c.py", "p/__pycache__/a.py",
+        "p/q/__pycache__/b.py", "p/.git/e.py", ".git/e.py", "p/q/x1.py", "p/q/n.txt", "p/d.py/in.py")})
+    h.write(tmp_path, {"out/l.py": ""})
+    os.symlink(str(tmp_path / "out"), os.path.join(root, "p", "linked"))
+    os.symlink(str(tmp_path / "out" / "l.py"), os.path.join(root, "p", "link.py"))
+    os.symlink("nowhere", os.path.join(root, "p", "gone.py"))
+    os.symlink(str(tmp_path / "out"), os.path.join(root, "p", "folder.py"))    # a linked folder is no file
+    return root
+
+
+def test_files_of_exact_with_hidden_names_caches_and_links(tree):
+    assert rp.files_of(tree, ("p/**/*.py",)) == sorted([
+        "p/a.py", "p/.h.py", "p/.hid/d.py", "p/q/b.py", "p/q/r/c.py", "p/q/x1.py", "p/d.py/in.py", "p/link.py", "p/gone.py"])
+    assert rp.files_of(tree, ("*.py",)) == [".h.py", "a.py"]
+    patterns = ["**/*.py", "p/**/*.py", "p/*.py", "*.py", "*/*.py", "p/*/*.py", "p/**/q/*.py", "p/q/x[0-9].py", "p/?.py",
+                "**/q/**/*.py", "a.py", "none/*.py", "p/.*/*.py"]
+    own = list(own_tree(tree))
+    for chosen in [[p] for p in patterns] + [patterns]:
+        expected = sorted({"/".join(n) for n in own if any(own_matches(p.split("/"), n) for p in chosen)})
+        assert rp.files_of(tree, chosen) == expected, chosen
+
+
+def test_files_of_against_glob_on_a_plain_tree(tmp_path):
+    import glob
+    root = h.write(tmp_path, {n: "" for n in ("a.py", "p/a.py", "p/q/b.py", "p/q/r/c.py", "s/t/u.py", "s/x.txt")})
+    for pattern in ("**/*.py", "p/**/*.py", "p/*.py", "*.py", "*/*/*.py", "s/**/u.py"):
+        found = {os.path.relpath(f, root).replace(os.sep, "/") for f in glob.glob(os.path.join(root, pattern), recursive=True)}
+        assert rp.files_of(root, (pattern,)) == sorted(found)
+
+
+def test_no_folder_deeper_than_the_pattern_is_entered(tree, monkeypatch):
+    real, seen = os.walk, []
+
+    def spy(top, *args, **kwargs):
+        for item in real(top, *args, **kwargs):
+            seen.append(os.path.relpath(item[0], tree))
+            yield item
+    monkeypatch.setattr(os, "walk", spy)
+    for pattern, depth in (("*.py", 0), ("p/*.py", 1), ("p/*/*.py", 2)):
+        del seen[:]
+        rp.files_of(tree, (pattern,))
+        assert seen and max(0 if s == "." else s.count(os.sep) + 1 for s in seen) == depth
+
+
+def test_is_test_file_as_corrected():
+    """Sec. 2 as amended: "or whose name starts with test_", whatever the ending."""
+    assert rp.is_test_file("a/test_notes.md") is True and rp.is_test_file(".test_a.py") is False

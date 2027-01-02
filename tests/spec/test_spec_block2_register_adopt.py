@@ -154,3 +154,30 @@ def test_nothing_written_when_an_area_fails(tmp_path):
     with pytest.raises(ValueError):
         ra.main(["--root", root] + ARGS + ["--all"])
     assert snapshot(root) == start
+
+
+# ---- amendments 3 and 4 of specs/CODES.md (REG-ADOPT-02)
+
+def test_byte_order_mark(tmp_path):
+    import register_check
+    h.write(tmp_path, {"p/m.py": SOURCE, "q/m.py": b"\xef\xbb\xbf" + SOURCE.encode(), "q/bad.py": b"\xef\xbb\xbfx = 1\ny = '\xe9'\n"})
+    plain, marked = (ra.adopt_area(str(tmp_path), "XA", (p,), register_check.fingerprint) for p in ("p/*.py", "q/*.py"))
+    assert [r[:2] + r[3:] for r in plain["rows"]] == [r[:2] + r[3:] for r in marked["rows"]] and len(plain["rows"]) == len(UNITS)
+    assert [f for f, _ in marked["unparsed"]] == ["q/bad.py"] and "line 2" in marked["unparsed"][0][1]
+    own = h.Own(SOURCE)
+    assert [r[4] for r in marked["rows"]] == [own.fingerprint(list(s)) for _, _, s in UNITS]
+
+
+def test_hidden_files_have_codes(tmp_path):
+    h.write(tmp_path, {"p/.h.py": "", "p/h.py": "", "p/.d/h.py": "", "p/__pycache__/h.py": ""})
+    got = ra.adopt_area(str(tmp_path), "XA", ("p/**/*.py",), lambda *a: "0")
+    assert sorted((r[0], r[2]) for r in got["rows"]) == [
+        ("XA-D-H-MODULE-01", "p/.d/h.py"), ("XA-H-MODULE-01", "p/.h.py"), ("XA-H-MODULE2-01", "p/h.py")]
+
+
+def test_an_area_without_a_file(tmp_path, capsys):
+    """The triage of F8: the generator writes an empty table and says 0 codes; the check then names the pattern."""
+    root = h.write(tmp_path, {"R.md": INDEX[:INDEX.index("| XB")], "q/b.py": ""})
+    assert ra.main(["--root", root] + ARGS + ["--all"]) == 0 and "0 codes" in capsys.readouterr().out
+    got = rc.check(root, "R.md")
+    assert len(got) == 1 and "p/*.py" in got[0]

@@ -115,3 +115,50 @@ def test_index_is_ascii_and_lists_the_areas():
         data.decode("ascii")
         assert b"\r" not in data
     assert glob.glob(os.path.join(h.REPO, "specs", "register", "*.md")).__len__() == 7
+
+
+# ---- amendments 3 to 6 of specs/CODES.md. test_reg above holds the revisions of the base commit.
+
+def test_reg_codes_in_force_after_amendment_6():
+    codes, listed = tables("REG")
+    assert sorted(codes) == ["REG-ADOPT-02", "REG-CHECK-05", "REG-FINGERPRINT-03", "REG-NAMING-01", "REG-PATHS-02"]
+    assert listed == []
+    markers, lines = [], collections.defaultdict(list)
+    for path in REG_FILES:
+        for token in tokenize.generate_tokens(io.StringIO(read(path)).readline):
+            head = token.string.lstrip("# ").split(" ")[0]
+            if token.type == tokenize.COMMENT and re.fullmatch(r"REG(-[A-Z0-9]+)+-\d\d", head):
+                markers.append((head, path, token.start[0]))
+    assert sorted(m[0] for m in markers) == sorted(codes)
+    for code, (path, symbols, found) in codes.items():
+        own = h.Own(read(path))
+        assert own.fingerprint(symbols) == found, code
+        region = [i for symbol in symbols for i in own.lines_of(symbol)]
+        assert [m[2] in region for m in markers if m[:2] == (code, path)] == [True]
+        lines[path] += region
+    for path in REG_FILES:                       # no line of the three files is in no region, and none in two
+        assert sorted(lines[path]) == list(range(1, len(h.Own(read(path)).lines) + 1))
+    text = read("specs/register/REG.md")
+    history = re.findall(r"^\| (REG-[A-Z]+)-(\d\d) \|", text[text.index("## 2"):text.index("## 3")], re.M)
+    for code in codes:
+        assert [int(r) for s, r in history if s == code[:-3]] == list(range(1, int(code[-2:]) + 1))
+
+
+def test_what_the_index_says_it_leaves_out():
+    """The counts in the index's prose, by an own walk."""
+    text = " ".join(read("specs/REGISTER.md").split())
+    said = {"scripts": int(re.search(r"job scripts \((\d+) files\)", text).group(1)),
+            "docs": int(re.search(r"under `docs/` \((\d+)\)", text).group(1)),
+            "tests": int(re.search(r"`test_`: (\d+) in the areas' folders", text).group(1))}
+    found = collections.Counter()
+    for at, folders, names in os.walk(h.REPO):
+        folders[:] = [f for f in folders if f != ".git"]
+        for name in names:
+            path = os.path.relpath(os.path.join(at, name), h.REPO).replace(os.sep, "/")
+            if name.endswith((".sh", ".pbs", ".slurm", ".qsub", ".sbatch")):
+                found["scripts"] += 1
+            elif name.endswith(".py") and path.startswith("docs/"):
+                found["docs"] += 1
+            elif name.endswith(".py") and path.split("/")[0] in ("hpc", "sbitool") or path.startswith("test_"):
+                found["tests"] += name.startswith("test_") or "tests" in path.split("/")[:-1]
+    assert dict(found) == said
