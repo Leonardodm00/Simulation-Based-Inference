@@ -8,6 +8,7 @@
 | 2027-01-02 | v4. Blocks 1 and 2 merged after the gate; Block 3 done (4,815 codes in six areas and 5 in REG; the check gives 0 problems). Wording only: three sentences of the paragraph "Stated with amendment 2" and the condition of oracle 9 are made to say exactly what the code does, as the implementer read them; Block 3's entry says how the table of REG is made (five codes, one per algorithm, as the entries of Blocks 0 to 2 name them) and gives the results; sec. 7 gains a question. |
 | 2027-01-02 | v5, amendment 3 `[orchestrator]` (D-376), on the change audit of Block 1 (`specs/change_audits/2027-01-02_1320_codes-block1.md`, findings A1 to A7, A1 and A3 reproduced). (a) A1, lost behaviour, restored: `files_of` (Block 0) chose the files of an area with `glob`, which leaves out names that start with a dot, enters `__pycache__` and follows linked folders; revision 03 of the check did none of the three, so a hidden source file would have left the coverage in silence. `files_of` now walks the tree as revision 03 did; REG-PATHS-02. No file of the repository is concerned, and the tables do not change. (b) A3, lost behaviour, to be restored by the blocks' implementers: the check could be started with `python3 -I` and with `python3 -m`; sec. 4 now asks it of the three modules. (c) A2, A4 and A6 are declared in Block 1's change scope and in sec. 6; A5 and A7 need no change. Blocks concerned: 0 (the orchestrator), 1 and 2. |
 | 2027-01-02 | v6, amendment 4 `[orchestrator]` (D-377), on the independent final check (`specs/test_reports/2027-01-02_1320_incremental.md`, PASS WITH ISSUES: no blocker, no major, findings F1 to F8 and S1 to S6, all eight reproduced). (a) F1: the text of a pseudo-symbol marks where functions and classes stand between its statements, so that a statement moved across one changes the fingerprint (REG-FINGERPRINT-04). (b) F4: a row `*` of a file that can be parsed is a problem. (c) F8: a pattern of the index that matches no file is a problem. (d) F3: a source file is read with a byte order mark at its start left out. (e) F5, F6 and the audit's A3: the errors `normalised` raises, the compiler's warnings silenced, the three ways of starting (REG-CHECK-05, REG-ADOPT-02). (f) F2 is stated as a limit and put to the user (sec. 7, question 3): it is the reach of the coverage rule, on which the user decided once (D-368). (g) F7 and S1 to S6: wording. Blocks concerned: 1 and 2 (code), 0 (wording), 3 (the tables are made again). |
+| 2027-01-02 | v7, amendment 5 `[orchestrator]`: (REG-FINGERPRINT-04) as written an hour earlier in amendment 4 put the line `<definitions>` only between two runs that both hold kept lines, so that `N = 2` before `def f(a=N)` and after it, with nothing else in the module, still had one text. Found by the orchestrator while preparing the test of every module, before any code with the first wording was merged. Now the line stands wherever functions or classes stand: also before the first kept line and after the last. Block concerned: 1. |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -218,18 +219,27 @@ None of these names is the first part of a word of the form of a code anywhere i
     function or class. `normalised` also accepts a dotted name of more than two parts and a name inside a
     function (`A.B.c`, `f.x`), as revision 03 did; sec. 2 does not list them and the register's tools never
     write them.
-  - (REG-FINGERPRINT-04) `[amendment 4, the final check's F1]` As (REG-FINGERPRINT-03), with one change, for
-    the pseudo-symbols only. The lines a pseudo-symbol names come in runs: one before the first function or
-    class that is a direct statement of its scope, one between each two of them, one after the last.
-    Wherever the kept lines of one run are followed by the kept lines of a later run, one line
-    `<definitions>`, without a prefix, stands between them. So a statement moved across a function or a
-    class changes the text, also when nothing else changes; a function or class that is added, removed,
-    renamed or changed between two statements where one already stood, or before the first or after the
-    last kept line, does not. Under revision 03 the runs were joined without a trace, and `N = 1`,
-    `def f(a=N)`, `N = 2` had the text of `N = 1`, `N = 2`, `def f(a=N)`, in which the default of `f` is
-    another. For every symbol that is not a pseudo-symbol, and for a pseudo-symbol whose kept lines lie in
-    one run, the text is that of revision 03. Stated limit, added: the order of the functions and classes
-    among themselves, and their number between two statements, are not part of a pseudo-symbol's text.
+  - (REG-FINGERPRINT-04) `[amendment 4, the final check's F1; worded again by amendment 5]` As
+    (REG-FINGERPRINT-03), with one change, for the pseudo-symbols only. The functions and classes that are
+    direct statements of the pseudo-symbol's scope cut its lines into runs. In the text, one line
+    `<definitions>`, without a prefix, stands wherever one or more of those functions and classes stand with
+    no kept line between them: before the first kept line, between two kept lines, after the last kept line.
+    A run without a kept line (blank lines, comments, a docstring) counts for nothing: the functions and
+    classes on its two sides are one group and give one line. So the text of a scope's own statements says
+    where functions and classes stand among them, not which ones nor how many: a statement moved across a
+    function or a class changes the text, also when nothing else changes; a function or class that is added,
+    removed, renamed or changed where one already stands does not. Under revision 03 the runs were joined
+    without a trace, and `N = 1`, `def f(a=N)`, `N = 2` had the text of `N = 1`, `N = 2`, `def f(a=N)`, in
+    which the default of `f` is another. Examples, for `<module>`: `N = 1`, `def f(a=N): return a`, `N = 2`
+    gives `N = 1`, `<definitions>`, `N = 2`; `N = 1`, `N = 2`, `def f` gives `N = 1`, `N = 2`,
+    `<definitions>`; `def f`, `N = 2` gives `<definitions>`, `N = 2`; `import os`, `def f`, `def g` gives
+    `import os`, `<definitions>`; a module of functions only gives `<definitions>`; a module without a
+    function or class has the text of revision 03. For `K.<class>` the class's header is a kept line, so a
+    class with methods after its fields gives its header, its fields, `<definitions>`. For every symbol that
+    is not a pseudo-symbol, and for a pseudo-symbol whose scope holds no function and no class as a direct
+    statement, the text is that of revision 03. Stated limits, added: the order of the functions and classes
+    among themselves, and their number in one place, are not part of the text; so a function or class moved
+    across a statement, from one place where functions stand to another, is not seen in it.
   - (REG-CHECK-04) `check(root, register)` returns the list of problems, empty when there is none. It reads the
     areas from the index (`register_paths.read_areas`), the files of each area (`files_of`), and each area's
     codes from its table. Revision 03's problems stand, with the same wording wherever their condition is the
@@ -302,10 +312,10 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Change scope of amendment 4 (old: `specs/register_check.py` and its smoke test at `392ecfb`). Changes:
   (REG-FINGERPRINT-04); the points 10 to 15; the two marker comments become REG-FINGERPRINT-04 and
   REG-CHECK-05; the smoke test gains their cases. Must not change: the text of `normalised` and the
-  fingerprint of every symbol that is not a pseudo-symbol, and of every pseudo-symbol whose kept lines lie in
-  one run; for a tree without a byte order mark, whose index has no pattern without a file and no row `*`
-  of a file that can be parsed, the list of problems, order and wording included, apart from the changed
-  fingerprints of pseudo-symbols with more than one run; `read_register`; the command line; everything the
+  fingerprint of every symbol that is not a pseudo-symbol, and of every pseudo-symbol whose scope holds no
+  function and no class as a direct statement; for a tree without a byte order mark, whose index has no
+  pattern without a file and no row `*` of a file that can be parsed, the list of problems, order and
+  wording included, apart from the changed fingerprints of the other pseudo-symbols `[amendment 5]`; `read_register`; the command line; everything the
   change scope below says must not change, in its reproducing setting, for such a tree.
 - Change scope of revision 04 (old: the contract commit, whose two files are those of `sci/posttrain` at
   `09f2c2f`). Changes: the nine points of (REG-CHECK-04) `[S1: "the eight points above" as first written]`; the pseudo-symbols and `#k` in `normalised`, `fingerprint` and wherever a
@@ -331,10 +341,9 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Test oracles:
   1. Known answer: the exact text of `normalised` for `<module>` and for `K.<class>` on a written source
      (imports, a constant, a statement inside an `if`, a function, a class with a decorator, a docstring,
-     a field and two methods), and for `K.x#2` on a property with its setter. With amendment 4 the texts
-     hold the lines `<definitions>`: on `N = 1`, `def f(a=N): return a`, `N = 2` the text of `<module>` is
-     the three lines `N = 1`, `<definitions>`, `N = 2`, and with `N = 2` moved above `f` the two lines
-     `N = 1`, `N = 2`.
+     a field and two methods), and for `K.x#2` on a property with its setter. With amendments 4 and 5 the
+     texts hold the lines `<definitions>`: the six examples of (REG-FINGERPRINT-04), each with its exact
+     text.
   2. Reference: the fingerprint is the first 16 digits of `hashlib.sha256` of that text.
   3. Convergence: skipped, nothing is discretised.
   4. Invariants. `<module>` keeps its fingerprint when a function's or a method's body changes, and when
@@ -342,12 +351,13 @@ None of these names is the first part of a word of the form of a code anywhere i
      constant, a statement under an `if`, or a decorator-free statement at module level is added, removed or
      changed. `K.<class>` keeps it when a method's body changes; it changes with the class's bases, its
      decorator, a field, and a statement of its body. The invariants of revision 02's symbols as before.
-     "The spacing inside a line" means the length of a run of blanks `[S5]`. With amendment 4: `<module>`
-     and `K.<class>` change when a statement or a field is moved across a function, a method or a class;
-     they keep their fingerprint when a function, method or class is added, removed, renamed or swapped with
-     its neighbour between two statements where one already stood, and after the last statement; a
-     pseudo-symbol whose kept lines lie in one run has the fingerprint of revision 03 (computed with the
-     file of `392ecfb`).
+     "The spacing inside a line" means the length of a run of blanks `[S5]`. With amendments 4 and 5:
+     `<module>` and `K.<class>` change when a statement or a field is moved across a function, a method or
+     a class, also when it is the only statement of its scope; they keep their fingerprint when a function,
+     method or class is added, removed, renamed or swapped with its neighbour in a place where one already
+     stands; they change when the first function is put in a place where none stood; a pseudo-symbol whose
+     scope holds no function and no class has the fingerprint of revision 03 (computed with the file of
+     `392ecfb`).
   5. Each problem of (REG-CHECK-04) and (REG-CHECK-05) by its own minimal case and by no other, the points 1
      to 15 included (a row `*` of a file that parses, and of one that does not; a pattern without a file; a
      file with a byte order mark checked like any other; the same list with `-W error` on a source with an
