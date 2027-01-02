@@ -6,6 +6,7 @@
 | 2027-01-02 | v2, amendment 1 `[orchestrator]` (D-374), on two issues raised by the implementer of Block 2 and reproduced. (a) Sec. 2 and (REG-NAMING-01): the k-th class of one name in a scope, k >= 2, is one unit, whole, with the symbol `name#k`, whatever its body holds; before, the naming asked for the class's own statements and members, for which sec. 2 has no symbol (no such class in the six areas). (b) (REG-NAMING-01): what a unit with `#k` names says which definition it is. (c) Sec. 4: the result does not depend on the Python version for the files that parse under it; whether a file parses and the words of a `*` row are those of the Python that wrote the table (`x = f"{"a"}"` parses from 3.12 on and not before). (d) Block 2: the choices of the implementation that the entry did not state are written into it. Blocks concerned: 1 (oracle 6 gains the case of (a)) and 2. |
 | 2027-01-02 | v3, amendment 2 `[orchestrator]` (D-375), on an issue raised by the implementer of Block 1 and reproduced with revision 03's own file, and on its report. (a) Block 1, oracle 9: the problems about a row come in the table's order, as under revision 03, so "the result does not depend on the order of the rows" is restricted to a table whose rows can be read and that has one revision per stem in force; as first written it contradicted the change scope's "must not change" (two unreadable rows swapped swap their two problems under revision 03 too). (b) (REG-CHECK-04), point 9, new: in an area whose markers are `later`, a code in force whose file is not among the area's source files is a problem; revision 03 caught such a code only as a code without a marker, which `later` no longer reports. (c) Block 1, change scope: the changes it did not name are named (a source file that is not UTF-8 text is a problem where revision 03 ended with an error; a problem about a row names the table's path). (d) Block 1: the choices of the implementation that the entry did not state are written into it. (e) The example of (REG-NAMING-01) named a file that is not on this branch; it now names one that is. Block concerned: 1. |
 | 2027-01-02 | v4. Blocks 1 and 2 merged after the gate; Block 3 done (4,815 codes in six areas and 5 in REG; the check gives 0 problems). Wording only: three sentences of the paragraph "Stated with amendment 2" and the condition of oracle 9 are made to say exactly what the code does, as the implementer read them; Block 3's entry says how the table of REG is made (five codes, one per algorithm, as the entries of Blocks 0 to 2 name them) and gives the results; sec. 7 gains a question. |
+| 2027-01-02 | v5, amendment 3 `[orchestrator]`, on the change audit of Block 1 (`specs/change_audits/2027-01-02_1320_codes-block1.md`, findings A1 to A7, A1 and A3 reproduced). (a) A1, lost behaviour, restored: `files_of` (Block 0) chose the files of an area with `glob`, which leaves out names that start with a dot, enters `__pycache__` and follows linked folders; revision 03 of the check did none of the three, so a hidden source file would have left the coverage in silence. `files_of` now walks the tree as revision 03 did; REG-PATHS-02. No file of the repository is concerned, and the tables do not change. (b) A3, lost behaviour, to be restored by the blocks' implementers: the check could be started with `python3 -I` and with `python3 -m`; sec. 4 now asks it of the three modules. (c) A2, A4 and A6 are declared in Block 1's change scope and in sec. 6; A5 and A7 need no change. Blocks concerned: 0 (the orchestrator), 1 and 2. |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -127,6 +128,11 @@ None of these names is the first part of a word of the form of a code anywhere i
   that wrote the table; that cell is read by people only `[amendment 1]`.
 - A source file is read as UTF-8 text; one that is not is treated as a file that cannot be parsed.
 - Each block has a smoke test made from `assets/smoke_test_template.py`, run as a script and through pytest.
+- Each of the three modules `register_paths.py`, `register_check.py` and `register_adopt.py` can be imported
+  and, where it has a command line, started in three ways: `python3 specs/<name>.py` from any folder, the
+  same with `python3 -I`, and `python3 -m specs.<name>` from the repository's top. A module that imports
+  another of the three puts its own folder on the import path first, if it is not there
+  `[amendment 3; revision 03 of the check stood alone and could be started in all three ways]`.
 - Problems are strings that name the code and the file, as in revision 03.
 
 ## 5. Blocks
@@ -144,23 +150,42 @@ None of these names is the first part of a word of the form of a code anywhere i
     "markers": "required" | "later"}}`, in the order of the index's table. ValueError, naming the line, for:
     no heading `## Areas` or no row under it; a row without five cells; an area that does not match `AREA_RE`
     or comes twice; a cell "Scanned" or "Table" without a path in backticks; a mode outside `MODES`.
-  - `files_of(root, patterns) -> list[str]`: the files under `root` that match any of the patterns, as paths
-    from `root` with `/`, each once, sorted. Folders whose name starts with a dot are not entered.
+  - `files_of(root, patterns) -> list[str]`: the files under `root` whose path matches any of the patterns,
+    as paths from `root` with `/`, each once, sorted. A pattern is matched component by component: `**`
+    stands for any number of folders, none included; any other component is matched against one name with
+    `fnmatch.fnmatchcase` (`*`, `?`, `[...]`), and a name that starts with a dot is matched like any other.
+    The tree is walked as revision 03's `_source_files` walked it: a folder named `__pycache__` is not
+    entered, a linked folder is not followed, and every name that is not a folder counts as a file, a link
+    that leads nowhere included (the check then reports that it cannot read it). A folder named `.git` is
+    not entered either. For a pattern without `**` no folder deeper than the pattern is entered
+    `[amendment 3: as first written, with glob, "folders whose name starts with a dot are not entered"; and
+    glob also left out hidden files, entered __pycache__ and followed linked folders]`.
   - `is_test_file(relative) -> bool`: the rule of sec. 2.
   - `base_of(pattern) -> str`: the folders of a pattern before its first component that holds `*`, `?` or `[`,
     and before its last component in any case: `sbitool/**/*.py` gives `sbitool`, `hpc/*.py` gives `hpc`,
     `*.py` gives the empty string, `specs/register_check.py` gives `specs`.
 - Inputs and outputs: as above; text files are read as UTF-8.
-- Library calls: `glob.glob(..., recursive=True)`, `os.path`, `re`. Custom code: none beyond the parsing of
-  the table.
-- Identification codes: REG-PATHS-01 (all of the module).
-- Test oracles: 1. a written index gives the expected dictionary, order included; 2. `files_of` against
-  `os.walk` with `fnmatch` on a made-up tree with `**`, a plain file and two patterns that overlap; 3. each
-  ValueError by its own case; 4. `is_test_file` and `base_of` on the cases of this entry; 5. escaped pipes in
-  `cells`; 6. same result whatever the order in which the tree was created.
+- Library calls: `os.walk`, `fnmatch.fnmatchcase`, `os.path`, `re`. Custom code: the parsing of the table,
+  and the matching of a path against a pattern (`glob.glob` and `pathlib.Path.glob` were considered: the
+  first leaves out names that start with a dot before Python 3.11 and cannot leave `__pycache__` out or stop
+  at a linked folder; the second changed between 3.9 and 3.13).
+- Identification codes: REG-PATHS-02 (all of the module); REG-PATHS-01 was the module with `glob`.
+- Change scope (amendment 3; old: the module at `392ecfb`). Changes: `files_of` as above, with its helper
+  and the constant of the folders that are not entered; the marker comment becomes REG-PATHS-02; the smoke
+  test's oracle 2. Must not change: `cells`, `read_areas`, `is_test_file`, `base_of`; for a tree without a
+  name that starts with a dot, without `__pycache__` and without links, the list `files_of` returns (so the
+  seven tables of `specs/register/` and the check's result on this repository).
+- Test oracles: 1. a written index gives the expected dictionary, order included; 2. `files_of`: the exact
+  list on a made-up tree with `**`, a plain file, two patterns that overlap, a hidden file, a hidden folder,
+  `__pycache__`, `.git`, a linked folder, a linked file and a link that leads nowhere; against
+  `glob.glob(..., recursive=True)` on a tree without those; against revision 03's `_source_files` (read from
+  the contract commit) for a folder given as `<folder>/**/*.py`; 3. each ValueError by its own case; 4.
+  `is_test_file` and `base_of` on the cases of this entry; 5. escaped pipes in `cells`; 6. same result
+  whatever the order in which the tree was created.
 - Data flow: read by Blocks 1 and 2.
 - Confirmed: by the user with the plan (D-373).
-- Status: smoke-tested 2027-01-02 (6 of 6 checks, 1 skipped as not a discretisation, `test_register_paths.py`, on Python 3.11 and 3.13; written and run by the orchestrator; not run: Python 3.9)
+- Status: drafted (amendment 3; revision 01 was smoke-tested on 2027-01-02, 6 of 6 checks, on Python 3.9 to
+  3.13)
 
 ### Block 1: the check, revision 04
 
@@ -232,14 +257,21 @@ None of these names is the first part of a word of the form of a code anywhere i
   `register_paths`; the two marker comments become REG-FINGERPRINT-03 and REG-CHECK-04; the smoke test is
   adapted to the index and the tables and extended; point 9; a source file that is not UTF-8 text or holds a
   null byte is a problem (revision 03 ended with an error); a problem about a row names the path of the
-  table that holds it (revision 03 named the one register) `[amendment 2]`. Must not change: for every symbol of the four kinds of
+  table that holds it (revision 03 named the one register) `[amendment 2]`; with more than one area the
+  problems about rows come table by table, in the sorted order of the areas (revision 03 read one register
+  from top to bottom), the set of problems being the same; the module imports `register_paths`; in the smoke
+  test, the check of the repository's own register is skipped when the repository has no index (it was
+  reported as TODO) and its three deliberate changes are made in a file of this branch (they were made in
+  `hpc/posttrain/`, which is not on it) `[amendment 3, the audit's A2 to A4]`. Must not change: for every symbol of the four kinds of
   revision 02 (a function, a class, `Class.name`, an assigned name), in any file, the text of `normalised`
   and the fingerprint; the wording of every problem whose condition is the same; the order in which
   revision 03's problems come for one area; what `read_register` returns under its five old keys for a table
   without an adoption line and without a `*` row; the meaning of `--root`, `--register` and `--print`.
   Reproducing setting: a register with one index row per area of the old constant, each pointing to one
   table, markers `required`, no adoption line, no pseudo-symbol: the list of problems is the one revision 03
-  gives with the same areas.
+  gives with the same areas (with one area: order included; with several: the same problems, those about
+  rows table by table), whatever the tree holds: hidden files, `__pycache__`, links `[amendment 3]`. The
+  three ways of starting the check of sec. 4.
 - Test oracles:
   1. Known answer: the exact text of `normalised` for `<module>` and for `K.<class>` on a written source
      (imports, a constant, a statement inside an `if`, a function, a class with a decorator, a docstring,
@@ -412,7 +444,9 @@ of revision 03 unchanged, and the generator's stubs. Two Opus implementers work 
 one on Block 2, each in its own worktree on its own files. The generator is built against the argument
 `fingerprint` and revision 03's `read_register`, so it does not need Block 1's new code. Gate, merge. Wave
 C2: Block 3. Then, in parallel on the merged commit: an independent Opus tester (final check) and an
-independent Opus change auditor for Block 1 (old: the contract commit).
+independent Opus change auditor for Block 1 (old: the contract commit). The campaign's roadmap is
+`specs/roadmap/codes.yaml` with its rendering `codes.md` (D-373, point 7): they are not code and belong to no
+block.
 
 ## 7. Questions for the user
 
