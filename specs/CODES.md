@@ -4,7 +4,8 @@
 |---|---|
 | 2027-01-02 | v1. The campaign's first two waves: sec. 1 to 5, Blocks 0 to 3. Plan approved by the user (D-373), on the answers of D-371 and the directive of D-370. |
 | 2027-01-02 | v2, amendment 1 `[orchestrator]` (D-374), on two issues raised by the implementer of Block 2 and reproduced. (a) Sec. 2 and (REG-NAMING-01): the k-th class of one name in a scope, k >= 2, is one unit, whole, with the symbol `name#k`, whatever its body holds; before, the naming asked for the class's own statements and members, for which sec. 2 has no symbol (no such class in the six areas). (b) (REG-NAMING-01): what a unit with `#k` names says which definition it is. (c) Sec. 4: the result does not depend on the Python version for the files that parse under it; whether a file parses and the words of a `*` row are those of the Python that wrote the table (`x = f"{"a"}"` parses from 3.12 on and not before). (d) Block 2: the choices of the implementation that the entry did not state are written into it. Blocks concerned: 1 (oracle 6 gains the case of (a)) and 2. |
-| 2027-01-02 | v3, amendment 2 `[orchestrator]`, on an issue raised by the implementer of Block 1 and reproduced with revision 03's own file, and on its report. (a) Block 1, oracle 9: the problems about a row come in the table's order, as under revision 03, so "the result does not depend on the order of the rows" is restricted to a table whose rows can be read and that has one revision per stem in force; as first written it contradicted the change scope's "must not change" (two unreadable rows swapped swap their two problems under revision 03 too). (b) (REG-CHECK-04), point 9, new: in an area whose markers are `later`, a code in force whose file is not among the area's source files is a problem; revision 03 caught such a code only as a code without a marker, which `later` no longer reports. (c) Block 1, change scope: the changes it did not name are named (a source file that is not UTF-8 text is a problem where revision 03 ended with an error; a problem about a row names the table's path). (d) Block 1: the choices of the implementation that the entry did not state are written into it. (e) The example of (REG-NAMING-01) named a file that is not on this branch; it now names one that is. Block concerned: 1. |
+| 2027-01-02 | v3, amendment 2 `[orchestrator]` (D-375), on an issue raised by the implementer of Block 1 and reproduced with revision 03's own file, and on its report. (a) Block 1, oracle 9: the problems about a row come in the table's order, as under revision 03, so "the result does not depend on the order of the rows" is restricted to a table whose rows can be read and that has one revision per stem in force; as first written it contradicted the change scope's "must not change" (two unreadable rows swapped swap their two problems under revision 03 too). (b) (REG-CHECK-04), point 9, new: in an area whose markers are `later`, a code in force whose file is not among the area's source files is a problem; revision 03 caught such a code only as a code without a marker, which `later` no longer reports. (c) Block 1, change scope: the changes it did not name are named (a source file that is not UTF-8 text is a problem where revision 03 ended with an error; a problem about a row names the table's path). (d) Block 1: the choices of the implementation that the entry did not state are written into it. (e) The example of (REG-NAMING-01) named a file that is not on this branch; it now names one that is. Block concerned: 1. |
+| 2027-01-02 | v4. Blocks 1 and 2 merged after the gate; Block 3 done (4,815 codes in six areas and 5 in REG; the check gives 0 problems). Wording only: three sentences of the paragraph "Stated with amendment 2" and the condition of oracle 9 are made to say exactly what the code does, as the implementer read them; Block 3's entry says how the table of REG is made (five codes, one per algorithm, as the entries of Blocks 0 to 2 name them) and gives the results; sec. 7 gains a question. |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -206,13 +207,15 @@ None of these names is the first part of a word of the form of a code anywhere i
        a code shows as a code without a marker, as under revision 03 `[amendment 2]`.
     Stated with amendment 2, as implemented: a file with a `*` row is neither tokenized nor parsed, it is
     searched as plain text, and a code in it is a citation, never a marker; a code in force whose file has a
-    `*` row is one problem; a table that is missing or cannot be read is one problem, and the markers,
-    citations and coverage of its area are then not reported; a code in the wrong table is one problem and
+    `*` row is one problem; a table that is missing or cannot be read is one problem, and what concerns
+    its area's own codes and the coverage of its files is then not reported (in those files, citations of
+    other areas' codes and markers of areas that are not in the index still are); a code in the wrong table is one problem and
     still counts as registered, with its history; a row of section 5 is accepted in any area's table; the
-    adoption line is the first line before `## 1` that starts with `Adopted: `, and an empty one counts as
-    none; with `--area` the whole check runs and only the problems about the areas named are shown (by a
-    code's area, a row's table, or the areas that scan a file), and an area that is not in the index gives a
-    message and the return value 2.
+    adoption line is the first line before `## 1` that starts with `Adopted: ` and has a text after it (one
+    without a text is skipped); with `--area` the whole check runs and only the problems about the areas named
+    are shown (by a code's area, a row's table, or the areas that scan a file), and an area that is not in an
+    index that can be read gives a message and the return value 2 (an index that cannot be read is the one
+    problem of point 1, with the return value 1).
 - Public API: `normalised(path, symbols) -> str`; `fingerprint(path, symbols) -> str`; `read_register(path)
   -> dict` with the keys "in_force", "history", "retired", "unregistered", "unreadable" as before and
   "adopted" (the text after `Adopted: `, or None); `check(root, register="specs/REGISTER.md") -> list[str]`;
@@ -261,14 +264,22 @@ None of these names is the first part of a word of the form of a code anywhere i
   8. One read per file: with 200 codes registered in one file, `check` opens that file a number of times
      that does not grow with the number of codes.
   9. Contract and determinism: types; two calls give the same list. For a table whose rows can all be read
-     and that has one revision per stem in force, the problems are the same whatever the order of its rows in
+     and that has one revision per stem in force or retired, the problems are the same whatever the order of its rows in
      sections 1, 4 and 5; the problems about a row (a row that cannot be read, a wrong row of section 5, a
      retired code) come in the table's order, as under revision 03, and within one stem the order of the
      rows of section 2 is what the history rule reads `[amendment 2]`.
 - Data flow: reads what Block 0 gives; its `fingerprint` is handed to Block 2's `adopt_area`; its `check`
   reads the tables Block 2 writes.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted
+- Status: smoke-tested 2027-01-02 (14 of 14 checks that apply, the check of this repository's own register
+  included, on Python 3.9 and 3.13; 13 of 13 before the index existed, on 3.9, 3.10, 3.11, 3.12 and 3.13),
+  merged after the gate. The implementer's comparisons: for the symbols of revision 02's kinds, the text and
+  the fingerprint of the contract commit's file and of the new one agree on 9,498 symbols of the 411 files of
+  the six areas that parse (test files included); the fingerprints of those and of 690 symbols of the new
+  kinds are the same under Python 3.9, 3.10, 3.11, 3.12 and 3.13; in the reproducing setting, 3,000 random
+  registers give the same list of problems under revision 03 and the new check, order included. Also stated
+  by the implementation: a code whose file is missing or listed whole gives only that problem, not point 9
+  as well.
 
 ### Block 2: the generator
 
@@ -360,17 +371,37 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Files: `specs/REGISTER.md` (the index) and `specs/register/<AREA>.md` for the seven areas of sec. 3.
 - Step: C2. Run by the orchestrator: it is the generator's production run, not new code.
 - What is done: the index is written; `register_adopt.py` writes the tables of TOOL, PIPE, JOINT, DSN, HPC
-  and ROOT with the adoption line of commit `5b3d3418`; the table of REG is written by hand, with one
-  code per function and class of the three files of `specs/`, markers required.
+  and ROOT with the adoption line of commit `5b3d3418` (run with `--area`, under Python 3.11). The table of
+  REG is written by hand, markers required, with the five codes the entries of Blocks 0 to 2 name, one per
+  algorithm: REG-PATHS-01, REG-FINGERPRINT-03, REG-CHECK-04, REG-NAMING-01 and REG-ADOPT-01. Each region
+  lists the functions and classes of its algorithm; the module's own statements of each of the three files
+  lie in one of them (`<module>`), so that no definition and no import of the three files is outside a
+  region and section 5 of that table is empty. The table has no adoption line; the rows of the earlier
+  revisions of REG-FINGERPRINT and REG-CHECK are carried over word for word from the register of
+  `sci/posttrain` at `09f2c2f` `[v4: the entry first said "one code per function and class of the three
+  files", which the marker comments of Blocks 0 to 2, five in all, did not allow]`.
 - Validation targets: `python3 specs/register_check.py` gives 0 problems; `git diff --stat
   origin/sci/coarse -- . ':!specs'` is empty (no source file touched); the number of codes of each area is
   the number of units an own count of `ast` gives; a change made to a copy of any function, method, class
   header, constant or import of a sample of files is reported with the code that holds it.
+- Results, 2027-01-02, at the block's commit:
+  - 0 problems under Python 3.9, 3.11 and 3.13 (5 s on 3.13);
+  - no file outside `specs/` differs from `origin/sci/coarse`;
+  - codes per area: TOOL 609, PIPE 1,355, JOINT 920, DSN 1,206, HPC 626, ROOT 99, in all 4,815, each the
+    number an own count gives (324 modules, 3,537 functions, 63 whole classes, 160 classes' own statements,
+    730 methods, 1 nested class); REG 5; no unit needs `#k`;
+  - the six generated tables are the same bytes under Python 3.9, 3.11 and 3.13;
+  - not a sample but every unit, on a copy: a statement added at the end of 4,263 of the 4,267 functions
+    and methods (4 have their body on the line of the `def`) gives exactly those 4,263 codes, one problem
+    each, and no other; a statement added at the end of every module gives exactly the 324 codes of the
+    modules; an import added after the last import of the 318 modules that have one gives exactly their
+    codes; a decorator added to every class, and a field added at its end, each give exactly the 223 codes
+    of the classes (script: the orchestrator's `block3_validate.py`, kept outside the repository).
 - Left out, and named in the index: the shell and job scripts; `Inference_object.py` (a row `*`); the Python
   files under `docs/`; `specs/roadmap/roadmap.py`.
 - Data flow: consumes Blocks 0 to 2.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted
+- Status: done 2027-01-02; the production run takes about a minute (one reading of the file per unit).
 
 ## 6. The plan
 
@@ -385,3 +416,8 @@ independent Opus change auditor for Block 1 (old: the contract commit).
 
 1. The 85 Python files under `docs/` and `specs/roadmap/roadmap.py` are outside the approved areas. Register
    them in a later wave (areas DOCS and a tool area), or leave them out?
+2. A test file is one in a folder named `tests` or named `test_*.py` (87 files in the areas' folders, not
+   registered). 91 registered source files have "test" or "smoke" in their path without matching that rule
+   (`smoke_test_*.py`, folders named `smoke_tests`, ...): TOOL 1, PIPE 6, JOINT 21, DSN 46, HPC 17. They have
+   codes like any other file. In wave C3: keep their codes, or treat them as test files (their codes are then
+   retired and the rule is widened)?
