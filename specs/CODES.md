@@ -7,6 +7,7 @@
 | 2027-01-02 | v3, amendment 2 `[orchestrator]` (D-375), on an issue raised by the implementer of Block 1 and reproduced with revision 03's own file, and on its report. (a) Block 1, oracle 9: the problems about a row come in the table's order, as under revision 03, so "the result does not depend on the order of the rows" is restricted to a table whose rows can be read and that has one revision per stem in force; as first written it contradicted the change scope's "must not change" (two unreadable rows swapped swap their two problems under revision 03 too). (b) (REG-CHECK-04), point 9, new: in an area whose markers are `later`, a code in force whose file is not among the area's source files is a problem; revision 03 caught such a code only as a code without a marker, which `later` no longer reports. (c) Block 1, change scope: the changes it did not name are named (a source file that is not UTF-8 text is a problem where revision 03 ended with an error; a problem about a row names the table's path). (d) Block 1: the choices of the implementation that the entry did not state are written into it. (e) The example of (REG-NAMING-01) named a file that is not on this branch; it now names one that is. Block concerned: 1. |
 | 2027-01-02 | v4. Blocks 1 and 2 merged after the gate; Block 3 done (4,815 codes in six areas and 5 in REG; the check gives 0 problems). Wording only: three sentences of the paragraph "Stated with amendment 2" and the condition of oracle 9 are made to say exactly what the code does, as the implementer read them; Block 3's entry says how the table of REG is made (five codes, one per algorithm, as the entries of Blocks 0 to 2 name them) and gives the results; sec. 7 gains a question. |
 | 2027-01-02 | v5, amendment 3 `[orchestrator]` (D-376), on the change audit of Block 1 (`specs/change_audits/2027-01-02_1320_codes-block1.md`, findings A1 to A7, A1 and A3 reproduced). (a) A1, lost behaviour, restored: `files_of` (Block 0) chose the files of an area with `glob`, which leaves out names that start with a dot, enters `__pycache__` and follows linked folders; revision 03 of the check did none of the three, so a hidden source file would have left the coverage in silence. `files_of` now walks the tree as revision 03 did; REG-PATHS-02. No file of the repository is concerned, and the tables do not change. (b) A3, lost behaviour, to be restored by the blocks' implementers: the check could be started with `python3 -I` and with `python3 -m`; sec. 4 now asks it of the three modules. (c) A2, A4 and A6 are declared in Block 1's change scope and in sec. 6; A5 and A7 need no change. Blocks concerned: 0 (the orchestrator), 1 and 2. |
+| 2027-01-02 | v6, amendment 4 `[orchestrator]`, on the independent final check (`specs/test_reports/2027-01-02_1320_incremental.md`, PASS WITH ISSUES: no blocker, no major, findings F1 to F8 and S1 to S6, all eight reproduced). (a) F1: the text of a pseudo-symbol marks where functions and classes stand between its statements, so that a statement moved across one changes the fingerprint (REG-FINGERPRINT-04). (b) F4: a row `*` of a file that can be parsed is a problem. (c) F8: a pattern of the index that matches no file is a problem. (d) F3: a source file is read with a byte order mark at its start left out. (e) F5, F6 and the audit's A3: the errors `normalised` raises, the compiler's warnings silenced, the three ways of starting (REG-CHECK-05, REG-ADOPT-02). (f) F2 is stated as a limit and put to the user (sec. 7, question 3): it is the reach of the coverage rule, on which the user decided once (D-368). (g) F7 and S1 to S6: wording. Blocks concerned: 1 and 2 (code), 0 (wording), 3 (the tables are made again). |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -58,8 +59,9 @@ they are not registered and are named in the register's index.
   occurrence of a code in a scanned file is a **citation**.
 - A **definition**: a function, a class or an assigned name that is a statement of a module (also inside an
   `if`, `try`, `with`, `for` or `while` at module level) or of a class body. An import is not a definition.
-- A **test file**: a file in a folder named `tests`, or named `test_*.py`. It holds citations and no equation:
-  it is scanned, and nothing in it is registered.
+- A **test file**: a file in a folder named `tests`, or whose name starts with `test_`. It holds citations and
+  no equation: it is scanned, and nothing in it is registered `[amendment 4: "or named test_*.py" as first
+  written; the rule of revision 03 and of the code never looked at the ending, and every pattern ends in .py]`.
 - The **index**: `specs/REGISTER.md`. A **table**: the file that holds the codes of one area.
 
 ## 3. The register's layout (the contract between the blocks)
@@ -98,9 +100,12 @@ cannot be written in a table. New here, before section 1, a table may hold one
 Adopted: 2027-01-02, commit 5b3d3418, decision D-373
 ```
 
-In a table with an adoption line, revision `01` of every code is the code as it stood at that commit, and it
-needs no row in section 2: the rows of a stem there run `02, 03, ...` (or `01, 02, ...`) in order up to the
-revision in force, and are none for a code at `01`. Without the line they run `01, 02, ...` as before.
+In a table with an adoption line, revision `01` of an adopted code is the code as it stood at that commit, and
+it needs no row in section 2: the rows of a stem there run `02, 03, ...` or `01, 02, ...` in order up to the
+revision in force; for a code at `01` there is no row, or the one row `01`. Without the line they run
+`01, 02, ...` as before. A code created after the adoption commit gets its row `01` in section 2 and names its
+own commit in the cell "Since"; the check cannot tell it from an adopted code and does not ask for the row
+(a stated limit) `[amendment 4, S2 and S3]`.
 
 **The areas of this branch** (Block 3 writes them into the index):
 
@@ -126,7 +131,8 @@ None of these names is the first part of a word of the form of a code anywhere i
   the system lists them, nor on the Python version (3.9 to 3.13) for the files that parse under that version.
   Whether a file parses, and the words of the cell "Why it has no code" of a `*` row, are those of the Python
   that wrote the table; that cell is read by people only `[amendment 1]`.
-- A source file is read as UTF-8 text; one that is not is treated as a file that cannot be parsed.
+- A source file is read as UTF-8 text, a byte order mark at its start left out (`utf-8-sig`): Python runs
+  such a file `[amendment 4]`. One that is not UTF-8 text is treated as a file that cannot be parsed.
 - Each block has a smoke test made from `assets/smoke_test_template.py`, run as a script and through pytest.
 - Each of the three modules `register_paths.py`, `register_check.py` and `register_adopt.py` can be imported
   and, where it has a command line, started in three ways: `python3 specs/<name>.py` from any folder, the
@@ -149,7 +155,8 @@ None of these names is the first part of a word of the form of a code anywhere i
   - `read_areas(register) -> dict`: `{area: {"covers": str, "patterns": tuple[str, ...], "table": str,
     "markers": "required" | "later"}}`, in the order of the index's table. ValueError, naming the line, for:
     no heading `## Areas` or no row under it; a row without five cells; an area that does not match `AREA_RE`
-    or comes twice; a cell "Scanned" or "Table" without a path in backticks; a mode outside `MODES`.
+    or comes twice; a cell "Scanned" without a path in backticks; a cell "Table" without a path in backticks or
+    with more than one; a mode outside `MODES`.
   - `files_of(root, patterns) -> list[str]`: the files under `root` whose path matches any of the patterns,
     as paths from `root` with `/`, each once, sorted. A pattern is matched component by component: `**`
     stands for any number of folders, none included; any other component is matched against one name with
@@ -205,8 +212,24 @@ None of these names is the first part of a word of the form of a code anywhere i
     newlines, in source order; the symbols' texts joined by a newline. The fingerprint is the first 16
     hexadecimal digits of the SHA-256 of that text in UTF-8. Revision 03 adds the pseudo-symbols and `#k`; for
     every symbol revision 02 knew, the text and the fingerprint are the same as under revision 02.
-    Stated limits: whitespace inside a string literal is collapsed like any other; a statement that shares a
-    line with the end of a function or class (after a semicolon) goes with that function or class.
+    Stated limits: whitespace inside a string literal is collapsed like any other, and a blank line inside
+    one is dropped like any other; only the length of a run of blanks is ignored (`x=1` and `x = 1` differ);
+    a statement that shares a line with the end of a function or class (after a semicolon) goes with that
+    function or class. `normalised` also accepts a dotted name of more than two parts and a name inside a
+    function (`A.B.c`, `f.x`), as revision 03 did; sec. 2 does not list them and the register's tools never
+    write them.
+  - (REG-FINGERPRINT-04) `[amendment 4, the final check's F1]` As (REG-FINGERPRINT-03), with one change, for
+    the pseudo-symbols only. The lines a pseudo-symbol names come in runs: one before the first function or
+    class that is a direct statement of its scope, one between each two of them, one after the last.
+    Wherever the kept lines of one run are followed by the kept lines of a later run, one line
+    `<definitions>`, without a prefix, stands between them. So a statement moved across a function or a
+    class changes the text, also when nothing else changes; a function or class that is added, removed,
+    renamed or changed between two statements where one already stood, or before the first or after the
+    last kept line, does not. Under revision 03 the runs were joined without a trace, and `N = 1`,
+    `def f(a=N)`, `N = 2` had the text of `N = 1`, `N = 2`, `def f(a=N)`, in which the default of `f` is
+    another. For every symbol that is not a pseudo-symbol, and for a pseudo-symbol whose kept lines lie in
+    one run, the text is that of revision 03. Stated limit, added: the order of the functions and classes
+    among themselves, and their number between two statements, are not part of a pseudo-symbol's text.
   - (REG-CHECK-04) `check(root, register)` returns the list of problems, empty when there is none. It reads the
     areas from the index (`register_paths.read_areas`), the files of each area (`files_of`), and each area's
     codes from its table. Revision 03's problems stand, with the same wording wherever their condition is the
@@ -245,18 +268,47 @@ None of these names is the first part of a word of the form of a code anywhere i
     are shown (by a code's area, a row's table, or the areas that scan a file), and an area that is not in an
     index that can be read gives a message and the return value 2 (an index that cannot be read is the one
     problem of point 1, with the return value 1).
+  - (REG-CHECK-05) `[amendment 4]` As (REG-CHECK-04), and:
+    10. a row `*` whose file can be parsed, by the Python that runs the check, is a problem that names the
+        table and the file: the file is to be registered. Nothing else is reported about the file, as for
+        any file listed whole. This replaces "is not parsed" in point 5 and in the paragraph above `[F4]`;
+    11. a pattern of the index that matches no file is a problem that names the area and the pattern, one
+        per such pattern `[F8]`;
+    12. the compiler's warnings are silenced while a source file is parsed: the list of problems is the same
+        when Python is started with `-W error`, and a run prints no warning `[F6]`;
+    13. a source file is read as sec. 4 says, a byte order mark left out: such a file is parsed and checked
+        like any other `[F3]`;
+    14. `normalised` and `fingerprint` raise SyntaxError for a file that is not UTF-8 text or that holds a
+        null byte, under every Python version `[F5]`;
+    15. the module can be started in the three ways of sec. 4 `[the audit's A3]`.
+    A code in the wrong table is one problem for the code in force and one for each revision of it that the
+    history of that table names `[S4: "one problem" as first stated]`.
+    Stated limit `[F2; put to the user, sec. 7]`: coverage is counted in definitions (point 6, and revision
+    03). A scanned source file, or a class, whose own statements hold no definition (a script made of
+    statements only; a module whose own statements are its imports; a class without a field) can be without
+    a code, and the check does not say so. The first pass gives each of them a code; nothing in the check
+    makes the code stay.
 - Public API: `normalised(path, symbols) -> str`; `fingerprint(path, symbols) -> str`; `read_register(path)
   -> dict` with the keys "in_force", "history", "retired", "unregistered", "unreadable" as before and
   "adopted" (the text after `Adopted: `, or None); `check(root, register="specs/REGISTER.md") -> list[str]`;
   `main(argv=None) -> int` with `--root`, `--register`, `--print`, `--area`; `DIGITS = 16`.
 - Inputs: a repository's top folder; the index's path from it. Outputs: as above; `normalised` and
-  `fingerprint` raise FileNotFoundError, KeyError (the symbol that is not in the file) or SyntaxError.
+  `fingerprint` raise FileNotFoundError, KeyError (the symbol that is not in the file) or SyntaxError (a file
+  that cannot be parsed, is not UTF-8 text or holds a null byte).
 - Library calls: `ast`, `tokenize`, `hashlib`, `re`, and `register_paths` for the index, the files, the test
   files and the cells. Custom code: the normalisation and the comparison, as in revision 03.
-- Identification codes: REG-FINGERPRINT-03, REG-CHECK-04 (marked in the source; the orchestrator writes their
-  rows).
-- Change scope (old: the contract commit, whose two files are those of `sci/posttrain` at `09f2c2f`).
-  Changes: the eight points above; the pseudo-symbols and `#k` in `normalised`, `fingerprint` and wherever a
+- Identification codes: REG-FINGERPRINT-04, REG-CHECK-05 (marked in the source; the orchestrator writes their
+  rows). REG-FINGERPRINT-03 and REG-CHECK-04 were the module as merged at `33f6791`.
+- Change scope of amendment 4 (old: `specs/register_check.py` and its smoke test at `392ecfb`). Changes:
+  (REG-FINGERPRINT-04); the points 10 to 15; the two marker comments become REG-FINGERPRINT-04 and
+  REG-CHECK-05; the smoke test gains their cases. Must not change: the text of `normalised` and the
+  fingerprint of every symbol that is not a pseudo-symbol, and of every pseudo-symbol whose kept lines lie in
+  one run; for a tree without a byte order mark, whose index has no pattern without a file and no row `*`
+  of a file that can be parsed, the list of problems, order and wording included, apart from the changed
+  fingerprints of pseudo-symbols with more than one run; `read_register`; the command line; everything the
+  change scope below says must not change, in its reproducing setting, for such a tree.
+- Change scope of revision 04 (old: the contract commit, whose two files are those of `sci/posttrain` at
+  `09f2c2f`). Changes: the nine points of (REG-CHECK-04) `[S1: "the eight points above" as first written]`; the pseudo-symbols and `#k` in `normalised`, `fingerprint` and wherever a
   symbol is resolved; `AREAS`, `_source_files`, `_is_test_file` and `_cells` give way to the index and to
   `register_paths`; the two marker comments become REG-FINGERPRINT-03 and REG-CHECK-04; the smoke test is
   adapted to the index and the tables and extended; point 9; a source file that is not UTF-8 text or holds a
@@ -279,7 +331,10 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Test oracles:
   1. Known answer: the exact text of `normalised` for `<module>` and for `K.<class>` on a written source
      (imports, a constant, a statement inside an `if`, a function, a class with a decorator, a docstring,
-     a field and two methods), and for `K.x#2` on a property with its setter.
+     a field and two methods), and for `K.x#2` on a property with its setter. With amendment 4 the texts
+     hold the lines `<definitions>`: on `N = 1`, `def f(a=N): return a`, `N = 2` the text of `<module>` is
+     the three lines `N = 1`, `<definitions>`, `N = 2`, and with `N = 2` moved above `f` the two lines
+     `N = 1`, `N = 2`.
   2. Reference: the fingerprint is the first 16 digits of `hashlib.sha256` of that text.
   3. Convergence: skipped, nothing is discretised.
   4. Invariants. `<module>` keeps its fingerprint when a function's or a method's body changes, and when
@@ -287,7 +342,17 @@ None of these names is the first part of a word of the form of a code anywhere i
      constant, a statement under an `if`, or a decorator-free statement at module level is added, removed or
      changed. `K.<class>` keeps it when a method's body changes; it changes with the class's bases, its
      decorator, a field, and a statement of its body. The invariants of revision 02's symbols as before.
-  5. Each problem of (REG-CHECK-04) by its own minimal case and by no other, the eight points included:
+     "The spacing inside a line" means the length of a run of blanks `[S5]`. With amendment 4: `<module>`
+     and `K.<class>` change when a statement or a field is moved across a function, a method or a class;
+     they keep their fingerprint when a function, method or class is added, removed, renamed or swapped with
+     its neighbour between two statements where one already stood, and after the last statement; a
+     pseudo-symbol whose kept lines lie in one run has the fingerprint of revision 03 (computed with the
+     file of `392ecfb`).
+  5. Each problem of (REG-CHECK-04) and (REG-CHECK-05) by its own minimal case and by no other, the points 1
+     to 15 included (a row `*` of a file that parses, and of one that does not; a pattern without a file; a
+     file with a byte order mark checked like any other; the same list with `-W error` on a source with an
+     invalid escape sequence, and nothing printed on the error stream; SyntaxError from `fingerprint` for a
+     file that is not UTF-8 text and for one with a null byte; the three ways of starting):
      `later` and `required`; the adoption line with and without rows; the `*` row; a code in the wrong
      table; an unreadable index; a missing table; point 9 in a `later` area, and no added problem for the
      same code in a `required` area.
@@ -307,7 +372,7 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Data flow: reads what Block 0 gives; its `fingerprint` is handed to Block 2's `adopt_area`; its `check`
   reads the tables Block 2 writes.
 - Confirmed: by the user with the plan (D-373).
-- Status: smoke-tested 2027-01-02 (14 of 14 checks that apply, the check of this repository's own register
+- Status: drafted (amendment 4: reopened). Before it: smoke-tested 2027-01-02 (14 of 14 checks that apply, the check of this repository's own register
   included, on Python 3.9 and 3.13; 13 of 13 before the index existed, on 3.9, 3.10, 3.11, 3.12 and 3.13),
   merged after the gate. The implementer's comparisons: for the symbols of revision 02's kinds, the text and
   the fingerprint of the contract commit's file and of the new one agree on 9,498 symbols of the 411 files of
@@ -347,6 +412,10 @@ None of these names is the first part of a word of the form of a code anywhere i
     The table has the adoption line, the five headings, and empty sections 2 to 4: section 2 with the header
     of sec. 3 of this file, sections 3 and 4 with the column headers of the register's template
     (`scientific-coding`, `references/register_template.md`).
+  - (REG-ADOPT-02) `[amendment 4]` As (REG-ADOPT-01), and: a source file is read as sec. 4 says, a byte
+    order mark at its start left out, so that such a file gives its units like any other (under revision 01
+    it was listed whole as a file that cannot be parsed) `[F3]`; the module can be started in the three ways
+    of sec. 4 `[the audit's A3]`.
 - Public API:
   - `part(name) -> str`
   - `module_parts(relative, base) -> tuple[str, ...]`
@@ -372,7 +441,12 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Inputs: as above. Outputs: the tables; nothing else is written; no source file is opened for writing.
 - Library calls: `ast` for the units; `register_paths` for the index, the files, the test files and the
   base; `register_check.fingerprint` through the argument. Custom code: the naming.
-- Identification codes: REG-NAMING-01, REG-ADOPT-01 (marked in the source; the orchestrator writes their rows).
+- Identification codes: REG-NAMING-01, REG-ADOPT-02 (marked in the source; the orchestrator writes their rows).
+  REG-ADOPT-01 was the module as merged at `4d1c36c`.
+- Change scope of amendment 4 (old: `specs/register_adopt.py` and its smoke test at `392ecfb`). Changes:
+  (REG-ADOPT-02); the marker comment becomes REG-ADOPT-02; the smoke test gains the two cases. Must not
+  change: `part`, `module_parts`, `units_of_source` and `table_text`; for a tree without a byte order mark,
+  the result of `adopt_area` and the tables `main` writes, byte for byte, with the same callable.
 - Test oracles:
   1. Known answer: the exact list of `units_of_source` for a written module: a function, a class without
      methods, a class with a field, a nested class and a property with its setter, a function inside an `if`,
@@ -394,9 +468,11 @@ None of these names is the first part of a word of the form of a code anywhere i
      were created.
   8. `main`: a table that exists is not written over and 2 is returned with no file written; an area that is
      not in the index gives 2; `--all` writes one table per area of the index that has none.
+  9. Amendment 4: a file that starts with a byte order mark gives the units of the same file without it, and
+     no row `*`; `--help` works in the three ways of sec. 4.
 - Data flow: reads what Block 0 gives and the source files; writes the tables Block 1's `check` reads.
 - Confirmed: by the user with the plan (D-373).
-- Status: smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; 8 of
+- Status: drafted (amendment 4: reopened). Before it: smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; 8 of
   8 with the real fingerprint once Block 1 was merged, on 3.9, 3.11 and 3.13), merged after the gate. Also stated by the
   implementation: `units_of_source` silences the compiler's warnings, which depend on the Python version, and
   gives SyntaxError for a null character; `module_parts` raises ValueError for a file that is not below the
@@ -461,3 +537,9 @@ block.
    (`smoke_test_*.py`, folders named `smoke_tests`, ...): TOOL 1, PIPE 6, JOINT 21, DSN 46, HPC 17. They have
    codes like any other file. In wave C3: keep their codes, or treat them as test files (their codes are then
    retired and the rule is widened)?
+3. The check asks that every definition (a function, a class, an assigned name) lie in a code's region. It
+   does not ask it of the other lines: a script made of statements only, the imports of a module, the header
+   of a class without a field can be without a code unnoticed (the final check's F2). The first pass covers
+   every line of every file that parses. Should the check ask that every line of a scanned source file lie
+   in a region, or the file be listed as not registered? On `sci/posttrain` the user kept the narrower rule
+   (D-368), when no code could yet name a module's own statements.
