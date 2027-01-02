@@ -3,7 +3,8 @@
 | Date | Change |
 |---|---|
 | 2027-01-02 | v1. The campaign's first two waves: sec. 1 to 5, Blocks 0 to 3. Plan approved by the user (D-373), on the answers of D-371 and the directive of D-370. |
-| 2027-01-02 | v2, amendment 1 `[orchestrator]`, on two issues raised by the implementer of Block 2 and reproduced. (a) Sec. 2 and (REG-NAMING-01): the k-th class of one name in a scope, k >= 2, is one unit, whole, with the symbol `name#k`, whatever its body holds; before, the naming asked for the class's own statements and members, for which sec. 2 has no symbol (no such class in the six areas). (b) (REG-NAMING-01): what a unit with `#k` names says which definition it is. (c) Sec. 4: the result does not depend on the Python version for the files that parse under it; whether a file parses and the words of a `*` row are those of the Python that wrote the table (`x = f"{"a"}"` parses from 3.12 on and not before). (d) Block 2: the choices of the implementation that the entry did not state are written into it. Blocks concerned: 1 (oracle 6 gains the case of (a)) and 2. |
+| 2027-01-02 | v2, amendment 1 `[orchestrator]` (D-374), on two issues raised by the implementer of Block 2 and reproduced. (a) Sec. 2 and (REG-NAMING-01): the k-th class of one name in a scope, k >= 2, is one unit, whole, with the symbol `name#k`, whatever its body holds; before, the naming asked for the class's own statements and members, for which sec. 2 has no symbol (no such class in the six areas). (b) (REG-NAMING-01): what a unit with `#k` names says which definition it is. (c) Sec. 4: the result does not depend on the Python version for the files that parse under it; whether a file parses and the words of a `*` row are those of the Python that wrote the table (`x = f"{"a"}"` parses from 3.12 on and not before). (d) Block 2: the choices of the implementation that the entry did not state are written into it. Blocks concerned: 1 (oracle 6 gains the case of (a)) and 2. |
+| 2027-01-02 | v3, amendment 2 `[orchestrator]`, on an issue raised by the implementer of Block 1 and reproduced with revision 03's own file, and on its report. (a) Block 1, oracle 9: the problems about a row come in the table's order, as under revision 03, so "the result does not depend on the order of the rows" is restricted to a table whose rows can be read and that has one revision per stem in force; as first written it contradicted the change scope's "must not change" (two unreadable rows swapped swap their two problems under revision 03 too). (b) (REG-CHECK-04), point 9, new: in an area whose markers are `later`, a code in force whose file is not among the area's source files is a problem; revision 03 caught such a code only as a code without a marker, which `later` no longer reports. (c) Block 1, change scope: the changes it did not name are named (a source file that is not UTF-8 text is a problem where revision 03 ended with an error; a problem about a row names the table's path). (d) Block 1: the choices of the implementation that the entry did not state are written into it. (e) The example of (REG-NAMING-01) named a file that is not on this branch; it now names one that is. Block concerned: 1. |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -199,7 +200,19 @@ None of these names is the first part of a word of the form of a code anywhere i
        same file, pseudo-symbols included; a class is also in a region when every definition of its body is;
     7. each source file is read, tokenized and parsed once in a call of `check`, whatever the number of codes
        registered in it;
-    8. `main` gains `--area`, to check or print the codes of the areas named only.
+    8. `main` gains `--area`, to check or print the codes of the areas named only;
+    9. in an area whose markers are `later`, a code in force whose file is not one of the area's source files
+       (the files its patterns match, test files apart) is a problem; with `required` nothing is added: such
+       a code shows as a code without a marker, as under revision 03 `[amendment 2]`.
+    Stated with amendment 2, as implemented: a file with a `*` row is neither tokenized nor parsed, it is
+    searched as plain text, and a code in it is a citation, never a marker; a code in force whose file has a
+    `*` row is one problem; a table that is missing or cannot be read is one problem, and the markers,
+    citations and coverage of its area are then not reported; a code in the wrong table is one problem and
+    still counts as registered, with its history; a row of section 5 is accepted in any area's table; the
+    adoption line is the first line before `## 1` that starts with `Adopted: `, and an empty one counts as
+    none; with `--area` the whole check runs and only the problems about the areas named are shown (by a
+    code's area, a row's table, or the areas that scan a file), and an area that is not in the index gives a
+    message and the return value 2.
 - Public API: `normalised(path, symbols) -> str`; `fingerprint(path, symbols) -> str`; `read_register(path)
   -> dict` with the keys "in_force", "history", "retired", "unregistered", "unreadable" as before and
   "adopted" (the text after `Adopted: `, or None); `check(root, register="specs/REGISTER.md") -> list[str]`;
@@ -214,7 +227,9 @@ None of these names is the first part of a word of the form of a code anywhere i
   Changes: the eight points above; the pseudo-symbols and `#k` in `normalised`, `fingerprint` and wherever a
   symbol is resolved; `AREAS`, `_source_files`, `_is_test_file` and `_cells` give way to the index and to
   `register_paths`; the two marker comments become REG-FINGERPRINT-03 and REG-CHECK-04; the smoke test is
-  adapted to the index and the tables and extended. Must not change: for every symbol of the four kinds of
+  adapted to the index and the tables and extended; point 9; a source file that is not UTF-8 text or holds a
+  null byte is a problem (revision 03 ended with an error); a problem about a row names the path of the
+  table that holds it (revision 03 named the one register) `[amendment 2]`. Must not change: for every symbol of the four kinds of
   revision 02 (a function, a class, `Class.name`, an assigned name), in any file, the text of `normalised`
   and the fingerprint; the wording of every problem whose condition is the same; the order in which
   revision 03's problems come for one area; what `read_register` returns under its five old keys for a table
@@ -235,7 +250,8 @@ None of these names is the first part of a word of the form of a code anywhere i
      decorator, a field, and a statement of its body. The invariants of revision 02's symbols as before.
   5. Each problem of (REG-CHECK-04) by its own minimal case and by no other, the eight points included:
      `later` and `required`; the adoption line with and without rows; the `*` row; a code in the wrong
-     table; an unreadable index; a missing table.
+     table; an unreadable index; a missing table; point 9 in a `later` area, and no added problem for the
+     same code in a `required` area.
   6. Coverage: with `<module>`, `K.<class>` and one code per function and method registered, a made-up file
      has no definition outside a region; removing any one code's row gives exactly the problems of the
      definitions it held. The same with a second class of one name that has a method and a field, registered
@@ -244,8 +260,11 @@ None of these names is the first part of a word of the form of a code anywhere i
      gives (computed with the contract commit's file).
   8. One read per file: with 200 codes registered in one file, `check` opens that file a number of times
      that does not grow with the number of codes.
-  9. Contract and determinism: types; two calls give the same list; the result does not depend on the order
-     of the rows of a table.
+  9. Contract and determinism: types; two calls give the same list. For a table whose rows can all be read
+     and that has one revision per stem in force, the problems are the same whatever the order of its rows in
+     sections 1, 4 and 5; the problems about a row (a row that cannot be read, a wrong row of section 5, a
+     retired code) come in the table's order, as under revision 03, and within one stem the order of the
+     rows of section 2 is what the history rule reads `[amendment 2]`.
 - Data flow: reads what Block 0 gives; its `fingerprint` is handed to Block 2's `adopt_area`; its `check`
   reads the tables Block 2 writes.
 - Confirmed: by the user with the plan (D-373).
@@ -272,13 +291,15 @@ None of these names is the first part of a word of the form of a code anywhere i
     parts, and `01`, joined by hyphens. Within an area the codes are made file by file in sorted order and
     unit by unit in the order above; a stem that was already given takes the suffix 2, 3, ... on its last
     part, the first that is free.
-    Example: `sbitool/diagnostics.py`, function `_sample_bank`, area TOOL: `TOOL-DIAGNOSTICS-SAMPLEBANK-01`.
+    Example: `sbitool/progress.py`, function `_is_int`, area TOOL: `TOOL-PROGRESS-ISINT-01` `[amendment 2:
+    the example first written named a file that is not on this branch]`.
   - (REG-ADOPT-01) The table of an area: for each of its source files that is not a test file, in sorted
     order, one row of section 1 per unit, with the fingerprint of the unit's symbols; a file that cannot be
     parsed gives no unit and one row `*` of section 5 with the words "cannot be parsed: ", the parser's
     message and, in parentheses, the line (for a file that is not UTF-8 text: "not UTF-8 text" and the line).
-    The table has the adoption line, the five headings, and empty sections 2 to 4 with the column headers of
-    the register's template.
+    The table has the adoption line, the five headings, and empty sections 2 to 4: section 2 with the header
+    of sec. 3 of this file, sections 3 and 4 with the column headers of the register's template
+    (`scientific-coding`, `references/register_template.md`).
 - Public API:
   - `part(name) -> str`
   - `module_parts(relative, base) -> tuple[str, ...]`
@@ -328,7 +349,11 @@ None of these names is the first part of a word of the form of a code anywhere i
      not in the index gives 2; `--all` writes one table per area of the index that has none.
 - Data flow: reads what Block 0 gives and the source files; writes the tables Block 1's `check` reads.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted
+- Status: smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; the
+  check with the real fingerprint waits for Block 1), merged after the gate. Also stated by the
+  implementation: `units_of_source` silences the compiler's warnings, which depend on the Python version, and
+  gives SyntaxError for a null character; `module_parts` raises ValueError for a file that is not below the
+  base.
 
 ### Block 3: the areas of the reference branch registered
 
