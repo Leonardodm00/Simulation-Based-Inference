@@ -10,6 +10,7 @@
 | 2027-01-02 | v6, amendment 4 `[orchestrator]` (D-377), on the independent final check (`specs/test_reports/2027-01-02_1320_incremental.md`, PASS WITH ISSUES: no blocker, no major, findings F1 to F8 and S1 to S6, all eight reproduced). (a) F1: the text of a pseudo-symbol marks where functions and classes stand between its statements, so that a statement moved across one changes the fingerprint (REG-FINGERPRINT-04). `[corrected 2027-01-02: withdrawn by amendment 6]` (b) F4: a row `*` of a file that can be parsed is a problem. (c) F8: a pattern of the index that matches no file is a problem. (d) F3: a source file is read with a byte order mark at its start left out. (e) F5, F6 and the audit's A3: the errors `normalised` raises, the compiler's warnings silenced, the three ways of starting (REG-CHECK-05, REG-ADOPT-02). (f) F2 is stated as a limit and put to the user (sec. 7, question 3): it is the reach of the coverage rule, on which the user decided once (D-368). (g) F7 and S1 to S6: wording. Blocks concerned: 1 and 2 (code), 0 (wording), 3 (the tables are made again). |
 | 2027-01-02 | v7, amendment 5 `[orchestrator]` (D-378): (REG-FINGERPRINT-04) as written an hour earlier in amendment 4 put the line `<definitions>` only between two runs that both hold kept lines, so that `N = 2` before `def f(a=N)` and after it, with nothing else in the module, still had one text. Found by the orchestrator while preparing the test of every module, before any code with the first wording was merged. Now the line stands wherever functions or classes stand: also before the first kept line and after the last. Block concerned: 1. |
 | 2027-01-02 | v8, amendment 6 `[orchestrator]` (D-378): (REG-FINGERPRINT-04) is withdrawn before any code with it is merged; the fingerprint stays REG-FINGERPRINT-03 and no table changes. While preparing its test on every module the orchestrator found that the wording of amendment 5 does not give what it states either: with `def a`, `S`, `def D`, `def b`, the statement `S` moved below `D` leaves the text `<definitions>`, `S`, `<definitions>` as it was. A text that changes at every move of a statement across a function must also change when a function is added before a statement, so there is a real choice between catching every such move and leaving a module's code alone when a function is added. That is the third wording of one clause: by the rule of the fan-out it goes to the user (sec. 7, question 4), and F1 is a stated limit until then. The points 10 to 15 of amendment 4 stand. Block concerned: 1. |
+| 2027-01-02 | v9. Blocks 1 and 2 merged again after amendments 3 to 6 (REG-CHECK-05, REG-ADOPT-02; the fingerprint stays REG-FINGERPRINT-03, its region drawn again without the class that reads a file); Block 3's results with the final tools; the index states the limits of the check. |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -524,6 +525,13 @@ None of these names is the first part of a word of the form of a code anywhere i
   files under `docs/`; `specs/roadmap/roadmap.py`.
 - Data flow: consumes Blocks 0 to 2.
 - Confirmed: by the user with the plan (D-373).
+- After amendments 3 to 6 (2027-01-02, at the merge of Block 1's amendment 4): the six generated tables are
+  unchanged, and written again on a copy with the final tools under Python 3.9 and 3.13 they are the same
+  bytes; the table of REG holds REG-PATHS-02, REG-FINGERPRINT-03, REG-CHECK-05, REG-NAMING-01 and
+  REG-ADOPT-02; the check gives 0 problems under Python 3.9, 3.11 and 3.13, with `-W error`, with `-I`, with
+  `-m` and from another folder, and prints one line; the five rounds of changes on a copy give the same
+  numbers as above; `Inference_object.py` replaced on the copy by a file that parses gives one problem; a
+  slip in the folder of one pattern of the index is reported.
 - Status: done 2027-01-02; the production run takes about a minute (one reading of the file per unit).
 
 ## 6. The plan

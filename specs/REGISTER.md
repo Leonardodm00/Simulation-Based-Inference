@@ -33,14 +33,28 @@ and have their markers.
 
 **Not registered**, and not checked: the shell and job scripts (61 files); `Inference_object.py`, which does
 not parse (listed whole in section 5 of the table of ROOT); the Python files under `docs/` (85) and
-`specs/roadmap/roadmap.py`; the test files (in a folder named `tests`, or named `test_*.py`: 87 in the areas'
-folders, and the three of `specs/`), which hold citations and no equation. The codes of the post-training
+`specs/roadmap/roadmap.py`; the test files (in a folder named `tests`, or with a name that starts with `test_`:
+87 in the areas' folders, and the three of `specs/`), which hold citations and no equation. The codes of the post-training
 (`hpc/posttrain/`, area PT, 19 codes) are on the branch `sci/posttrain` and join this register when that work
 is added to the reference branch.
 
-**Limits of the check, stated** (`specs/CODES.md`, Block 1): whitespace inside a string literal is collapsed
-like any other; a statement that shares a line with the end of a function or class goes with that function
-or class; a file listed whole as not registered is searched as plain text only.
+**Limits of the check, stated** (`specs/CODES.md`, Block 1):
+
+- The code of a module's own statements, and of a class's, does not see where the functions stand among
+  those statements: a constant moved from above a function to below it keeps the fingerprint, also when it
+  changes a default value of that function. Such a move is left to the change audit, which reads every
+  changed line (`specs/CODES.md`, sec. 7, question 4).
+- The check asks that every function, class and assigned name lie in a code's region. It does not ask it of
+  the other lines: a script made of statements only, the imports of a module, the header of a class without
+  a field can lose their code, or never get one, unnoticed (sec. 7, question 3).
+- The order of the functions and classes of a file among themselves is in no fingerprint.
+- Whitespace inside a string literal is collapsed like any other, and a blank line inside one is dropped;
+  only the length of a run of blanks is ignored (`x=1` and `x = 1` differ); a statement that shares a line
+  with the end of a function or class goes with that function or class.
+- A file listed whole as not registered is searched as plain text only; once it can be parsed the check
+  says so. Whether a file can be parsed depends on the Python that runs the check.
+- In a table with an adoption line the check cannot tell a code adopted at `01` from one created later at
+  `01`: the cell "Since" and section 2 say which it is.
 
 ## Areas
 
@@ -62,5 +76,8 @@ or class; a file listed whole as not registered is searched as plain text only.
 - After the change: raise the revision of each code whose result can change, add its row to the table's
   section 2 (date, commit, decision, what changed and why), and put the new fingerprint in section 1
   (`python3 specs/register_check.py --print --area <AREA>` prints them).
-- A new function or class needs a row before the check passes: a code at `01`, or a row in the table's
-  section 5 with the reason why it has none.
+- A new function or class needs a row before the check passes: a code at `01`, with its own commit in the
+  cell "Since" and a row `01` in the table's section 2 (the adopted codes have none: their `01` is the code
+  as it stood at the adoption commit), or a row in the table's section 5 with the reason why it has none.
+- The check starts from any folder: `python3 specs/register_check.py`, also with `python3 -I`, and
+  `python3 -m specs.register_check` from the repository's top. It writes nothing.
