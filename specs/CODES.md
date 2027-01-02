@@ -298,11 +298,16 @@ None of these names is the first part of a word of the form of a code anywhere i
   files and the cells. Custom code: the normalisation and the comparison, as in revision 03.
 - Identification codes: REG-FINGERPRINT-03, REG-CHECK-05 (marked in the source; the orchestrator writes their
   rows). REG-CHECK-04 was the module as merged at `33f6791`. The normalisation is not changed by amendment 4
-  `[amendment 6]`; what changes in the region of REG-FINGERPRINT-03 is how a file is read (point 13) and
-  which error is raised (point 14), recorded in the register as the orchestrator decides at the gate.
+  `[amendment 6]`. Decided at the gate: the class that reads a file, `_Source`, which the points 12 to 14
+  change, is taken out of the region of REG-FINGERPRINT-03 and put into that of REG-CHECK-05, where the
+  other reading (`_Files`) is; the eleven functions that stay in the region of REG-FINGERPRINT-03 have not
+  changed (the table of REG, section 3).
 - Change scope of amendment 4 (old: `specs/register_check.py` and its smoke test at `392ecfb`). Changes:
   the points 10 to 15; the marker comment of the check becomes REG-CHECK-05; the smoke test gains their
-  cases. Must not change: the text of `normalised` and the fingerprint of every symbol, pseudo-symbols
+  cases; in the table of REG, `_Source` moves from the region of REG-FINGERPRINT-03, which keeps its
+  revision, to the region of REG-CHECK-05; with point 14, `--print` shows SyntaxError where it showed
+  UnicodeDecodeError for a code whose file is not UTF-8 text; a pattern without a file is reported also when
+  the area's table is missing, and once when it is written twice. Must not change: the text of `normalised` and the fingerprint of every symbol, pseudo-symbols
   included, for every file without a byte order mark `[amendment 6]`; for a tree without a byte order mark,
   whose index has no pattern without a file and no row `*` of a file that can be parsed, the list of
   problems, order and wording included; `read_register`; the command line; everything the
@@ -366,7 +371,14 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Data flow: reads what Block 0 gives; its `fingerprint` is handed to Block 2's `adopt_area`; its `check`
   reads the tables Block 2 writes.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted (amendment 4: reopened). Before it: smoke-tested 2027-01-02 (14 of 14 checks that apply, the check of this repository's own register
+- Status: smoke-tested 2027-01-02 after amendments 3 to 6 (15 of 15 checks that apply, the check of this
+  repository's own register included, on Python 3.9 to 3.13), merged after the gate. The implementer's
+  comparisons for amendment 4: with the file of `392ecfb` and with the new one, 0 of the 4,857 registered
+  symbols of the seven tables differ in text or fingerprint; 2,000 random trees give the same list of
+  problems under both; 3,000 random registers in revision 03's reproducing setting give revision 03's list;
+  the three ways of starting and `-W error` give the same output. Also stated by the implementation: for a
+  file listed whole that parses, a wrong citation in its text and a code in force in it are still reported,
+  an empty reason in the same row is not. Before amendment 4: smoke-tested 2027-01-02 (14 of 14 checks that apply, the check of this repository's own register
   included, on Python 3.9 and 3.13; 13 of 13 before the index existed, on 3.9, 3.10, 3.11, 3.12 and 3.13),
   merged after the gate. The implementer's comparisons: for the symbols of revision 02's kinds, the text and
   the fingerprint of the contract commit's file and of the new one agree on 9,498 symbols of the 411 files of
@@ -466,7 +478,10 @@ None of these names is the first part of a word of the form of a code anywhere i
      no row `*`; `--help` works in the three ways of sec. 4.
 - Data flow: reads what Block 0 gives and the source files; writes the tables Block 1's `check` reads.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted (amendment 4: reopened). Before it: smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; 8 of
+- Status: smoke-tested 2027-01-02 after amendment 4 (11 of 11 checks that apply, on Python 3.9 to 3.13),
+  merged after the gate. The implementer's comparison: with one made-up fingerprint, the six tables of this
+  repository written by the file of `392ecfb` and by the new one are the same bytes. Before amendment 4:
+  smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; 8 of
   8 with the real fingerprint once Block 1 was merged, on 3.9, 3.11 and 3.13), merged after the gate. Also stated by the
   implementation: `units_of_source` silences the compiler's warnings, which depend on the Python version, and
   gives SyntaxError for a null character; `module_parts` raises ValueError for a file that is not below the
