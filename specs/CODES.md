@@ -3,6 +3,7 @@
 | Date | Change |
 |---|---|
 | 2027-01-02 | v1. The campaign's first two waves: sec. 1 to 5, Blocks 0 to 3. Plan approved by the user (D-373), on the answers of D-371 and the directive of D-370. |
+| 2027-01-02 | v2, amendment 1 `[orchestrator]`, on two issues raised by the implementer of Block 2 and reproduced. (a) Sec. 2 and (REG-NAMING-01): the k-th class of one name in a scope, k >= 2, is one unit, whole, with the symbol `name#k`, whatever its body holds; before, the naming asked for the class's own statements and members, for which sec. 2 has no symbol (no such class in the six areas). (b) (REG-NAMING-01): what a unit with `#k` names says which definition it is. (c) Sec. 4: the result does not depend on the Python version for the files that parse under it; whether a file parses and the words of a `*` row are those of the Python that wrote the table (`x = f"{"a"}"` parses from 3.12 on and not before). (d) Block 2: the choices of the implementation that the entry did not state are written into it. Blocks concerned: 1 (oracle 6 gains the case of (a)) and 2. |
 
 Branch: `sci/codes`, made from `sci/coarse` at `5b3d341` (the reference branch, D-371). It goes into `sci/coarse`
 by fast-forward after each wave, with the user's yes. Waves C1 and C2 add files under `specs/` only.
@@ -38,7 +39,9 @@ they are not registered and are named in the register's index.
   - `Class.name`: a method, a nested class or an assigned name that is a direct statement of the body of the
     module-level class `Class`;
   - `name#k` and `Class.name#k`, k >= 2: the k-th function or class of that name among the direct statements
-    of its scope, in source order (a property's setter after its getter); without `#k` the first is meant;
+    of its scope, in source order (a property's setter after its getter); without `#k` the first is meant.
+    On a class, `name#k` names the whole class, its members included: no symbol names a member or the own
+    statements of the k-th class of one name, k >= 2 `[amendment 1]`;
   - `<module>`: the module's own statements, that is every line of the file that lies in no function or class
     which is a direct statement of the module;
   - `Class.<class>`: the class's own statements, that is every line of the class (its decorators and header
@@ -117,7 +120,10 @@ None of these names is the first part of a word of the form of a code anywhere i
 - Paths handed between functions are relative to the repository's top, with `/`.
 - No function writes outside the paths it is given; the check writes nothing.
 - Every function is deterministic: its result depends on the files' contents alone, not on the order in which
-  the system lists them, nor on the Python version (3.9 to 3.13).
+  the system lists them, nor on the Python version (3.9 to 3.13) for the files that parse under that version.
+  Whether a file parses, and the words of the cell "Why it has no code" of a `*` row, are those of the Python
+  that wrote the table; that cell is read by people only `[amendment 1]`.
+- A source file is read as UTF-8 text; one that is not is treated as a file that cannot be parsed.
 - Each block has a smoke test made from `assets/smoke_test_template.py`, run as a script and through pytest.
 - Problems are strings that name the code and the file, as in revision 03.
 
@@ -232,7 +238,8 @@ None of these names is the first part of a word of the form of a code anywhere i
      table; an unreadable index; a missing table.
   6. Coverage: with `<module>`, `K.<class>` and one code per function and method registered, a made-up file
      has no definition outside a region; removing any one code's row gives exactly the problems of the
-     definitions it held.
+     definitions it held. The same with a second class of one name that has a method and a field, registered
+     whole as `K#2`: its members lie in the region of `K#2` `[amendment 1]`.
   7. The old kinds: on sources of revision 03's smoke test, the fingerprints are the values revision 03
      gives (computed with the contract commit's file).
   8. One read per file: with 200 codes registered in one file, `check` opens that file a number of times
@@ -254,8 +261,9 @@ None of these names is the first part of a word of the form of a code anywhere i
     body holds no function and no class as a direct statement is one unit, symbol `Class`. Any other class
     gives `Class.<class>`, then one unit per function or class that is a direct statement of its body, in
     source order, symbols `Class.name` (a nested class is one unit, whole). The k-th function or class of one
-    name in one scope, k >= 2, has the symbol `name#k`. Assigned names give no unit of their own: they lie in
-    a pseudo-symbol or in a whole class.
+    name in one scope, k >= 2, has the symbol `name#k`; a class that is the k-th of its name, k >= 2, is one
+    unit, whole, whatever its body holds `[amendment 1]`. Assigned names give no unit of their own: they lie
+    in a pseudo-symbol or in a whole class.
     The parts of a unit's code: for `<module>`, `MODULE`; for a function, its name; for a whole class, its
     name; for `Class.<class>`, the class's name then `CLASS`; for a member, the class's name then the
     member's. A part is the name in capitals with every character outside A to Z and 0 to 9 removed, `X` if
@@ -267,8 +275,10 @@ None of these names is the first part of a word of the form of a code anywhere i
     Example: `sbitool/diagnostics.py`, function `_sample_bank`, area TOOL: `TOOL-DIAGNOSTICS-SAMPLEBANK-01`.
   - (REG-ADOPT-01) The table of an area: for each of its source files that is not a test file, in sorted
     order, one row of section 1 per unit, with the fingerprint of the unit's symbols; a file that cannot be
-    parsed gives no unit and one row `*` of section 5 with the parser's message and line. The table has the
-    adoption line, the five headings, and empty sections 2 to 4.
+    parsed gives no unit and one row `*` of section 5 with the words "cannot be parsed: ", the parser's
+    message and, in parentheses, the line (for a file that is not UTF-8 text: "not UTF-8 text" and the line).
+    The table has the adoption line, the five headings, and empty sections 2 to 4 with the column headers of
+    the register's template.
 - Public API:
   - `part(name) -> str`
   - `module_parts(relative, base) -> tuple[str, ...]`
@@ -276,16 +286,21 @@ None of these names is the first part of a word of the form of a code anywhere i
     it names, its symbols), before the file's parts and the suffixes; SyntaxError for a source that does not
     parse. "What it names" is: "the module's own statements (imports, constants, what runs at import)", "the
     function `name`", "the class `Class`", "the class `Class`: its own statements", "the method
-    `Class.name`", "the class `Class.name`".
+    `Class.name`", "the class `Class.name`"; for a unit whose symbol ends in `#k`, the same words followed by
+    " (definition k of that name)", as in "the method `K.x` (definition 2 of that name)" `[amendment 1]`.
   - `adopt_area(root, area, patterns, fingerprint) -> dict`: `{"rows": [(code, what, file, symbols,
     fingerprint)], "unparsed": [(file, reason)]}`; `fingerprint` is a callable `(path, symbols) -> str`, in
-    production `register_check.fingerprint`, called with the file's full path.
+    production `register_check.fingerprint`, called with the file's full path. ValueError for a source file
+    whose name holds a pipe, a backtick or a line end (a test file has no row and is not looked at).
   - `table_text(area, covers, adopted, since, block, result) -> str`: the table as Markdown; the cell
     "Statement" of every row is `not yet stated`; the cell "Since" is `since`, the cell "Block" is `block`.
   - `main(argv=None) -> int`: `--root`, `--register` (the index), `--area NAME` (one or more) or `--all`,
-    `--date`, `--commit`, `--decision`, `--block`; for each area named it writes the table at the path the
-    index gives. It never writes over a table that exists: it then writes nothing at all and returns 2, as
-    for an area that is not in the index.
+    `--date`, `--commit`, `--decision`, `--block` (all four required); for each area named it writes the
+    table at the path the index gives, with the adoption line `<date>, commit <commit>, decision <decision>`
+    and the cell "Since" `<date>, <commit>`. It never writes over a table that exists: it then writes nothing
+    at all and returns 2, as for an area that is not in the index and for two areas with one table. With
+    `--all` the areas to write are those whose table does not exist. Every table is built before the first is
+    written. An index that cannot be read raises the error of `register_paths.read_areas`.
 - Inputs: as above. Outputs: the tables; nothing else is written; no source file is opened for writing.
 - Library calls: `ast` for the units; `register_paths` for the index, the files, the test files and the
   base; `register_check.fingerprint` through the argument. Custom code: the naming.
