@@ -188,8 +188,8 @@ None of these names is the first part of a word of the form of a code anywhere i
     leads nowhere; a pipe, a socket and a device do not (under amendment 3 they did, and reading one never
     ends). In a pattern, a component `.` and an empty component are left out (`./src//*.py` is `src/*.py`);
     `**` as the last component stands for one or more names (`a/**` is every file below `a`, and `a/b.py/**`
-    is not the file `a/b.py`); a component `..` is matched like a name, so that such a pattern matches no
-    file, which the check reports (point 11). The rules on `__pycache__`, `.git` and linked folders hold
+    is not the file `a/b.py`); a pattern with a component `..` matches no file, which the check reports
+    (point 11). The rules on `__pycache__`, `.git` and linked folders hold
     below the folder the pattern names before its first wildcard: that folder itself is entered whatever it
     is, as revision 03 entered an area's folder `[the second final check's F11]`.
   - `is_test_file(relative) -> bool`: the rule of sec. 2.
@@ -231,7 +231,12 @@ None of these names is the first part of a word of the form of a code anywhere i
   `src/*.py` gives, nothing for a pattern with `..`, and nothing for `a/b.py/**` with `a/b.py` a file.
 - Data flow: read by Blocks 1 and 2.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted (amendment 7: reopened). Before it: smoke-tested 2027-01-02 (revision 02, amendment 3: 7 of 7 checks that apply, on Python 3.9, 3.10,
+- Status: smoke-tested 2027-01-02 (revision 03, amendment 7: 9 of 9 checks that apply, on Python 3.9, 3.10,
+  3.11, 3.12 and 3.13; written and run by the orchestrator). Must not change, checked against the module of
+  `defbdb4`: `cells`, `read_areas` and `is_test_file` have the fingerprints they had; `base_of` gives the
+  same for every pattern of the index; the files of the seven areas are the same (415 files); `read_source`
+  gives, for every one of them, the text `open(path, encoding="utf-8").read()` gives. Before it:
+  smoke-tested 2027-01-02 (revision 02, amendment 3: 7 of 7 checks that apply, on Python 3.9, 3.10,
   3.11, 3.12 and 3.13; written and run by the orchestrator). Must not change, checked: `cells`, `read_areas`,
   `is_test_file` and `base_of` have the fingerprints they had; the files of the seven areas of this
   repository are the same under the two rules (415 files, test files included); the six generated tables,
