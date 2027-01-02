@@ -428,8 +428,9 @@ def check(root, register="specs/REGISTER.md"):
     code at 01); a retired code still in force; two revisions of one code in
     force; a row of a table that cannot be read; a code whose area is not in
     the index, or that stands in the table of another area; a missing file or
-    symbol; a marker of an area that is not in the index; a definition of a
-    scanned source file (test files apart) that is in no region and is not
+    symbol; in an area whose markers are "later", a code whose file is not a
+    source file of its area (test files are not); a marker of an area that is
+    not in the index; a definition of a scanned source file (test files apart) that is in no region and is not
     listed in a table's sec. 5; a row of sec. 5 whose file is not such a file,
     whose definition does not exist or is in a region, or whose reason is
     empty; a scanned source file that cannot be parsed (or is not UTF-8 text)
@@ -506,8 +507,9 @@ def _problems(root, register):
         for relative in files_of[area]:
             areas_of.setdefault(relative, set()).add(area)
     sources = [relative for relative in areas_of if not register_paths.is_test_file(relative)]
+    source_areas = {relative: areas_of[relative] for relative in sources}
     whole = {relative for held in tables.values() for relative, name, _ in held["unregistered"]
-             if name == WHOLE and relative in areas_of and not register_paths.is_test_file(relative)}
+             if name == WHOLE and relative in source_areas}
 
     spans = {}
     for code, row in sorted(in_force.items()):
@@ -517,6 +519,9 @@ def _problems(root, register):
             continue
         try:
             source = load(relative)
+            if areas[_area(code)]["markers"] == "later" and _area(code) not in source_areas.get(relative, ()):
+                problem(_area(code), "%s: its file %s is not a source file of its area %s",
+                        code, relative, _area(code))
             found = _digest(_text(source, symbols))
             spans[code] = (relative, [run for name in symbols for run in _resolve(source, name)[1]])
         except OSError:
@@ -609,12 +614,12 @@ def _problems(root, register):
                 cited(code, relative, number)
 
     # coverage: every definition of a scanned source file is in a region, or listed as not registered
-    listed, is_source = {}, set(sources)
+    listed = {}
     for area, held in tables.items():
         table = areas[area]["table"]
         for relative, name, reason in held["unregistered"]:
             listed.setdefault(relative, {})[name] = area
-            if relative not in is_source:
+            if relative not in source_areas:
                 problem(area, "%s: sec. 5 lists %s of %s, which is not a scanned source file", table, name, relative)
             elif not reason:
                 problem(area, "%s: sec. 5 gives no reason for %s of %s", table, name, relative)

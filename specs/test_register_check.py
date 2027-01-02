@@ -11,7 +11,7 @@ entry, on a small source tree, index and tables built in a temporary folder:
     test_consistent      a consistent tree and register give no problem
     test_invariants      oracle 4: what must not, and what must, change a fingerprint
     test_edge_cases      oracle 5: each problem of revision 03, by its own minimal case
-    test_revision_04     oracle 5: each of the eight points of revision 04, by its own minimal case
+    test_revision_04     oracle 5: each of the nine points of revision 04, by its own minimal case
     test_coverage        oracles 5 and 6: every definition is in a region or listed as not registered
     test_full_coverage   oracle 6: a file registered whole, then without one code at a time
     test_old_kinds       oracle 7: the fingerprints of revision 03, as values
@@ -557,7 +557,7 @@ def test_coverage():
 
 
 def test_revision_04():
-    # oracle 5: the eight points of (REG-CHECK-04), each by its own minimal case and by no other
+    # oracle 5: the nine points of (REG-CHECK-04), each by its own minimal case and by no other
     bare = SOURCE.replace("    # XA-F-01\n", "")
     with tempfile.TemporaryDirectory() as tmp:       # point 1: the index
         root = Path(build(tmp))
@@ -646,6 +646,20 @@ def test_revision_04():
     for symbol in ("f#2", "f#1", "K.g#2", "Q.<class>", "f.<class>", "K#2", "K#2.g", "K#2.<class>", "<class>", "K.<module>"):
         pair(problems_of(in_force={"XA-F-01": (MOD, ("f",)), "XA-G-01": (MOD, (symbol,))}),
              ("XA-G-01", "its symbol %s is not in" % symbol), (MOD, "K.g (line", "in no region"))
+    # point 9: a code whose file is not a source file of its area; where markers are required nothing is added
+    for where, files in (("src/other/h.py", {"src/other/h.py": "def h(v):\n    return v + 1\n"}),
+                         ("src/area/test_h.py", {"src/area/test_h.py": "def h(v):\n    return v + 1\n"}),
+                         ("docs/h.py", {"docs/h.py": "def h(v):\n    return v + 1\n"})):
+        rows = {"XA-F-01": (MOD, ("f",)), "XA-G-01": (MOD, ("K.g",)), "XA-H-01": (where, ("h",))}
+        only(problems_of(areas=two_areas, others=files, in_force=rows, markers="later"),
+             "XA-H-01", where, "not a source file of its area XA")
+        only(problems_of(areas=two_areas, others=files, in_force=rows), "XA-H-01", "0 markers")
+    del rows["XA-H-01"]
+    rows["XC-G-01"] = rows.pop("XA-G-01")               # the file is another area's: the code's own area counts
+    only(problems_of(source=SOURCE.replace("        # XA-G-01: the half\n", ""), areas=two_areas, in_force=rows,
+                     markers="later"), "XC-G-01", MOD, "not a source file of its area XC")
+    rows = {"XA-F-01": (MOD, ("f",)), "XA-G-01": (MOD, ("K.g",)), "XA-H-01": ("docs/none.py", ("h",))}
+    only(problems_of(in_force=rows, markers="later"), "XA-H-01", "docs/none.py", "missing")     # said once
     # point 7 is test_one_read; point 8: --area
     with tempfile.TemporaryDirectory() as tmp:
         root = build(tmp, areas=two_areas, in_force=both, source=SOURCE.replace("z = x + y", "z = x - y"),
@@ -797,13 +811,23 @@ def test_determinism():
         root = build(tmp, **kwargs)
         first, second = rc.check(root), rc.check(root)
         assert first == second and len(first) == 3, first
-    # the order of the rows of a table does not matter (rows of sec. 1, 2 and 5)
+    # the order of the rows of sec. 1, 4 and 5 does not matter in a table whose rows can be read
     faulty = [(MOD, "nothing", "a reason"), (MOD, "K", "a reason")]
     codes = ["XA-G-01", "XA-F-01"]
     other_order = {code: (MOD, ("f",) if code == "XA-F-01" else ("K.g",)) for code in codes}
     assert problems_of(in_force=other_order, history=codes, **kwargs) == first
     assert problems_of(unregistered=faulty) == problems_of(unregistered=faulty[::-1]) != []
-    # rows that cannot be read are quoted in the table's order, as in revision 03: the same problems, in that order
+    gone = {"source": kwargs["source"], "in_force": {"XA-F-01": (MOD, ("f",))}, "unregistered": [(MOD, "K", "retired")],
+            "history": ["XA-F-01", "XA-G-01", "XA-Q-01", "XA-Q-02"]}
+    assert problems_of(retired=["XA-G-01", "XA-Q-02"], **gone) == problems_of(retired=["XA-Q-02", "XA-G-01"], **gone) != []
+    # the problems about a row come in the table's order, as in revision 03: a wrong row of sec. 5, a retired
+    # code of which another revision is in force, a row that cannot be read
+    wrong = [("z.py", "a", "why"), ("b.py", "a", "why")]
+    one, other = problems_of(unregistered=wrong), problems_of(unregistered=wrong[::-1])
+    assert one == other[::-1] and len(one) == 2 and "z.py" in one[0], (one, other)
+    past = ["XA-G-02", "XA-F-02"]
+    one, other = (["XA-G-02" in p for p in problems_of(retired=rows) if "retired, but" in p] for rows in (past, past[::-1]))
+    assert (one, other) == ([True, False], [False, True]), (one, other)
     bad = ["| bad1 | x |", "| bad2 | x |"]
     one, other = problems_of(extra_rows=bad), problems_of(extra_rows=bad[::-1])
     assert one == other[::-1] and len(one) == 2, (one, other)
