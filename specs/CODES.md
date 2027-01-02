@@ -433,7 +433,15 @@ as first merged, 05 came with amendment 4, 06 with amendment 7.)
 - Data flow: reads what Block 0 gives; its `fingerprint` is handed to Block 2's `adopt_area`; its `check`
   reads the tables Block 2 writes.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted (amendment 7: reopened). Before it: smoke-tested 2027-01-02 after amendments 3 to 6 (15 of 15 checks that apply, the check of this
+- Status: smoke-tested 2027-01-02 after amendment 7 (16 of 16 checks that apply, the check of this
+  repository's own register included, on Python 3.9 to 3.13), merged after the gate. The implementer's
+  comparisons with the file of `defbdb4`: 0 of the 4,860 registered symbols of the seven tables differ in
+  text or fingerprint; 2,000 random trees, with byte order marks, `\r\n` line ends, bytes that are not
+  UTF-8, null bytes and links that lead nowhere among them, give the same list of problems; in revision 03's
+  reproducing setting 3,000 random registers give revision 03's list. Also stated by the implementation:
+  `normalised` and `fingerprint` called directly with a null byte in the path still raise ValueError, and a
+  null byte in the index, in a table's path or in a pattern still ends the check with ValueError, as under
+  revision 04. Before amendment 7: smoke-tested 2027-01-02 after amendments 3 to 6 (15 of 15 checks that apply, the check of this
   repository's own register included, on Python 3.9 to 3.13), merged after the gate. The implementer's
   comparisons for amendment 4: with the file of `392ecfb` and with the new one, 0 of the 4,857 registered
   symbols of the seven tables differ in text or fingerprint; 2,000 random trees give the same list of
@@ -557,7 +565,12 @@ as first merged, 05 came with amendment 4, 06 with amendment 7.)
       row.
 - Data flow: reads what Block 0 gives and the source files; writes the tables Block 1's `check` reads.
 - Confirmed: by the user with the plan (D-373).
-- Status: drafted (amendment 7: reopened). Before it: smoke-tested 2027-01-02 after amendment 4 (11 of 11 checks that apply, on Python 3.9 to 3.13),
+- Status: smoke-tested 2027-01-02 after amendment 7 (13 of 13 checks that apply, on Python 3.9 to 3.13),
+  merged after the gate. The implementer's comparison with the file of `defbdb4`: with one made-up
+  fingerprint the six tables of this repository are the same bytes. Also stated by the implementation: the
+  line given for a file that is not UTF-8 text counts `\n` only; a test file that is a link leading nowhere
+  does not stop the generator, because test files are never read. Before amendment 7: smoke-tested
+  2027-01-02 after amendment 4 (11 of 11 checks that apply, on Python 3.9 to 3.13),
   merged after the gate. The implementer's comparison: with one made-up fingerprint, the six tables of this
   repository written by the file of `392ecfb` and by the new one are the same bytes. Before amendment 4:
   smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; 8 of
@@ -611,6 +624,8 @@ as first merged, 05 came with amendment 4, 06 with amendment 7.)
   `-m` and from another folder, and prints one line; the five rounds of changes on a copy give the same
   numbers as above; `Inference_object.py` replaced on the copy by a file that parses gives one problem; a
   slip in the folder of one pattern of the index is reported.
+- After amendment 7 (2027-01-02): the table of REG holds REG-PATHS-03, REG-FINGERPRINT-03, REG-CHECK-06,
+  REG-NAMING-01 and REG-ADOPT-03; the six generated tables are unchanged.
 - Status: done 2027-01-02; the production run takes about a minute (one reading of the file per unit).
 
 ## 6. The plan

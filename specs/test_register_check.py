@@ -1,4 +1,4 @@
-"""Smoke test for the register's check, revision 05 -- Block 1 in specs/CODES.md.
+"""Smoke test for the register's check, revision 06 -- Block 1 in specs/CODES.md.
 
 specs/register_check.py recomputes the fingerprint of every registered region
 of the source and compares source and register. The oracles of the Block 1
@@ -13,6 +13,7 @@ entry, on a small source tree, index and tables built in a temporary folder:
     test_edge_cases      oracle 5: each problem of revision 03, by its own minimal case
     test_revision_04     oracle 5: each of the nine points of revision 04, by its own minimal case
     test_revision_05     oracle 5: the points 10 to 15 of revision 05, by their own minimal cases
+    test_revision_06     oracle 5: the points 16 and 17 of revision 06, by their own minimal cases
     test_coverage        oracles 5 and 6: every definition is in a region or listed as not registered
     test_full_coverage   oracle 6: a file registered whole, then without one code at a time
     test_old_kinds       oracle 7: the fingerprints of revision 03, as values
@@ -744,6 +745,55 @@ def test_revision_05():
         run = subprocess.run([sys.executable, "-B", "-c", "import specs.register_check as c; print(c.DIGITS)"], cwd=root,
                              capture_output=True, text=True)
         assert (run.stdout, run.stderr) == ("16\n", ""), run
+
+
+def test_revision_06():
+    # oracle 5: the points 16 and 17 of (REG-CHECK-06)
+    # point 16: a file of only the first one or two bytes of a byte order mark is not UTF-8 text; the whole mark is
+    for data, readable in ((b"\xef", False), (b"\xef\xbb", False), (b"\xef\xbb\xbf", True)):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = build(tmp)
+            path = Path(root) / "src" / "area" / "mark.py"
+            path.write_bytes(data)
+            if readable:
+                assert rc.check(root) == [] and rc.normalised(str(path), ("<module>",)) == ""
+                continue
+            only(rc.check(root), "src/area/mark.py", "cannot be parsed")
+            try:
+                rc.fingerprint(str(path), ("<module>",))
+            except SyntaxError:
+                pass
+            else:
+                raise AssertionError("no SyntaxError for %r" % data)
+    # every source file is read with register_paths.read_source, once, and opened by nothing else
+    with tempfile.TemporaryDirectory() as tmp:
+        root, read, true_read = build(tmp, others={"src/area/more.py": ""}), [], rp.read_source
+
+        def recorded(path):
+            read.append(Path(path).relative_to(root).as_posix())
+            with mock.patch("builtins.open", true_open):
+                return true_read(path)
+
+        true_open = open
+
+        def refused(file, *args, **kwargs):
+            assert not str(file).endswith(".py"), "%s is opened without read_source" % file
+            return true_open(file, *args, **kwargs)
+
+        with mock.patch.object(rp, "read_source", recorded), mock.patch("builtins.open", refused):
+            assert rc.check(root) == []
+        assert sorted(read) == ["src/area/mod.py", "src/area/more.py"], read
+    # point 17: a null byte in the file's name of a row, a number after "#" too long to read: one problem, no error
+    mark = "0" * rc.DIGITS
+    for where, symbol in (("src/area/\0.py", "f"), (MOD, "f#" + "9" * 5000)):
+        rows = {"XA-F-01": (MOD, ("f",)), "XA-G-01": (MOD, ("K.g",)), "XA-N-01": (where, (symbol,), mark)}
+        for source, markers in ((SOURCE, "later"), (SOURCE.replace("import math\n", "import math\n# XA-N-01\n"), "required")):
+            kwargs = {"source": source, "in_force": rows, "markers": markers}
+            only(problems_of(**kwargs), "XA-N-01", where)
+            with tempfile.TemporaryDirectory() as tmp:
+                code, text = run_main(["--root", build(tmp, **kwargs), "--print"])
+                assert code == 1 and [line.split()[1] for line in text.splitlines()[:3]] == list(rows), text
+                assert text.splitlines()[2].startswith("?" * rc.DIGITS), text
 
 
 def test_full_coverage():
