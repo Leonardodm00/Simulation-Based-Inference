@@ -1,4 +1,4 @@
-"""Smoke test for the generator of the register's tables -- Block 2 in specs/CODES.md (REG-NAMING-01, REG-ADOPT-02).
+"""Smoke test for the generator of the register's tables -- Block 2 in specs/CODES.md (REG-NAMING-01, REG-ADOPT-03).
 
 Checks
     test_known_answer     oracle 1: the exact units of a written module, an empty one, one that is a docstring
@@ -11,6 +11,8 @@ Checks
     test_edge_cases       oracle 8: main, its refusals and --all
     test_byte_order_mark  oracle 9: a file that starts with the mark gives the units of the file without it
     test_ways_to_start    oracle 9: --help and an import in the three ways of sec. 4
+    test_cannot_be_read   oracle 10: a link that leads nowhere, and a file without permission, stop main
+    test_not_utf8         oracle 10: a truncated mark, and the line of a bad byte at the end of a large file
     test_production       main with register_check.fingerprint itself; skipped while it does not know <module>
     test_production_mark  oracle 9 with register_check.fingerprint itself; skipped while it does not read the mark
 
@@ -419,6 +421,49 @@ def test_ways_to_start():
                                   stderr=subprocess.PIPE, universal_newlines=True)
             assert done.returncode == 0 and not done.stderr, (arguments, done.returncode, done.stderr)
             assert ("--decision" in done.stdout) == ("--help" in arguments), (arguments, done.stdout)
+
+
+def test_cannot_be_read():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_tree(tmp, dict(TREE, **{"specs/REGISTER.md": INDEX}))
+        before = snapshot(root)
+        link = Path(tmp) / "src" / "a" / ".#util.py"                         # as an editor's lock file
+        link.symlink_to("nowhere")
+        try:
+            ra.adopt_area(root, "XA", PATTERNS, made_up)
+        except OSError as exc:
+            assert ".#util.py" in str(exc), exc
+        else:
+            raise AssertionError("no OSError for a link that leads nowhere")
+        for arguments in (("--area", "XB", "XA"), ("--area", "XA"), ("--all",)):     # XB alone could be written
+            code, said = run_main(root, *arguments)
+            assert code == 2 and ".#util.py" in said and "Traceback" not in said, (arguments, code, said)
+            assert snapshot(root) == before, arguments
+        link.unlink()
+        # no permission: made up, since the superuser reads every file
+        read = ra.register_paths.read_source
+
+        def refused(path):
+            if path.endswith("core.py"):
+                raise PermissionError(13, "Permission denied", path)
+            return read(path)
+
+        with mock.patch.object(ra.register_paths, "read_source", refused):
+            code, said = run_main(root, "--area", "XB", "XA")
+        assert code == 2 and "core.py" in said and snapshot(root) == before, (code, said)
+        assert run_main(root, "--all")[0] == 0                               # the same tree, readable again
+
+
+def test_not_utf8():
+    large = b"x = 1\n" * 20000 + b"y = '\xe9'"
+    assert len(large) > 100000
+    mark = b"\xef\xbb\xbf"
+    for body, line in ((b"\xef", 1), (b"\xef\xbb", 1), (large, 20001), (mark + large, 20001)):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "s.py").write_bytes(body)
+            result = ra.adopt_area(tmp, "XA", ("*.py",), made_up)
+        expected = {"rows": [], "unparsed": [("s.py", "cannot be parsed: not UTF-8 text (line %d)" % line)]}
+        assert result == expected, (len(body), result)
 
 
 def test_production():
