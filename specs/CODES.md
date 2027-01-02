@@ -360,15 +360,17 @@ None of these names is the first part of a word of the form of a code anywhere i
      not in the index gives 2; `--all` writes one table per area of the index that has none.
 - Data flow: reads what Block 0 gives and the source files; writes the tables Block 1's `check` reads.
 - Confirmed: by the user with the plan (D-373).
-- Status: smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; the
-  check with the real fingerprint waits for Block 1), merged after the gate. Also stated by the
+- Status: smoke-tested 2027-01-02 (7 of 7 checks that apply, on Python 3.9, 3.10, 3.11, 3.12 and 3.13; 8 of
+  8 with the real fingerprint once Block 1 was merged, on 3.9, 3.11 and 3.13), merged after the gate. Also stated by the
   implementation: `units_of_source` silences the compiler's warnings, which depend on the Python version, and
   gives SyntaxError for a null character; `module_parts` raises ValueError for a file that is not below the
   base.
 
 ### Block 3: the areas of the reference branch registered
 
-- Files: `specs/REGISTER.md` (the index) and `specs/register/<AREA>.md` for the seven areas of sec. 3.
+- Modules: `specs/REGISTER.md`, `specs/register/TOOL.md`, `specs/register/PIPE.md`, `specs/register/JOINT.md`,
+  `specs/register/DSN.md`, `specs/register/HPC.md`, `specs/register/ROOT.md`, `specs/register/REG.md` (the
+  index, and one table for each of the seven areas of sec. 3; they are data, not code).
 - Step: C2. Run by the orchestrator: it is the generator's production run, not new code.
 - What is done: the index is written; `register_adopt.py` writes the tables of TOOL, PIPE, JOINT, DSN, HPC
   and ROOT with the adoption line of commit `5b3d3418` (run with `--area`, under Python 3.11). The table of
