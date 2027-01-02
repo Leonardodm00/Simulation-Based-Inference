@@ -7,11 +7,13 @@ table with the fingerprint of each unit. It opens no source file for
 writing and never writes over a table that exists.
 
 Identification codes: REG-NAMING-01 in units_of_source (with part and
-module_parts), REG-ADOPT-01 in adopt_area (with table_text).
+module_parts), REG-ADOPT-02 in adopt_area (with table_text).
 
 Run
     python3 specs/register_adopt.py --area TOOL --date 2027-01-02 --commit 5b3d3418 --decision D-373 --block C2
     python3 specs/register_adopt.py --all   --date 2027-01-02 --commit 5b3d3418 --decision D-373 --block C2
+It starts from any folder, also with python3 -I, and from the repository's
+top as python3 -m specs.register_adopt.
 
 Standard library only, Python 3.9 grammar. Pure ASCII, LF only.
 """
@@ -22,8 +24,12 @@ import re
 import sys
 import warnings
 
-import register_check   # the fingerprint, in main only
-import register_paths   # the index, the files of an area, the test files, the base of a pattern
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:          # started with -I or -m: the two modules beside this one are not found otherwise
+    sys.path.insert(0, _HERE)
+
+import register_check   # noqa: E402  (the fingerprint, in main only)
+import register_paths   # noqa: E402  (the index, the files of an area, the test files, the base of a pattern)
 
 STATEMENT = "not yet stated"      # the cell "Statement" of every row the generator writes
 
@@ -123,10 +129,11 @@ def adopt_area(root, area, patterns, fingerprint):
     what, file, symbols, fingerprint)], "unparsed": [(file, reason)]}: the
     rows file by file in sorted order and unit by unit; no row for a test
     file; a file that does not parse is in "unparsed" with the parser's
-    message and line and has no row. Raises ValueError for a source file whose
+    message and line and has no row. A byte order mark at the start of a file
+    is left out. Raises ValueError for a source file whose
     name holds a pipe, a backtick or a line end.
     """
-    # REG-ADOPT-01
+    # REG-ADOPT-02
     bases = {}                                # file -> the base of the first pattern that matches it
     for pattern in patterns:
         for relative in register_paths.files_of(root, (pattern,)):
@@ -140,7 +147,7 @@ def adopt_area(root, area, patterns, fingerprint):
                              % relative)
         full = os.path.join(root, *relative.split("/"))
         try:
-            with open(full, encoding="utf-8") as handle:
+            with open(full, encoding="utf-8-sig") as handle:
                 units = units_of_source(handle.read())
         except UnicodeDecodeError as exc:
             line = exc.object[:exc.start].count(b"\n") + 1
@@ -210,7 +217,7 @@ def main(argv=None):
     of the areas that have none.
     """
     parser = argparse.ArgumentParser(description="Write the tables of the register's areas that have none yet.")
-    parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    parser.add_argument("--root", default=os.path.dirname(_HERE))
     parser.add_argument("--register", default="specs/REGISTER.md", help="the index, from the root")
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--area", nargs="+", metavar="NAME", help="the areas to write; each must have no table yet")

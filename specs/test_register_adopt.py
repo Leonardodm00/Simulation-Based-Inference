@@ -1,4 +1,4 @@
-"""Smoke test for the generator of the register's tables -- Block 2 in specs/CODES.md (REG-NAMING-01, REG-ADOPT-01).
+"""Smoke test for the generator of the register's tables -- Block 2 in specs/CODES.md (REG-NAMING-01, REG-ADOPT-02).
 
 Checks
     test_known_answer     oracle 1: the exact units of a written module, an empty one, one that is a docstring
@@ -9,7 +9,10 @@ Checks
     test_round_trip       oracle 6: the table read back by register_check.read_register
     test_determinism      oracle 7: the same bytes twice, and whatever the order in which the tree was made
     test_edge_cases       oracle 8: main, its refusals and --all
+    test_byte_order_mark  oracle 9: a file that starts with the mark gives the units of the file without it
+    test_ways_to_start    oracle 9: --help and an import in the three ways of sec. 4
     test_production       main with register_check.fingerprint itself; skipped while it does not know <module>
+    test_production_mark  oracle 9 with register_check.fingerprint itself; skipped while it does not read the mark
 
 Run
     python3 specs/test_register_adopt.py
@@ -29,6 +32,7 @@ import io
 import os
 import platform
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -379,6 +383,44 @@ def test_edge_cases():
         assert run_main(root, "--all")[0] == 2 and snapshot(root) == before
 
 
+def test_byte_order_mark():
+    mark = b"\xef\xbb\xbf"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_tree(tmp)
+        path = Path(tmp) / "tool.py"
+
+        def adopted():
+            return ra.adopt_area(root, "XA", PATTERNS, lambda _path, symbols: "/".join(symbols))
+
+        plain = adopted()
+        assert any(row[2] == "tool.py" for row in plain["rows"])
+        path.write_bytes(mark + MODULE.encode("utf-8"))
+        assert adopted() == plain, "the mark changes the result"
+        assert path.read_bytes().startswith(mark)                            # the file itself is left as it is
+        # only the mark is left out: what cannot be parsed is listed as before, on the same line
+        for body, words in ((b"x = 1\ny = '\xe9'\n", "not UTF-8 text (line 2)"), (b"x = 1\n%y\n", "(line 2)")):
+            path.write_bytes(body)
+            without = adopted()
+            path.write_bytes(mark + body)
+            assert adopted() == without and without["unparsed"][-1][0] == "tool.py"
+            assert words in without["unparsed"][-1][1], without["unparsed"]
+
+
+def test_ways_to_start():
+    script = str(SPECS / "register_adopt.py")
+    top = str(SPECS.parent)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    with tempfile.TemporaryDirectory() as elsewhere:
+        for arguments, folder in (([script, "--help"], elsewhere), (["-I", script, "--help"], elsewhere),
+                                  ([os.path.join("specs", "register_adopt.py"), "--help"], top),
+                                  (["-m", "specs.register_adopt", "--help"], top),
+                                  (["-c", "import specs.register_adopt"], top)):
+            done = subprocess.run([sys.executable, "-B"] + arguments, cwd=folder, env=env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, universal_newlines=True)
+            assert done.returncode == 0 and not done.stderr, (arguments, done.returncode, done.stderr)
+            assert ("--decision" in done.stdout) == ("--help" in arguments), (arguments, done.stdout)
+
+
 def test_production():
     with tempfile.TemporaryDirectory() as tmp:
         root = make_tree(tmp, dict(TREE, **{"specs/REGISTER.md": INDEX}))
@@ -393,6 +435,19 @@ def test_production():
             for code, row in read["in_force"].items():
                 name, symbols = row["where"]
                 assert row["fingerprint"] == rc.fingerprint(os.path.join(root, name), symbols), code
+
+
+def test_production_mark():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = make_tree(tmp, {"tool.py": MODULE, "marked/tool.py": "\ufeff" + MODULE})
+        try:
+            rc.fingerprint(os.path.join(root, "marked", "tool.py"), ("later",))
+        except SyntaxError:
+            raise unittest.SkipTest("register_check.fingerprint of this commit does not read a file with the mark (Block 1)")
+        plain = ra.adopt_area(root, "XA", ("*.py",), rc.fingerprint)
+        marked = ra.adopt_area(root, "XA", ("marked/*.py",), rc.fingerprint)
+        assert plain["unparsed"] == marked["unparsed"] == [] and len(plain["rows"]) == len(UNITS)
+        assert [row[:2] + row[3:] for row in plain["rows"]] == [row[:2] + row[3:] for row in marked["rows"]]
 
 
 def main():
